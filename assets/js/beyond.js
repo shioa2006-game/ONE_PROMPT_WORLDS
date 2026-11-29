@@ -74,7 +74,7 @@ window.OPW_BEYOND = [
     path: 'beyond2/index.html',
     basedOn: ['game21'],
     status: 'dev',
-    version: '0.3.2',
+    version: '0.3.3',
     updatedDate: '2026-11-29',
     changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond2/CHANGELOG.md',
     thumbnail: 'assets/thumbs/beyond2.webp',
