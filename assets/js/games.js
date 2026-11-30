@@ -312,5 +312,19 @@ window.OPW_GAMES = [
     ai: 'Claude Opus 5.5',
     createdDate: '2026-11-28',
     accent: '#e8c860'
+  },
+  {
+    title: '刃鳴',
+    subtitle: '鐘ヶ峰の果たし合い',
+    genre: '3D武器格闘',
+    description: '刀・大剣・槍・双剣。武器を構えた 戦士たちが、1対1で 斬り結ぶ。横斬りと 縦斬りを 使い分け、奥と手前へ 回り込み、相手の刃が 当たる直前に ガードを押して 弾き返す。のけぞった相手に、一太刀。',
+    path: 'game22/index.html',
+    thumbnail: 'assets/thumbs/hanari.webp',
+    thumbnailSmall: 'assets/thumbs/hanari-640.webp',
+    thumbnailAlt: '「刃鳴」のプレイ画面。夕暮れの砦の 石の舞台で、紅白の装束の 剣士ヒバナが、鎧の騎士ガルムントの 大剣を 刀で弾き返し、刃の触れた点に 青白い閃光と 輪が広がる。',
+    controls: 'キーボード（ゲームパッド対応）',
+    ai: 'Claude Opus 5.5',
+    createdDate: '2026-12-01',
+    accent: '#e0505a'
   }
 ];

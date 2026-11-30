@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>刃鳴 HANARI ― 鐘ヶ峰の果たし合い</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="武器を構えた戦士たちが、鐘ヶ峰の頂で果たし合う。横斬りと縦斬り、奥と手前への回り込み、そして当たる直前の「弾き」。ブラウザで遊べる 3D 武器格闘ゲーム。">
+<link rel="icon" href="../assets/favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="top">
+    <div class="side p1">
+      <div class="nameRow"><span class="nm"></span><span class="wp"></span></div>
+      <div class="hpbar"><i class="dmg"></i><i class="cur"></i></div>
+      <div class="gbar"><i></i></div>
+      <div class="wins"><b></b><b></b><b></b></div>
+    </div>
+    <div class="timer"><span>60</span></div>
+    <div class="side p2">
+      <div class="nameRow"><span class="nm"></span><span class="wp"></span></div>
+      <div class="hpbar"><i class="dmg"></i><i class="cur"></i></div>
+      <div class="gbar"><i></i></div>
+      <div class="wins"><b></b><b></b><b></b></div>
+    </div>
+  </div>
+  <div class="meterRow">
+    <div class="meter p1"><span class="k">気</span><div class="mb"><i></i></div><span class="hint">奥義 J+K（O）</span></div>
+    <div class="meter p2"><span class="k">気</span><div class="mb"><i></i></div><span class="hint">奥義</span></div>
+  </div>
+  <div id="combo1" class="combo p1"></div>
+  <div id="combo2" class="combo p2"></div>
+</div>
+<div id="announce"></div>
+<div id="flash"></div>
+<div id="training" class="hidden"></div>
+<div id="menu"></div>
+<div id="touch" class="hidden"></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/hn_core.js"></script>
+<script src="js/hn_rig.js"></script>
+<script src="js/hn_anim.js"></script>
+<script src="js/hn_moves_common.js"></script>
+<script src="js/chars/hibana.js"></script>
+<script src="js/chars/garmund.js"></script>
+<script src="js/chars/ishka.js"></script>
+<script src="js/chars/rio.js"></script>
+<script src="js/chars/oboro.js"></script>
+<script src="js/hn_fighter.js"></script>
+<script src="js/hn_battle.js"></script>
+<script src="js/hn_roster.js"></script>
+<script src="js/hn_mesh.js"></script>
+<script src="js/hn_models.js"></script>
+<script src="js/hn_spring.js"></script>
+<script src="js/hn_weapons.js"></script>
+<script src="js/models/hibana_model.js"></script>
+<script src="js/models/garmund_model.js"></script>
+<script src="js/models/ishka_model.js"></script>
+<script src="js/models/rio_model.js"></script>
+<script src="js/models/oboro_model.js"></script>
+<script src="js/hn_render.js"></script>
+<script src="js/hn_stage.js"></script>
+<script src="js/hn_fx.js"></script>
+<script src="js/hn_camera.js"></script>
+<script src="js/hn_view.js"></script>
+<script src="js/hn_input.js"></script>
+<script src="js/hn_audio.js"></script>
+<script src="js/hn_ui.js"></script>
+<script src="js/hn_menu.js"></script>
+<script src="js/hn_ai.js"></script>
+<script src="js/hn_game.js"></script>
+<script src="js/hn_touch.js"></script>
+<script>HN.Game.boot();</script>
+</body>
+</html>

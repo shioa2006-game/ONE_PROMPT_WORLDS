@@ -40,6 +40,7 @@
 | 19 | [せーの、星見の露台へ ― 三人で行く、大洞の遠征](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game19/index.html) | クォータービュー探索・戦術 | マウス | Claude Opus 5.5 |
 | 20 | [STAIRWARD ― 峠の砦と五つの夜](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game20/index.html) | クォータービュー防衛・配置 | マウス | Claude Opus 5.5 |
 | 21 | [だれと行く？ ― 風見鶏ギルドの依頼帳](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game21/index.html) | ギルドRPG・クォータービュー攻略 | マウス | Claude Opus 5.5 |
+| 22 | [刃鳴 ― 鐘ヶ峰の果たし合い](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game22/index.html) | 3D武器格闘 | キーボード（ゲームパッド対応） | Claude Opus 5.5 |
 
 - **ぽん、と森は灯る**：胞子をとばすと、落ちた場所にキノコが生えます。生えたキノコを次の発射台にして、くらい森を灯しながら奥の大樹をめざします。
 - **ひとつぶ庭園**：砂・水・種・火種の四つの粒をびんに注ぎ、粒どうしの反応だけで、小さな夜の庭を咲かせます。
@@ -62,9 +63,10 @@
 - **せーの、星見の露台へ**：盾の戦士ガルド、斥候リコ、氷の術師セナの三人で、町はずれの大穴「大洞」の底をめざします。斜め上から見わたす段差のダンジョンで、ガルドが木箱や敵を押し、リコが射て縄をかけ、セナが水や敵を凍らせる。道がひらけると、新しく行ける床に光の波が走り、だれの働きで何が変わったかが字幕に残ります。戦いも同じ地形の上で、手番制で行います。
 - **STAIRWARD**：焼け出された村の人たちが逃げこんだ峠の古い砦「きざはし砦」を、雪がゆるむまでの五つの夜、少人数の仲間と守ります。石段・門・崖道から迫る敵を予兆で読み、盾のイルザ、火のルゥ、弓のカイたちの持ち場を決めたら、あとは仲間が自分で構え、受け止め、焼き、射るのを見届けます。守れなかったら、どこを通されたかを見て、一人だけ持ち場を変えてすぐにやり直せます。
 - **だれと行く？**：丘の町カザミの冒険者ギルド「風見鶏」で、今日はじめて冒険者の札をもらった斥候リコになり、依頼板から依頼を選んで、同行する仲間を二人選んで出かけます。押す・凍らせる・吹き飛ばすなど、連れていく仲間しだいで使える手と攻略の道すじが変わります。帰るたびに報酬と新しい依頼が届き、ギルドの広間がにぎやかになっていきます。物語は第一章の結末まで。
+- **刃鳴**：刀・大剣・槍・双剣を構えた戦士たちが、3D の舞台で 1 対 1 に斬り結ぶ武器格闘ゲーム。横斬りと縦斬りを使い分け、奥と手前へ回り込み、相手の刃が当たる直前にガードを押して弾き返します。CPU とのアーケード・対戦・練習のほか、各地の試練に勝って武器を集める「刃の巡礼」があります。
 
 各作品は PC のブラウザ（Chrome / Edge 推奨）で遊ぶことを想定しています。音が出ます。
-操作やあそびかたの詳細は、各フォルダの README（[game](game/README.md) / [game2](game2/README.md) / [game3](game3/README.md) / [game4](game4/README.md) / [game5](game5/README.md) / [game6](game6/README.md) / [game7](game7/README.md) / [game8](game8/README.md) / [game9](game9/README.md) / [game10](game10/README.md) / [game11](game11/README.md) / [game12](game12/README.md) / [game13](game13/README.md) / [game14](game14/README.md) / [game15](game15/README.md) / [game16](game16/README.md) / [game17](game17/README.md) / [game18](game18/README.md) / [game19](game19/README.md) / [game20](game20/README.md) / [game21](game21/README.md)）にあります。
+操作やあそびかたの詳細は、各フォルダの README（[game](game/README.md) / [game2](game2/README.md) / [game3](game3/README.md) / [game4](game4/README.md) / [game5](game5/README.md) / [game6](game6/README.md) / [game7](game7/README.md) / [game8](game8/README.md) / [game9](game9/README.md) / [game10](game10/README.md) / [game11](game11/README.md) / [game12](game12/README.md) / [game13](game13/README.md) / [game14](game14/README.md) / [game15](game15/README.md) / [game16](game16/README.md) / [game17](game17/README.md) / [game18](game18/README.md) / [game19](game19/README.md) / [game20](game20/README.md) / [game21](game21/README.md) / [game22](game22/README.md)）にあります。
 
 ## BEYOND ONE PROMPT の作品
 
@@ -83,7 +85,7 @@
 
 ## ローカルで動かす
 
-外部ライブラリやビルドは不要で、静的ファイルだけで動きます。リポジトリ直下で次を実行し、<http://127.0.0.1:8000/> を開いてください。
+インストールやビルドは不要で、静的ファイルだけで動きます（game22 は 3D 描画の Three.js をフォルダ内に同梱）。リポジトリ直下で次を実行し、<http://127.0.0.1:8000/> を開いてください。
 
 ```bash
 python -m http.server 8000 --bind 127.0.0.1
@@ -102,10 +104,10 @@ assets/
   js/beyond.js              BEYOND ONE PROMPT の作品リスト（改修版）
   js/main.js                カードとタブの組み立て、背景の演出
   thumbs/                   サムネイル（実際のゲーム画面、16:9）
-game/  game2/  game3/  game4/  game5/  game6/  game7/  game8/  game9/  game10/  game11/  game12/  game13/  game14/  game15/  game16/  game17/  game18/  game19/  game20/  game21/   WORLDS の各作品（それぞれ index.html から起動）
+game/  game2/  game3/  game4/  game5/  game6/  game7/  game8/  game9/  game10/  game11/  game12/  game13/  game14/  game15/  game16/  game17/  game18/  game19/  game20/  game21/  game22/   WORLDS の各作品（それぞれ index.html から起動）
 beyond1/  beyond2/ …        BEYOND ONE PROMPT の各作品（原型をコピーして改修したもの）
 Fable52_Autonomous_Game_Design_Prompt.md   制作に使った基本指示書（01〜08、Claude Fable 5.2）
-Opus55_Autonomous_Game_Design_Prompt.md    制作に使った基本指示書（09〜12・14〜21 は Claude Opus 5.5、13 は Claude Fable 5.2）
+Opus55_Autonomous_Game_Design_Prompt.md    制作に使った基本指示書（09〜12・14〜22 は Claude Opus 5.5、13 は Claude Fable 5.2）
 .nojekyll                   GitHub Pages でファイルをそのまま配信するための空ファイル
 ```
 
