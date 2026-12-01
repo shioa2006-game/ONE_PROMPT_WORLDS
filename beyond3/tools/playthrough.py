@@ -247,10 +247,60 @@ with sync_playwright() as p:
                 ok('間をおいてもう一度押すと取り替わる', page.evaluate('LRB.G.S.reels[%d].strip[%d].t' % (cell[0], cell[1])) != cell[2])
             # 「最初からやり直す」も二段階（すぐの二度押しでは戻らない）
             c1 = page.evaluate('LRB.G.S.coins')
-            b = find('undo'); press_at(b['x'], b['y']); page.wait_for_timeout(40); press_at(b['x'], b['y']); page.wait_for_timeout(120)
+            if page.evaluate('LRB.layout().mode') == 'portrait': press('stab:tools')
+            b = find('tool:undoAll'); press_at(b['x'], b['y']); page.wait_for_timeout(40); press_at(b['x'], b['y']); page.wait_for_timeout(120)
             ok('「最初からやり直す」はダブルタップでは戻らない', page.evaluate('LRB.G.S.coins') == c1)
             page.wait_for_timeout(400); press_at(b['x'], b['y']); page.wait_for_timeout(150)
             ok('間をおいて押すと、工房に入ったときに戻る', page.evaluate('JSON.stringify(LRB.G.S) === LRB.G.shop.entry'))
+            if page.evaluate('LRB.layout().mode') == 'portrait': press('stab:parts')
+            continue
+        # ---- Phase 2A：無料の組み替え・取り消し・試し照射（実際のタップ／クリック）----
+        if a.extras and s['scene'] == 'shop' and s['shop'] == 'advance' and s['night'] in (3, 4) and ('ws2a_%d' % s['night']) not in done:
+            done.add('ws2a_%d' % s['night'])
+            nn = s['night']
+            PARTS = '(S => S.reels.map(r => r.strip.map(c => c.t + ":" + c.lv + ":" + (c.n || 0))).flat().sort().join(","))(LRB.G.S)'
+            p0 = page.evaluate(PARTS); c0 = page.evaluate('LRB.G.S.coins'); s0 = S()
+            pick = page.evaluate('(() => { const S = LRB.G.S; for (let c = 0; c < S.reels.length; c++) for (let i = 0; i < S.reels[c].strip.length; i++) if (S.reels[c].strip[i].t !== "blank") return [c, i]; return null; })()')
+            dst = [len(page.evaluate('LRB.G.S.reels')) - 1, 2]
+            if pick:
+                press('scell:%d:%d' % tuple(pick), need_enabled=False); shot('ws_pick_n%d' % nn)
+                ok('第%d夜の工房：部品を押すと選ばれる' % nn, page.evaluate('LRB.G.shop.held && LRB.G.shop.held.kind') == 'move')
+                press('scell:%d:%d' % tuple(dst), need_enabled=False); page.wait_for_timeout(120); shot('ws_moved_n%d' % nn)
+                ok('別のリールへ移すと入れ替わり、貨幣は減らない', page.evaluate(PARTS) == p0 and page.evaluate('LRB.G.S.coins') == c0 and S() != s0)
+                s1 = S()
+                ok('「取り消し」で元に戻る', press('mvUndo') and S() == s0)
+                ok('「やり直し」で入れ替えた状態に戻る', press('mvRedo') and S() == s1)
+                if not a.mobile:
+                    # マウスのドラッグでも入れ替えられる
+                    b1 = find('scell:%d:%d' % tuple(dst), False); b2 = find('scell:0:%d' % (4 if nn == 3 else 5), False)
+                    page.mouse.move(b1['x'], b1['y']); page.mouse.down()
+                    for k in range(1, 9): page.mouse.move(b1['x'] + (b2['x'] - b1['x']) * k / 8, b1['y'] + (b2['y'] - b1['y']) * k / 8); page.wait_for_timeout(16)
+                    shot('ws_drag_n%d' % nn)
+                    page.mouse.up(); page.wait_for_timeout(120)
+                    ok('マウスでつかんで別のコマへ落とすと入れ替わる（無料）', page.evaluate(PARTS) == p0 and page.evaluate('LRB.G.S.coins') == c0 and S() != s1 and page.evaluate('LRB.G.shop.hist.length') == 2)
+            ok('リール名を押すと、そのリールの中身が出る', press('reel:0', need_enabled=True) and page.evaluate('LRB.V.shopUI.reelInfo') == 0); shot('ws_reelinfo_n%d' % nn)
+            press('reel:0')
+            # 試し照射
+            sg = page.evaluate('JSON.stringify(LRB.G)'); rs0 = page.evaluate('LRB.G.S.rs')
+            ok('「試し照射」で光学実験室が開く', press('lab') and page.evaluate('LRB.V.shopUI.lab === true')); shot('lab_open_n%d' % nn)
+            for k in range(3):
+                press('labSpin'); page.wait_for_timeout(1400 if not a.fast else 500)
+                if k == 1: press('lhold:0'); press('lup:1'); press('ldn:2'); page.wait_for_timeout(200)
+                press('labShine'); page.wait_for_timeout(2200 if not a.fast else 900)
+                if k == 0: shot('lab_shine_n%d' % nn)
+            ok('試し照射を 3 回しても、本番の状態（乱数・リールの停止位置・種火を含む）は同じ', page.evaluate('JSON.stringify(LRB.G)') == sg and page.evaluate('LRB.G.S.rs') == rs0)
+            ok('実験室では、比べる基準（変更前）を持っている', page.evaluate('!!(LRB.lab && LRB.lab.base)'))
+            ok('「基準にする」が押せる', press('labBase'))
+            ok('「工房へ」で工房に戻る', press('labBack') and page.evaluate('LRB.V.shopUI.lab === false'))
+            # 組み替えてから実験室に戻ると、最新の組み立てが反映され、変更前と比べられる
+            if pick:
+                press('scell:%d:%d' % tuple(dst), need_enabled=False); press('scell:%d:%d' % tuple(pick), need_enabled=False); page.wait_for_timeout(100)
+                press('lab'); page.wait_for_timeout(150)
+                ok('実験室に工房の最新の組み立てが反映される', page.evaluate('JSON.stringify(LRB.lab.S.reels.map(r => r.strip)) === JSON.stringify(LRB.G.S.reels.map(r => r.strip.map(c => { const x = Object.assign({}, c); delete x.gull; return x; })))'))
+                ok('基準と違う組み立てなら、変更前との比較が出る', page.evaluate('!LRLAB.compare(LRB.lab).same'))
+                shot('lab_compare_n%d' % nn)
+                press('labShine'); page.wait_for_timeout(2200 if not a.fast else 900); shot('lab_compare_shine_n%d' % nn)
+                press('labBack')
             continue
         # ---- キーボード ----
         if a.keys and s['scene'] == 'play' and not s['overlay'] and s['night'] == 1 and 'keys' not in done and s['phase'] == 'ready' and s['turn'] >= 1:

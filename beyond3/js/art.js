@@ -282,6 +282,15 @@
     } else if (kind === 'undo') {
       g.beginPath(); g.arc(1 * k, 1 * k, 8 * k, -2.6, 1.6); g.stroke();
       g.beginPath(); g.moveTo(-9 * k, -6 * k); g.lineTo(-6 * k, 0); g.lineTo(-1 * k, -5 * k); g.closePath(); g.fill();
+    } else if (kind === 'redo') {
+      g.save(); g.scale(-1, 1);
+      g.beginPath(); g.arc(1 * k, 1 * k, 8 * k, -2.6, 1.6); g.stroke();
+      g.beginPath(); g.moveTo(-9 * k, -6 * k); g.lineTo(-6 * k, 0); g.lineTo(-1 * k, -5 * k); g.closePath(); g.fill();
+      g.restore();
+    } else if (kind === 'beam') {
+      g.beginPath(); g.arc(-6 * k, 0, 4 * k, 0, TAU); g.fill();
+      g.lineWidth = Math.max(1.4, 1.8 * k);
+      for (const d of [-5, 0, 5]) { g.beginPath(); g.moveTo(-1 * k, d * k * 0.7); g.lineTo(10 * k, d * k); g.stroke(); }
     } else if (kind === 'swap') {
       g.beginPath(); g.moveTo(-9 * k, -4 * k); g.lineTo(8 * k, -4 * k); g.moveTo(4 * k, -8 * k); g.lineTo(9 * k, -4 * k); g.lineTo(4 * k, 0); g.stroke();
       g.beginPath(); g.moveTo(9 * k, 4 * k); g.lineTo(-8 * k, 4 * k); g.moveTo(-4 * k, 0); g.lineTo(-9 * k, 4 * k); g.lineTo(-4 * k, 8 * k); g.stroke();
@@ -341,6 +350,7 @@
       const tone = o.tone || 'gold';
       const gr = g.createLinearGradient(0, yy + ins, 0, yy + h - ins);
       if (tone === 'copper') { gr.addColorStop(0, '#ffb98a'); gr.addColorStop(1, '#c0582c'); }
+      else if (tone === 'teal') { gr.addColorStop(0, st.hover ? '#d6fff6' : '#b4f4e8'); gr.addColorStop(0.55, '#62c9bb'); gr.addColorStop(1, '#2c7f78'); }
       else if (tone === 'calm') { gr.addColorStop(0, '#5b6a8c'); gr.addColorStop(1, '#2e3656'); }
       else { gr.addColorStop(0, st.hover ? '#fff0b8' : '#ffe196'); gr.addColorStop(0.55, '#ffbf4a'); gr.addColorStop(1, '#e48a26'); }
       g.fillStyle = gr; g.fill();
@@ -376,7 +386,7 @@
       g.save(); A.rr(g, x, yy, w, h, r); g.clip(); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(x, yy, w, h * 0.45); g.restore();
     }
     // 文字とアイコン
-    const dark = kind === 'primary' || kind === 'brass' || o.active;
+    const dark = (kind === 'primary' && o.tone !== 'calm') || kind === 'brass' || o.active;
     const fg = o.fg || (dark ? '#3a2206' : C.cream);
     const sz = o.size || Math.min(18, h * 0.42);
     let cx = x + w / 2;
@@ -1056,6 +1066,91 @@
     }
   };
 
+  // ---------- 光学実験室 ----------
+  // 受光柱：実験台の上の真鍮の柱。灯台の窓と同じ高さに三つの受光レンズを持つ
+  A.receiver = function (g, T, t, glow) {
+    const cx = T.cx, w = T.w * 0.62, y0 = T.winY[0], y2 = T.winY[2], step = T.winY[1] - T.winY[0];
+    const top = y0 - step * 0.7, bot = Math.min(T.base, y2 + step * 0.75);
+    // 柱
+    const bg = g.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0);
+    bg.addColorStop(0, C.brassK); bg.addColorStop(0.25, C.brassM); bg.addColorStop(0.45, C.brassL); bg.addColorStop(0.7, C.brass); bg.addColorStop(1, C.brassD);
+    g.fillStyle = bg; A.rr(g, cx - w / 2, top, w, bot - top, w * 0.18); g.fill();
+    g.strokeStyle = C.brassK; g.lineWidth = 1; g.stroke();
+    for (let k = 0; k < 2; k++) { const by = (T.winY[k] + T.winY[k + 1]) / 2; g.fillStyle = 'rgba(40,24,6,0.45)'; g.fillRect(cx - w / 2, by - 2, w, 4); A.rivet(g, cx - w * 0.3, by, 2); A.rivet(g, cx + w * 0.3, by, 2); }
+    // 頭のガラス球
+    const orb = Math.max(6, w * 0.36), oy = top - orb * 0.7;
+    g.fillStyle = A.brassGrad(g, cx - w * 0.4, top - 6, w * 0.8, 8); A.rr(g, cx - w * 0.42, top - 6, w * 0.84, 8, 3); g.fill();
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const og = g.createRadialGradient(cx, oy, 1, cx, oy, orb * 2.6); og.addColorStop(0, 'rgba(255,230,160,0.55)'); og.addColorStop(1, 'rgba(255,200,110,0)');
+    g.fillStyle = og; g.beginPath(); g.arc(cx, oy, orb * 2.6, 0, TAU); g.fill(); g.restore();
+    const gl = g.createRadialGradient(cx - orb * 0.3, oy - orb * 0.3, 1, cx, oy, orb);
+    gl.addColorStop(0, '#fffbe8'); gl.addColorStop(0.5, 'rgba(255,224,150,0.85)'); gl.addColorStop(1, 'rgba(190,140,70,0.6)');
+    g.fillStyle = gl; g.beginPath(); g.arc(cx, oy, orb, 0, TAU); g.fill();
+    g.strokeStyle = C.brassL; g.lineWidth = 1.2; g.stroke();
+    // 台座
+    g.fillStyle = A.brassGrad(g, cx - w * 0.75, bot - 4, w * 1.5, 8); A.rr(g, cx - w * 0.75, bot - 4, w * 1.5, 8, 3); g.fill();
+    // 受光レンズ（三つ）
+    for (let r = 0; r < 3; r++) {
+      const y = T.winY[r], wr = T.wr, gw = (glow && glow[r]) || 0, mouth = T.mouthX, px = cx + w * 0.1;
+      const ch = wr * 1.1;
+      const cg = g.createLinearGradient(0, y - ch / 2, 0, y + ch / 2); cg.addColorStop(0, C.brassL); cg.addColorStop(0.4, C.brass); cg.addColorStop(1, C.brassK);
+      g.fillStyle = cg; A.rr(g, px, y - ch / 2, mouth - px, ch, ch * 0.2); g.fill();
+      g.fillStyle = A.brassGrad(g, px - wr, y - wr, wr * 2, wr * 2); g.beginPath(); g.arc(px, y, wr, 0, TAU); g.fill();
+      const ig = g.createRadialGradient(px - wr * 0.2, y - wr * 0.2, 1, px, y, wr * 0.8);
+      ig.addColorStop(0, A.mix('#8aa6c0', '#fff6d0', 0.25 + gw * 0.75)); ig.addColorStop(1, A.mix('#1c2c48', '#ffae40', 0.15 + gw * 0.7));
+      g.fillStyle = ig; g.beginPath(); g.arc(px, y, wr * 0.76, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; for (let k = 1; k <= 2; k++) { g.beginPath(); g.arc(px, y, wr * 0.76 * k / 3, 0, TAU); g.stroke(); }
+      A.laneGem(g, cx - w * 0.5 - Math.max(3, wr * 0.3), y, Math.max(3.2, wr * 0.26), r, gw);
+      if (gw > 0) {
+        g.save(); g.globalCompositeOperation = 'lighter';
+        const gg = g.createRadialGradient(mouth, y, 1, mouth, y, wr * 2.6); gg.addColorStop(0, 'rgba(255,240,190,' + 0.75 * gw + ')'); gg.addColorStop(1, 'rgba(255,190,90,0)');
+        g.fillStyle = gg; g.beginPath(); g.arc(mouth, y, wr * 2.6, 0, TAU); g.fill(); g.restore();
+      }
+    }
+  };
+  // 光量計：真鍮の口金のついたガラス管。光の量に応じて金色の光が満ちる（目盛りは対数）
+  A.FULL = 1024;
+  A.meterFrac = v => v > 0 ? clamp(Math.log2(1 + v) / Math.log2(1 + A.FULL), 0.035, 1) : 0;
+  A.meterTube = function (g, x0, x1, y, h, o) {
+    o = o || {};
+    const w = x1 - x0, r = h / 2;
+    // 管（ガラス）
+    A.rr(g, x0, y - r, w, h, r);
+    const gg = g.createLinearGradient(0, y - r, 0, y + r); gg.addColorStop(0, 'rgba(40,60,90,0.65)'); gg.addColorStop(0.5, 'rgba(10,16,32,0.85)'); gg.addColorStop(1, 'rgba(30,44,70,0.7)');
+    g.fillStyle = gg; g.fill();
+    // 目盛り（1・10・100・1000）
+    g.fillStyle = 'rgba(246,236,214,0.35)';
+    for (const v of [1, 10, 100, 1000]) { const fx = x0 + w * A.meterFrac(v); g.fillRect(fx, y + r - Math.max(3, h * 0.22), 1.2, Math.max(3, h * 0.22)); }
+    // 満ちる光
+    const fr = clamp(o.frac || 0, 0, 1);
+    if (fr > 0) {
+      g.save(); A.rr(g, x0, y - r, w, h, r); g.clip();
+      const fg = g.createLinearGradient(0, y - r, 0, y + r);
+      if (o.dim) { fg.addColorStop(0, 'rgba(255,220,140,0.5)'); fg.addColorStop(1, 'rgba(220,150,60,0.32)'); }
+      else { fg.addColorStop(0, '#fff3c4'); fg.addColorStop(0.45, '#ffc94d'); fg.addColorStop(1, '#d8892a'); }
+      g.fillStyle = fg; g.fillRect(x0, y - r, w * fr, h);
+      if (!o.dim) {
+        g.globalCompositeOperation = 'lighter';
+        const hx = x0 + w * fr;
+        const hg = g.createRadialGradient(hx, y, 1, hx, y, h * 1.4); hg.addColorStop(0, 'rgba(255,250,220,0.9)'); hg.addColorStop(1, 'rgba(255,200,100,0)');
+        g.fillStyle = hg; g.fillRect(hx - h * 1.4, y - r, h * 1.4, h);
+        g.fillStyle = 'rgba(255,250,230,0.5)';
+        for (let i = 0; i < 4; i++) { const k = ((o.t || 0) * 0.7 + i / 4) % 1; g.beginPath(); g.arc(x0 + w * fr * k, y + Math.sin(i * 2 + (o.t || 0) * 3) * h * 0.18, Math.max(1, h * 0.08), 0, TAU); g.fill(); }
+      }
+      g.restore();
+    }
+    // 変更前の目印
+    if (o.before != null && o.before > 0) {
+      const bx = x0 + w * clamp(o.before, 0, 1);
+      g.strokeStyle = 'rgba(190,220,255,0.95)'; g.lineWidth = 2; g.setLineDash([3, 3]);
+      g.beginPath(); g.moveTo(bx, y - r - 3); g.lineTo(bx, y + r + 3); g.stroke(); g.setLineDash([]);
+    }
+    // ガラスの照りと口金
+    g.fillStyle = 'rgba(255,255,255,0.16)'; A.rr(g, x0 + r * 0.6, y - r * 0.75, w - r * 1.2, Math.max(1.5, h * 0.14), h * 0.07); g.fill();
+    g.strokeStyle = 'rgba(214,170,90,0.75)'; g.lineWidth = 1.2; A.rr(g, x0, y - r, w, h, r); g.stroke();
+    for (const ex of [x0, x1]) { g.fillStyle = A.brassGrad(g, ex - 4, y - r - 3, 8, h + 6); A.rr(g, ex - 4, y - r - 3, 8, h + 6, 3); g.fill(); }
+  };
+
   // ---------- 光 ----------
   // 海へ伸びる光（水平）。p は光の量、laneH は海路の高さ
   A.seaBeam = function (g, x1, x2, y, p, alpha, laneH, t, dashed) {
@@ -1084,10 +1179,10 @@
     g.restore();
   };
   // 灯室の中の光の道（斜めにもなる）
-  A.beamLine = function (g, x1, y1, x2, y2, p, alpha, dashed) {
+  A.beamLine = function (g, x1, y1, x2, y2, p, alpha, dashed, tint) {
     const w = Math.min(16, 2 + 2.2 * Math.log2(1 + p));
     g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-    if (dashed) { g.setLineDash([6, 6]); g.lineWidth = Math.max(3, w * 0.5); g.strokeStyle = 'rgba(255,225,150,' + alpha + ')'; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.restore(); return; }
+    if (dashed) { g.setLineDash(tint ? [3, 7] : [6, 6]); g.lineWidth = Math.max(tint ? 2 : 3, w * (tint ? 0.35 : 0.5)); g.strokeStyle = (tint || 'rgba(255,225,150,') + alpha + ')'; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.restore(); return; }
     g.strokeStyle = 'rgba(255,190,80,' + alpha * 0.35 + ')'; g.lineWidth = w * 2.6; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
     g.strokeStyle = 'rgba(255,225,150,' + alpha * 0.8 + ')'; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
     g.strokeStyle = 'rgba(255,255,240,' + alpha + ')'; g.lineWidth = Math.max(1.5, w * 0.4); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();

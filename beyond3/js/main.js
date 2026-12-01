@@ -2,7 +2,7 @@
 // ルールの判定はすべて flow.js（進行）と sim.js（ルール本体）にまかせ、ここでは見せ方と操作だけを扱う。
 (function () {
   'use strict';
-  const LR = window.LR, F = window.LRF, A = window.ART, LAY = window.LAYOUT, I = window.I18N, SND = window.SND;
+  const LR = window.LR, F = window.LRF, A = window.ART, LAY = window.LAYOUT, I = window.I18N, SND = window.SND, LAB = window.LRLAB;
   const T = I.t;
   const C = A.C;
   const cv = document.getElementById('cv'), g = cv.getContext('2d');
@@ -25,7 +25,8 @@
     reels: [], ships: [], pops: [], parts: [], timers: [], flashes: {},
     beam: null, pv: null, will: {}, overlay: null, banner: null, toast: null, notices: [], card: null,
     disp: { coins: 0, stars: 0 }, dawn: 0, shake: 0, lightning: 0, reach: null, reachAt: null,
-    shopUI: { tab: 'parts', pend: null, undoArm: 0, confirmT: 0 }, helpTab: 'play', helpScroll: 0, settingsArm: 0,
+    shopUI: { tab: 'parts', pend: null, undoArm: 0, confirmT: 0, lab: false, reelInfo: null }, helpTab: 'play', helpScroll: 0, settingsArm: 0,
+    lab: null, labV: null, buildRev: 0, drag: null,
     hasSave: false, best: {}, speed: QS.has('fast') ? 4 : 1, demo: null, newBest: false, endT0: 0, gameCount: 0,
   };
   const prefs = loadPrefs();
@@ -332,7 +333,8 @@
   // ---------- 工房 ----------
   function openShopView() {
     V.scene = 'shop'; V.overlay = null; V.card = null; V.toast = null; V.lkey = '';
-    V.shopUI = { tab: 'parts', pend: null, undoArm: 0, confirmT: 0, msg: null };
+    V.shopUI = { tab: 'parts', pend: null, undoArm: 0, confirmT: 0, msg: null, lab: false, reelInfo: null };
+    V.lab = null; V.labV = null; V.drag = null; V.buildRev++;
   }
   function shopMsg(str, warn) { V.shopUI.msg = { str: str, t: V.time, warn: !!warn }; }
   function leaveShop() {
@@ -342,6 +344,7 @@
   }
   function handleLeave(r) {
     if (r.r === 'ignore') return;
+    V.lab = null; V.labV = null; V.shopUI.lab = false;
     if (r.r === 'cargo-next') { V.shopUI.pend = null; return; }
     if (r.r === 'night') { enterNight(r.news); return; }
     // 積み荷のあと、夜にもどる
@@ -354,7 +357,14 @@
     // 取り替えの確認は、すぐの二度押し（ダブルタップ）では決まらないようにする
     if (sh.confirm && sh.confirm.c === c && sh.confirm.i === i && now() - V.shopUI.confirmT < 0.35) return;
     const r = F.cellAction(G, c, i);
+    V.shopUI.reelInfo = null;
+    if (/placed|upgraded|moved|swapped|removed/.test(r.r)) V.buildRev++;
     switch (r.r) {
+      case 'pick': SND.hold(true); V.shopUI.pend = null; V.shopUI.msg = null; break;
+      case 'move-cancel': SND.hold(false); break;
+      case 'moved': SND.nudge(); V.flashes['s' + r.a.c + ':' + r.a.i] = V.time; V.flashes['s' + r.b.c + ':' + r.b.i] = V.time; shopMsg(T('shop.msg.moved'));
+        { const ra = V.lay.gridCell(r.a.c, r.a.i), rb = V.lay.gridCell(r.b.c, r.b.i); spark(ra.x + ra.w / 2, ra.y + ra.h / 2, 6, '#bdf0ff', 80); spark(rb.x + rb.w / 2, rb.y + rb.h / 2, 8, '#bdf0ff', 90); }
+        break;
       case 'need-select': SND.click(); shopMsg(T('shop.msg.pick')); break;
       case 'deny-max': deny(); shopMsg(T('shop.msg.max'), true); break;
       case 'confirm': SND.click(); V.shopUI.confirmT = now(); shopMsg(T('shop.msg.confirm', { name: I.comp(r.old) })); break;
@@ -373,11 +383,13 @@
   }
   function shopSelectOffer(k) {
     const r = F.selectOffer(G, k);
-    V.shopUI.pend = null;
+    V.shopUI.pend = null; V.shopUI.reelInfo = null;
     if (r === 'deny-coins') { deny(); shopMsg(T('shop.msg.coins'), true); return; }
     if (r === 'on' || r === 'off') { SND.click(); V.shopUI.msg = null; }
   }
   function shopTool(kind) {
+    V.shopUI.reelInfo = null;
+    if (kind === 'undoAll') { F.dropHeld(G); V.shopUI.pend = null; shopUndo(); return; }
     if (kind === 'swap' || kind === 'remove') { F.selectTool(G, kind); V.shopUI.pend = null; V.shopUI.msg = null; SND.click(); return; }
     F.dropHeld(G);
     V.shopUI.pend = V.shopUI.pend === kind ? null : kind; V.shopUI.msg = null; SND.click();
@@ -386,14 +398,139 @@
     const r = kind === 'wick' ? F.buyWick(G) : kind === 'zen' ? F.buyZen(G) : F.reroll(G);
     if (r === 'deny-coins') { deny(); shopMsg(T('shop.msg.coins'), true); return; }
     if (r !== 'ok') return;
-    SND.buy();
+    SND.buy(); V.buildRev++;
     shopMsg(T(kind === 'wick' ? 'shop.msg.wick' : kind === 'zen' ? 'shop.msg.zen' : 'shop.msg.reroll'));
     if (kind === 'reroll') V.shopUI.pend = 'reroll';
   }
   function shopUndo() {
     if (now() - V.shopUI.undoArm > 3 || V.shopUI.undoArm === 0) { V.shopUI.undoArm = now(); SND.click(); return; }
     if (now() - V.shopUI.undoArm < 0.3) return;
-    F.resetShop(G); V.shopUI.undoArm = 0; V.shopUI.pend = null; syncReels(); SND.click(); shopMsg(T('shop.msg.undo'));
+    F.resetShop(G); V.shopUI.undoArm = 0; V.shopUI.pend = null; syncReels(); SND.click(); shopMsg(T('shop.msg.undo')); V.buildRev++;
+  }
+  // 無料の入れ替えの取り消し・やり直し
+  function shopUndoMove() {
+    const r = F.undoMove(G);
+    if (r.r === 'empty') { SND.deny(); return; }
+    V.buildRev++; SND.click(); V.shopUI.pend = null; V.shopUI.reelInfo = null;
+    V.flashes['s' + r.a.c + ':' + r.a.i] = V.time; V.flashes['s' + r.b.c + ':' + r.b.i] = V.time; shopMsg(T('shop.msg.undone'));
+  }
+  function shopRedoMove() {
+    const r = F.redoMove(G);
+    if (r.r === 'empty') { SND.deny(); return; }
+    V.buildRev++; SND.click(); V.shopUI.pend = null; V.shopUI.reelInfo = null;
+    V.flashes['s' + r.a.c + ':' + r.a.i] = V.time; V.flashes['s' + r.b.c + ':' + r.b.i] = V.time; shopMsg(T('shop.msg.redone'));
+  }
+
+  // ---------- 光学実験室（試し照射） ----------
+  // 本番の G.S には触れず、lab.js の写しだけを動かす
+  function labSeed() { return QS.has('seed') ? ((+QS.get('seed') * 31 + 17) | 0) : ((Date.now() ^ (Math.random() * 1e9)) | 0); }
+  function openLab() {
+    if (!G.shop || G.shop.mode === 'cargo') return;
+    F.dropHeld(G); V.shopUI.pend = null; V.shopUI.reelInfo = null;
+    if (!V.lab) { V.lab = LAB.create(G.S, labSeed()); LAB.setBase(V.lab, JSON.parse(G.shop.entry), 'entry'); V.lab.rev = V.buildRev; }
+    else if (V.lab.rev !== V.buildRev) { LAB.sync(V.lab, G.S); V.lab.rev = V.buildRev; }
+    V.labV = { reels: V.lab.S.reels.map(r => ({ posf: r.pos, tw: null, bounce: -9 })), phase: 'aim', beam: null, cmp: null, ember: null };
+    V.shopUI.lab = true; V.lkey = ''; V.card = null;
+    SND.click();
+  }
+  function closeLab() {
+    V.shopUI.lab = false; V.lkey = ''; V.card = null;
+    V.timers = []; if (V.labV) V.labV.beam = null; V.banner = null;
+    SND.click();
+  }
+  function labSpin() {
+    const LV = V.labV, lab = V.lab; if (!LV || LV.phase !== 'aim') return;
+    const r = LAB.spin(lab), n = lab.S.reels.length;
+    LV.beam = null; LV.cmp = null; LV.ember = null; LV.phase = 'spin';
+    SND.spinStart();
+    const free = []; for (let c = 0; c < n; c++) if (!r.holds[c]) free.push(c);
+    free.forEach((c, k) => {
+      const len = lab.S.reels[c].strip.length, vr = LV.reels[c];
+      const start = vr.posf;
+      const travel = len * (2 + k) + mod(start - lab.S.reels[c].pos, len);
+      vr.tw = { from: start, to: start - travel, t0: V.time, dur: 0.5 + 0.22 * k, spin: true };
+    });
+    if (!free.length) LV.phase = 'aim';
+  }
+  function labHurry() {
+    const LV = V.labV; if (!LV) return;
+    let k = 0;
+    LV.reels.forEach((vr, c) => {
+      if (!vr.tw || !vr.tw.spin) return;
+      const len = V.lab.S.reels[c].strip.length, end = V.time + 0.08 * (++k);
+      if (vr.tw.t0 + vr.tw.dur <= end) return;
+      const cur = vr.posf, tgt = V.lab.S.reels[c].pos;
+      vr.tw = { from: cur, to: cur - mod(cur - tgt, len) - len, t0: V.time, dur: end - V.time, spin: true, lin: true };
+    });
+  }
+  function labNudge(c, d) {
+    const LV = V.labV; if (!LV || LV.phase !== 'aim') return;
+    LAB.nudge(V.lab, c, d);
+    const vr = LV.reels[c];
+    vr.tw = { from: vr.posf, to: Math.round(vr.posf) + d, t0: V.time, dur: 0.11, lin: true };
+    LV.beam = null; LV.cmp = null; LV.ember = null;
+    SND.nudge();
+  }
+  function labHold(c) {
+    const LV = V.labV; if (!LV || LV.phase !== 'aim' || !V.lab || c >= V.lab.S.reels.length) return;
+    SND.hold(LAB.toggleHold(V.lab, c));
+  }
+  function labSetBase() {
+    if (!V.lab) return;
+    LAB.setBase(V.lab, G.S, 'mark'); SND.buy(); toast(T('lab.saved'), 2.2);
+    if (V.labV) V.labV.cmp = null;
+  }
+  function labShine() {
+    const LV = V.labV, lab = V.lab;
+    if (!LV || LV.phase !== 'aim' || LV.reels.some(r => r.tw)) return;
+    const pre = LAB.preview(lab);
+    const cmp = lab.base ? LAB.compare(lab, pre) : null;
+    const ember = LAB.emberInfo(LAB.window(lab), pre);
+    const win = LAB.window(lab);
+    const shot = LAB.shine(lab);
+    const L = V.lay, n = lab.S.reels.length, res = shot.res;
+    const b = LV.beam = { ev: { res: res }, t0: V.time, n: n, exit: null, pipe: null, sea: null };
+    LV.phase = 'fire'; LV.cmp = cmp; LV.ember = ember;
+    for (let c = 0; c < n; c++) after((c + 1) * STEP, () => {
+      if (LV.beam !== b) return;
+      const col = res.cols[c]; let mx = 0;
+      for (let r = 0; r < 3; r++) {
+        const lk = col.links[r], x = L.cx(c), y = L.rowY(r);
+        if (lk.p > 0 || lk.o > 0) V.flashes['l' + c + ':' + mod(lab.S.reels[c].pos + r, lab.S.reels[c].strip.length)] = V.time;
+        if (lk.op && lk.op !== 'x') pop(x, y - L.cellH * 0.36, lk.op, lk.op[0] === '×' ? '#bdf0ff' : C.light, fs(L, 19, 14), 0.7);
+        mx = Math.max(mx, lk.o);
+        if (shot.grew.some(q => q.c === c && q.r === r)) { pop(x, y - L.cellH * 0.55, T('pop.grow'), '#b8ffc8', fs(L, 15, 12), 1.1); spark(x, y, 10, '#b8ffc8'); SND.grow(); }
+      }
+      if (mx > 0) SND.beam(mx, c);
+    });
+    void win;
+    const tExit = (n + 1) * STEP, zd = res.zoro.length ? 0.7 : 0, pt = pipeTime();
+    after(tExit, () => {
+      if (LV.beam !== b) return;
+      b.exit = V.time;
+      const go = () => { if (LV.beam !== b) return; b.pipe = V.time; after(pt, () => { if (LV.beam !== b) return; b.sea = V.time; SND.shoot(res.exits[0] + res.exits[1] + res.exits[2]); }); };
+      if (res.zoro.length) {
+        V.banner = { str: T('banner.zoro'), sub: T('banner.zoroSub', { n: res.zmul }), t0: V.time, dur: 1.4, gold: true };
+        SND.zoro();
+        for (const r of res.zoro) for (let c = 0; c < n; c++) spark(L.cx(c), L.rowY(r), 12, C.gold, 200);
+        after(0.7, go);
+      } else go();
+    });
+    after(tExit + zd + pt + 0.4, () => { if (LV.beam === b) LV.phase = 'aim'; });
+  }
+  function labMain() {
+    const LV = V.labV; if (!LV) return;
+    if (LV.phase === 'aim') labSpin(); else if (LV.phase === 'spin') labHurry();
+  }
+  function labModel() {
+    const lab = V.lab, LV = V.labV, aim = LV.phase === 'aim';
+    const pv = aim && !LV.beam ? LAB.preview(lab) : null;
+    const cmp = LV.beam ? LV.cmp : (pv && lab.base ? LAB.compare(lab, pv) : null);
+    const embers = LV.beam ? LV.ember : (pv ? LAB.emberInfo(LAB.window(lab), pv) : null);
+    const zeros = lab.S.reels.map(() => 0);
+    return { S: lab.S, offs: zeros, holds: lab.holds, heldSpin: zeros.map(() => false), vreels: LV.reels, phase: LV.phase,
+      pv: pv, beam: LV.beam, canNudge: aim, holdRow: false, onNudge: labNudge, onHold: labHold, keyP: 'l', flashP: 'l', reach: null,
+      ghost: cmp && !cmp.same ? cmp.before : null, ghostS: lab.base, cmp: cmp, embers: embers };
   }
 
   // ---------- 入力 ----------
@@ -437,6 +574,11 @@
     if (V.card) { V.card = null; cardClosed = true; }
     const it = hitItem(p);
     V.ptr = { id: e.pointerId, sx: p.x, sy: p.y, x: p.x, y: p.y, key: it ? it.key : null, it: it, moved: false, swiped: 0, cardClosed: cardClosed };
+    // 工房：マウスでコマをつかんで、別のコマへ落とすと入れ替わる（タッチはタップだけで操作する）
+    if (e.pointerType === 'mouse' && V.scene === 'shop' && !V.shopUI.lab && it && it.key && it.key.startsWith('scell:') && G.shop && F.canMove(G) && (!G.shop.held || G.shop.held.kind === 'move')) {
+      const [, c, i] = it.key.split(':').map(Number);
+      V.ptr.dragFrom = { c: c, i: i };
+    }
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
   });
   cv.addEventListener('pointermove', (e) => {
@@ -447,6 +589,7 @@
     P.x = p.x; P.y = p.y;
     const dx = p.x - P.sx, dy = p.y - P.sy;
     if (!P.moved && Math.hypot(dx, dy) > 12) P.moved = true;
+    if (P.dragFrom && P.moved) V.drag = { c: P.dragFrom.c, i: P.dragFrom.i, x: p.x, y: p.y };
     if (P.it && P.it.swipe && P.moved) {
       const stepPx = P.it.stepPx || 40;
       const want = Math.trunc(-dy / stepPx);
@@ -459,6 +602,21 @@
     const P = V.ptr;
     if (!P || P.id !== e.pointerId) return;
     V.ptr = null;
+    if (P.dragFrom && V.drag) {
+      V.drag = null;
+      if (cancel) return;
+      const it2 = hitItem(pos(e));
+      if (it2 && it2.key && it2.key.startsWith('scell:')) {
+        const [, c, i] = it2.key.split(':').map(Number);
+        if (c !== P.dragFrom.c || i !== P.dragFrom.i) {
+          const h = G.shop.held;
+          if (!(h && h.kind === 'move' && h.a.c === P.dragFrom.c && h.a.i === P.dragFrom.i)) { F.dropHeld(G); shopCell(P.dragFrom.c, P.dragFrom.i); }
+          shopCell(c, i);
+        }
+      }
+      return;
+    }
+    V.drag = null;
     if (cancel || P.moved) return;
     const p = pos(e);
     const it = hitItem(p);
@@ -475,6 +633,19 @@
     if (e.repeat) return;
     const k = e.key.toLowerCase();
     V.ptrType = 'mouse';
+    if (V.scene === 'shop' && V.shopUI.lab && !V.overlay) {
+      if (k === ' ') { e.preventDefault(); labMain(); return; }
+      if (k === 'enter') { e.preventDefault(); labShine(); return; }
+      if (k === 'escape') { closeLab(); return; }
+      const up = 'qwer'.indexOf(k), dn = 'asdf'.indexOf(k), hd = '1234'.indexOf(k);
+      if (up >= 0) labNudge(up, 1); else if (dn >= 0) labNudge(dn, -1); else if (hd >= 0) labHold(hd);
+      if (k !== 'm') return;
+    }
+    if (V.scene === 'shop' && !V.overlay && (e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) {
+      e.preventDefault();
+      if (k === 'z' && !e.shiftKey) shopUndoMove(); else shopRedoMove();
+      return;
+    }
     if (k === ' ' || k === 'enter') {
       e.preventDefault();
       if (V.scene === 'play' || V.overlay) primary();
@@ -510,6 +681,19 @@
         if (p >= 1) { if (tw.spin) onStop(c); else { vr.posf = tw.to; vr.tw = null; } }
       });
       if (V.reachAt && t >= V.reachAt && G.phase === 'spin') { V.reachAt = null; V.reach = t; SND.reach(); }
+    }
+    if (V.scene === 'shop' && V.labV) {
+      const LV = V.labV;
+      LV.reels.forEach((vr, c) => {
+        const tw = vr.tw; if (!tw) return;
+        const p = clamp((t - tw.t0) / tw.dur, 0, 1), before = Math.floor(vr.posf);
+        vr.posf = tw.from + (tw.to - tw.from) * (tw.lin ? p : tweenFn(p));
+        if (tw.spin && Math.floor(vr.posf) !== before && (!V.lastTick || t - V.lastTick > 0.05)) { SND.tick(); V.lastTick = t; }
+        if (p >= 1) {
+          if (tw.spin) { vr.posf = V.lab.S.reels[c].pos; vr.tw = null; vr.bounce = t; SND.stop(c); if (LV.reels.every(x => !x.tw)) LV.phase = 'aim'; }
+          else { vr.posf = tw.to; vr.tw = null; }
+        }
+      });
     }
     for (const v of V.ships) {
       v.alpha = Math.min(1, v.alpha + dt * 2.5);
@@ -758,9 +942,9 @@
     }
     g.drawImage(c, x, y, w, h);
   }
-  function drawPipes(L, t) {
-    // 灯室の出口から、灯台の窓へ光を運ぶ管
-    const b = V.beam;
+  function drawPipes(L, t, beam) {
+    // 灯室の出口から、灯台の窓（実験室では受光柱）へ光を運ぶ管
+    const b = beam;
     const prog = b && b.pipe != null ? clamp((t - b.pipe) / pipeTime(), 0, 1) : -1;
     for (let r = 0; r < 3; r++) {
       const pts = pipePath(L, r);
@@ -800,32 +984,39 @@
     const tx = L.tower.cx - 6 + r * 6;
     return [[ex, ey], [rx, ey], [rx, hy], [tx, hy], [tx, L.mach.y - 6]];
   }
-  function drawBeamPaths(L, res, upto, alpha, dashed) {
-    const n = G.S.reels.length, ex = L.exitX - L.exitR * 1.05;
+  function drawBeamPaths(L, res, upto, alpha, dashed, S, tint) {
+    S = S || G.S;
+    const n = res.cols.length, ex = L.exitX - L.exitR * 1.05;
     const q0 = clamp(upto, 0, 1);
     const sx = L.srcX + L.srcW * 0.3;
-    if (q0 > 0) for (let r = 0; r < 3; r++) A.beamLine(g, sx, L.rowY(r), A.lerp(sx, L.cx(0), q0), L.rowY(r), G.S.src, alpha, dashed);
+    if (q0 > 0) for (let r = 0; r < 3; r++) A.beamLine(g, sx, L.rowY(r), A.lerp(sx, L.cx(0), q0), L.rowY(r), S.src, alpha, dashed, tint);
     for (let c = 0; c < res.cols.length; c++) {
       const q = clamp(upto - (c + 1), 0, 1); if (q <= 0) break;
       for (let r = 0; r < 3; r++) {
         const lk = res.cols[c].links[r]; if (lk.o <= 0) continue;
         for (const to of lk.to) {
           const x1 = L.cx(c), y1 = L.rowY(r), x2 = c < n - 1 ? L.cx(c + 1) : ex, y2 = L.rowY(to);
-          A.beamLine(g, x1, y1, A.lerp(x1, x2, q), A.lerp(y1, y2, q), lk.o, alpha, dashed);
+          A.beamLine(g, x1, y1, A.lerp(x1, x2, q), A.lerp(y1, y2, q), lk.o, alpha, dashed, tint);
         }
       }
     }
   }
-  function drawMachine(L, interactive) {
-    const t = V.time, S = G.S, n = S.reels.length;
+  // 本番の灯室を描くための材料
+  function playModel() {
+    return { S: G.S, offs: G.offs, holds: G.holds, heldSpin: G.heldSpin, vreels: V.reels, phase: G.phase,
+      pv: G.phase === 'aim' && V.pv ? V.pv.res : null, beam: V.beam, canNudge: G.phase === 'aim', holdRow: G.phase === 'ready',
+      onNudge: nudge, onHold: toggleHold, keyP: '', flashP: '', reach: V.reach };
+  }
+  function drawMachine(L, interactive, M) {
+    M = M || playModel();
+    const t = V.time, S = M.S, n = S.reels.length;
     cached('mach:' + V.lkey, L.mach.x, L.mach.y, L.mach.w, L.mach.h, (cg) => A.machineBack(cg, L, 0));
     // 光源
     for (let r = 0; r < 3; r++) A.burner(g, L.srcX, L.rowY(r), Math.min(L.srcW * 1.1, L.cellH * 0.62), t, 0.8 + S.src * 0.1);
     // リール
-    const aim = G.phase === 'aim', ready = G.phase === 'ready';
-    const zrows = aim && V.pv ? V.pv.res.zoro : [];
+    const zrows = M.pv ? M.pv.zoro : [];
     S.reels.forEach((reel, c) => {
-      const vr = V.reels[c], x = L.colX(c), len = reel.strip.length, w = L.cellW, h = L.cellH;
+      const vr = M.vreels[c], x = L.colX(c), len = reel.strip.length, w = L.cellW, h = L.cellH;
       let posf = vr.posf;
       const bd = t - vr.bounce; if (bd < 0.5) posf += -0.09 * Math.exp(-9 * bd) * Math.cos(26 * bd);
       const base = Math.floor(posf), frac = posf - base, spinning = vr.tw && vr.tw.spin;
@@ -835,7 +1026,7 @@
       for (let k = -1; k <= 4; k++) {
         const idx = mod(base + k, len), cell = reel.strip[idx], y = L.Y0 + (k - frac) * h;
         if (y > bot || y + h < top) continue;
-        const f = V.flashes[c + ':' + idx], fl = f != null ? clamp(1 - (t - f) / 0.45, 0, 1) : 0;
+        const f = V.flashes[M.flashP + c + ':' + idx], fl = f != null ? clamp(1 - (t - f) / 0.45, 0, 1) : 0;
         let shown = cellView(cell);
         // 上の段の上向きの鏡・下の段の下向きの鏡は、光をまっすぐ通す（ルールどおりの絵にする）
         const row = k - (frac > 0.5 ? 1 : 0);
@@ -852,16 +1043,17 @@
       gr = g.createLinearGradient(0, L.Y0 + 3 * h - h * 0.15, 0, bot); gr.addColorStop(0, 'rgba(4,7,16,0)'); gr.addColorStop(1, 'rgba(4,7,16,0.92)');
       g.fillStyle = gr; g.fillRect(x, L.Y0 + 3 * h - h * 0.15, w, bot - (L.Y0 + 3 * h - h * 0.15));
       g.restore();
-      A.reelFrame(g, x, L.Y0, w, 3 * h, L.peek, G.holds[c] || G.heldSpin[c], t);
+      const held = M.holds[c] || M.heldSpin[c];
+      A.reelFrame(g, x, L.Y0, w, 3 * h, L.peek, held, t);
       const gr0 = Math.max(5, Math.min(L.cellW * 0.11, 11));
       A.gear(g, x + 3, top - 3, gr0, 8, posf * 0.9, '#b8893a', 0.34);
       A.gear(g, x + w - 3, bot + 3, gr0, 8, -posf * 0.9, '#b8893a', 0.34);
-      if (G.holds[c] || G.heldSpin[c]) { const ls = fs(L, 12, 10); A.plate(g, x + w / 2 - ls * 2.2, L.Y0 + 2, ls * 4.4, ls * 1.5, ls * 0.5, { tone: 'brass', lw: 1 }); A.icon(g, 'lock', x + w / 2 - ls * 1.1, L.Y0 + 2 + ls * 0.75, ls * 1.1, '#3a2206'); A.text(g, T('btn.hold'), x + w / 2 + ls * 0.55, L.Y0 + 2 + ls * 0.78, ls * 0.85, '#3a2206', 'center', 900, { maxW: ls * 2.4 }); }
+      if (held) { const ls = fs(L, 12, 10); A.plate(g, x + w / 2 - ls * 2.2, L.Y0 + 2, ls * 4.4, ls * 1.5, ls * 0.5, { tone: 'brass', lw: 1 }); A.icon(g, 'lock', x + w / 2 - ls * 1.1, L.Y0 + 2 + ls * 0.75, ls * 1.1, '#3a2206'); A.text(g, T('btn.hold'), x + w / 2 + ls * 0.55, L.Y0 + 2 + ls * 0.78, ls * 0.85, '#3a2206', 'center', 900, { maxW: ls * 2.4 }); }
       // 押せる場所（部品の説明、上下になぞってずらす）
       if (interactive) {
         for (let r = 0; r < 3; r++) {
-          const cell = LR.cellAt(reel, r, G.offs[c]);
-          item(x, L.Y0 + r * h, w, h, { key: 'cell:' + c + ':' + r, info: cellInfo(cell), swipe: aim ? (d) => nudge(c, d) : null, stepPx: Math.max(28, h * 0.55) });
+          const cell = LR.cellAt(reel, r, M.offs[c]);
+          item(x, L.Y0 + r * h, w, h, { key: M.keyP + 'cell:' + c + ':' + r, info: cellInfo(cell), swipe: M.canNudge ? (d) => M.onNudge(c, d) : null, stepPx: Math.max(28, h * 0.55) });
         }
       }
     });
@@ -870,46 +1062,56 @@
       const x0 = L.colX(0) - 4, x1 = L.colX(n - 1) + L.cellW + 4, y = L.rowY(r) - L.cellH / 2;
       g.save(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,214,110,' + (0.6 + 0.4 * Math.sin(t * 6)) + ')'; A.rr(g, x0, y, x1 - x0, L.cellH, 10); g.stroke(); g.restore();
     }
-    // 光の道
-    if (G.phase === 'spin') {
-      let k = 0; while (k < n && !V.reels[k].tw) k++;
-      if (k > 0) { const res = LR.compute(LR.windowOf(S).slice(0, k), S.src); drawBeamPaths(L, res, k + 1, 0.7, true); }
-    } else if (aim && V.pv) drawBeamPaths(L, V.pv.res, 99, 0.85, true);
-    else if (V.beam) drawBeamPaths(L, V.beam.ev.res, (t - V.beam.t0) / STEP, 1, false);
+    // 光の道（実験室では、変更前の光路をうすく重ねる）
+    if (M.ghost && !M.ghostSame) drawBeamPaths(L, M.ghost, 99, 0.55, true, M.ghostS, 'rgba(170,205,255,');
+    if (M.phase === 'spin') {
+      let k = 0; while (k < n && !M.vreels[k].tw) k++;
+      if (k > 0) { const res = LR.compute(LR.windowOf(S, M.offs).slice(0, k), S.src); drawBeamPaths(L, res, k + 1, 0.7, true, S); }
+    } else if (M.beam) drawBeamPaths(L, M.beam.ev.res, (t - M.beam.t0) / STEP, 1, false, S);
+    else if (M.pv) drawBeamPaths(L, M.pv, 99, 0.85, true, S);
+    // 種火に入る光（実験室）
+    if (M.embers) for (const e of M.embers) {
+      const ex = L.cx(e.c), ey = L.rowY(e.r) - L.cellH * 0.5 + 2, s2 = fs(L, 11, 9.5);
+      const str = (I.lang === 'ja' ? '入' : 'in ') + e.p + (e.grow ? ' ▲' : '');
+      const tw = A.measure(g, str, s2, 900) + s2 * 0.9;
+      A.rr(g, ex - tw / 2, ey, tw, s2 * 1.45, s2 * 0.5); g.fillStyle = e.grow ? 'rgba(20,70,40,0.92)' : 'rgba(10,16,30,0.9)'; g.fill();
+      g.lineWidth = 1; g.strokeStyle = e.grow ? '#8dffb4' : 'rgba(200,220,255,0.5)'; g.stroke();
+      A.text(g, str, ex, ey + s2 * 0.74, s2, e.grow ? '#b6ffc8' : C.cream, 'center', 900);
+    }
     // 管と出口
-    drawPipes(L, t);
+    drawPipes(L, t, M.beam);
     let vals = null, hot = 0;
-    if (aim && V.pv) vals = V.pv.res.exits;
-    else if (V.beam && V.beam.exit != null) { vals = V.beam.sea != null || V.beam.pipe != null ? V.beam.ev.res.exits : V.beam.ev.res.raw; hot = clamp(1 - (t - V.beam.exit) / 1.2, 0.35, 1); }
+    if (M.beam && M.beam.exit != null) { vals = M.beam.sea != null || M.beam.pipe != null ? M.beam.ev.res.exits : M.beam.ev.res.raw; hot = clamp(1 - (t - M.beam.exit) / 1.2, 0.35, 1); }
+    else if (M.pv && M.phase !== 'spin') vals = M.pv.exits;
     for (let r = 0; r < 3; r++) {
       A.exitLens(g, L.exitX, L.rowY(r), L.exitR, vals ? vals[r] : null, { lane: r, hot: vals && vals[r] > 0 ? hot : 0 });
-      if (interactive) item(L.exitX - L.exitR, L.rowY(r) - L.exitR, L.exitR * 2, L.exitR * 2, { key: 'exit:' + r, info: { title: T('lane', { l: r }), desc: T('tip.aim0') } });
+      if (interactive) item(L.exitX - L.exitR, L.rowY(r) - L.exitR, L.exitR * 2, L.exitR * 2, { key: M.keyP + 'exit:' + r, info: { title: T('lane', { l: r }), desc: T('tip.aim0') } });
     }
     // ゾロ目・リーチの札
     const plateY = L.btnUpY - 2;
-    if (aim && V.pv && V.pv.res.zoro.length) {
-      const str = T('fc.zoro', { n: V.pv.res.zmul }), s = fs(L, 14, 12);
+    if (M.pv && M.pv.zoro.length && M.phase !== 'spin') {
+      const str = T('fc.zoro', { n: M.pv.zmul }), s = fs(L, 14, 12);
       const w = A.measure(g, str, s, 900) + s * 1.4;
       A.plate(g, L.exitX - w / 2 - 4, plateY - s * 1.6, w, s * 1.5, s * 0.5, { tone: 'brass', lw: 1 });
       A.text(g, str, L.exitX - 4, plateY - s * 0.85, s, '#3a1c02', 'center', 900);
     }
-    if (V.reach && G.phase === 'spin') {
+    if (M.reach && M.phase === 'spin') {
       const s = fs(L, 16, 13) + 2 * Math.sin(t * 20);
       A.text(g, T('reach'), L.exitX - 6, plateY - s * 0.9, s, C.gold, 'center', 900, { stroke: '#3a1a08', glow: 'rgba(255,190,80,0.8)' });
     }
     // ▲▼・固定
     for (let c = 0; c < n; c++) {
       const x = L.colX(c), w = L.cellW, keyU = 'QWER'[c], keyD = 'ASDF'[c];
-      const offs = G.offs[c];
+      const offs = M.offs[c];
       const up = { x: x, y: L.btnUpY, w: w, h: L.btnH };
-      button('up:' + c, up, { kind: 'key', icon: 'up', iconSize: Math.min(w, L.btnH) * 0.55, disabled: !aim, r: 8, guard: false, info: { title: T('nudge.t'), desc: T('nudge.d', { up: 1, key: keyU }) } }, () => nudge(c, 1));
+      button(M.keyP + 'up:' + c, up, { kind: 'key', icon: 'up', iconSize: Math.min(w, L.btnH) * 0.55, disabled: !M.canNudge, r: 8, guard: false, info: { title: T('nudge.t'), desc: M.keyP ? T('lab.nudge.d') : T('nudge.d', { up: 1, key: keyU }) } }, () => M.onNudge(c, 1));
       if (offs > 0) offBadge(L, x + w - 4, L.btnUpY + 4, '▲' + offs);
       const dn = { x: x, y: L.btnDnY, w: w, h: L.btnH };
-      if (ready) {
-        const held = G.holds[c];
-        button('hold:' + c, dn, { kind: held ? 'brass' : 'dark', active: held, label: held ? T('btn.held') : T('btn.hold'), icon: held ? 'lock' : 'unlock', size: fs(L, 13, 11), r: 8, info: { title: T('hold.t'), desc: T('hold.d', { key: c + 1 }) } }, () => toggleHold(c));
+      if (M.holdRow) {
+        const hd = M.holds[c];
+        button(M.keyP + 'hold:' + c, dn, { kind: hd ? 'brass' : 'dark', active: hd, label: hd ? T('btn.held') : T('btn.hold'), icon: hd ? 'lock' : 'unlock', size: fs(L, 13, 11), r: 8, info: { title: T('hold.t'), desc: T('hold.d', { key: c + 1 }) } }, () => M.onHold(c));
       } else {
-        button('dn:' + c, dn, { kind: 'key', icon: 'down', iconSize: Math.min(w, L.btnH) * 0.55, disabled: !aim, r: 8, info: { title: T('nudge.t'), desc: T('nudge.d', { up: 0, key: keyD }) } }, () => nudge(c, -1));
+        button(M.keyP + 'dn:' + c, dn, { kind: 'key', icon: 'down', iconSize: Math.min(w, L.btnH) * 0.55, disabled: !M.canNudge, r: 8, info: { title: T('nudge.t'), desc: M.keyP ? T('lab.nudge.d') : T('nudge.d', { up: 0, key: keyD }) } }, () => M.onNudge(c, -1));
         if (offs < 0) offBadge(L, x + w - 4, L.btnDnY + 4, '▼' + (-offs));
       }
     }
@@ -1220,7 +1422,7 @@
     g.save();
     if (V.shake > 0 && !QS.has('still')) g.translate((Math.random() - 0.5) * V.shake * 12, (Math.random() - 0.5) * V.shake * 12);
     drawSeaWorld(L, !V.overlay, S.night, V.dawn);
-    drawMachine(L, !V.overlay);
+    drawMachine(L, !V.overlay, playModel());
     g.restore();
     if (V.lightning > 0) { g.fillStyle = 'rgba(220,230,255,' + V.lightning * 0.3 + ')'; g.fillRect(0, 0, V.W, V.H); }
     drawControls(L);
@@ -1390,6 +1592,166 @@
     }
   }
 
+  // ---------- 光学実験室の画面 ----------
+  function benchRect(L) {
+    return L.mode === 'portrait' ? { x: 0, y: 0, w: V.W, h: L.sea.bottom } : { x: L.mach.x + L.mach.w, y: 0, w: V.W - (L.mach.x + L.mach.w), h: L.ctrl.y };
+  }
+  function drawBench(L) {
+    const B = benchRect(L);
+    cached('bench:' + V.lkey, B.x, B.y, B.w, B.h, (cg) => {
+      A.wood(cg, B.x, B.y, B.w, B.h, 33, true);
+      const gl = cg.createRadialGradient(B.x + B.w * 0.55, B.y - B.h * 0.1, 10, B.x + B.w * 0.55, B.y + B.h * 0.2, Math.max(B.w, B.h) * 0.9);
+      gl.addColorStop(0, 'rgba(255,205,130,0.32)'); gl.addColorStop(1, 'rgba(0,0,0,0.35)');
+      cg.fillStyle = gl; cg.fillRect(B.x, B.y, B.w, B.h);
+      // 作業台の天板（光量計を置く面）
+      const ty = L.laneY[0] - L.laneH * 0.62, th = L.laneY[2] + L.laneH * 0.62 - ty;
+      const tg = cg.createLinearGradient(0, ty, 0, ty + th); tg.addColorStop(0, '#7a5232'); tg.addColorStop(1, '#4a2e19');
+      cg.fillStyle = tg; cg.fillRect(B.x, ty, B.w, th);
+      cg.fillStyle = 'rgba(255,220,170,0.18)'; cg.fillRect(B.x, ty, B.w, 2);
+      cg.fillStyle = 'rgba(0,0,0,0.35)'; cg.fillRect(B.x, ty + th - 3, B.w, 3);
+      cg.strokeStyle = 'rgba(0,0,0,0.14)'; cg.lineWidth = 1;
+      for (let k = 1; k < 4; k++) { const yy = ty + th * k / 4 + Math.sin(k) * 3; cg.beginPath(); cg.moveTo(B.x, yy); cg.lineTo(B.x + B.w, yy + 2); cg.stroke(); }
+      // 真鍮の目盛り板の金具
+      for (let l = 0; l < 3; l++) { const y = L.laneY[l]; A.rivet(cg, B.x + B.w - 10, y - L.laneH * 0.34, 2); A.rivet(cg, B.x + B.w - 10, y + L.laneH * 0.34, 2); }
+    });
+  }
+  // 実験室の三本の光量計
+  function labMeters(L, M) {
+    const LV = V.labV, t = V.time;
+    const B = benchRect(L);
+    const rw = Math.round(clamp(L.laneH * 1.05, 62, 128));
+    const x0 = L.beamX + 6, x1 = B.x + B.w - rw - 14;
+    const th = Math.round(clamp(L.laneH * 0.3, 14, 34));
+    let vals = null, before = null, dim = false, grow = 1;
+    if (LV.beam && LV.beam.sea != null) { vals = LV.beam.ev.res.exits; grow = clamp((t - LV.beam.sea) / 0.35, 0, 1); if (LV.cmp && !LV.cmp.same) before = LV.cmp.before.exits; }
+    else if (M.pv && !LV.beam && LV.phase === 'aim') { vals = M.pv.exits; dim = true; if (M.cmp && !M.cmp.same) before = M.cmp.before.exits; }
+    for (let l = 0; l < 3; l++) {
+      const y = L.laneY[l], v = vals ? vals[l] : null;
+      // 受光柱から管へ入る光
+      if (v > 0 && !dim) A.seaBeam(g, L.beamX, x0 + (x1 - x0) * A.meterFrac(v) * grow, y, v, 0.55 * grow, L.laneH, t, false);
+      A.meterTube(g, x0, x1, y, th, { frac: v ? A.meterFrac(v) * (dim ? 1 : grow) : 0, dim: dim, before: before ? A.meterFrac(before[l]) : null, t: t });
+      // 読み取りの窓
+      const bx = x1 + 10, by = y - L.laneH * 0.42, bh = L.laneH * 0.84;
+      A.rr(g, bx, by, rw, bh, 8);
+      const gg = g.createLinearGradient(0, by, 0, by + bh); gg.addColorStop(0, '#1a2a4c'); gg.addColorStop(1, '#0a1428'); g.fillStyle = gg; g.fill();
+      g.lineWidth = 2; g.strokeStyle = A.brassGrad(g, bx, by, rw, bh); g.stroke();
+      A.laneGem(g, bx + 8, by + 8, 4, l, v > 0 && !dim ? 1 : 0);
+      const big = Math.min(bh * 0.5, fs(L, 24, 16));
+      const str = v == null ? '·' : String(v);
+      A.text(g, str, bx + rw / 2, by + bh * (before ? 0.4 : 0.52), big, v ? (dim ? 'rgba(255,230,170,0.75)' : '#fff6da') : 'rgba(255,255,255,0.35)', 'center', 900, { maxW: rw - 12 });
+      if (before) {
+        const d = (v || 0) - before[l];
+        const sm = Math.max(10, big * 0.48);
+        const s1 = T('lab.beforeShort') + ' ' + before[l];
+        A.text(g, s1, bx + 6, by + bh - sm * 0.85, sm, 'rgba(190,220,255,0.95)', 'left', 800, { maxW: rw * 0.55 });
+        const ds = d > 0 ? '+' + d : d < 0 ? String(d) : '±0';
+        A.text(g, ds, bx + rw - 6, by + bh - sm * 0.85, sm * 1.05, d > 0 ? '#9ff0b0' : d < 0 ? '#ff9a7a' : 'rgba(246,236,214,0.6)', 'right', 900);
+      }
+      item(bx, by, rw, bh, { key: 'meter:' + l, info: { title: T('lab.meter') + ' · ' + T('lane', { l: l }), desc: T('lab.meter.d') } });
+    }
+    // 受光柱
+    const glow = [0, 1, 2].map(l => vals && vals[l] > 0 ? (dim ? 0.25 : 0.4 + 0.6 * grow) : 0.06);
+    A.receiver(g, L.tower, t, glow);
+  }
+  function drawLabHeader(L) {
+    const s = L.status;
+    const gr = g.createLinearGradient(0, 0, 0, s.y + s.h); gr.addColorStop(0, 'rgba(14,8,4,0.95)'); gr.addColorStop(1, 'rgba(14,8,4,0.75)');
+    g.fillStyle = gr; g.fillRect(0, 0, V.W, s.y + s.h);
+    g.fillStyle = A.brassGrad(g, 0, s.y + s.h - 2, V.W, 2); g.fillRect(0, s.y + s.h - 1.5, V.W, 1.5);
+    const pad = Math.round(clamp(s.w * 0.025, 8, 20)), bh = Math.min(s.h - 6, 46), sz = fs(L, 14, 12);
+    const bw = clamp(A.measure(g, T('lab.back'), sz, 800) + 44, 86, 170);
+    button('labBack', { x: s.x + pad, y: s.y + (s.h - bh) / 2, w: bw, h: bh }, { kind: 'dark', icon: 'undo', label: T('lab.back'), size: sz, info: { title: T('lab.back'), desc: T('lab.back.d') } }, closeLab);
+    const bw2 = clamp(A.measure(g, T('lab.setBase'), sz, 800) + 30, 96, 200);
+    button('labBase', { x: s.x + s.w - pad - bw2, y: s.y + (s.h - bh) / 2, w: bw2, h: bh }, { kind: 'brass', label: T('lab.setBase'), size: sz, guard: true, info: { title: T('lab.setBase'), desc: T('lab.setBase.d') } }, labSetBase);
+    const cx = (s.x + pad + bw + s.x + s.w - pad - bw2) / 2;
+    A.text(g, T('lab.t'), cx, s.y + s.h / 2, fs(L, L.mode === 'portrait' ? 17 : 21, 13), C.gold, 'center', 900, { serif: true, maxW: s.w - bw - bw2 - pad * 4 });
+  }
+  // 変更前の説明と、比べる条件
+  function labCompareText(M) {
+    const lab = V.lab, cmp = M.cmp;
+    const head = T(lab.baseLabel === 'entry' ? 'lab.base.entry' : 'lab.base.mark');
+    if (!cmp) return { head: head, lines: [] };
+    if (cmp.same) return { head: head, lines: [T('lab.same')] };
+    const lines = [T('lab.cmp')];
+    for (const nt of cmp.notes) {
+      if (nt.kind === 'length') lines.push(T('lab.note.length', { c: nt.c, from: nt.from, to: nt.to }));
+      else if (nt.kind === 'src') lines.push(T('lab.note.src', { a: nt.from, b: nt.to }));
+      else if (nt.kind === 'grown') lines.push(T('lab.note.grown'));
+    }
+    return { head: head, lines: lines };
+  }
+  function drawLabControls(L, M) {
+    const c = L.ctrl, LV = V.labV, lab = V.lab;
+    const gr = g.createLinearGradient(0, c.y, 0, V.H); gr.addColorStop(0, '#1e140c'); gr.addColorStop(1, '#0e0905');
+    g.fillStyle = gr; g.fillRect(0, c.y, V.W, V.H - c.y);
+    g.fillStyle = A.brassGrad(g, 0, c.y, V.W, 4); g.fillRect(0, c.y, V.W, 3);
+    const n = lab.S.reels.length, sz = fs(L, 13, 11);
+    // 固定（リールの番号の札）
+    let hr, hint, spinR, shineR;
+    if (L.mode === 'portrait') {
+      const pad = L.springs.x - L.x0;
+      hr = { x: L.springs.x, y: c.y + 6, w: L.w - pad * 2, h: 44 };
+      hint = { x: L.hint.x, y: hr.y + hr.h + 4, w: L.hint.w, h: L.mainBtn.y - (hr.y + hr.h + 4) - 4 };
+      const x0 = L.chartBtn.x, x1 = L.mainBtn.x + L.mainBtn.w, gap = 8, wl = Math.round((x1 - x0 - gap) * 0.42);
+      spinR = { x: x0, y: L.mainBtn.y, w: wl, h: L.mainBtn.h }; shineR = { x: x0 + wl + gap, y: L.mainBtn.y, w: x1 - x0 - wl - gap, h: L.mainBtn.h };
+    } else {
+      hr = { x: L.springs.x, y: c.y + (c.h - Math.min(52, c.h - 12)) / 2, w: L.springs.w, h: Math.min(52, c.h - 12) };
+      hint = L.hint;
+      const gap = 8, wl = Math.round((L.mainBtn.w - gap) * 0.45);
+      spinR = { x: L.mainBtn.x, y: L.mainBtn.y, w: wl, h: L.mainBtn.h }; shineR = { x: L.mainBtn.x + wl + gap, y: L.mainBtn.y, w: L.mainBtn.w - wl - gap, h: L.mainBtn.h };
+      A.text(g, '', 0, 0, 1, '#000');
+    }
+    const lw = Math.min(A.measure(g, T('lab.hold'), sz, 800) + 10, hr.w * 0.3);
+    A.text(g, T('lab.hold'), hr.x, hr.y + hr.h / 2, sz, 'rgba(246,236,214,0.85)', 'left', 800, { maxW: hr.w * 0.3 });
+    const cw = Math.min(56, (hr.w - lw - 6 * n) / n);
+    for (let k = 0; k < n; k++) {
+      const on = lab.holds[k];
+      button('lhold:' + k, { x: hr.x + lw + k * (cw + 6), y: hr.y, w: cw, h: hr.h }, { kind: on ? 'brass' : 'dark', active: on, icon: on ? 'lock' : null, label: on ? null : String(k + 1), iconSize: Math.min(cw, hr.h) * 0.5, size: sz * 1.1, disabled: LV.phase !== 'aim', info: { title: T('hold.t'), desc: T('lab.hold.d') } }, () => labHold(k));
+    }
+    // 案内（比べる条件・種火・心得）
+    const ct = labCompareText(M);
+    let lines = ct.lines.slice(1);
+    const em = (M.embers || [])[0];
+    if (em) lines.push(T('lab.ember', { c: em.c, p: em.p, n: em.n }));
+    lines.push(T('lab.tip'));
+    const hv = V.ptrType === 'mouse' && V.hover && V.hover.info;
+    g.save(); g.beginPath(); g.rect(hint.x - 2, hint.y - 2, hint.w + 4, hint.h + 4); g.clip();
+    if (L.mode === 'landscape') { A.rr(g, hint.x, hint.y, hint.w, hint.h, 10); g.fillStyle = 'rgba(8,12,28,0.55)'; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(214,170,90,0.4)'; g.stroke(); }
+    const pad2 = L.mode === 'landscape' ? 10 : 0;
+    if (hv) { A.text(g, hv.title, hint.x + pad2, hint.y + pad2 + sz * 0.6, sz, C.gold, 'left', 800, { maxW: hint.w - pad2 * 2 }); A.paraFit(g, hv.desc || '', hint.x + pad2, hint.y + pad2 + sz * 1.3, hint.w - pad2 * 2, hint.h - pad2 * 2 - sz * 1.3, sz, 10, C.cream); }
+    else {
+      A.paraFit(g, lines.filter(Boolean).join(I.lang === 'ja' ? '' : ' '), hint.x + pad2, hint.y + pad2 - 2, hint.w - pad2 * 2, hint.h - pad2 * 2 + 2, sz, 9.5, C.cream);
+    }
+    g.restore();
+    // 回す・光を放つ
+    const spinning = LV.phase === 'spin';
+    button('labSpin', spinR, { kind: 'primary', tone: spinning ? 'copper' : 'teal', label: spinning ? T('btn.stop') : T('btn.spin'), disabled: LV.phase === 'fire', size: Math.min(spinR.h * 0.36, fs(L, 20, 15)), sub: V.ptrType === 'mouse' && spinR.h > 54 ? T('btn.key') : null, subK: 0.5, r: 12 }, labMain);
+    button('labShine', shineR, { kind: 'primary', tone: 'gold', label: T('btn.shine'), disabled: LV.phase !== 'aim' || LV.reels.some(r => r.tw), pulse: LV.phase === 'aim' && !LV.beam, size: Math.min(shineR.h * 0.36, fs(L, 22, 16)), sub: V.ptrType === 'mouse' && shineR.h > 54 ? 'Enter' : null, subK: 0.5, r: 12 }, labShine);
+  }
+  function drawLab() {
+    const L = layout(), M = labModel();
+    drawBench(L);
+    // 比べる条件の札（作業台の上）
+    labMeters(L, M);
+    drawMachine(L, !V.overlay, M);
+    drawLabControls(L, M);
+    drawLabHeader(L);
+    // 作業台の上の見出し：何と比べているか
+    const B = benchRect(L), ct = labCompareText(M);
+    const top = L.status.y + L.status.h + 6, bot = L.laneY[0] - L.laneH * 0.62 - 4;
+    if (bot - top > 18) {
+      const sz = Math.min(fs(L, 13, 11), (bot - top) * 0.42);
+      const x = Math.max(B.x + 12, L.tower.cx + L.tower.w * 0.6);
+      A.text(g, ct.head, x, top + sz * 0.8, sz, '#bfe0ff', 'left', 800, { maxW: B.x + B.w - x - 10 });
+      if (ct.lines[0] && bot - top > sz * 2.6) A.text(g, ct.lines[0], x, top + sz * 2.1, sz * 0.92, 'rgba(246,236,214,0.85)', 'left', 700, { maxW: B.x + B.w - x - 10 });
+    }
+    drawPops();
+    drawBanner(L);
+    drawToast(L);
+    drawCard(L);
+    if (V.overlay) drawOverlay(L);
+  }
+
   // ---------- 工房 ----------
   function drawWorkshopBack(L) {
     cached('shopback:' + V.lkey, 0, 0, V.W, V.H, (cg) => {
@@ -1421,6 +1783,9 @@
     rx -= bs; button('settings', { x: rx, y: hd.y + (hd.h - bs) / 2, w: bs, h: bs }, { kind: 'ghost', icon: 'gear', iconSize: bs * 0.56 }, () => { V.overlay = { kind: 'settings', t0: V.time }; V.settingsArm = 0; SND.click(); });
     rx -= bs + 4; button('help', { x: rx, y: hd.y + (hd.h - bs) / 2, w: bs, h: bs }, { kind: 'ghost', icon: 'help', iconSize: bs * 0.56 }, () => { V.overlay = { kind: 'help', t0: V.time }; V.helpScroll = 0; SND.click(); });
     rx -= 8;
+    if (!cargo && L.mode === 'landscape') {
+      rx -= drawMoveHistoryButtons(L, rx, hd.y + (hd.h - bs) / 2, bs, true) + 10;
+    }
     if (!cargo) {
       const cs = sz * 1.2, str = String(Math.round(V.disp.coins));
       const w = A.measure(g, str, cs, 900) + cs * 2.2;
@@ -1437,8 +1802,11 @@
     // 部品・道具
     if (L.mode === 'portrait') {
       if (L.tabs) {
-        const tb = L.tabs, tw = (tb.w - 6) / 2;
+        const tb = L.tabs, hb = Math.max(44, tb.h);
+        const hw = hb * 2 + 6;
+        const tw = (tb.w - hw - 12) / 2;
         ['parts', 'tools'].forEach((k, i) => button('stab:' + k, { x: tb.x + i * (tw + 6), y: tb.y, w: tw, h: tb.h }, { kind: 'dark', active: V.shopUI.tab === k, label: T('shop.' + k), size: sz * 0.95 }, () => { V.shopUI.tab = k; SND.click(); }));
+        drawMoveHistoryButtons(L, tb.x + tb.w, tb.y + (tb.h - hb) / 2, hb, false);
       }
       if (cargo || V.shopUI.tab === 'parts') drawOffers(L, L.panel); else drawTools(L, L.panel);
     } else {
@@ -1449,22 +1817,62 @@
     const b = L.bar;
     if (cargo) button('leave', b, { kind: 'dark', label: T('shop.skip'), size: sz * 1.05, guard: true }, () => { leaveShop(); });
     else {
-      const uw = Math.round(b.w * 0.36);
-      const armed = V.shopUI.undoArm && now() - V.shopUI.undoArm < 3;
-      button('undo', { x: b.x, y: b.y, w: uw, h: b.h }, { kind: armed ? 'brass' : 'ghost', active: armed, icon: 'undo', label: T('shop.undo'), size: sz * 0.88, info: { title: T('shop.undo'), desc: T('shop.undo.d') } }, shopUndo);
-      button('leave', { x: b.x + uw + 8, y: b.y, w: b.w - uw - 8, h: b.h }, { kind: 'primary', label: T(sh.mode === 'retry' ? 'shop.goRetry' : 'shop.go'), size: Math.min(b.h * 0.36, sz * 1.35), guard: true }, () => { leaveShop(); });
+      const uw = Math.round(b.w * 0.42);
+      button('lab', { x: b.x, y: b.y, w: uw, h: b.h }, { kind: 'primary', tone: 'teal', icon: 'beam', label: T('lab.open'), size: Math.min(b.h * 0.3, sz * 1.0), info: { title: T('lab.open'), desc: T('lab.open.d') } }, openLab);
+      button('leave', { x: b.x + uw + 8, y: b.y, w: b.w - uw - 8, h: b.h }, { kind: 'primary', label: T(sh.mode === 'retry' ? 'shop.goRetry' : 'shop.go'), size: Math.min(b.h * 0.36, sz * 1.3), guard: true }, () => { leaveShop(); });
+    }
+    if (V.drag && G.shop.mode !== 'cargo') {
+      const cell = S.reels[V.drag.c] && S.reels[V.drag.c].strip[V.drag.i];
+      if (cell) { const r0 = L.gridCell(0, 0); g.save(); g.globalAlpha = 0.85; A.cell(g, cell, V.drag.x - r0.w / 2, V.drag.y - r0.h / 2, r0.w, r0.h, t, { hl: C.gold }); g.restore(); }
     }
     drawPops();
     drawCard(L);
     if (V.overlay) drawOverlay(L);
   }
+  // 無料の入れ替えの「取り消し」「やり直し」ボタン（残りの回数つき）。描いた幅を返す
+  function drawMoveHistoryButtons(L, right, y, bs, landscape) {
+    const sh = G.shop, nu = sh.hist ? sh.hist.length : 0, nr = sh.redo ? sh.redo.length : 0;
+    const w = bs;
+    const badge = (x, n) => { if (!n) return; const s2 = 10.5; const str = String(n); const bw = A.measure(g, str, s2, 900) + 8; A.rr(g, x + w - bw + 2, y - 4, bw, 15, 7); g.fillStyle = '#ffcf5a'; g.fill(); A.text(g, str, x + w - bw / 2 + 2, y + 3.5, s2, '#3a2206', 'center', 900); };
+    const xr = right - w, xu = right - w * 2 - 6;
+    button('mvUndo', { x: xu, y: y, w: w, h: bs }, { kind: 'dark', icon: 'undo', iconSize: bs * 0.5, disabled: !nu, info: { title: T('shop.undoMove'), desc: T('shop.undoMove.d') } }, shopUndoMove);
+    badge(xu, nu);
+    button('mvRedo', { x: xr, y: y, w: w, h: bs }, { kind: 'dark', icon: 'redo', iconSize: bs * 0.5, disabled: !nr, info: { title: T('shop.redoMove'), desc: T('shop.undoMove.d') } }, shopRedoMove);
+    badge(xr, nr);
+    return w * 2 + 6;
+  }
   function drawShopBoard(L) {
     const S = G.S, sh = G.shop, held = sh.held, t = V.time, gr = L.grid;
     const bx = gr.x - 10, by = gr.y - gr.labelH - 8, bw = gr.w + 20, bh = gr.h + 16;
     A.rr(g, bx, by, bw, bh, 12); g.fillStyle = 'rgba(14,9,5,0.7)'; g.fill(); g.lineWidth = 2; g.strokeStyle = A.brassGrad(g, bx, by, bw, bh); g.stroke();
+    const moving = held && held.kind === 'move' ? held.a : null;
     S.reels.forEach((reel, c) => {
-      const c0 = L.gridCell(c, 0);
-      A.text(g, T('reel.n', { n: c + 1 }), c0.x + c0.w / 2, gr.y - gr.labelH / 2 - 2, Math.min(gr.labelH * 0.72, fs(L, 13, 11)), C.cream, 'center', 800, { maxW: c0.w + 6 });
+      const c0 = L.gridCell(c, 0), len = reel.strip.length;
+      const lab = T('reel.n', { n: c + 1 }) + ' · ' + len;
+      const infoOn = V.shopUI.reelInfo === c;
+      if (infoOn) { A.rr(g, c0.x - 2, gr.y - gr.labelH - 4, c0.w + 4, gr.labelH + 2, 6); g.fillStyle = 'rgba(255,201,77,0.25)'; g.fill(); }
+      A.text(g, lab, c0.x + c0.w / 2, gr.y - gr.labelH / 2 - 2, Math.min(gr.labelH * 0.72, fs(L, 13, 11)), infoOn ? C.gold : C.cream, 'center', 800, { maxW: c0.w + 6 });
+      item(c0.x, gr.y - gr.labelH - 6, c0.w, gr.labelH + 4, { key: 'reel:' + c, cb: () => { V.shopUI.reelInfo = V.shopUI.reelInfo === c ? null : c; V.shopUI.msg = null; SND.click(); } });
+      // リールは輪：最後のコマから最初のコマへ戻る細い線
+      if (len > 1) {
+        const a0 = L.gridCell(c, 0), a1 = L.gridCell(c, len - 1), ex = a0.x + a0.w + Math.min(5, gr.gapX * 0.4);
+        g.strokeStyle = 'rgba(214,170,90,0.35)'; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(a1.x + a1.w - 4, a1.y + a1.h - 2); g.quadraticCurveTo(ex + 3, a1.y + a1.h + 2, ex, a1.y + a1.h * 0.5); g.lineTo(ex, a0.y + a0.h * 0.5); g.quadraticCurveTo(ex + 3, a0.y - 2, a0.x + a0.w - 4, a0.y + 2); g.stroke();
+        g.fillStyle = 'rgba(214,170,90,0.5)'; g.beginPath(); g.moveTo(a0.x + a0.w - 4, a0.y + 2); g.lineTo(a0.x + a0.w + 2, a0.y - 2); g.lineTo(a0.x + a0.w + 1, a0.y + 5); g.closePath(); g.fill();
+      }
+      // 同じ部品が続くところ（窓に並びやすい）を細い金の線でつなぐ
+      for (let i = 0; i < len; i++) {
+        const a = reel.strip[i], b2 = reel.strip[(i + 1) % len];
+        if (a.t === 'blank' || a.t !== b2.t || len < 2) continue;
+        const ra = L.gridCell(c, i), rb = L.gridCell(c, (i + 1) % len);
+        if (i + 1 < len) { g.fillStyle = 'rgba(255,201,77,0.8)'; A.rr(g, ra.x + ra.w * 0.3, ra.y + ra.h - 2, ra.w * 0.4, rb.y - (ra.y + ra.h) + 4, 2); g.fill(); }
+      }
+      // 選んだコマと一緒に窓に並びうるコマ（前後二つ）を、うすく照らす
+      if (moving && moving.c === c) for (let d = -2; d <= 2; d++) {
+        if (!d) continue;
+        const rr = L.gridCell(c, mod(moving.i + d, len));
+        g.fillStyle = 'rgba(255,214,120,0.08)'; A.rr(g, rr.x - 3, rr.y - 1, rr.w + 6, rr.h + 2, 8); g.fill();
+      }
       for (let i = 0; i < 8; i++) {
         const r = L.gridCell(c, i);
         if (i >= reel.strip.length) {
@@ -1474,28 +1882,34 @@
         }
         const cell = reel.strip[i];
         const f = V.flashes['s' + c + ':' + i], fl = f != null ? clamp(1 - (t - f) / 0.6, 0, 1) : 0;
-        const sel = (held && held.kind === 'swap' && held.a && held.a.c === c && held.a.i === i) || (sh.confirm && sh.confirm.c === c && sh.confirm.i === i);
+        const picked = moving && moving.c === c && moving.i === i;
+        const sel = picked || (held && held.kind === 'swap' && held.a && held.a.c === c && held.a.i === i) || (sh.confirm && sh.confirm.c === c && sh.confirm.i === i);
         const pv = F.cellPreview(G, c, i);
         const hot = hovering('scell:' + c + ':' + i) || pressed('scell:' + c + ':' + i);
-        A.cell(g, cell, r.x, r.y, r.w, r.h, t, { flash: fl, hl: sel ? C.gold : hot && held ? '#ffffff' : null, dim: pv && (pv.r === 'max' || pv.r === 'min'), k: 0.86 });
-        if (pv) shopMark(L, r, pv);
+        const shown = sh.mode === 'cargo' ? cell : (cell.gull ? Object.assign({}, cell, { gull: false }) : cell);
+        const lift = picked ? -3 : 0;
+        if (picked) { g.save(); g.shadowColor = 'rgba(255,200,90,0.9)'; g.shadowBlur = 14; A.rr(g, r.x, r.y + lift, r.w, r.h, 8); g.fillStyle = 'rgba(255,200,90,0.25)'; g.fill(); g.restore(); }
+        A.cell(g, shown, r.x, r.y + lift, r.w, r.h, t, { flash: fl, hl: sel ? (picked ? 'rgba(255,214,110,' + (0.7 + 0.3 * Math.sin(t * 7)) + ')' : C.gold) : hot && held ? '#ffffff' : null, dim: pv && (pv.r === 'max' || pv.r === 'min'), k: 0.86 });
+        if (pv) shopMark(L, r, pv, cell);
         item(r.x, r.y, r.w, r.h, { key: 'scell:' + c + ':' + i, cb: () => shopCell(c, i), info: cellInfo(cell) });
       }
     });
   }
   // 持っている部品・道具で、そのコマがどうなるかの印
-  function shopMark(L, r, pv) {
-    const s = Math.max(10, Math.min(r.h * 0.3, 14));
+  function shopMark(L, r, pv, cell) {
+    const s = Math.max(9.5, Math.min(r.h * 0.24, 12));
     const mark = (str, col, bg) => {
       const w = A.measure(g, str, s, 900) + s * 0.8;
       A.rr(g, r.x + 2, r.y + 2, w, s * 1.35, s * 0.4); g.fillStyle = bg; g.fill();
       A.text(g, str, r.x + 2 + w / 2, r.y + 2 + s * 0.7, s, col, 'center', 900);
     };
-    if (pv.r === 'upgrade') mark('▲' + T('shop.mark.up'), '#2a1804', '#9ff0b0');
+    if (pv.r === 'move') { if (cell && cell.t !== 'blank' || hovering('scell:x')) { g.save(); g.globalAlpha = 0.5; A.icon(g, 'swap', r.x + r.w - s * 0.8, r.y + s * 0.75, s * 0.9, '#bdf0ff'); g.restore(); } else { g.save(); g.globalAlpha = 0.35; A.rr(g, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 8); g.strokeStyle = '#bdf0ff'; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.stroke(); g.setLineDash([]); g.restore(); } return; }
+    if (pv.r === 'picked') { mark(T('shop.mark.move'), '#08233a', '#bdf0ff'); return; }
+    if (pv.r === 'upgrade') mark('▲' + (cell && cell.t === 'lens' ? '×' + (cell.lv + 2) : cell && cell.t === 'flame' ? '+' + (cell.lv + 1) : T('shop.mark.up')), '#123a1e', '#9ff0b0');
     else if (pv.r === 'max') mark(T('shop.mark.max'), '#ffd0c0', 'rgba(80,20,10,0.85)');
     else if (pv.r === 'min') mark(T('shop.mark.min'), '#ffd0c0', 'rgba(80,20,10,0.85)');
     else if (pv.r === 'replace') { g.save(); g.globalAlpha = 0.6; A.icon(g, 'swap', r.x + s * 0.8, r.y + s * 0.75, s * 0.95, '#ffcf5a'); g.restore(); }
-    else if (pv.r === 'blank') { g.save(); g.globalAlpha = 0.5 + 0.3 * Math.sin(V.time * 5); A.rr(g, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 8); g.strokeStyle = '#ffd36a'; g.lineWidth = 2; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); g.restore(); }
+    else if (pv.r === 'blank') { g.save(); g.globalAlpha = 0.5 + 0.3 * Math.sin(V.time * 5); A.rr(g, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 8); g.strokeStyle = '#ffd36a'; g.lineWidth = 2; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); g.restore(); mark('+', '#2a1804', '#ffd36a'); }
     else if (pv.r === 'remove') { A.icon(g, 'remove', r.x + r.w - s * 0.9, r.y + s * 0.9, s * 1.1, '#ff9a7a'); }
   }
   function drawShopInfo(L) {
@@ -1506,13 +1920,19 @@
     const offers = F.offers(G);
     const hv = V.ptrType === 'mouse' && V.hover;
     if (ui.msg && V.time - ui.msg.t < 3.5) { desc = ui.msg.str; warn = ui.msg.warn; }
+    else if (held && held.kind === 'move') {
+      const cell = S.reels[held.a.c].strip[held.a.i];
+      title = T('shop.move.t', { name: cellInfo(cell).title + levelText(cell) }); desc = T('shop.move.d');
+    } else if (ui.reelInfo != null && S.reels[ui.reelInfo]) {
+      const rd = reelText(ui.reelInfo); title = rd[0]; desc = rd[1];
+    }
     else if (held && held.kind === 'offer' && hv && hv.key && hv.key.startsWith('scell:')) {
       const [, c, i] = hv.key.split(':').map(Number);
       const pv = F.cellPreview(G, c, i), name = I.comp(offers[held.k].t);
       title = T('shop.here');
       desc = pv.r === 'max' ? T('shop.pv.max') : pv.r === 'upgrade' ? T('shop.pv.up') : pv.r === 'blank' ? T('shop.pv.blank', { name: name }) : T('shop.pv.replace', { name: I.comp(pv.old) });
     } else if (hv && hv.info && !held && !ui.pend) { title = hv.info.title; desc = hv.info.desc; }
-    else if (held && held.kind === 'offer') { title = T('shop.holding', { name: I.comp(offers[held.k].t) }); desc = T('comp.' + offers[held.k].t + '.d') + ' ' + T('shop.holding.d'); }
+    else if (held && held.kind === 'offer') { const ot = offers[held.k].t; title = T('shop.holding', { name: I.comp(ot) }) + (sh.mode === 'cargo' ? '' : '　' + LR.PRICE[ot] + (I.lang === 'ja' ? '貨' : ' coins')); desc = T('comp.' + ot + '.d') + ' ' + T(LR.MAXLV[ot] ? 'shop.add.vs.up' : 'shop.add.plain'); }
     else if (held && held.kind === 'swap') { title = T('tool.swap'); desc = held.a ? T('shop.swap.b') : T('shop.swap.a'); }
     else if (held && held.kind === 'remove') { title = T('tool.remove'); desc = T('shop.remove.d'); }
     else if (ui.pend) {
@@ -1522,7 +1942,7 @@
       const dis = (k === 'wick' && S.src >= LR.MAX_SRC) || (k === 'zen' && S.maxTokens >= LR.MAX_TOKENS);
       action = { label: dis ? T('tool.max') : T('shop.buy', { p: price }), disabled: dis || S.coins < price, cb: () => shopBuy(k) };
     } else if (sh.mode === 'cargo') { title = T('shop.cargo.t'); desc = T('shop.cargo.d'); }
-    else { title = T('shop.idle.t'); desc = T('shop.idle.d'); }
+    else { title = T('shop.idle.t'); desc = T(F.canMove(G) ? 'shop.idle.d2' : 'shop.idle.d'); }
     const aw = action ? Math.min(b.w * 0.38, 170 * L.u) : 0;
     const tw = b.w - pad * 2 - (aw ? aw + 8 : 0);
     let ty = b.y + pad;
@@ -1536,6 +1956,24 @@
     } else if (title) A.text(g, title, b.x + pad, ty + sz * 0.6, sz, C.gold, 'left', 800, { maxW: tw });
     if (desc) A.paraFit(g, desc, b.x + pad, ty, tw, b.y + b.h - ty - 4, sz, 10, warn ? '#ffb08a' : C.cream);
     if (action) button('buy', { x: b.x + b.w - pad - aw, y: b.y + (b.h - Math.min(b.h - 12, 52)) / 2, w: aw, h: Math.min(b.h - 12, 52) }, { kind: 'primary', label: action.label, disabled: action.disabled, size: sz * 1.05, guard: true }, action.cb);
+  }
+  function levelText(cell) {
+    if (cell.t === 'flame') return ' +' + cell.lv;
+    if (cell.t === 'lens') return ' ×' + (cell.lv + 1);
+    if (cell.t === 'ember') return ' +' + cell.n;
+    return '';
+  }
+  // リールの中身：部品の数と、窓（続いた三コマ）に入る停止位置の数
+  function reelText(c) {
+    const reel = G.S.reels[c], d = LAB.density(reel.strip);
+    const order = ['flame', 'ember', 'lens', 'up', 'down', 'prism', 'blank'];
+    const sep = I.lang === 'ja' ? '・' : ', ';
+    const parts = order.filter(t => d.count[t]).map(t => T('short.' + t) + (I.lang === 'ja' ? '' : ' ') + d.count[t]);
+    const wins = order.filter(t => t !== 'blank' && d.window[t]).map(t => T('short.' + t) + ' ' + d.window[t] + '/' + d.len);
+    let desc = T('shop.reel.parts') + parts.join(sep) + '\n';
+    if (wins.length) desc += T('shop.reel.win') + wins.join(sep) + '\n';
+    desc += d.count.blank ? T('shop.reel.tip') : T('shop.reel.loop');
+    return [T('shop.reel.t', { n: c + 1, len: d.len }), desc];
   }
   function drawOffers(L, P) {
     const S = G.S, sh = G.shop, cargo = sh.mode === 'cargo', offers = F.offers(G), held = sh.held, t = V.time;
@@ -1575,18 +2013,20 @@
     const tools = [
       ['wick', 'wick', T('tool.wick.s', { a: S.src, b: S.src + 1 }), LR.wickPrice(S), S.src >= LR.MAX_SRC],
       ['zen', 'gear', T('tool.zen.s', { a: S.maxTokens, b: S.maxTokens + 1 }), LR.zenPrice(S), S.maxTokens >= LR.MAX_TOKENS],
-      ['swap', 'swap', T('tool.swap.s'), LR.SWAP_PRICE, false],
       ['remove', 'remove', T('tool.remove.s'), LR.REMOVE_PRICE, false],
       ['reroll', 'reroll', '', F.rerollPrice(G), false],
+      ['undoAll', 'undo', T('shop.undo.s'), null, false],
     ];
     const cols = L.mode === 'portrait' ? 3 : 3, rows = 2, gap = 6;
     const bw = (P.w - gap * (cols - 1)) / cols, bh = Math.min((P.h - gap) / rows, 76 * L.u);
     const y0 = P.y + (P.h - (bh * rows + gap)) / 2;
     tools.forEach(([k, icon, sub, price, maxed], i) => {
       const x = P.x + (i % cols) * (bw + gap), y = y0 + Math.floor(i / cols) * (bh + gap);
-      const active = (held && held.kind === k) || ui.pend === k;
-      const label = T('tool.' + k);
-      button('tool:' + k, { x: x, y: y, w: bw, h: bh }, { kind: 'dark', active: active, icon: icon, label: label, size: sz, sub: maxed ? T('tool.max') : (sub ? sub + ' · ' : '') + price + (I.lang === 'ja' ? '貨' : ''), info: { title: label, desc: T('tool.' + k + '.d') } }, () => shopTool(k));
+      const armed = k === 'undoAll' && V.shopUI.undoArm && now() - V.shopUI.undoArm < 3;
+      const active = (held && held.kind === k) || ui.pend === k || armed;
+      const label = k === 'undoAll' ? T('shop.undo') : T('tool.' + k);
+      const subT = maxed ? T('tool.max') : price == null ? (armed ? T('shop.undo.arm') : sub) : (sub ? sub + ' · ' : '') + price + (I.lang === 'ja' ? '貨' : '');
+      button('tool:' + k, { x: x, y: y, w: bw, h: bh }, { kind: armed ? 'brass' : 'dark', active: active, icon: icon, label: label, size: sz, sub: subT, info: { title: label, desc: k === 'undoAll' ? T('shop.undo.d') : T('tool.' + k + '.d') } }, () => shopTool(k));
     });
   }
 
@@ -1685,9 +2125,10 @@
   function layout() {
     const n = G.S ? G.S.reels.length : 3;
     const cargo = V.scene === 'shop' && G.shop && G.shop.mode === 'cargo';
-    const key = V.scene + ':' + V.W + 'x' + V.H + ':' + n + ':' + cargo + ':' + JSON.stringify(V.safe);
+    const lab = V.scene === 'shop' && V.shopUI.lab;
+    const key = V.scene + ':' + V.W + 'x' + V.H + ':' + n + ':' + cargo + ':' + lab + ':' + JSON.stringify(V.safe);
     if (key !== V.lkey || !V.lay) {
-      if (V.scene === 'play') V.lay = LAY.play(V.W, V.H, V.safe, n);
+      if (V.scene === 'play' || lab) V.lay = LAY.play(V.W, V.H, V.safe, n);
       else if (V.scene === 'shop') V.lay = LAY.shop(V.W, V.H, V.safe, n, cargo);
       else V.lay = LAY.scenic(V.W, V.H, V.safe);
       V.lkey = key;
@@ -1705,7 +2146,7 @@
     try {
       if (V.scene === 'title') drawTitle();
       else if (V.scene === 'play') drawPlay();
-      else if (V.scene === 'shop') drawShop();
+      else if (V.scene === 'shop') { if (V.shopUI.lab && V.lab) drawLab(); else drawShop(); }
       else if (V.scene === 'ending') drawEnding();
     } catch (e) { console.error(e); }
     V.hover = null;
@@ -1738,6 +2179,10 @@
     fail() { G.phase = 'fail'; V.overlay = { kind: 'fail', t0: V.time - 2, liner: false }; },
     overlay(kind) { V.overlay = { kind: kind, t0: V.time - 2 }; },
     setLang: setLang,
+    // 工房と光学実験室（検証用）
+    openLab: openLab, closeLab: closeLab, labSpin: labSpin, labShine: labShine, labNudge: labNudge, labHold: labHold, labSetBase: labSetBase,
+    get lab() { return V.lab; }, get labV() { return V.labV; },
+    undoMove: shopUndoMove, redoMove: shopRedoMove, shopCell: shopCell,
     syncShips: syncShips, syncReels: syncReels, recalc: recalc,
     phase: () => G.phase, scene: () => V.scene,
     busy: () => !!(V.timers.length || V.reels.some(r => r.tw) || (G.phase === 'fire')),

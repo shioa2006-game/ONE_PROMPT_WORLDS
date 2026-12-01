@@ -7,7 +7,7 @@
   let depth = 0;
   const MUT = ['beginNight', 'dismissIntro', 'toggleHold', 'spin', 'stopped', 'nudge', 'fire', 'advance', 'afterAdvance',
     'openDawn', 'dawnNext', 'retry', 'openShop', 'openCargo', 'leaveShop', 'cargoDone', 'selectOffer', 'selectTool',
-    'dropHeld', 'cellAction', 'buyWick', 'buyZen', 'reroll', 'resetShop', 'restore'];
+    'dropHeld', 'cellAction', 'buyWick', 'buyZen', 'reroll', 'resetShop', 'restore', 'undoMove', 'redoMove'];
   function wrap(F) {
     for (const k of MUT) {
       const orig = F[k];

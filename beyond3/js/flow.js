@@ -8,6 +8,16 @@
   const LR = root.LR || (typeof require !== 'undefined' ? require('./sim.js') : null);
   const F = {};
 
+  // ---------- 工房の決まり ----------
+  // Phase 1（原版と同じ）：入れ替えは道具を選んでから行い、1 回 1 貨。
+  // Phase 2A（いまの既定）：持っている部品の入れ替えは無料。コマを押して選び、移す先を押すだけで入れ替わる。
+  //   無料の入れ替えは、何度でも取り消し・やり直しができる（リールの中身を変える有料の操作で、履歴を区切る）。
+  // 原版との回帰テスト（tools/regress.js）は F.RULES を PHASE1 にして走らせる。
+  F.PHASE1 = { swapPrice: 1, tapToMove: false, moveHistory: false };
+  F.PHASE2A = { swapPrice: 0, tapToMove: true, moveHistory: true };
+  F.RULES = Object.assign({}, F.PHASE2A);
+  F.setRules = function (r) { F.RULES = Object.assign({}, r); return F.RULES; };
+
   // G：進行の状態。S は sim.js の状態（保存されるのはこれ）。
   F.create = function (hooks) {
     return { S: null, snap: null, phase: 'idle', offs: [], holds: [], heldSpin: [], shop: null, dawnBonus: 0, hooks: hooks || {} };
@@ -159,7 +169,7 @@
   // ---------- 工房 ----------
   F.openShop = function (G, mode, loaded) {
     if (mode === 'advance' && !loaded) LR.rollOffers(G.S);
-    G.shop = { mode: mode, held: null, confirm: null, entry: null, rerolls: 0 };
+    G.shop = { mode: mode, held: null, confirm: null, entry: null, rerolls: 0, hist: [], redo: [] };
     G.phase = 'shop';
     emit(G, 'save', 'shop');
     G.shop.entry = JSON.stringify(G.S);
@@ -168,7 +178,7 @@
     const S = G.S, keep = S.offers;
     const offers = LR.rollOffers(S, 3).map(o => ({ t: o.t, sold: false }));
     S.offers = keep;
-    G.shop = { mode: 'cargo', held: null, confirm: null, offers: offers, left: count, adv: adv };
+    G.shop = { mode: 'cargo', held: null, confirm: null, offers: offers, left: count, adv: adv, hist: [], redo: [] };
     G.phase = 'shop';
   };
   F.offers = G => G.shop.mode === 'cargo' ? G.shop.offers : G.S.offers;
@@ -214,6 +224,29 @@
   };
   F.dropHeld = function (G) { if (G.shop) { G.shop.held = null; G.shop.confirm = null; } };
 
+  // ---------- 無料の入れ替えと、その取り消し ----------
+  // 夜の途中（積み荷）では、全体の組み替えはできない
+  F.canMove = G => !!(G.shop && F.RULES.tapToMove && G.shop.mode !== 'cargo');
+  function clearHistory(sh) { if (sh) { sh.hist = []; sh.redo = []; } }
+  F.clearHistory = G => clearHistory(G.shop);
+  function pushMove(sh, a, b) { if (!F.RULES.moveHistory) return; sh.hist.push({ a: a, b: b }); sh.redo = []; }
+  F.undoMove = function (G) {
+    const sh = G.shop;
+    if (!sh || !sh.hist || !sh.hist.length) return { r: 'empty' };
+    const m = sh.hist.pop();
+    LR.swap(G.S, m.a.c, m.a.i, m.b.c, m.b.i);
+    sh.redo.push(m); sh.held = null; sh.confirm = null;
+    return { r: 'undone', a: m.a, b: m.b };
+  };
+  F.redoMove = function (G) {
+    const sh = G.shop;
+    if (!sh || !sh.redo || !sh.redo.length) return { r: 'empty' };
+    const m = sh.redo.pop();
+    LR.swap(G.S, m.a.c, m.a.i, m.b.c, m.b.i);
+    sh.hist.push(m); sh.held = null; sh.confirm = null;
+    return { r: 'redone', a: m.a, b: m.b };
+  };
+
   // 持っている部品・道具で、リールのコマを押したときの結果を、実際には変えずに調べる
   F.cellPreview = function (G, c, i) {
     const sh = G.shop, held = sh && sh.held;
@@ -227,13 +260,26 @@
     }
     if (held.kind === 'remove') return { r: LR.canRemove(G.S, c) ? 'remove' : 'min' };
     if (held.kind === 'swap') return { r: 'swap' };
+    if (held.kind === 'move') return { r: held.a.c === c && held.a.i === i ? 'picked' : 'move' };
     return null;
   };
   F.cellAction = function (G, c, i) {
     const sh = G.shop, held = sh.held, S = G.S;
     if (sh.busy) return { r: 'ignore' };
-    if (!held) return { r: 'need-select' };
+    if (!held) {
+      if (!F.canMove(G)) return { r: 'need-select' };
+      sh.held = { kind: 'move', a: { c: c, i: i } }; sh.confirm = null;
+      return { r: 'pick' };
+    }
     const cell = S.reels[c].strip[i];
+    if (held.kind === 'move') {
+      // 無料の入れ替え：部品も強化の段階も種火の数字も、そのまま場所だけが入れ替わる
+      if (held.a.c === c && held.a.i === i) { sh.held = null; return { r: 'move-cancel' }; }
+      const a = held.a, b = { c: c, i: i };
+      LR.swap(S, a.c, a.i, b.c, b.i);
+      sh.held = null; pushMove(sh, a, b);
+      return { r: 'moved', a: a, b: b };
+    }
     if (held.kind === 'offer') {
       const o = F.offers(G)[held.k], free = sh.mode === 'cargo', price = free ? 0 : LR.PRICE[o.t];
       const res = LR.placeResult(cell, o.t);
@@ -243,21 +289,25 @@
         return { r: 'confirm', old: cell.t };
       }
       S.coins -= price; LR.place(S, c, i, o.t); o.sold = true; sh.held = null; sh.confirm = null;
+      clearHistory(sh);
       if (free) sh.busy = true;
       return { r: res === 'upgrade' ? 'upgraded' : 'placed', t: o.t, free: free };
     }
     if (held.kind === 'swap') {
       if (!held.a) { held.a = { c: c, i: i }; return { r: 'swap-first' }; }
       if (held.a.c === c && held.a.i === i) { held.a = null; return { r: 'swap-cancel' }; }
-      if (S.coins < LR.SWAP_PRICE) return { r: 'deny-coins' };
-      S.coins -= LR.SWAP_PRICE; LR.swap(S, held.a.c, held.a.i, c, i);
+      const price = F.RULES.swapPrice;
+      if (S.coins < price) return { r: 'deny-coins' };
+      S.coins -= price; LR.swap(S, held.a.c, held.a.i, c, i);
       const a = held.a; held.a = null;
+      pushMove(sh, a, { c: c, i: i });
       return { r: 'swapped', a: a };
     }
     if (held.kind === 'remove') {
       if (!LR.canRemove(S, c)) return { r: 'deny-min' };
       if (S.coins < LR.REMOVE_PRICE) return { r: 'deny-coins' };
       S.coins -= LR.REMOVE_PRICE; LR.remove(S, c, i); sh.held = null; F.resetReelState(G);
+      clearHistory(sh);
       return { r: 'removed' };
     }
     return { r: 'ignore' };
@@ -287,7 +337,7 @@
   };
   F.resetShop = function (G) {
     const sh = G.shop;
-    G.S = JSON.parse(sh.entry); sh.held = null; sh.confirm = null; sh.rerolls = 0;
+    G.S = JSON.parse(sh.entry); sh.held = null; sh.confirm = null; sh.rerolls = 0; clearHistory(sh);
     F.resetReelState(G);
   };
 
