@@ -74,14 +74,14 @@ window.OPW_BEYOND = [
     path: 'beyond2/index.html',
     basedOn: ['game21'],
     status: 'dev',
-    version: '0.6',
-    updatedDate: '2026-11-29',
+    version: '0.7',
+    updatedDate: '2026-12-01',
     changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond2/CHANGELOG.md',
     thumbnail: 'assets/thumbs/beyond2.webp',
     thumbnailSmall: 'assets/thumbs/beyond2-640.webp',
     thumbnailAlt: '「GUILDWARD」のタイトル画面。夕焼けの丘に浮かぶ小さな高台に、斥候リコ・重戦士ガルド・氷の術師セナと荷馬車が並び、右上で金色の風見鶏が回っている。',
     controls: 'マウス',
-    ai: 'Claude Opus 5.5',
+    ai: 'Claude Fable 5.2・Claude Opus 5.5・Codex',
     accent: '#e8c860'
   },
   {
