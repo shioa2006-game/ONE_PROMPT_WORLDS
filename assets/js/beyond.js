@@ -83,5 +83,23 @@ window.OPW_BEYOND = [
     controls: 'マウス',
     ai: 'Claude Opus 5.5',
     accent: '#e8c860'
+  },
+  {
+    title: 'LUMEN REEL Beyond',
+    subtitle: 'まわる灯台と三つの海路',
+    genre: 'リール構築パズル',
+    description: '三つのレンズ窓を持つ灯台の、真鍮とガラスの光学装置を操る。リールの出目がそのまま光の通り道になり、三本の平行な光が夜の海の舟を港へ導く。スマートフォンの縦画面と、日本語・英語に対応。',
+    path: 'beyond3/index.html',
+    basedOn: ['game4'],
+    status: 'dev',
+    version: '0.1',
+    updatedDate: '2026-12-01',
+    changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond3/CHANGELOG.md',
+    thumbnail: 'assets/thumbs/beyond3.webp',
+    thumbnailSmall: 'assets/thumbs/beyond3-640.webp',
+    thumbnailAlt: '「LUMEN REEL Beyond」のプレイ画面。左の真鍮の光学装置から、赤白の灯台の三つのレンズ窓を通って、三本の平行な光が月夜の海の舟へ伸びている。',
+    controls: 'タッチ・マウス・キーボード',
+    ai: 'Claude Opus 5.5',
+    accent: '#ffc94d'
   }
 ];
