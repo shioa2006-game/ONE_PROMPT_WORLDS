@@ -74,11 +74,11 @@
 | --- | --- | --- | --- | --- | --- |
 | 01 | [賽駆け 天下 ― 戦国すごろく全国版](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond1/index.html) | 15 賽駆け | 開発中 v0.1 | マウス | Claude Opus 5.5 |
 | 02 | [GUILDWARD](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond2/index.html) | 21 だれと行く？ | 開発中 v0.7 | マウス | Claude Fable 5.2・Claude Opus 5.5・Codex |
-| 03 | [LUMEN REEL Beyond](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond3/index.html) | 04 LUMEN REEL | 開発中 v0.2 | タッチ・マウス・キーボード | Claude Opus 5.5 |
+| 03 | [LUMEN REEL Beyond](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond3/index.html) | 04 LUMEN REEL | 開発中 v0.4 | タッチ・マウス・キーボード | Claude Opus 5.5 |
 
 - **賽駆け 天下**：永禄三年、奥羽から九州までの85か国に59の大名家がひしめきます。賽の目を軍勢に配り、進軍させるか、城で徴兵・開墾・築城を命じるかを選びます。10年ごとの区切りを延長しながら、天下統一をめざします。人間が設計方針（`beyond1/DESIGN.md`）を書き、Claude が原型を改修しています。
 - **GUILDWARD**：丘の町カザミの冒険者ギルド「風見鶏」で、正式な冒険者になったばかりの少年斥候リコが、依頼板から依頼を選び、同行する仲間を二人選んで出かけます。原型「だれと行く？」を引き継ぎ、継続して開発していく作品です（v0.1 は作品名・主人公の設定を変えた基準版）。
-- **LUMEN REEL Beyond**：三つのレンズ窓を持つ灯台の光学装置を操り、リールの出目がそのまま光の通り道になる原型「LUMEN REEL」の Beyond 版です。v0.1 でスマートフォンの縦画面専用の配置、絵の刷新、日本語・英語への対応を行い、v0.2 で工房の部品の組み替えを無料にして、光学実験室での試し照射と、組み替えの前後の比較を加えました。
+- **LUMEN REEL Beyond**：三つのレンズ窓を持つ灯台の光学装置を操り、リールの出目がそのまま光の通り道になる原型「LUMEN REEL」の Beyond 版です。v0.1 でスマートフォンの縦画面専用の配置、絵の刷新、日本語・英語への対応を行い、v0.2 で工房の部品の組み替えを無料にして、光学実験室での試し照射と、組み替えの前後の比較を加えました。v0.3 で五つの章・全 20 夜の物語にし、v0.4 で照射の前に鏡を回せるようにして、光学部品の個性を磨きました。
 
 遊び方は各フォルダの README（[beyond1](beyond1/README.md) / [beyond2](beyond2/README.md) / [beyond3](beyond3/README.md)）、更新履歴は CHANGELOG（[beyond1](beyond1/CHANGELOG.md) / [beyond2](beyond2/CHANGELOG.md) / [beyond3](beyond3/CHANGELOG.md)）にあります。
 
