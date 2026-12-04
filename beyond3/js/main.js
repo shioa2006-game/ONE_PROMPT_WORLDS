@@ -28,6 +28,7 @@
     disp: { coins: 0, stars: 0 }, dawn: 0, shake: 0, lightning: 0, reach: null, reachAt: null,
     shopUI: { tab: 'parts', pend: null, undoArm: 0, confirmT: 0, lab: false, reelInfo: null }, helpTab: 'play', helpScroll: 0, settingsArm: 0,
     lab: null, labV: null, buildRev: 0, drag: null,
+    flipAnim: {}, flipNote: null, flipTip: null,   // 鏡の回転（Phase 3F-2）：回る動き・案内・初回の案内
     hasSave: false, best: {}, speed: QS.has('fast') ? 4 : 1, demo: null, newBest: false, endT0: 0, gameCount: 0,
   };
   const prefs = loadPrefs();
@@ -61,7 +62,7 @@
 
   // ---------- 保存 ----------
   function loadPrefs() { try { return JSON.parse(localStorage.getItem(KEY.prefs)) || {}; } catch (e) { return {}; } }
-  function savePrefs() { try { localStorage.setItem(KEY.prefs, JSON.stringify({ lang: I.lang, muted: SND.muted })); } catch (e) { /* 保存できなくても遊べる */ } }
+  function savePrefs() { try { localStorage.setItem(KEY.prefs, JSON.stringify({ lang: I.lang, muted: SND.muted, flipKnown: !!prefs.flipKnown })); } catch (e) { /* 保存できなくても遊べる */ } }
   function saveGame(mode) { try { localStorage.setItem(KEY.save, F.serialize(G, mode)); V.hasSave = true; } catch (e) { /* noop */ } }
   function lastLog() { try { return localStorage.getItem(KEY.lastLog); } catch (e) { return null; } }
   function clearSave() { try { localStorage.removeItem(KEY.save); } catch (e) { /* noop */ } V.hasSave = false; }
@@ -209,6 +210,24 @@
     V.pv = F.preview(G);
     V.will = {}; for (const sh of V.pv.hit.guided) V.will[sh.id] = true;
     nudgeTip();
+    flipTip();
+  }
+  // 鏡の回転の初回の案内：まだ一度も回したことがなく、鏡を 1 つ回すと導ける舟が増える（難破が減る）手番にだけ、その鏡を光らせる
+  function flipTip() {
+    V.flipTip = null;
+    const S = G.S;
+    if (G.phase !== 'aim' || prefs.flipKnown || !LR.RULES.rot || !V.pv || V.nudgeTip || G.flips.length) return;
+    const urgent = sh => sh.dist - LR.SHIP[sh.type].speed <= 0.01;
+    const win = LR.windowOf(S, G.offs), base = V.pv.hit.guided.length, lost0 = S.ships.filter(sh => urgent(sh) && !V.will[sh.id]).length;
+    let best = null;
+    for (const b of LR.flippable(win)) {
+      const c = Math.floor(b / 3), r = b % 3;
+      if (F.flipCheck(G, c, r) !== 'on') continue;
+      const hit = LR.hitLanes(S, LR.compute(win, S.src, F.flipBits(G) | (1 << b)).exits, false), ids = new Set(hit.guided.map(x => x.id));
+      const lost = S.ships.filter(sh => urgent(sh) && !ids.has(sh.id)).length, v = (lost0 - lost) * 10 + (hit.guided.length - base);
+      if (v > 0 && (!best || v > best.v)) best = { c: c, r: r, v: v };
+    }
+    V.flipTip = best;
   }
   // ずらしの導入（第 1〜3 夜）：1 コマずらすと助かる舟が増えるときだけ、そのリールの矢印を光らせる。説明を読ませず、試して分かるように
   function nudgeTip() {
@@ -233,13 +252,36 @@
   }
   function nudge(c, d) {
     if (G.phase !== 'aim' || c >= G.S.reels.length) return;
+    const nf = G.flips.length;
     const r = F.nudge(G, c, d);
     if (r === 'deny-limit') return deny(T('msg.limit'));
     if (r === 'deny-tokens') return deny(T('msg.noSpring'));
     if (r !== 'ok') return;
     const vr = V.reels[c];
     vr.tw = { from: vr.posf, to: G.S.reels[c].pos + G.offs[c], t0: V.time, dur: 0.11, lin: true };
-    SND.nudge(); recalc();
+    SND.nudge();
+    if (G.flips.length < nf) { V.flipNote = { kind: 'cancel', n: nf - G.flips.length, t0: V.time }; after(0.08, () => SND.flip(false)); }
+    recalc();
+  }
+  // 鏡を回す・戻す（狙いの段階で、窓の鏡のコマを押す）。r は窓の段
+  function flipMirror(c, r) {
+    if (G.phase !== 'aim' || c >= G.S.reels.length) return;
+    const reel = G.S.reels[c], i = mod(reel.pos + G.offs[c] + r, reel.strip.length), price = F.flipPrice(G);
+    const res = F.toggleFlip(G, c, r);
+    if (res === 'deny-tokens') return deny(T('rot.noSpring', { n: price }));
+    if (res === 'deny-gull') return deny(T('rot.gull'));
+    if (res !== 'on' && res !== 'off') return;
+    V.flipAnim[c + ':' + i] = V.time;
+    SND.flip(res === 'on');
+    V.flipNote = { kind: res, price: res === 'on' ? price : 0, t0: V.time };
+    if (!prefs.flipKnown) { prefs.flipKnown = true; savePrefs(); }
+    recalc();
+  }
+  // 窓の鏡の回転の予約を、描くための集まり（'列:帯の位置'）にする。光を放った演出の間は、放ったときの予約を使う
+  function flipSetOf(S, bits) {
+    const out = new Set();
+    for (let b = 0; b < 15; b++) if (bits & (1 << b)) { const c = Math.floor(b / 3), r = b % 3, reel = S.reels[c]; if (reel) out.add(c + ':' + mod(reel.pos + r, reel.strip.length)); }
+    return out;
   }
   function toggleHold(c) {
     const r = F.toggleHold(G, c);
@@ -261,8 +303,8 @@
     const win = LR.windowOf(S);
     for (const q of ev.res.grow) win[q.c][q.r]._lag = 1;
     for (const q of ev.res.shoo) win[q.c][q.r]._gull = true;
-    V.pv = null; V.will = {}; V.card = null; V.nudgeTip = null;
-    V.beam = { ev: ev, t0: V.time, n: n, sea: null, exit: null, pipe: null };
+    V.pv = null; V.will = {}; V.card = null; V.nudgeTip = null; V.flipTip = null; V.flipNote = null;
+    V.beam = { ev: ev, t0: V.time, n: n, sea: null, exit: null, pipe: null, flipSet: flipSetOf(S, ev.flips || 0) };
     V.holdDisp = true;
     for (let c = 0; c < n; c++) after((c + 1) * STEP, () => colArrive(ev, c, win));
     const tExit = (n + 1) * STEP, zd = ev.res.zoro.length ? 0.7 : 0, pt = pipeTime();
@@ -544,6 +586,19 @@
     vr.tw = { from: vr.posf, to: Math.round(vr.posf) + d, t0: V.time, dur: 0.11, lin: true };
     LV.beam = null; LV.cmp = null; LV.ember = null;
     SND.nudge();
+    if (V.lab.dropped) { V.flipNote = { kind: 'cancel', n: V.lab.dropped, t0: V.time, lab: true }; after(0.08, () => SND.flip(false)); }
+  }
+  // 実験室：鏡を回す・戻す（無料）
+  function labFlip(c, r) {
+    const LV = V.labV, lab = V.lab;
+    if (!LV || LV.phase !== 'aim' || !lab) return;
+    const reel = lab.S.reels[c]; if (!reel) return;
+    const i = mod(reel.pos + r, reel.strip.length), res = LAB.toggleFlip(lab, c, r);
+    if (!res) return;
+    LV.beam = null; LV.cmp = null; LV.ember = null;
+    V.flipAnim['l' + c + ':' + i] = V.time;
+    SND.flip(res === 'on');
+    V.flipNote = { kind: res, price: 0, t0: V.time, lab: true };
   }
   function labHold(c) {
     const LV = V.labV; if (!LV || LV.phase !== 'aim' || !V.lab || c >= V.lab.S.reels.length) return;
@@ -563,7 +618,8 @@
     const win = LAB.window(lab);
     const shot = LAB.shine(lab);
     const L = V.lay, n = lab.S.reels.length, res = shot.res;
-    const b = LV.beam = { ev: { res: res }, t0: V.time, n: n, exit: null, pipe: null, sea: null };
+    const b = LV.beam = { ev: { res: res }, t0: V.time, n: n, exit: null, pipe: null, sea: null, flipSet: flipSetOf(lab.S, shot.flips || 0) };
+    V.flipNote = null;
     LV.phase = 'fire'; LV.cmp = cmp; LV.ember = ember;
     for (let c = 0; c < n; c++) after((c + 1) * STEP, () => {
       if (LV.beam !== b) return;
@@ -602,9 +658,12 @@
     const cmp = LV.beam ? LV.cmp : (pv && lab.base ? LAB.compare(lab, pv) : null);
     const embers = LV.beam ? LV.ember : (pv ? LAB.emberInfo(LAB.window(lab), pv) : null);
     const zeros = lab.S.reels.map(() => 0);
+    // 鏡を回しているあいだは、変更前との比べ（回転なしで比べるもの）を光路に重ねない
+    const rot = !LV.beam && lab.flips.length > 0;
     return { S: lab.S, offs: zeros, holds: lab.holds, heldSpin: zeros.map(() => false), vreels: LV.reels, phase: LV.phase,
       pv: pv, beam: LV.beam, canNudge: aim, holdRow: false, onNudge: labNudge, onHold: labHold, keyP: 'l', flashP: 'l', reach: null,
-      ghost: cmp && !cmp.same ? cmp.before : null, ghostS: lab.base, cmp: cmp, embers: embers };
+      canFlip: aim && !LV.beam && !!LR.RULES.rot, onFlip: labFlip, flipSet: LV.beam ? LV.beam.flipSet : new Set(lab.flips.map(f => f.c + ':' + f.i)), flipTip: null,
+      ghost: cmp && !cmp.same && !rot ? cmp.before : null, ghostS: lab.base, cmp: rot ? null : cmp, cmpRot: rot && cmp && !cmp.same, embers: embers };
   }
 
   // ---------- 入力 ----------
@@ -1200,7 +1259,9 @@
   function playModel() {
     return { S: G.S, offs: G.offs, holds: G.holds, heldSpin: G.heldSpin, vreels: V.reels, phase: G.phase,
       pv: G.phase === 'aim' && V.pv ? V.pv.res : null, beam: V.beam, canNudge: G.phase === 'aim', holdRow: G.phase === 'ready',
-      onNudge: nudge, onHold: toggleHold, keyP: '', flashP: '', reach: V.reach };
+      onNudge: nudge, onHold: toggleHold, keyP: '', flashP: '', reach: V.reach,
+      canFlip: G.phase === 'aim' && !!LR.RULES.rot, onFlip: flipMirror, flipTip: V.flipTip,
+      flipSet: V.beam ? V.beam.flipSet : new Set((G.flips || []).map(f => f.c + ':' + f.i)) };
   }
   function drawMachine(L, interactive, M) {
     M = M || playModel();
@@ -1223,10 +1284,21 @@
         if (y > bot || y + h < top) continue;
         const f = V.flashes[M.flashP + c + ':' + idx], fl = f != null ? clamp(1 - (t - f) / 0.45, 0, 1) : 0;
         let shown = cellView(cell);
-        // 上の段の上向きの鏡・下の段の下向きの鏡は、光をまっすぐ通す（ルールどおりの絵にする）
         const row = k - (frac > 0.5 ? 1 : 0);
+        // 鏡の回転：回した鏡は逆向きの絵（刻印＝工房で決めた向きも小さく残す）。回せる鏡には軸のつまみ。押した直後は板が回る
+        let hl = null, tipRing = false;
+        if (!spinning && LR.isMirror(shown.t)) {
+          const fk = M.flashP + c + ':' + idx, at = V.flipAnim[fk];
+          if (M.flipSet && M.flipSet.has(c + ':' + idx)) { shown = Object.assign({}, shown, { t: shown.t === 'up' ? 'down' : 'up', flipped: true, home: shown.t }); hl = '#ff9a3c'; }
+          if (at != null && t - at < 0.24) shown = Object.assign({}, shown, { rotP: (t - at) / 0.24 });
+          if (M.canFlip && row >= 0 && row <= 2 && !cell.gull) shown = Object.assign({}, shown, { knob: true });
+          if (M.flipTip && M.flipTip.c === c && M.flipTip.r === row && !shown.flipped) { hl = 'rgba(255,226,140,' + (0.75 + 0.25 * Math.sin(t * 6)) + ')'; tipRing = true; }
+        }
+        // 上の段の上向きの鏡・下の段の下向きの鏡は、光をまっすぐ通す（ルールどおりの絵にする。回した鏡は回したあとの向きで）
         if (!spinning && ((shown.t === 'up' && row === 0) || (shown.t === 'down' && row === 2))) shown = Object.assign({}, shown, { edge: true });
-        A.cell(g, shown, x, y + 1, w, h - 2, t, { flash: fl });
+        A.cell(g, shown, x, y + 1, w, h - 2, t, { flash: fl, hl: hl });
+        // 初めての案内：回すと良くなる鏡に、脈打つ金の輪
+        if (tipRing) { g.save(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,214,110,' + (0.5 + 0.5 * Math.sin(t * 6)) + ')'; A.rr(g, x + 3, y + 4, w - 6, h - 8, 7); g.stroke(); g.restore(); }
       }
       if (spinning) {
         const p = clamp((t - vr.tw.t0) / vr.tw.dur, 0, 1);
@@ -1248,7 +1320,8 @@
       if (interactive) {
         for (let r = 0; r < 3; r++) {
           const cell = LR.cellAt(reel, r, M.offs[c]);
-          item(x, L.Y0 + r * h, w, h, { key: M.keyP + 'cell:' + c + ':' + r, info: cellInfo(cell), swipe: M.canNudge ? (d) => M.onNudge(c, d) : null, stepPx: Math.max(28, h * 0.55) });
+          const flip = M.canFlip && LR.canFlip(cell) ? () => M.onFlip(c, r) : null;
+          item(x, L.Y0 + r * h, w, h, { key: M.keyP + 'cell:' + c + ':' + r, info: cellInfo(cell, !!flip), cb: flip, guard: !!flip, swipe: M.canNudge ? (d) => M.onNudge(c, d) : null, stepPx: Math.max(28, h * 0.55) });
         }
       }
     });
@@ -1320,8 +1393,9 @@
     A.rr(g, x - w, y - 2, w, s * 1.4, s * 0.5); g.fillStyle = '#ffcf5a'; g.fill(); g.strokeStyle = '#3a2206'; g.lineWidth = 1; g.stroke();
     A.text(g, str, x - w / 2, y - 2 + s * 0.72, s, '#3a2206', 'center', 900);
   }
-  function cellInfo(cell) {
-    if (cell.gull) return { title: T('gull'), desc: T('gull.d'), kind: 'part', cell: cell };
+  function cellInfo(cell, flip) {
+    if (cell.gull) return { title: T('gull'), desc: T('gull.d') + (LR.RULES.rot && LR.isMirror(cell.t) ? ' ' + T('rot.gull') : ''), kind: 'part', cell: cell };
+    if (flip) return { title: I.comp(cell.t) + '　' + T('rot.tap'), desc: T('comp.' + cell.t + '.d'), kind: 'part', cell: cell };
     let extra = '';
     if (cell.t === 'flame') extra = T('comp.now.add', { n: cell.lv });
     if (cell.t === 'ember') extra = T('comp.now.add', { n: cell.n });
@@ -1343,36 +1417,92 @@
       if (n === 1 && t === 0) return [T('tip.title'), T('tip.aim0')];
       if (n === 1 && t === 1) return [T('tip.title'), T('tip.aim1')];
       if (V.nudgeTip) return [T('tip.nudge.t'), T('tip.nudge', { dir: '' }) + (V.nudgeTip.save ? ' ' + T('tip.nudge.save') : '')];
+      // 鏡の回転：回した・戻した・窓の外へ出て戻った、の直後の案内。初回の案内
+      const fn = V.flipNote;
+      if (fn && V.time - fn.t0 < 4) return flipHint(fn);
+      if (V.flipTip) return [T('tip.rot.t'), T('tip.rot', { free: rotFreeText() })];
+      if (G.flips.length) return [T('rot.now.t', { n: G.flips.length }), T('rot.now')];
       const miss = S.ships.filter(sh => sh.dist - LR.SHIP[sh.type].speed <= 0.01 && !V.will[sh.id]);
       if (miss.length) return [T('tip.danger.t'), T('tip.danger.aim')];
       return [T('tip.aim.t'), T('tip.aim', { w: Object.keys(V.will).length })];
     }
     return null;
   }
-  function drawSprings(L, r) {
+  // ゼンマイの段。xMax：同じ段の右に並ぶ見通しの札（救える・危ない）の左端。返り値は、次に描く「無料の回転」の印の位置
+  function drawSprings(L, r, xMax) {
     const S = G.S, u = L.u;
     const used = G.phase === 'aim' ? F.usedTokens(G) : G.phase === 'ready' ? G.holds.filter(Boolean).length : 0;
     const land = L.mode === 'landscape';
-    const rad = Math.min(r.h * 0.38, (land ? 15 : 12) * u + 2);
+    const n = S.maxTokens, wind = S.wind && S.tokens < S.maxTokens, free = freeFlipShown();
+    const rad0 = Math.min(r.h * 0.38, (land ? 15 : 12) * u + 2), lim = Math.min(r.x + r.w + rad0, xMax);
     const lab = land ? fs(L, 15, 11) : fs(L, 12, 10.5);
-    A.text(g, T('spring.short'), r.x, r.y + r.h * 0.5, lab, 'rgba(246,236,214,0.8)', 'left', 700, { maxW: r.w * 0.34 });
-    const lw = Math.min(A.measure(g, T('spring.short'), lab, 700), r.w * 0.34) + 8;
+    // 要る幅（rad を 1 とした長さ。下の描き方と同じ）：ばね n 個 ＋ 巻きかけの印 ＋ 無料の回転の印（鏡の絵だけ）
+    const units = 2.3 * n + (free ? (wind ? 5.04 : 3.19) : (wind ? 1.95 : -0.3));
+    let rad = rad0, lw = Math.min(A.measure(g, T('spring.short'), lab, 700), r.w * 0.34) + 8;
+    // 狭い縦長の画面でばねが多いと、見通しの札に重なっていた（v0.3 から）。まず、ばねを少し（3/4 まで）小さくする。
+    // それでも入らなければ「ゼンマイ」の文字を省き、さらに足りなければ、ばねを小さくする（数は減らさない）
+    if (r.x + lw + rad * units > lim) {
+      const fit = (lim - r.x - lw) / units;
+      if (fit >= rad0 * 0.75) rad = fit;
+      else { lw = 0; rad = Math.max(7, Math.min(rad0, (lim - r.x) / units)); }
+    }
+    if (lw) A.text(g, T('spring.short'), r.x, r.y + r.h * 0.5, lab, 'rgba(246,236,214,0.8)', 'left', 700, { maxW: r.w * 0.34 });
     let x = r.x + lw + rad;
-    for (let i = 0; i < S.maxTokens; i++) {
+    for (let i = 0; i < n; i++) {
       const on = i < S.tokens, spent = on && i >= S.tokens - used;
       if (spent) g.globalAlpha = 0.6 + 0.3 * Math.sin(V.time * 8);
       A.springKey(g, x, r.y + r.h / 2, rad, spent ? 'used' : on ? 'on' : 'off', 1, V.time);
       g.globalAlpha = 1;
       x += rad * 2.3;
     }
-    // 巻きかけ（まだ使えない）は、別の小さな印で見せる
-    if (S.wind && S.tokens < S.maxTokens) {
+    // 巻きかけ（まだ使えない）は、別の小さな印で見せる。「巻きかけ」の文字は、入る幅のときだけ
+    if (wind) {
       const wx = x + rad * 0.2, wy = r.y + r.h / 2;
       g.strokeStyle = 'rgba(255,201,77,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(wx, wy, rad * 0.75, 0, TAU); g.stroke();
       g.strokeStyle = C.gold; g.beginPath(); g.arc(wx, wy, rad * 0.75, -Math.PI / 2, Math.PI / 2); g.stroke();
-      A.text(g, T('spring.half'), wx + rad * 1.0, wy, fs(L, 10.5, 9.5), 'rgba(255,214,120,0.85)', 'left', 700);
+      const hs = fs(L, 10.5, 9.5), tw = A.measure(g, T('spring.half'), hs, 700);
+      if (wx + rad * 1.9 + tw + (free ? rad * 2.2 : 0) <= lim) {
+        A.text(g, T('spring.half'), wx + rad * 1.0, wy, hs, 'rgba(255,214,120,0.85)', 'left', 700);
+        x = wx + rad * 1.0 + tw + rad * 0.9;
+      } else x = wx + rad * 1.65;
     }
     item(r.x, r.y, r.w, r.h, { key: 'springs', info: { title: T('spring.t'), desc: T('spring.d') + ' ' + T('spring.ready', { n: S.tokens - used }) } });
+    return { x: x - rad * 0.4, rad: rad, lim: lim };
+  }
+  // 「無料の回転」の印を出す場面か（回転のルールがあり、夜の狙い・回す前後で、鏡を持っているとき）
+  function freeFlipShown() {
+    const RU = LR.RULES.rot;
+    if (!RU || !RU.free || V.scene !== 'play' || !G.S || !(G.phase === 'aim' || G.phase === 'ready' || G.phase === 'spin')) return false;
+    return G.S.reels.some(reel => reel.strip.some(c => LR.isMirror(c.t)));   // 鏡を持っていないあいだは出さない
+  }
+  // 「無料の回転」の印：この照射で、あと何個の鏡を無料で回せるか（回すと消え、戻すと点く）
+  function drawFreeFlip(L, x0, r, rad, lim) {
+    if (!freeFlipShown()) return;
+    const RU = LR.RULES.rot;
+    const left = Math.max(0, RU.free - (G.phase === 'aim' ? G.flips.length : 0)), on = left > 0;
+    const s = rad * 1.9, cy = r.y + r.h / 2, x = x0 + rad * 0.5;
+    const ls = fs(L, 10.5, 9.5);
+    let lab = T('rot.freeMark', { n: RU.free > 1 ? left : '' }), w = s + A.measure(g, lab, ls, 800) + rad * 0.9;
+    if (x + w > lim) { lab = ''; w = s * 1.1; }   // 文字が入らない幅では、鏡の印だけにする
+    if (x + w > lim + 1) return;   // それも入らない幅では出さない（ばねを小さくして場所を空けるので、ふつうは起きない）
+    g.save();
+    A.rr(g, x, cy - s * 0.55, w, s * 1.1, s * 0.55); g.fillStyle = on ? 'rgba(70,40,10,0.75)' : 'rgba(20,24,40,0.55)'; g.fill();
+    g.lineWidth = 1; g.strokeStyle = on ? '#ffb15c' : 'rgba(246,236,214,0.3)'; g.stroke();
+    g.globalAlpha = on ? 1 : 0.4;
+    A.part(g, LR.cell('up'), x + s * 0.55, cy, s * 0.95, V.time);
+    if (lab) A.text(g, lab, x + s * 1.05, cy + 0.5, ls, on ? '#ffd9a0' : 'rgba(246,236,214,0.7)', 'left', 800);
+    g.restore();
+    item(x, cy - s * 0.55, w, s * 1.1, { key: 'freeFlip', info: { title: T('rot.freeT'), desc: T('rot.freeD', { free: rotFreeText() }) + ' ' + T(on ? 'rot.freeOn' : 'rot.freeOff') } });
+  }
+  // 回転の値段の文（設定 RULES.rot から作る。数字を文に直書きしない）
+  function rotFreeText() {
+    const RU = LR.RULES.rot; if (!RU) return '';
+    return RU.free ? T('rot.price.free', { k: RU.free, n: RU.cost }) : T('rot.price.paid', { n: RU.cost });
+  }
+  function flipHint(fn) {
+    if (fn.kind === 'on') return [T('rot.on.t'), (fn.lab ? T('rot.lab') : fn.price ? T('rot.paid', { n: fn.price }) : T('rot.free')) + ' ' + T('rot.on')];
+    if (fn.kind === 'off') return [T('rot.off.t'), T('rot.off')];
+    return [T('rot.cancel.t'), T('rot.cancel', { n: fn.n })];
   }
   function forecast() {
     const S = G.S;
@@ -1386,8 +1516,9 @@
     risk = S.ships.filter(sh => sh.dist - LR.SHIP[sh.type].speed <= 0.01).length;
     return { save: null, risk: risk, zoro: 0, aim: false };
   }
+  // 返り値：いちばん左に描いた札の左端（何も描かなければ r の右端）
   function drawForecast(L, r) {
-    if (!r) return;
+    if (!r) return Infinity;
     const f = forecast(), s = L.mode === 'landscape' ? Math.min(r.h * 0.5, fs(L, 15, 10.5)) : fs(L, 12.5, 10.5);
     let x = r.x + r.w;
     const chip = (str, col, bg, icon) => {
@@ -1400,6 +1531,7 @@
     };
     if (f.risk) chip(T('fc.risk', { n: f.risk }), '#ff8a66', 'rgba(70,14,8,0.75)', 'warn');
     if (f.aim) chip(T('fc.save', { n: f.save }), f.save ? '#ffd36a' : 'rgba(246,236,214,0.6)', f.save ? 'rgba(60,40,6,0.7)' : 'rgba(20,24,40,0.6)', 'ship');
+    return x;
   }
   function drawControls(L) {
     const c = L.ctrl, t = V.time;
@@ -1408,13 +1540,20 @@
     g.fillStyle = gr; g.fillRect(0, c.y, V.W, V.H - c.y);
     g.fillStyle = A.brassGrad(g, 0, c.y, V.W, 4); g.fillRect(0, c.y, V.W, 3);
     for (let k = 0; k < 8; k++) A.rivet(g, (k + 0.5) * V.W / 8, c.y + 1.5, 1.6);
-    drawSprings(L, L.springs);
-    drawForecast(L, L.fc);
+    const sr = L.springs, fc = L.fc;
+    const fcX = drawForecast(L, fc);
+    // ゼンマイと「無料の回転」の印は、同じ段に並ぶ見通しの札（救える・危ない）に重ならない幅に収める
+    const sameRow = fc && fc.y < sr.y + sr.h && sr.y < fc.y + fc.h;
+    const sp = drawSprings(L, sr, sameRow ? fcX - 4 : Infinity);
+    drawFreeFlip(L, sp.x, sr, sp.rad, sp.lim);
     // 案内
     const h = L.hint;
     let title = '', desc = '';
-    const hv = V.ptrType === 'mouse' && V.hover && V.hover.info;
-    const nt = activeNotice();
+    // 鏡を回した・戻した・取り消した直後の知らせは、はじめて見る船の案内より先に出す（4 秒だけ。押した手ごたえを返す）。
+    // マウスで指している部品の説明よりも、押した直後の 2.5 秒は先に出す
+    const fresh = G.phase === 'aim' && V.flipNote && V.time - V.flipNote.t0 < 4;
+    const hv = V.ptrType === 'mouse' && V.hover && V.hover.info && !(fresh && V.time - V.flipNote.t0 < 2.5);
+    const nt = fresh ? null : activeNotice();
     if (hv) { title = hv.title; desc = hv.desc; }
     else if (nt) {
       title = T('new.t') + (I.lang === 'ja' ? '：' : ': ') + (nt.kind === 'gull' ? T('gull') : I.ship(nt.type));
@@ -1805,12 +1944,12 @@
       lines.forEach((ln, i) => A.text(g, ln, tx, y + sz * 2.3 + i * sz * 1.45, sz, C.cream, 'left', 500));
       y += h;
     };
-    if (V.helpTab === 'play') for (const [a, b] of T('help.play')) row(a, b);
+    if (V.helpTab === 'play') { for (const [a, b] of T('help.play')) row(a, b); if (LR.RULES.rot) row(T('help.rot.t'), T('help.rot.d', { free: rotFreeText() })); }
     else if (V.helpTab === 'parts') for (const p of ['flame', 'lens', 'up', 'down', 'prism', 'ember', 'col', 'blank']) row(I.comp(p), T('comp.' + p + '.d'), (x, yy, s) => A.cell(g, LR.cell(p), x, yy, s, s, V.time));
     else if (V.helpTab === 'ships') {
       for (const p of ['boat', 'fast', 'fog', 'cargo', 'twin', 'flot', 'liner']) row(I.ship(p), T('ship.' + p + '.d'), (x, yy, s) => { g.save(); g.beginPath(); g.rect(x, yy, s, s); g.clip(); if (p === 'liner') A.liner(g, x + s * 0.7, yy + s * 0.1, yy + s, 0.4, V.time, {}); else if (p === 'twin') A.twin(g, x + s * 0.5, yy + s * 0.42, yy + s * 0.88, s / 120, V.time, { lit1: 0.5, lit2: 0.5 }); else if (p === 'flot') A.flot(g, x + s * 0.22, yy + s * 0.78, s / 80, V.time, { left: 3, gap: 16 }); else A.ship(g, p, x + s / 2, yy + s * 0.78, s / 100, V.time, { lit: 0.5 }); g.restore(); });
       row(T('gull'), T('gull.d'), (x, yy, s) => { g.save(); g.translate(x + s / 2, yy + s / 2); A.gull(g, s * 0.8, V.time); g.restore(); });
-    } else for (const [a, b] of T('help.keys')) row(a, b);
+    } else { for (const [a, b] of T('help.keys')) row(a, b); if (LR.RULES.rot) row(T('help.keys.rot.t'), T('help.keys.rot.d')); }
     const contentH = y + V.helpScroll - box.y;
     g.restore();
     V.helpScroll = clamp(V.helpScroll, 0, Math.max(0, contentH - box.h));
@@ -1851,7 +1990,10 @@
   // プレイテスト用の記録を JSON で保存する（設定の「検証ログを保存」）
   function downloadLog() {
     try {
-      const data = JSON.stringify(G.S ? F.exportLog(G) : JSON.parse(lastLog()), null, 1), d = new Date();
+      // 新しい物語を始めたあとでも、前に全 20 夜を越えたときの記録（lastClear）を一緒に書き出す
+      let out = G.S ? F.exportLog(G) : JSON.parse(lastLog());
+      if (G.S && G.phase !== 'ending' && lastLog()) out = Object.assign(out, { lastClear: JSON.parse(lastLog()) });
+      const data = JSON.stringify(out, null, 1), d = new Date();
       const name = 'lumen-reel-beyond-log-' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '.json';
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name;
@@ -1937,6 +2079,7 @@
   function labCompareText(M) {
     const lab = V.lab, cmp = M.cmp;
     const head = T(lab.baseLabel === 'entry' ? 'lab.base.entry' : 'lab.base.mark');
+    if (M.cmpRot) return { head: head, lines: [T('lab.rotNoCmp')] };
     if (!cmp) return { head: head, lines: [] };
     if (cmp.same) return { head: head, lines: [T('lab.same')] };
     const lines = [T('lab.cmp')];
@@ -1980,8 +2123,12 @@
     let lines = ct.lines.slice(1);
     const em = (M.embers || [])[0];
     if (em) lines.push(T('lab.ember', { c: em.c, p: em.p, n: em.n }));
+    // 鏡の回転：回した・戻した・窓の外へ出た、の直後は、それを先に出す
+    const fn = V.flipNote;
+    if (fn && fn.lab && V.time - fn.t0 < 4) { const h = flipHint(fn); lines.unshift(h[0] + (I.lang === 'ja' ? '：' : ': ') + h[1]); }
+    else if (lab.flips.length && !LV.beam) lines.unshift(T('rot.now.t', { n: lab.flips.length }) + (I.lang === 'ja' ? '：' : ': ') + T('rot.now'));
     lines.push(T('lab.tip'));
-    const hv = V.ptrType === 'mouse' && V.hover && V.hover.info;
+    const hv = V.ptrType === 'mouse' && V.hover && V.hover.info && !(fn && fn.lab && V.time - fn.t0 < 2.5);   // 押した直後は、回した知らせを先に
     g.save(); g.beginPath(); g.rect(hint.x - 2, hint.y - 2, hint.w + 4, hint.h + 4); g.clip();
     if (L.mode === 'landscape') { A.rr(g, hint.x, hint.y, hint.w, hint.h, 10); g.fillStyle = 'rgba(8,12,28,0.55)'; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(214,170,90,0.4)'; g.stroke(); }
     const pad2 = L.mode === 'landscape' ? 10 : 0;

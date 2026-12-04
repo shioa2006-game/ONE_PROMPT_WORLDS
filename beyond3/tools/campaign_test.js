@@ -283,5 +283,196 @@ section('J. やり直した挑戦の記録（U6）');
   ok('保存の形式は 2 のまま', F.SAVE_V === 2 && JSON.parse(F.serialize(G3, 'dawn')).v === 2);
 }
 
+section('K. 鏡の回転（Phase 3F-2。research/phase3f/IMPROVEMENT_PLAN.md 5 節「回転の検査」1〜12）');
+{
+  const RU = LR.RULES;
+  ok('回転の設定は 1 個めが無料・2 個めからゼンマイ 1（tools/ruleplan.js の上書き rotF）', RU.rot && RU.rot.free === 1 && RU.rot.cost === 1 && C.RULES.rot.free === 1, JSON.stringify(RU.rot));
+  // 研究用エンジン（Phase 2B の計算そのもの＝v0.3・段階 2 と同じ計算、と Phase 3F の回転つきの計算）
+  const PLAN = require('./ruleplan.js');
+  const E = require(require('path').join(__dirname, '..', 'research', 'phase3f', 'engine3f.js'));
+  const R = PLAN.rules(), R0 = require(PLAN.RULES3F).get3f('col20');
+  let seed = 20261205;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x80000000; };
+  const KINDS = ['flame', 'lens', 'up', 'down', 'prism', 'ember', 'col', 'blank', 'up', 'down'];
+  const rndCell = () => { const t = KINDS[Math.floor(rnd() * KINDS.length)]; const c = { t: t, lv: (t === 'flame' || t === 'lens') ? 1 + Math.floor(rnd() * 3) : 1 }; if (t === 'ember') c.n = 1 + Math.floor(rnd() * 9); if (rnd() < 0.07) c.gull = true; return c; };
+  const clone = w => JSON.parse(JSON.stringify(w));
+  const sameRes = (a, b) => a.exits.join() === b.exits.join() && a.raw.join() === b.raw.join() && a.zoro.join() === b.zoro.join() && a.zmul === b.zmul &&
+    JSON.stringify(a.grow) === JSON.stringify(b.grow) && JSON.stringify(a.shoo) === JSON.stringify(b.shoo);
+  // 1・2・5：乱数の窓 10 万通りで、ゲーム本体（LR.compute）と研究用エンジン（E.compute）を突き合わせる
+  let n = 0, bad1 = 0, bad2 = 0, bad5 = 0, badF = 0;
+  for (let k = 0; k < 100000; k++) {
+    const nc = rnd() < 0.3 ? 3 : 4, win = [];
+    for (let c = 0; c < nc; c++) win.push([rndCell(), rndCell(), rndCell()]);
+    const src = 1 + Math.floor(rnd() * 7);
+    let flips = 0;
+    for (let c = 0; c < nc; c++) for (let r = 0; r < 3; r++) if (rnd() < 0.35) flips |= 1 << (c * 3 + r);   // 鏡でない・カモメのコマのビットも混ぜる
+    n++;
+    // 1：回転なしは、引数を足す前の計算（Phase 2B の E.compute。engine_match で v0.3・段階 2 と一致を確かめている）と同じ
+    const g0 = LR.compute(clone(win), src), g00 = LR.compute(clone(win), src, 0), e0 = E.base3f.compute(clone(win), src, R0);
+    if (!sameRes(g0, e0) || !sameRes(g00, e0)) bad1++;
+    // 回転つき：研究用の変更案 rotF+col20 の E.compute と同じ
+    const g1 = LR.compute(clone(win), src, flips), e1 = E.compute(clone(win), src, R, flips);
+    if (!sameRes(g1, e1)) bad2++;
+    // 5：鏡でないコマ・カモメのコマのビットは無視される（回せるビットだけに絞っても同じ）
+    let fl = 0; for (const b of LR.flippable(win)) if (flips & (1 << b)) fl |= 1 << b;
+    if (!sameRes(LR.compute(clone(win), src, fl), g1)) bad5++;
+    if (LR.flippable(win).join() !== E.flippable(win, R).join()) badF++;
+  }
+  ok('1 回転なしの光が、引数を足す前の計算と同じ（乱数の窓 ' + n + ' 通り）', bad1 === 0, bad1 + ' 件ちがう');
+  ok('回転つきの光が、研究用エンジン（rotF+col20）と同じ（乱数の窓 ' + n + ' 通り）', bad2 === 0, bad2 + ' 件ちがう');
+  ok('5 鏡でない・カモメのいるコマのビットは無視される', bad5 === 0, bad5 + ' 件ちがう');
+  ok('回せる鏡の一覧が研究用エンジンと同じ', badF === 0, badF + ' 件ちがう');
+  let fc = true; for (let k = 0; k <= 9; k++) if (LR.flipCost(k) !== E.flipCost(R, k)) fc = false;
+  ok('回転のゼンマイ（0〜9 個）が研究用エンジンと同じ（0・0・1・2…）', fc && LR.flipCost(0) === 0 && LR.flipCost(1) === 0 && LR.flipCost(2) === 1 && LR.flipCost(3) === 2);
+
+  // 2：上向きを回すと、下向きと同じ行き先（逆も同じ）。ゾロ目が出ない窓で比べる
+  let r1 = LR.compute(win3([['blank', 'up', 'blank']]), 2, LR.flipBit(0, 1)), r2 = LR.compute(win3([['blank', 'down', 'blank']]), 2);
+  ok('2 中段の上向きを回すと、下向きと同じ', r1.exits.join() === r2.exits.join() && r1.exits.join() === '2,0,4', r1.exits.join());
+  r1 = LR.compute(win3([['blank', 'down', 'blank']]), 2, LR.flipBit(0, 1)); r2 = LR.compute(win3([['blank', 'up', 'blank']]), 2);
+  ok('2 中段の下向きを回すと、上向きと同じ', r1.exits.join() === r2.exits.join() && r1.exits.join() === '4,0,2', r1.exits.join());
+  ok('2 回した鏡の記録に flipped が付く', r1.cols[0].links[1].flipped === true && !r2.cols[0].links[1].flipped);
+  // 3：端。上の段の上向き・下の段の下向きは素通し。回すと中の段へ曲げる
+  r1 = LR.compute(win3([['up', 'blank', 'blank']]), 1);
+  ok('3 上の段の上向きは素通し', r1.exits.join() === '1,1,1', r1.exits.join());
+  r1 = LR.compute(win3([['up', 'blank', 'blank']]), 1, LR.flipBit(0, 0));
+  ok('3 上の段の上向きを回すと、中の段へ曲げる', r1.exits.join() === '0,2,1', r1.exits.join());
+  r1 = LR.compute(win3([['blank', 'blank', 'down']]), 1, LR.flipBit(0, 2));
+  ok('3 下の段の下向きを回すと、中の段へ曲げる', r1.exits.join() === '1,2,0', r1.exits.join());
+  r1 = LR.compute(win3([['down', 'blank', 'blank']]), 1, LR.flipBit(0, 0));
+  ok('3 上の段の下向きを回すと素通し（働く鏡を、まっすぐ通す向きにもできる）', r1.exits.join() === '1,1,1', r1.exits.join());
+  // 4：回してもゾロ目は変わらない（刻印の向きで数える）
+  const z4 = winZ([['flame', 'up', 'lens'], ['flame', 'up', 'lens'], ['flame', 'up', 'prism'], ['flame', 'up', 'lens']]);
+  const za = LR.compute(z4, 1), zb = LR.compute(z4, 1, LR.flipBit(2, 1));
+  ok('4 上向きが 4 つ並んだ段の 1 つを回しても、ゾロ目のまま', za.zoro.join() === '0,1' && zb.zoro.join() === '0,1' && za.zmul === zb.zmul, za.zoro.join() + ' / ' + zb.zoro.join());
+  const z5 = winZ([['flame', 'up', 'lens'], ['flame', 'up', 'lens'], ['flame', 'up', 'prism'], ['flame', 'down', 'lens']]);
+  ok('4 上・上・上・下の下を回しても、ゾロ目にならない', LR.compute(z5, 1, LR.flipBit(3, 1)).zoro.join() === '0' && LR.compute(z5, 1).zoro.join() === '0');
+  // 5：カモメのいる鏡は回せない
+  const gm = cell('up'); gm.gull = true;
+  ok('5 カモメのいる鏡は回せない（canFlip）', !LR.canFlip(gm) && LR.canFlip(cell('up')) && LR.canFlip(cell('down')) && !LR.canFlip(cell('lens')));
+
+  // 6：LR.fire のゼンマイ。帯のデータは変わらない
+  const reelOf = ts => ({ strip: ts.map(t => cell(t)), pos: 0 });
+  const mkS = () => {
+    const S = LR.newGame(51, false);
+    S.reels = [reelOf(['up', 'down', 'up', 'blank', 'blank']), reelOf(['down', 'blank', 'up', 'blank', 'blank']), reelOf(['blank', 'blank', 'blank', 'blank', 'blank'])];
+    S.ships = []; S.sched = []; S.tokens = 5; S.maxTokens = 5; S.src = 2;
+    return S;
+  };
+  const strips = S => S.reels.map(r => r.strip.map(c => c.t).join()).join('|');
+  for (const [name, offs, bits, want] of [
+    ['1 個だけ回すと 0', [0, 0, 0], LR.flipBit(0, 0), 0],
+    ['2 個で 1', [0, 0, 0], LR.flipBit(0, 0) | LR.flipBit(0, 1), 1],
+    ['3 個で 2', [0, 0, 0], LR.flipBit(0, 0) | LR.flipBit(0, 1) | LR.flipBit(1, 0), 2],
+    ['ずらし 1 ＋ 回転 1 は 1', [0, 0, 1], LR.flipBit(0, 0), 1],
+    ['回せないコマのビット（素通しガラス・窓の外）は数えない', [0, 0, 0], LR.flipBit(2, 0) | LR.flipBit(0, 0) | (1 << 14), 0],
+  ]) {
+    const S = mkS(), st0 = strips(S), t0 = S.tokens;
+    const ev = LR.fire(S, offs, bits);
+    ok('6 ' + name, ev.cost === want && S.tokens === t0 - want + ev.tokens && ev.flipCost === LR.flipCost(ev.flipN), JSON.stringify({ cost: ev.cost, flipN: ev.flipN }));
+    ok('6 ' + name + '：帯のデータは変わらない', strips(S) === st0);
+  }
+
+  // 7〜12：進行（flow.js）
+  const mkG = (tokens) => {
+    const G = F.create({});
+    F.newGame(G, 61, false); F.dismissIntro(G);
+    G.S.reels = [reelOf(['up', 'down', 'up', 'blank', 'flame']), reelOf(['down', 'lens', 'up', 'blank', 'blank']), reelOf(['blank', 'blank', 'blank', 'blank', 'blank']), reelOf(['flame', 'up', 'blank', 'blank', 'blank'])];
+    G.S.ships = [{ id: 900, type: 'boat', lane: 1, need: 4, max: 4, dist: 3 }, { id: 901, type: 'boat', lane: 2, need: 3, max: 3, dist: 3 }]; G.S.sched = [];
+    G.S.src = 2; G.S.tokens = tokens; G.S.maxTokens = 5; F.resetReelState(G); G.phase = 'aim';
+    return G;
+  };
+  // 7：見こみと結果
+  {
+    const G = mkG(3);
+    F.nudge(G, 1, 1); F.toggleFlip(G, 0, 0); F.toggleFlip(G, 0, 2); F.toggleFlip(G, 3, 1);
+    const pv = F.preview(G), used = F.usedTokens(G), t0 = G.S.tokens, ev = F.fire(G);
+    ok('7 見こみ（F.preview）と結果（F.fire）の光が同じ（ずらし＋回転 3 個）', ev && ev.res.exits.join() === pv.res.exits.join() && ev.flipN === 3, pv.res.exits.join() + ' / ' + (ev && ev.res.exits.join()));
+    ok('7 予定のゼンマイ（ずらし 1 ＋ 回転 3 個で 3）どおりに払う', used === 3 && ev.cost === 3 && G.S.tokens === t0 - 3 + ev.tokens, used + ' / ' + ev.cost);
+    ok('10 光を放ったあと G.flips は空（次の手番は元の向き）', G.flips.length === 0 && F.flipBits(G) === 0);
+    ok('記録：回転 3 個・回した手番 1・無料 1・ゼンマイを使った回転 2・回転のゼンマイ 2・ずらし 1', G.ext.cur.flips === 3 && G.ext.cur.flipTurns === 1 && G.ext.cur.flipFree === 1 && G.ext.cur.flipPaid === 2 && G.ext.cur.flipTok === 2 && G.ext.cur.nudges === 1,
+      JSON.stringify(G.ext.cur));
+  }
+  // 8：ずらしについていく。窓の外へ出たら取り消す
+  {
+    const G = mkG(3);
+    ok('8 窓の下の段の鏡を回す', F.toggleFlip(G, 0, 2) === 'on' && G.flips.length === 1 && G.flips[0].i === 2);
+    F.nudge(G, 0, 1);
+    ok('8 窓の中でずれたときは、回したまま（部品についていく）', G.flips.length === 1 && F.flipBits(G) === LR.flipBit(0, 1), F.flipBits(G));
+    F.nudge(G, 0, -1); F.nudge(G, 0, -1);
+    ok('8 窓の外へ出すと予約が消える', G.flips.length === 0 && F.usedTokens(G) === 1);
+    F.nudge(G, 0, 1);
+    ok('8 窓の中へ戻しても、予約は戻らない（払わない）', G.flips.length === 0 && F.usedTokens(G) === 0);
+    // ゼンマイ 1：回転 2 個（1 個ぶん払う）。ずらしで 1 個が外へ出るなら、そのずらしは受け付ける
+    const G2 = mkG(1);
+    F.toggleFlip(G2, 0, 2); F.toggleFlip(G2, 3, 1);
+    ok('8 ゼンマイ 1 で 2 個回す（予定 1）', G2.flips.length === 2 && F.usedTokens(G2) === 1);
+    ok('8 外へ出ない向きのずらしは、ゼンマイが足りない', F.nudgeCheck(G2, 0, 1) === 'deny-tokens');
+    ok('8 回した鏡を外へ出すずらしは、払いが減るので受け付ける', F.nudge(G2, 0, -1) === 'ok' && G2.flips.length === 1 && F.usedTokens(G2) === 1);
+  }
+  // 9：ゼンマイの上限
+  {
+    const G = mkG(3);
+    F.nudge(G, 2, 1); F.nudge(G, 2, 1);
+    ok('9 ゼンマイ 3：ずらし 2 ＋ 回転 1 個め（無料）', F.toggleFlip(G, 0, 0) === 'on' && F.usedTokens(G) === 2);
+    ok('9 ゼンマイ 3：回転 2 個め（ゼンマイ 1）まで受け付ける', F.toggleFlip(G, 0, 1) === 'on' && F.usedTokens(G) === 3);
+    ok('9 ゼンマイ 3：回転 3 個めは断る', F.flipCheck(G, 0, 2) === 'deny-tokens' && F.toggleFlip(G, 0, 2) === 'deny-tokens' && G.flips.length === 2);
+    ok('9 ゼンマイを超えるずらしも断る', F.nudgeCheck(G, 2, 1) === 'deny-tokens');
+    ok('9 2 個回してから 1 個戻すと、予定のゼンマイが 1 減る', F.toggleFlip(G, 0, 1) === 'off' && F.usedTokens(G) === 2 && G.flips.length === 1);
+    const G0 = mkG(0);
+    ok('9 ゼンマイ 0 でも 1 個は回せる', F.toggleFlip(G0, 0, 0) === 'on' && F.usedTokens(G0) === 0);
+    ok('9 ゼンマイ 0 で 2 個めは断る', F.toggleFlip(G0, 0, 1) === 'deny-tokens');
+    const t0 = G0.S.tokens, ev = F.fire(G0);
+    ok('9 ゼンマイ 0 で 1 個回して光を放つと、ゼンマイは減らない', ev.cost === 0 && ev.flipN === 1 && G0.S.tokens === t0 + ev.tokens && G0.S.tokens >= 0);
+    const Gg = mkG(3); Gg.S.reels[0].strip[0].gull = true;
+    ok('9 カモメのいる鏡は断る（deny-gull）・鏡でないコマは deny-kind', F.toggleFlip(Gg, 0, 0) === 'deny-gull' && F.toggleFlip(Gg, 2, 0) === 'deny-kind' && F.toggleFlip(Gg, 1, 1) === 'deny-kind' && Gg.flips.length === 0);
+  }
+  // 10：aim のときだけ
+  {
+    const G = mkG(3); G.phase = 'ready';
+    ok('10 狙いの段階でなければ回せない', F.toggleFlip(G, 0, 0) === 'ignore' && G.flips.length === 0);
+    const G2 = mkG(3); F.toggleFlip(G2, 0, 0); F.fire(G2); F.advance(G2);
+    ok('10 照射のあと（次の手番の前）は回せない', G2.phase !== 'aim' && F.toggleFlip(G2, 0, 0) === 'ignore');
+  }
+  // 11：保存は予約を含まない（再開すると消えていて、ゼンマイは減っていない）
+  {
+    const saves = [];
+    const G = F.create({ save: m => saves.push(F.serialize(G, m)) });
+    F.newGame(G, 71, false); F.dismissIntro(G);
+    G.S.reels[0] = reelOf(['up', 'down', 'up', 'blank', 'flame']); G.S.tokens = 3; F.resetReelState(G);
+    F.spin(G); F.stopped(G);
+    const last = saves[saves.length - 1];
+    const k = G.S.reels.map((r, c) => [0, 1, 2].filter(row => LR.canFlip(LR.cellAt(r, row)))).findIndex(a => a.length);
+    let rowK = -1; if (k >= 0) rowK = [0, 1, 2].find(row => LR.canFlip(LR.cellAt(G.S.reels[k], row)));
+    const on = k >= 0 && F.toggleFlip(G, k, rowK) === 'on';
+    const G2 = F.create({}); F.restore(G2, F.serialize(G, 'aim'));
+    const G3 = F.create({}); F.restore(G3, last);
+    ok('11 回した直後に保存して開き直すと、予約は消えている（保存の形式 2 のまま）', on && G2.flips.length === 0 && G3.flips.length === 0 && JSON.parse(F.serialize(G, 'aim')).v === 2 && !('flips' in JSON.parse(F.serialize(G, 'aim'))));
+    ok('11 開き直してもゼンマイは減っていない・出目は同じ', G2.S.tokens === G.S.tokens && G3.S.tokens === G.S.tokens && G2.S.reels.map(r => r.pos).join() === G.S.reels.map(r => r.pos).join() && F.usedTokens(G2) === 0);
+  }
+  // 12：同じ操作をくり返すと、同じ結果（記録の再生 replay_check.js が回転を含めて一致することは、ブラウザの通しプレイで確かめる）
+  {
+    const run = () => {
+      const G = F.create({});
+      F.newGame(G, 81, false); F.dismissIntro(G);
+      G.S.reels[0] = reelOf(['up', 'down', 'up', 'down', 'flame', 'lens']); G.S.reels[1] = reelOf(['down', 'up', 'lens', 'up', 'down']); F.resetReelState(G);
+      const out = [];
+      for (let t = 0; t < 30 && G.phase !== 'dawn'; t++) {
+        if (G.phase !== 'ready') break;
+        F.spin(G); F.stopped(G);
+        for (let c = 0; c < G.S.reels.length; c++) for (let r = 0; r < 3; r++) if ((t + c + r) % 3 === 0) F.toggleFlip(G, c, r);
+        if (t % 2) F.nudge(G, t % G.S.reels.length, 1);
+        const ev = F.fire(G);
+        out.push(ev.res.exits.join() + ':' + ev.cost + ':' + ev.flipN);
+        if (ev.cargo) { F.openCargo(G, ev.cargo); while (G.shop) { const x = F.leaveShop(G); if (x.r === 'cargo-done') break; } }
+        const r = F.afterAdvance(G, F.advance(G));
+        if (r === 'fail') break;
+      }
+      return out.join('|') + '#' + F.serialize(G, 'turn');
+    };
+    const a = run(), b = run();
+    ok('12 回転を含む同じ操作をくり返すと、照射も保存も同じ', a === b && a.indexOf(':') > 0);
+  }
+}
+
 console.log(`\n確認 ${pass + fail} 件、NG ${fail} 件`);
 process.exit(fail ? 1 : 0);
