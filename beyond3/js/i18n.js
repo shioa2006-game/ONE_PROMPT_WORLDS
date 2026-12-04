@@ -4,6 +4,8 @@
 (function (root) {
   'use strict';
   const I = root.I18N = { lang: 'ja', langs: ['ja', 'en'] };
+  // 集光器の倍率は、文に直書きせず設定（js/campaign.js の RULES.colMul）から読む
+  I.colMul = () => { const R = (root.LR && root.LR.RULES) || (root.LRC && root.LRC.RULES); return R ? R.colMul : '?'; };
   const KANJI = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
 
   const ja = {
@@ -625,7 +627,7 @@
     'night.18': '灯台守の宴', 'night.18.d': '祝いの夜。港へ向かう船団がひっきりなしに来る。',
     'night.19': '大嵐の前夜', 'night.19.d': '最後の嵐の前の夜。',
     'night.20': 'ひかり丸の帰還', 'night.20.d': '大嵐の中、ひかり丸が帰ってくる。最後の夜。',
-    'comp.col': '集光器', 'comp.col.d': '同じ列の上と下の段の光を自分の段へ集め、合わせた光を 1.5 倍にして次の列へ渡す。',
+    'comp.col': '集光器', 'comp.col.d': () => '同じ列の上と下の段の光を自分の段へ集め、合わせた光を ' + I.colMul() + ' 倍にして次の列へ渡す。',
     'ship.twin': '双胴船', 'ship.twin.d': '隣り合う二つの海路にまたがる船。両方の海路に光を届けきれば帰れる。ゆっくり進む。',
     'ship.flot': '船団', 'ship.flot.d': '小舟が一列に並んで来る。一隻ぶんの光がたまるごとに、先頭から一隻ずつ港へ帰る。強い光なら、まとめて帰せる。',
     'ship.twinNeed': p => p.a + 'にあと ' + p.n + '、' + p.b + 'にあと ' + p.m + ' の光が要る。',
@@ -698,7 +700,7 @@
     'night.18': 'Keepers’ Feast', 'night.18.d': 'A night of celebration. Convoys head for the harbor one after another.',
     'night.19': 'Eve of the Tempest', 'night.19.d': 'The night before the last storm.',
     'night.20': 'Return of the Hikari Maru', 'night.20.d': 'Through the tempest, the Hikari Maru comes home. The final night.',
-    'comp.col': 'Condenser', 'comp.col.d': 'Gathers the light from the rows above and below into its own row, then passes the combined light on ×1.5.',
+    'comp.col': 'Condenser', 'comp.col.d': () => 'Gathers the light from the rows above and below into its own row, then passes the combined light on ×' + I.colMul() + '.',
     'ship.twin': 'Twin-Hull', 'ship.twin.d': 'A boat spanning two neighboring lanes. Fill both lanes with light to bring it home. It moves slowly.',
     'ship.flot': 'Convoy', 'ship.flot.d': 'Skiffs in a line. Each time one skiff’s worth of light arrives, the lead skiff heads home. A strong beam brings many home at once.',
     'ship.twinNeed': p => 'Needs ' + p.n + ' more in the ' + p.a + ' and ' + p.m + ' more in the ' + p.b + '.',

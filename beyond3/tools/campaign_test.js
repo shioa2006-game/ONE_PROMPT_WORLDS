@@ -12,25 +12,40 @@ const cell = (t, lv, n) => { const c = LR.cell(t, lv); if (n) c.n = n; return c;
 const win3 = cols => cols.concat([['blank', 'blank', 'blank'], ['blank', 'blank', 'blank']]).map(col => col.map(t => typeof t === 'string' ? cell(t) : t));
 const winZ = cols => cols.map(col => col.map(t => typeof t === 'string' ? cell(t) : t));
 
-section('A. 集光器（上下の段の光を集めて 1.5 倍）');
+section('A. 集光器（上下の段の光を集めて RULES.colMul 倍。Phase 3F-2 から 2 倍）');
 {
-  // 1 列目の中段に集光器：上・中・下の光源 1 を集めて 3 → ×1.5 で 4（切り捨て）
+  ok('倍率は設定どおり 2（tools/ruleplan.js の上書き col20）', LR.RULES.colMul === 2 && C.RULES.colMul === 2, LR.RULES.colMul);
+  // 1 列目の中段に集光器：上・中・下の光源 1 を集めて 3 → ×2 で 6
   let r = LR.compute(win3([['blank', 'col', 'blank']]), 1);
-  ok('中段の集光器は三段ぶんを集めて 1.5 倍（切り捨て）', JSON.stringify(r.exits) === JSON.stringify([0, 4, 0]), JSON.stringify(r.exits));
+  ok('中段の集光器は三段ぶんを集めて 2 倍', JSON.stringify(r.exits) === JSON.stringify([0, 6, 0]), JSON.stringify(r.exits));
+  ok('刻印は設定の倍率（×2）', r.cols[0].links[1].op === '×2', r.cols[0].links[1].op);
   ok('集めた記録（merges）が残る', r.cols[0].merges.length === 2);
   r = LR.compute(win3([['col', 'blank', 'blank']]), 2);
-  ok('上の段の集光器は中段だけを集める', JSON.stringify(r.exits) === JSON.stringify([6, 0, 2]), JSON.stringify(r.exits));
+  ok('上の段の集光器は中段だけを集める', JSON.stringify(r.exits) === JSON.stringify([8, 0, 2]), JSON.stringify(r.exits));
   // 同じ列に二つ：上の段の集光器から順に集める
   r = LR.compute(win3([['col', 'blank', 'col']]), 2);
-  ok('同じ列に二つあるときは上から順に集める', JSON.stringify(r.exits) === JSON.stringify([6, 0, 3]), JSON.stringify(r.exits));
-  // レンズと組む：集めて 1.5 倍、そのあとレンズで 2 倍
+  ok('同じ列に二つあるときは上から順に集める', JSON.stringify(r.exits) === JSON.stringify([8, 0, 4]), JSON.stringify(r.exits));
+  // レンズと組む：集めて 2 倍、そのあとレンズで 2 倍
   r = LR.compute(win3([['blank', 'col', 'blank'], ['blank', 'lens', 'blank']]), 2);
-  ok('集光器→レンズ', r.exits[1] === 18, JSON.stringify(r.exits));
+  ok('集光器→レンズ', r.exits[1] === 24, JSON.stringify(r.exits));
   // カモメのいる集光器は働かない
   const gc = cell('col'); gc.gull = true;
   r = LR.compute([[cell('blank'), gc, cell('blank')], [cell('blank'), cell('blank'), cell('blank')], [cell('blank'), cell('blank'), cell('blank')]], 3);
   ok('カモメのいる集光器は集めない（その段は止まる）', JSON.stringify(r.exits) === JSON.stringify([3, 0, 3]), JSON.stringify(r.exits));
   ok('値段は 8、強化はない', LR.PRICE.col === 8 && !LR.MAXLV.col);
+  // 見こみ（F.preview）と結果（F.fire）が同じ。保存（v0.3 と同じ形式 v2）から読んだ集光器も、いまの倍率で働く
+  const G = F.create({});
+  F.newGame(G, 31, false); F.dismissIntro(G);
+  const st = ts => ({ strip: ts.map(t => cell(t)), pos: 0 });
+  G.S.reels = [st(['blank', 'col', 'blank', 'flame']), st(['col', 'lens', 'blank', 'blank']), st(['blank', 'blank', 'col', 'blank'])];
+  G.S.src = 3; F.resetReelState(G); G.phase = 'aim';
+  const pv = F.preview(G);
+  const Gs = F.create({}); F.restore(Gs, F.serialize(G, 'aim'));
+  const pv2 = F.preview(Gs), ev = F.fire(Gs);
+  // 1 列目：中段に 9 → ×2 で 18。2 列目：上段の集光器が中段 18 を集めて ×2 で 36、中段のレンズは光なし。3 列目：下段の集光器が中段（0）を集める
+  ok('集光器の見こみの光（[36, 0, 0]）', JSON.stringify(pv.res.exits) === JSON.stringify([36, 0, 0]), JSON.stringify(pv.res.exits));
+  ok('保存から読んでも見こみは同じ', JSON.stringify(pv2.res.exits) === JSON.stringify(pv.res.exits));
+  ok('見こみと照射の結果が同じ（集光器）', ev && JSON.stringify(ev.res.exits) === JSON.stringify(pv.res.exits), ev && JSON.stringify(ev.res.exits));
 }
 
 section('B. ゾロ目の倍率');

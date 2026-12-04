@@ -608,7 +608,7 @@
       g.strokeStyle = '#fff1c4'; g.lineWidth = s * 0.075; g.beginPath(); g.moveTo(s * 0.12, 0); g.lineTo(s * 0.36, 0); g.stroke();
       g.fillStyle = '#fff1c4'; g.beginPath(); g.moveTo(s * 0.46, 0); g.lineTo(s * 0.33, -s * 0.08); g.lineTo(s * 0.33, s * 0.08); g.closePath(); g.fill();
       g.restore();
-      badge(g, s, '×1.5', '#ffe6a6', s * 0.5, s * 0.5);
+      badge(g, s, '×' + (root.LR ? root.LR.RULES.colMul : ''), '#ffe6a6', s * 0.5, s * 0.5);   // 倍率は設定（RULES.colMul）から
     },
   };
   A.gull = function (g, s, t) {

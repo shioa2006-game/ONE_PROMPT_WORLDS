@@ -1,12 +1,13 @@
-// 全 20 夜の設定（js/campaign.js）を、Phase 2B の推奨案 recPlan から作る
+// 全 20 夜の設定（js/campaign.js）を、Phase 2B の推奨案 recPlan に Phase 3F の上書きを重ねて作る
 //   node beyond3/tools/gen_campaign.js            … js/campaign.js を書き出す
-//   node beyond3/tools/gen_campaign.js --check    … 今の js/campaign.js が recPlan と同じかを確かめるだけ（書き換えない）
-// recPlan＝研究用ルールセット recA4 ＋ 変更案 colOnly+col15+ease48（research/phase2b/params/recPlan.json と同じ）。
+//   node beyond3/tools/gen_campaign.js --check    … 今の js/campaign.js が「recPlan ＋ 上書き」と同じかを確かめるだけ（書き換えない）
+// recPlan＝研究用ルールセット recA4 ＋ 変更案 colOnly+col15+ease48（research/phase2b/params/recPlan.json と同じ。書き換えない）。
+// 上書き＝tools/ruleplan.js の OVERRIDE（Phase 3F で承認された変更。研究用の変更案 research/phase3f/rules3f.js と同じ名前）。
 // 夜の名前のうち第 9 夜だけは、集光器が使えるのが第 10 夜からであることに合わせて名前を変えた（CAMPAIGN_IMPLEMENTATION.md）。
 'use strict';
 const fs = require('fs'), path = require('path');
-const RS = require('../research/phase2b/rulesets.js');
-const R = RS.get('recA4', 'colOnly+col15+ease48');
+const PLAN = require('./ruleplan.js');
+const R = PLAN.rules();
 const OUT = path.join(__dirname, '..', 'js', 'campaign.js');
 
 const RENAME = { 9: { name: '灯芯の夜', en: 'Night of the Brighter Wick' } };
@@ -45,10 +46,12 @@ const CH = [
   { n: 1, from: 1, to: 4 }, { n: 2, from: 5, to: 8 }, { n: 3, from: 9, to: 12 }, { n: 4, from: 13, to: 16 }, { n: 5, from: 17, to: 20 },
 ];
 const body = `// LUMEN REEL Beyond — 全 20 夜のキャンペーンの設定（Phase 3）
-// 数値は Phase 2B の推奨案 recPlan（research/phase2b/params/recPlan.json）と同じ。tools/gen_campaign.js が作った。
+// 数値は Phase 2B の推奨案 recPlan（research/phase2b/params/recPlan.json）に、Phase 3F の上書き（${PLAN.OVERRIDE || 'なし'}）を重ねたもの。
+// tools/gen_campaign.js が作った（上書きは tools/ruleplan.js）。
 // プレイテストで調整するときは、ゲームのコードではなく、このファイル（または gen_campaign.js）を直す。
 //   RULES.capPerReel：1 本のリールに置ける同じ部品の数（null で制限なし）
 //   RULES.ownScale：同じ部品を 1 つ持つごとの新規購入の値上がり（0 で値上がりなし）
+//   RULES.colMul：集光器が集めた光にかける倍率（説明文と刻印も、この値から作る）
 //   NIGHTS[n].ships：[出現の手番, 種類, 必要光量（船団は 1 隻ぶん）, 船団の隻数]。U は必要光量の物差し（記録用）
 // ブラウザでは window.LRC、node では module.exports として使う。
 (function (root) {
@@ -66,7 +69,7 @@ ${nights.map(d => '    ' + JSON.stringify(d)).join(',\n')}
 if (process.argv.includes('--check')) {
   const cur = fs.readFileSync(OUT, 'utf8').replace(/\r/g, '');
   const same = cur === body;
-  console.log(same ? 'js/campaign.js は recPlan と同じ' : 'js/campaign.js が recPlan と違う（手で調整したか、研究側が変わった）');
+  console.log(same ? 'js/campaign.js は recPlan ＋ 上書き（' + PLAN.OVERRIDE + '）と同じ' : 'js/campaign.js が recPlan ＋ 上書き（' + PLAN.OVERRIDE + '）と違う（手で調整したか、研究側が変わった）');
   process.exit(same ? 0 : 1);
 }
 fs.writeFileSync(OUT, body);
