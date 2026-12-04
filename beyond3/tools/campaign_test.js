@@ -192,5 +192,81 @@ section('H. プレイテスト用の記録');
   ok('夜を越えると、夜ごとの記録が残る', log.nights.length === 1 && log.nights[0].night === 1 && log.nights[0].turns > 0 && log.nights[0].build && log.nights[0].tokens);
 }
 
+// ---------- Phase 3F（v0.4） ----------
+section('I. 予報の「救える n 隻」（U1：舟を 1 隻ずつ数える。ルールは変えない）');
+{
+  const RU = LR.RULES;
+  const flot = (id, lane, k, per, left) => ({ id: id, type: 'flot', lane: lane, k: k, per: per, need: left != null ? left : k * per, max: k * per, dist: 4 });
+  const boat = (id, lane, need) => ({ id: id, type: 'boat', lane: lane, need: need, max: need, dist: 4 });
+  // 照射の光を固定するため、この検査の間だけ LR.compute を差しかえる（LR.fire は LR.compute を呼ぶ）
+  const fireWith = (S, exits) => {
+    const keep = LR.compute;
+    LR.compute = () => ({ exits: exits.slice(), raw: exits.slice(), cols: [], grow: [], shoo: [], zoro: [], zmul: 1 });
+    try { return LR.fire(S, S.reels.map(() => 0)); } finally { LR.compute = keep; }
+  };
+  const cases = [
+    { name: '1 船団（9 隻）の一部だけ（3 隻ぶん）', ships: () => [flot(1, 1, 9, 10)], exits: [0, 30, 0], guided: [], flotBoats: 3, save: 3, fk: { 1: 3 } },
+    { name: '2 船団（9 隻）をすべて', ships: () => [flot(1, 1, 9, 10)], exits: [0, 90, 0], guided: ['flot'], flotBoats: 9, save: 9, fk: { 1: 9 } },
+    { name: '3 通常の船 1 隻＋船団の一部（3 隻）', ships: () => [boat(1, 0, 5), flot(2, 1, 9, 10)], exits: [5, 30, 0], guided: ['boat'], flotBoats: 3, save: 4, fk: { 2: 3 } },
+    { name: '4 通常の船 1 隻＋船団の全体（9 隻）', ships: () => [boat(1, 0, 5), flot(2, 1, 9, 10)], exits: [5, 90, 0], guided: ['boat', 'flot'], flotBoats: 9, save: 10, fk: { 2: 9 } },
+    { name: '5 複数の船団（5 隻すべて＋9 隻のうち 2 隻）', ships: () => [flot(1, 0, 5, 10), flot(2, 2, 9, 10)], exits: [50, 0, 20], guided: ['flot'], flotBoats: 7, save: 7, fk: { 1: 5, 2: 2 } },
+  ];
+  for (const cs of cases) {
+    const S = LR.newGame(31, false);
+    S.ships = cs.ships(); S.tokens = 1; S.maxTokens = 5;
+    const hit = LR.hitLanes(S, cs.exits, false);
+    const types = hit.guided.map(s => s.type).sort().join();
+    ok('U1 ' + cs.name + '：guided と flotBoats', types === cs.guided.slice().sort().join() && hit.flotBoats === cs.flotBoats, types + ' / ' + hit.flotBoats);
+    ok('U1 ' + cs.name + '：予報は ' + cs.save + ' 隻', F.saveCount(hit) === cs.save, F.saveCount(hit));
+    const fk = {};
+    for (const ln of hit.lanes) for (const h of ln.hits) if (h.boats) fk[h.id] = (fk[h.id] || 0) + h.boats;
+    ok('U1 ' + cs.name + '：船団の札の「k 隻帰る」＝ hits[].boats', JSON.stringify(fk) === JSON.stringify(cs.fk), JSON.stringify(fk));
+    // 同じ手番を照射：boats は予報と同じ。貨・ゼンマイの回復・記録は v0.3 のルールのまま
+    const g0 = S.guided, b0 = S.guidedBoats, c0 = S.coins, t0 = S.tokens;
+    const ev = fireWith(S, cs.exits);
+    const coins = hit.guided.reduce((a, s) => a + RU.coin[s.type], 0) + hit.flotBoats * RU.coin.flotBoat;
+    const tok = Math.min(hit.guided.length >= 2 ? RU.tokens.multi : 0, S.maxTokens - t0);
+    ok('U1 ' + cs.name + '：照射の boats が予報と同じ', ev.boats === cs.save, ev.boats);
+    ok('U1 ' + cs.name + '：貨・ゼンマイの回復・S.guided・S.guidedBoats は変わらない', ev.coins === coins && S.coins === c0 + coins && ev.tokens === tok && S.guided === g0 + cs.guided.length && S.guidedBoats === b0 + cs.save,
+      JSON.stringify({ coins: ev.coins, want: coins, tok: ev.tokens, wantTok: tok, guided: S.guided - g0, boats: S.guidedBoats - b0 }));
+  }
+}
+
+section('J. やり直した挑戦の記録（U6）');
+{
+  const G = F.create({});
+  F.newGame(G, 41, false); F.dismissIntro(G);
+  // 1 回目の挑戦：届かない舟を置いて、わざと灯を失う
+  G.S.hearts = 1; G.S.ships = [{ id: 900, type: 'boat', lane: 0, need: 9999, max: 9999, dist: 1 }]; G.S.sched = [];
+  F.spin(G); F.stopped(G); F.nudge(G, 0, 1); F.fire(G);
+  let adv = F.advance(G);
+  ok('失敗する', F.afterAdvance(G, adv) === 'fail');
+  const cur = F.exportLog(G).current;
+  ok('越えていない夜の挑戦も書き出せる（current）', cur && cur.night === 1 && cur.attempt === 1 && cur.shots === 1);
+  F.retry(G);
+  const f0 = G.ext.acc.failed[0];
+  ok('失敗した挑戦：v0.3 と同じ項目（turns・wrecks・gift）', f0.turns === 1 && f0.wrecks === 1 && f0.gift === LR.retryGift(0));
+  ok('失敗した挑戦：挑戦の番号・照射・ゼンマイ・最大の光・組み立て', f0.attempt === 1 && f0.shots === 1 && f0.tokens && f0.tokens.nudges === 1 && f0.tokens.spent >= 1 && f0.bestShot >= 0 && f0.build && f0.build.reels === 3, JSON.stringify(f0));
+  F.leaveShop(G); F.dismissIntro(G);
+  for (let i = 0; i < 60 && G.phase !== 'dawn'; i++) {
+    F.spin(G); F.stopped(G); const ev = F.fire(G);
+    if (ev.cargo) { F.openCargo(G, ev.cargo); while (G.shop) { const r = F.leaveShop(G); if (r.r === 'cargo-done') break; } }
+    adv = F.advance(G); const r = F.afterAdvance(G, adv);
+    if (r === 'fail') { F.retry(G); F.leaveShop(G); F.dismissIntro(G); }
+  }
+  const n1 = F.exportLog(G).nights[0];
+  ok('越えた夜の記録に、やり直した挑戦が挑戦ごとに残る', n1 && Array.isArray(n1.failed) && n1.failed.length === n1.attempts - 1 && n1.failed[0].attempt === 1, n1 && JSON.stringify({ a: n1.attempts, f: n1.failed.length }));
+  ok('越えた挑戦の数字（turns）に、失敗した挑戦は混ざらない', n1.turnsFailed === n1.failed.reduce((a, f) => a + f.turns, 0) && n1.turns >= 1);
+  // 古いセーブ（失敗の記録が 3 項目だけ）を読んでも、夜を閉じられる
+  const G2 = F.create({}); F.newGame(G2, 43, false); F.dismissIntro(G2);
+  G2.ext.acc.failed = [{ turns: 2, wrecks: 3, gift: 4 }];
+  const G3 = F.create({}); F.restore(G3, F.serialize(G2, 'turn'));
+  ok('古い形の失敗の記録を読める', G3.ext.acc.failed.length === 1 && G3.ext.acc.failed[0].attempt == null);
+  F.openDawn(G3);
+  const h3 = G3.ext.hist[0];
+  ok('古い形の失敗の記録のまま夜を閉じられる', h3.turnsFailed === 2 && h3.wrecksFailed === 3 && h3.failed.length === 1);
+  ok('保存の形式は 2 のまま', F.SAVE_V === 2 && JSON.parse(F.serialize(G3, 'dawn')).v === 2);
+}
+
 console.log(`\n確認 ${pass + fail} 件、NG ${fail} 件`);
 process.exit(fail ? 1 : 0);

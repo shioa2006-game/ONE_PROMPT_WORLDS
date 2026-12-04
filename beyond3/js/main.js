@@ -888,11 +888,42 @@
     });
     return info;
   }
+  // 同じ海路で光を待つ舟が 2 隻以上いるとき、見こみの光がどの順に・どれだけ配られるか（U3）。
+  // 計算はしない：LR.hitLanes の結果（海路ごとの hits）を、灯台に近い順に読むだけ。
+  //   返り値：海路ごとに null、または { info: { 舟の id: { k: 順番, arrive: 届く光, take: 使う光, after: 残りの必要量, swallowed, reached } } }
+  function laneShares() {
+    const out = [null, null, null];
+    if (!(G.phase === 'aim' && V.pv)) return out;
+    const ships = G.S.ships.slice().sort((a, b) => a.dist - b.dist);
+    for (let l = 0; l < 3; l++) {
+      const ln = V.pv.hit.lanes[l];
+      if (!ln || ln.power <= 0) continue;
+      const want = ships.filter(sh => sh.lanes ? (sh.lanes.indexOf(l) >= 0 && sh.parts[l] > 0) : sh.lane === l);
+      if (want.length < 2) continue;
+      const info = {};
+      let p = ln.power, k = 0;
+      for (const sh of want) {
+        const h = ln.hits.find(x => x.id === sh.id);
+        info[sh.id] = { k: ++k, arrive: h ? p : 0, take: h ? h.take : 0, after: h && h.after != null ? h.after : null, swallowed: !!(h && h.swallowed != null), reached: !!h };
+        if (h) p = h.swallowed != null ? 0 : p - h.take;
+      }
+      out[l] = { info: info };
+    }
+    return out;
+  }
+  function shareText(si, v) {
+    if (!si.reached) return T('share.none');
+    if (si.swallowed) return T('share.fog');
+    if (v.type === 'fog') return T('share.take', { n: I.big(si.take) });
+    return si.after > 0 ? T('share.part', { n: I.big(si.take), m: I.big(si.after) }) : T('share.take', { n: I.big(si.take) });
+  }
+  // 札は灯台の絵より手前に描く（ひかり丸の札が灯台に隠れないように。U2）。ここでは舟を描き、札を描く関数を返す
   function drawShipsAndLabels(L, interactive) {
     const t = V.time, pinfo = previewInfo(), aim = G.phase === 'aim';
     const showDanger = V.scene === 'play' && (G.phase === 'aim' || G.phase === 'ready' || G.phase === 'spin');
     const list = V.ships.slice().sort((a, b) => (a.type === 'liner' ? -1 : 0) - (b.type === 'liner' ? -1 : 0) || a.lane - b.lane);
     const labels = [[], [], []];
+    const shares = laneShares();
     for (const v of list) {
       const p = V.shipVis[v.id]; if (!p) continue;
       g.save(); g.globalAlpha = v.alpha;
@@ -934,17 +965,24 @@
       // 札
       const pi = pinfo[v.id];
       if (v.type === 'liner' || v.type === 'twin') {
-        for (const l of (v.type === 'twin' ? v.lanes : [0, 1, 2])) {
-          const cur = v.shownParts ? v.shownParts[l] : v.parts[l], done = v.parts[l] <= 0;
+        // 双胴船・ひかり丸の札は海路ごとに 1 枚。満ちた海路は ✓、船ごと導けるときだけ金色にする（U4。片方だけ満ちても金色にしない）
+        const ls = v.type === 'twin' ? v.lanes : [0, 1, 2];
+        const filledL = l => v.parts[l] <= 0 || !!(aim && pi && pi.lanes[l] && pi.lanes[l].after <= 0);
+        const nFilled = ls.filter(filledL).length;
+        for (const l of ls) {
+          const cur = v.shownParts ? v.shownParts[l] : v.parts[l], filled = filledL(l);
           const h = pi && pi.lanes[l];
           const after = h ? h.after : v.parts[l];
+          const sh = shares[l] && shares[l].info[v.id];
           labels[l].push({ v: v, ax: v.type === 'twin' ? x : V.linerBow + 26 * L.ss, ay: v.type === 'twin' ? L.laneY[l] + L.laneH * 0.26 - 50 * L.ss : L.laneY[l] - L.laneH * 0.1, o: {
-            num: done ? '✓' : I.big(Math.ceil(cur)), frac: 1 - v.parts[l] / v.max, prev: h && h.take ? h.take / v.max : 0,
-            will: aim && (done || (h && after <= 0)), danger: v.danger && showDanger && !done && !(h && after <= 0) && !will, short: h ? T('short', { n: after }) : T('short', { n: v.parts[l] }), tone: v.type === 'twin' ? 'twin' : 'liner' } });
+            num: filled ? '✓' : I.big(Math.ceil(cur)), frac: 1 - v.parts[l] / v.max, prev: h && h.take ? h.take / v.max : 0,
+            will: will, half: filled && !will, danger: v.danger && showDanger && !filled && !will, short: T('short', { n: after }), tone: v.type === 'twin' ? 'twin' : 'liner',
+            sub: sh && !filled ? shareText(sh, v) : (!filled && !will && nFilled > 0 && nFilled === ls.length - 1 ? T('multi.last') : null), ord: sh ? sh.k : 0 } });
         }
         if (interactive && v.type === 'twin') {
-          const l0 = v.lanes[0];
-          item(x - 40 * L.ss, L.laneY[l0] - L.laneH * 0.35, 80 * L.ss, L.laneY[l0 + 1] - L.laneY[l0] + L.laneH * 0.7, { key: 'ship:' + v.id, info: { title: I.ship('twin'), desc: T('ship.twin.d') + ' ' + T('ship.twinNeed', { a: T('lane', { l: l0 }), b: T('lane', { l: l0 + 1 }), n: v.parts[l0], m: v.parts[l0 + 1] }) + (v.danger ? T('ship.danger') : ''), kind: 'ship', type: 'twin' } });
+          const l0 = v.lanes[0], a = v.parts[l0], b = v.parts[l0 + 1];
+          const need = a <= 0 ? T('ship.twinHalf', { a: T('lane', { l: l0 }), b: T('lane', { l: l0 + 1 }), n: b }) : b <= 0 ? T('ship.twinHalf', { a: T('lane', { l: l0 + 1 }), b: T('lane', { l: l0 }), n: a }) : T('ship.twinNeed', { a: T('lane', { l: l0 }), b: T('lane', { l: l0 + 1 }), n: a, m: b });
+          item(x - 40 * L.ss, L.laneY[l0] - L.laneH * 0.35, 80 * L.ss, L.laneY[l0 + 1] - L.laneY[l0] + L.laneH * 0.7, { key: 'ship:' + v.id, info: { title: I.ship('twin'), desc: T('ship.twin.d') + ' ' + need + (v.danger ? T('ship.danger') : ''), kind: 'ship', type: 'twin' } });
         }
         continue;
       }
@@ -957,10 +995,16 @@
       } else {
         o.num = I.big(Math.ceil(v.shown != null ? v.shown : v.need));
         o.frac = 1 - v.need / v.max; o.tone = v.type === 'cargo' ? 'cargo' : v.type === 'flot' ? 'flot' : null;
-        if (v.type === 'flot') o.sub = T('flot.left', { n: Math.ceil(v.need / v.per - 1e-6), p: v.per });
+        if (v.type === 'flot') {
+          // 船団：この照射で港へ帰る小舟の数（U1。予報の「救える」と同じ数え方）
+          const back = aim && pi && pi.lanes[v.lane] ? pi.lanes[v.lane].boats || 0 : 0, left = Math.ceil(v.need / v.per - 1e-6);
+          o.sub = back > 0 ? T('flot.back', { n: left, k: back }) : T('flot.left', { n: left, p: v.per });
+        }
         if (aim && pi && pi.take) o.prev = pi.take / v.max;
         o.short = T('short', { n: aim && pi ? pi.lanes[v.lane].after : v.need });
       }
+      const sh = shares[v.lane] && shares[v.lane].info[v.id];
+      if (sh) { o.ord = sh.k; if (!o.sub) o.sub = shareText(sh, v); }
       labels[v.lane].push({ v: v, ax: x, ay: y - 58 * sk, o: o });
       if (interactive) {
         const d = I.ship(v.type);
@@ -971,31 +1015,70 @@
       const p = V.shipVis[v.id];
       item(V.linerBow, L.laneY[0] - L.laneH * 0.5, p.x - V.linerBow + 160 * L.ss, L.laneH * 3, { key: 'ship:' + v.id, info: { title: I.ship('liner'), desc: T('ship.liner.d') + (v.danger ? T('ship.danger') : ''), kind: 'ship', type: 'liner' } });
     }
-    // 札の重なりをほどく：同じ海路の札は、左から順に横へ押し出し、舟と細い線でつなぐ
-    const k = clamp(L.ss * 1.15, 0.85, 1.3);
+    // 札の重なりをほどく：同じ海路の札は、左から順に横へ押し出し、舟と細い線でつなぐ。灯台の絵の上には置かない（U2）
+    const k = clamp(L.ss * 1.15, 0.85, 1.3), fsz = Math.max(12, 15 * k), lh = fsz * 1.55;
+    const minX = L.tower.cx + L.tower.w * 0.62;
+    const placed = [];
     for (let l = 0; l < 3; l++) {
       const arr = labels[l].sort((a, b) => a.ax - b.ax);
       let right = -1e9;
-      const placed = [];
       for (const lb of arr) {
-        const fsz = Math.max(12, 15 * k);
         A.font(g, fsz, 800);
         const w = Math.max(fsz * 2.1, g.measureText((lb.o.ge ? '≥' : '') + lb.o.num).width + fsz * 0.9 + (lb.o.will || lb.o.danger || lb.o.swallow ? fsz * 0.95 : 0));
-        let cx = Math.max(lb.ax, right + w / 2 + 3);
+        let cx = Math.max(lb.ax, right + w / 2 + 3, minX + w / 2);
         cx = Math.min(cx, L.laneX1 - w / 2 - 2);
-        placed.push({ lb: lb, cx: cx, w: w });
+        placed.push({ lb: lb, cx: cx, w: w, l: l });
         right = cx + w / 2;
       }
-      const nt = activeNotice();
-      for (const p of placed) {
-        if (Math.abs(p.cx - p.lb.ax) > 4) { g.strokeStyle = 'rgba(240,210,150,0.55)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(p.cx, p.lb.ay - 2); g.lineTo(p.lb.ax, p.lb.ay + 10 * k); g.stroke(); }
-        const r = A.shipLabel(g, p.cx, p.lb.ay, k, t, p.lb.o);
-        if (nt && nt.kind === 'ship' && nt.type === p.lb.v.type && (p.lb.v.type === 'liner' ? l === 0 : p.lb.v.type === 'twin' ? l === p.lb.v.lanes[0] : true)) {
-          const ns = Math.max(10, 10.5 * k), str = T('new.tag'), tw = A.measure(g, str, ns, 900) + ns;
-          const ny = r.y - ns * 1.45 + Math.sin(t * 5) * 1.5, nx = Math.min(p.cx, L.laneX1 - tw / 2 - 2);
-          A.rr(g, nx - tw / 2, ny, tw, ns * 1.3, ns * 0.65); g.fillStyle = '#ffcf5a'; g.fill();
-          A.text(g, str, nx, ny + ns * 0.68, ns, '#3a2206', 'center', 900);
-        }
+    }
+    return () => drawLabels(L, placed, shares, k, lh);
+  }
+  function drawLabels(L, placed, shares, k, lh) {
+    const t = V.time, nt = activeNotice();
+    // 双胴船・ひかり丸：同じ船の札どうしを点線でつなぐ（U4）
+    const byShip = {};
+    for (const p of placed) if (p.lb.v.lanes) (byShip[p.lb.v.id] = byShip[p.lb.v.id] || []).push(p);
+    for (const id in byShip) {
+      const ps = byShip[id].sort((a, b) => a.l - b.l);
+      if (ps.length < 2) continue;
+      g.save(); g.strokeStyle = ps[0].lb.v.type === 'twin' ? 'rgba(216,176,255,0.8)' : 'rgba(255,214,140,0.65)'; g.lineWidth = 2; g.setLineDash([4, 3]);
+      g.beginPath();
+      for (let i = 0; i < ps.length - 1; i++) { g.moveTo(ps[i].cx, ps[i].lb.ay); g.lineTo(ps[i + 1].cx, ps[i + 1].lb.ay - lh); }
+      g.stroke(); g.restore();
+    }
+    shareChips(L, shares, k);
+    for (const p of placed) {
+      const l = p.l;
+      if (Math.abs(p.cx - p.lb.ax) > 4) { g.strokeStyle = 'rgba(240,210,150,0.55)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(p.cx, p.lb.ay - 2); g.lineTo(p.lb.ax, p.lb.ay + 10 * k); g.stroke(); }
+      const r = A.shipLabel(g, p.cx, p.lb.ay, k, t, p.lb.o);
+      if (nt && nt.kind === 'ship' && nt.type === p.lb.v.type && (p.lb.v.type === 'liner' ? l === 0 : p.lb.v.type === 'twin' ? l === p.lb.v.lanes[0] : true)) {
+        const ns = Math.max(10, 10.5 * k), str = T('new.tag'), tw = A.measure(g, str, ns, 900) + ns;
+        const ny = r.y - ns * 1.45 + Math.sin(t * 5) * 1.5, nx = Math.min(p.cx, L.laneX1 - tw / 2 - 2);
+        A.rr(g, nx - tw / 2, ny, tw, ns * 1.3, ns * 0.65); g.fillStyle = '#ffcf5a'; g.fill();
+        A.text(g, str, nx, ny + ns * 0.68, ns, '#3a2206', 'center', 900);
+      }
+      if (p.lb.o.ord) ordBadge(r, p.lb.o.ord, k);
+    }
+  }
+  // 光を受ける順番の印（札の左上）
+  function ordBadge(r, n, k) {
+    const s = Math.max(9, 10 * k), cx = r.x + 2, cy = r.y + 1;
+    g.beginPath(); g.arc(cx, cy, s * 0.66, 0, TAU); g.fillStyle = '#bdf0ff'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = '#0a1630'; g.stroke();
+    A.text(g, String(n), cx, cy + 0.5, s * 0.92, '#0a1630', 'center', 900);
+  }
+  // 同じ海路の舟それぞれに届く光の量を、海の光の上（舟の手前）に小さく出す（U3）
+  function shareChips(L, shares, k) {
+    const s = Math.max(10, 11 * k);
+    for (let l = 0; l < 3; l++) {
+      const sl = shares[l]; if (!sl) continue;
+      for (const id in sl.info) {
+        const si = sl.info[id], v = vship(+id);
+        if (!si.reached || !v) continue;
+        const bow = v.type === 'liner' ? (V.linerBow != null ? V.linerBow : shipPos(v).x) : shipPos(v).x - (v.type === 'twin' ? 42 : 34 * [0.92, 1, 1.08][l]) * L.ss;
+        const str = I.big(si.arrive), w = A.measure(g, str, s, 900) + s * 0.9;
+        const cx = Math.max(L.beamX + w / 2 + 2, bow - w / 2 - 3), cy = L.laneY[l];
+        A.rr(g, cx - w / 2, cy - s * 0.72, w, s * 1.44, s * 0.6); g.fillStyle = 'rgba(8,14,32,0.86)'; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,230,160,0.8)'; g.stroke();
+        A.text(g, str, cx, cy, s, '#fff1c4', 'center', 900);
       }
     }
   }
@@ -1025,7 +1108,7 @@
     for (let l = 0; l < 3; l++) A.reef(g, L.reefX, L.laneY[l] + L.laneH * 0.3, L.ss * 0.9, t, dangerLane[l] && (G.phase === 'aim' || G.phase === 'ready'), l * 7 + 3);
     placeShips(L);
     drawSeaBeams(L);
-    drawShipsAndLabels(L, interactive);
+    const drawLabelsNow = drawShipsAndLabels(L, interactive);
     drawHomeBoats(L);
     A.weather(g, V.W, seaBottom(L), night, t, dawn, 0);
     // 灯台
@@ -1033,6 +1116,7 @@
     let shaft = 0;
     if (b && b.pipe != null && L.mode === 'portrait') shaft = clamp((t - b.pipe) / pipeTime(), 0, 1) * (b.sea == null ? 1 : clamp(1 - (t - b.sea) * 1.5, 0, 1));
     A.lighthouse(g, L.tower, t, { glow: windowGlow(L), shaft: shaft });
+    drawLabelsNow();
     if (interactive) item(L.tower.cx - L.tower.w * 0.6, L.laneY[0] - L.laneH * 0.5, L.tower.w * 1.3, L.laneH * 3, { key: 'tower', info: { title: T('help.play')[0][0], desc: T('help.play')[0][1] } });
   }
 
@@ -1294,7 +1378,8 @@
     const S = G.S;
     let save = 0, risk = 0;
     if (G.phase === 'aim' && V.pv) {
-      save = V.pv.hit.guided.length;
+      // 救える舟は 1 隻ずつ数える（船団は帰る小舟の数。照射の結果の boats と同じ数え方。U1）
+      save = F.saveCount(V.pv.hit);
       risk = S.ships.filter(sh => sh.dist - LR.SHIP[sh.type].speed <= 0.01 && !V.will[sh.id]).length;
       return { save: save, risk: risk, zoro: V.pv.res.zoro.length ? V.pv.res.zmul : 0, aim: true };
     }
@@ -1943,6 +2028,13 @@
       cg.fillStyle = gr; cg.fillRect(0, 0, V.W, V.H);
     });
   }
+  // 夜明けの工房で、次の夜からリールが増えるなら { n: 何本目, len: コマ数 }（U5）
+  function newReelNext() {
+    const sh = G.shop;
+    if (!sh || sh.mode !== 'advance' || G.S.night >= LR.NIGHTS.length) return null;
+    const n = LR.unlocksOf(G.S.night + 1).reel;
+    return n ? { n: n, len: (LR.RULES.addReel[n - 1] || '').length } : null;
+  }
   function shopTitle() {
     const m = G.shop.mode;
     return T(m === 'cargo' ? 'shop.cargo' : m === 'retry' ? 'shop.retry' : 'shop.dawn');
@@ -1958,7 +2050,12 @@
     g.fillStyle = A.brassGrad(g, 0, hd.y + hd.h - 2, V.W, 2); g.fillRect(0, hd.y + hd.h - 2, V.W, 2);
     const pad = Math.round(clamp(L.w * 0.03, 10, 24));
     A.text(g, shopTitle(), hd.x + pad, hd.y + hd.h * (cargo ? 0.5 : 0.38), sz * 1.3, C.gold, 'left', 900, { serif: true, maxW: L.w * 0.55 });
-    if (!cargo) A.text(g, T('shop.next', { night: I.night(sh.mode === 'retry' ? S.night : S.night + 1) }), hd.x + pad, hd.y + hd.h * 0.74, sz * 0.78, 'rgba(246,236,214,0.75)', 'left', 700, { maxW: L.w * 0.55 });
+    if (!cargo) {
+      const nstr = T('shop.next', { night: I.night(sh.mode === 'retry' ? S.night : S.night + 1) }), nr = newReelNext();
+      A.text(g, nstr, hd.x + pad, hd.y + hd.h * 0.74, sz * 0.78, 'rgba(246,236,214,0.75)', 'left', 700, { maxW: L.w * 0.55 });
+      // 次の夜からリールが増えるときは、見出しにも 1 行で添える（U5）
+      if (nr) { const nw = Math.min(A.measure(g, nstr, sz * 0.78, 700), L.w * 0.55) + sz * 0.6; A.text(g, T('shop.newReel.s', { n: nr.n }), hd.x + pad + nw, hd.y + hd.h * 0.74, sz * 0.78, '#bdf0ff', 'left', 800, { maxW: Math.max(40, L.w * 0.55 - nw) }); }
+    }
     // 設定・あそびかた（工房からも開ける）
     const bs = Math.min(hd.h - 8, 44);
     let rx = hd.x + hd.w - pad;
@@ -2131,6 +2228,7 @@
       if (k === 'wick') desc += ' ' + T('shop.wickCap', { n: F.wickCap(G) }) + (I.lang === 'ja' ? '（夜が進むと上がる）。' : ' (rises as the nights go on).');
       action = { label: dis ? T('tool.max') : T('shop.buy', { p: price }), disabled: dis || S.coins < price, cb: () => shopBuy(k) };
     } else if (sh.mode === 'cargo') { title = T('shop.cargo.t'); desc = T('shop.cargo.d'); }
+    else if (newReelNext()) { const nr = newReelNext(); title = '✦ ' + T('shop.newReel', nr); desc = T('shop.newReel.d') + ' ' + T(F.canMove(G) ? 'shop.idle.d2' : 'shop.idle.d'); }
     else { title = T('shop.idle.t'); desc = T(F.canMove(G) ? 'shop.idle.d2' : 'shop.idle.d'); }
     const aw = action ? Math.min(b.w * 0.38, 170 * L.u) : 0;
     const tw = b.w - pad * 2 - (aw ? aw + 8 : 0);

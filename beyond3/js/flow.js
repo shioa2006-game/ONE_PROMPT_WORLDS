@@ -57,6 +57,14 @@
   }
   F.buildOf = buildOf;
   function shopRec(G) { return G.ext.acc.shop; }
+  // やり直した挑戦の記録（U6）。越えた挑戦の記録（hist の turns・guided など）とは混ぜず、その夜の failed に挑戦ごとに積む。
+  // 先頭の 3 項目（turns・wrecks・gift）は v0.3 と同じ。古いセーブの failed には残りの項目が無い（無いものとして読む）
+  function failedOf(G, attempt, gift) {
+    const c = G.ext.cur;
+    return { turns: c.turns, wrecks: c.wrecks, gift: gift, attempt: attempt + 1, shots: c.shots, guided: c.guided, boats: c.boats,
+      tokens: { spent: c.tokSpent, gained: c.tokGain, holds: c.holds, nudges: c.nudges }, bestShot: c.best, zoros: c.zoros, coinsShips: c.coinsShips,
+      build: G.ext.acc.build || null };
+  }
 
   // ---------- 開始・夜のはじめ ----------
   F.newGame = function (G, seed, hard) {
@@ -135,6 +143,10 @@
     if (r === 'ok') G.offs[c] += d;
     return r;
   };
+  // 救える舟の数（画面の予報「救える n 隻」）。舟を 1 隻ずつ数える：船団は港へ帰る小舟の数（flotBoats）で数え、
+  // 全隻が帰る船団が guided にも入っている分は除く（二重に数えない）。LR.fire が返す boats と同じ数え方。
+  // 表示の単位だけで、救助・報酬・ゼンマイの回復（guided の件数で判定）には使わない
+  F.saveCount = hit => hit.guided.filter(s => s.type !== 'flot').length + hit.flotBoats;
   // 光の見こみ（状態・乱数・種火・ゼンマイを一切変えない）
   F.preview = function (G) {
     const res = LR.compute(LR.windowOf(G.S, G.offs), G.S.src);
@@ -219,6 +231,7 @@
       coinsStart: a.coinsStart, coinsShips: c.coinsShips, dawn: bonus, coinsEnd: S.coins,
       shop: a.shop, build: a.build, bestShot: c.best, zoros: c.zoros, maxBoats: c.maxBoats, maxGuided: c.maxGuided,
       tokens: { spent: c.tokSpent, gained: c.tokGain, holds: c.holds, nudges: c.nudges, max: S.maxTokens }, src: S.src,
+      failed: a.failed,   // やり直した挑戦（挑戦ごと。上の数字には入っていない）
     });
     rec.shots += c.shots; rec.boats += c.boats; rec.guided += c.guided; rec.maxBoats = Math.max(rec.maxBoats, c.maxBoats); rec.bestShot = Math.max(rec.bestShot, c.best);
     rec.wrecks += c.wrecks; rec.retries += S.tryN || 0;
@@ -236,7 +249,7 @@
   F.retryGift = G => LR.retryGift(G.S.tryN || 0);
   F.retry = function (G) {
     const old = G.S, tries = old.retries + 1, gift = F.retryGift(G), attempt = old.tryN || 0;
-    G.ext.acc.failed.push({ turns: G.ext.cur.turns, wrecks: G.ext.cur.wrecks, gift: gift });
+    G.ext.acc.failed.push(failedOf(G, attempt, gift));
     const S = G.S = JSON.parse(G.snap);
     S.retries = tries; S.tryN = attempt + 1; S.coins += gift;
     LR.seedShop(S, 100 + attempt); LR.rollOffers(S);
@@ -541,10 +554,15 @@
     return { '伝説の灯台守': 'legend', '名うての灯台守': 'renowned', '頼れる灯台守': 'trusted', '見習い灯台守': 'apprentice' }[LR.rank(S)] || 'apprentice';
   };
   // プレイテスト用の記録を書き出す（画面には出さない。設定の「検証ログを保存」と、検証用フックの LRB.exportLog から）
+  //   format は 1 のまま（項目を足しただけ。古い記録との比較では、無い項目を 0・空として読む）。rev 2 で足したもの：
+  //   nights[].failed（やり直した挑戦ごとの記録）、current（まだ越えていない夜の、ここまでの挑戦）
   F.exportLog = function (G) {
     const S = G.S;
-    return { game: 'LUMEN REEL Beyond', format: 1, seed: S && S.seed, hard: S && S.hard, night: S && S.night, retries: S && S.retries, wrecks: S && S.wrecks,
+    const out = { game: 'LUMEN REEL Beyond', format: 1, rev: 2, seed: S && S.seed, hard: S && S.hard, night: S && S.night, retries: S && S.retries, wrecks: S && S.wrecks,
       guided: S && S.guided, boats: S && S.guidedBoats, bestShot: S && S.bestShot, zoros: S && S.zoros, nights: G.ext.hist, totals: G.ext.rec, build: S ? buildOf(S) : null };
+    const a = G.ext.acc;
+    if (S && G.phase !== 'ending' && a && (a.failed.length || (G.ext.cur && G.ext.cur.shots))) out.current = { night: S.night, attempt: (S.tryN || 0) + 1, failed: a.failed, turns: G.ext.cur.turns, shots: G.ext.cur.shots };
+    return out;
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = F;

@@ -745,6 +745,37 @@
     'shop.mark.cap': p => 'MAX' + p.n,
     'short.col': 'Cond.',
   });
+  // ---------- Phase 3F（v0.4）で足した文言 ----------
+  Object.assign(ja, {
+    // 予報の「救える」は舟を 1 隻ずつ数える（船団は帰る小舟の数）
+    'fc.save': p => '救える ' + p.n + ' 隻',
+    'flot.back': p => '×' + p.n + ' 隻・' + p.k + ' 隻帰る',
+    // 同じ海路に舟が並んだときの、光の配られ方（見こみ）
+    'share.take': p => '−' + p.n,
+    'share.part': p => '−' + p.n + '・あと ' + p.m,
+    'share.none': '光が届かない',
+    'share.fog': 'ここで光が止まる',
+    // 双胴船・ひかり丸：ほかの海路は満ちて、残りがこの海路だけ
+    'multi.last': 'のこり この海路',
+    'ship.twinHalf': p => p.a + 'は満ちた。あとは' + p.b + 'に ' + p.n + ' の光が要る。',
+    // 工房：次の夜からリールが増える
+    'shop.newReel': p => '次の夜から ' + p.n + ' 本目のリール（' + p.len + ' コマ）が動く',
+    'shop.newReel.s': p => '✦ ' + p.n + ' 本目のリールが加わる',
+    'shop.newReel.d': '新しいリールは右の端に加わり、窓が 1 列ふえる。いまのリールの組み立ては、そのまま残る。',
+  });
+  Object.assign(en, {
+    'fc.save': p => 'Saves ' + p.n,
+    'flot.back': p => '×' + p.n + ' · ' + p.k + ' home',
+    'share.take': p => '−' + p.n,
+    'share.part': p => '−' + p.n + ' · ' + p.m + ' left',
+    'share.none': 'no light',
+    'share.fog': 'light stops here',
+    'multi.last': 'last lane',
+    'ship.twinHalf': p => 'The ' + p.a + ' is full. Needs ' + p.n + ' more in the ' + p.b + '.',
+    'shop.newReel': p => 'Reel ' + p.n + ' (' + p.len + ' slots) starts turning next night',
+    'shop.newReel.s': p => '✦ Reel ' + p.n + ' joins',
+    'shop.newReel.d': 'The new reel joins on the right and adds a column to the window. Your current reels stay as they are.',
+  });
   // 大きな数を短く（札などで。正確な値は説明のカードに出す）
   I.big = function (n) {
     n = Math.round(n);
