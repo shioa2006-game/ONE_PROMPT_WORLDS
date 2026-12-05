@@ -74,7 +74,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 01 | [賽駆け 天下 ― 戦国すごろく全国版](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond1/index.html) | 15 賽駆け | 開発中 v0.1 | マウス | Claude Opus 5.5 |
 | 02 | [GUILDWARD](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond2/index.html) | 21 だれと行く？ | 開発中 v0.7 | マウス | Claude Fable 5.2・Claude Opus 5.5・Codex |
-| 03 | [LUMEN REEL Beyond](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond3/index.html) | 04 LUMEN REEL | 開発中 v0.4 | タッチ・マウス・キーボード | Claude Opus 5.5 |
+| 03 | [LUMEN REEL Beyond](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond3/index.html) | 04 LUMEN REEL | 開発中 v0.4.1 | タッチ・マウス・キーボード | Claude Opus 5.5 |
 
 - **賽駆け 天下**：永禄三年、奥羽から九州までの85か国に59の大名家がひしめきます。賽の目を軍勢に配り、進軍させるか、城で徴兵・開墾・築城を命じるかを選びます。10年ごとの区切りを延長しながら、天下統一をめざします。人間が設計方針（`beyond1/DESIGN.md`）を書き、Claude が原型を改修しています。
 - **GUILDWARD**：丘の町カザミの冒険者ギルド「風見鶏」で、正式な冒険者になったばかりの少年斥候リコが、依頼板から依頼を選び、同行する仲間を二人選んで出かけます。原型「だれと行く？」を引き継ぎ、継続して開発していく作品です（v0.1 は作品名・主人公の設定を変えた基準版）。
