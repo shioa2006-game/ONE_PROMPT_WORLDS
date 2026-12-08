@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REALMFORGE III — GROWTH</title>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="intitle">
+<canvas id="view"></canvas>
+<div id="labels"></div>
+<div id="floaters"></div>
+<div id="hud">
+  <div id="top">
+    <div class="town"><div id="townName">ハルネ</div><div class="tsub"><span id="rank"></span>　<span id="cal"></span></div></div>
+    <div id="stats"></div>
+    <div id="goods"></div>
+    <div id="ctrl">
+      <button data-c="sp0" title="止める（Space）">❚❚</button><button data-c="sp1" title="ふつう（1）">▶</button><button data-c="sp2" title="はやい（2）">▶▶</button><button data-c="sp3" title="とてもはやい（3）">▶▶▶</button>
+      <span class="gap"></span>
+      <button data-c="home" title="街へもどる（Home）">⌂</button><button data-c="night" title="夜の灯り（N）">☾</button><button data-c="photo" title="眺める：表示を消して街だけを見る（P）">◎</button><button data-c="snd" title="音（M）">♪</button><button data-c="help" title="遊びかた（H）">?</button><button data-c="menu" title="メニュー（Esc）">≡</button>
+    </div>
+  </div>
+  <div id="dreams"></div>
+  <div id="panel" class="hidden"></div>
+  <div id="build"></div>
+  <div id="toasts"></div>
+  <div id="compass" title="方角（押すと北を上に）"><i>N</i><b></b><span class="cw">W</span><span class="ce">E</span><span class="cs">S</span></div>
+</div>
+<div id="banner"></div>
+<div id="photohint">眺めるモード ― 画面を押すか、P・Esc で表示にもどる</div>
+<div id="coach"></div>
+<div id="tip"></div>
+<div id="modal" class="hidden"></div>
+<div id="title"></div>
+<script src="vendor/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/models.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

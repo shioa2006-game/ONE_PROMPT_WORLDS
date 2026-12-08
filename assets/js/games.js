@@ -352,5 +352,18 @@ window.OPW_GAMES = [
     ai: 'GPT-6.2 Astra',
     createdDate: '2026-12-08',
     accent: '#d6b87b'
+  },
+  {
+    title: 'REALMFORGE III — GROWTH',
+    genre: '都市開発・都市間戦略',
+    description: '谷の小村ハルネを、まわりの都市との交易で育てる。麦を送れば鉱山町から石が届き、市場が建つと雲が晴れて新しい町が見えてくる。隣町の普請を手伝えば、その町が新しい品を出しはじめ、それがまたこちらの街を育てる。',
+    path: 'game25/index.html',
+    thumbnail: 'assets/thumbs/realmforge-iii-growth.webp',
+    thumbnailSmall: 'assets/thumbs/realmforge-iii-growth-640.webp',
+    thumbnailAlt: '「REALMFORGE III — GROWTH」のプレイ画面。斜め上から見た 川辺の街。人の集まる広場のまわりに 木組みの家並みと市場、噴水と花壇が並び、通りを荷馬車が行く。川ぞいには畑、丘の上には 城壁に囲まれた城。',
+    controls: 'マウス（キーボード併用）',
+    ai: 'Claude Opus 5.5',
+    createdDate: '2026-12-09',
+    accent: '#7cb45a'
   }
 ];
