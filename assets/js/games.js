@@ -326,5 +326,24 @@ window.OPW_GAMES = [
     ai: 'Claude Opus 5.5',
     createdDate: '2026-12-01',
     accent: '#e0505a'
+  },
+  // 第23作の完成時には、この仮枠を作品情報で差し替える。
+  {
+    title: '第23作は制作中です',
+    ai: 'Claude Code',
+    accent: '#a1a5ba'
+  },
+  {
+    title: 'REALMFORGE II — WORLD',
+    genre: '都市開発・都市間戦略',
+    description: '川辺の街ローワンから、隣領の普請に道具を届ける。会館が建つと、今度は返礼の木材が川を渡ってくる。五つの領地の商機と勢力関係を読み、自分の街に「暁の大橋」を架けよう。',
+    path: 'game24/index.html',
+    thumbnail: 'assets/thumbs/realmforge-ii-world.webp',
+    thumbnailSmall: 'assets/thumbs/realmforge-ii-world-640.webp',
+    thumbnailAlt: '五領の広域地図。各都市の名と募集品、街道を行く商隊、ローワンの領地台帳が描かれている。',
+    controls: 'マウス',
+    ai: 'GPT-6.2 Astra',
+    createdDate: '2026-12-08',
+    accent: '#d6b87b'
   }
 ];
