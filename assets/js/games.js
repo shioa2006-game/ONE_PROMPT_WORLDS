@@ -327,11 +327,18 @@ window.OPW_GAMES = [
     createdDate: '2026-12-01',
     accent: '#e0505a'
   },
-  // 第23作の完成時には、この仮枠を作品情報で差し替える。
   {
-    title: '第23作は制作中です',
-    ai: 'Claude Code',
-    accent: '#a1a5ba'
+    title: 'REALMFORGE I — TOWN',
+    genre: '街づくりシミュレーション',
+    description: '焚き火ひとつの集落から、王城のそびえる街へ。森のそばにきこり小屋、水辺に漁師小屋、道ぞいに家。置いた場所で街の働きが変わり、暮らしの満ちた家はひとりでに建て替わっていく。コードで積み上げたミニチュアの街を、ぐるりと回して眺められる。',
+    path: 'game23/index.html',
+    thumbnail: 'assets/thumbs/realmforge-i-town.webp',
+    thumbnailSmall: 'assets/thumbs/realmforge-i-town-640.webp',
+    thumbnailAlt: '「REALMFORGE I — TOWN」のプレイ画面。斜め上から見た 川辺の中世の街。青い屋根の王城と大聖堂のまわりに、家並みと市場、畑と風車、牧場が広がる。',
+    controls: 'マウス（キーボード併用）',
+    ai: 'Claude Fable 5.2',
+    createdDate: '2026-12-09',
+    accent: '#e8875a'
   },
   {
     title: 'REALMFORGE II — WORLD',
