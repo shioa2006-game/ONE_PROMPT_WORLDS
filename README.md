@@ -44,6 +44,7 @@
 | 23 | [REALMFORGE I — TOWN](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game23/index.html) | 街づくりシミュレーション | マウス（キーボード併用） | Claude Fable 5.2 |
 | 24 | [REALMFORGE II — WORLD](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game24/index.html) | 都市開発・都市間戦略 | マウス | GPT-6.2 Astra |
 | 25 | [REALMFORGE III — GROWTH](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game25/index.html) | 都市開発・都市間戦略 | マウス（キーボード併用） | Claude Opus 5.5 |
+| 26 | [REALMFORGE IV — REALMS](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game26/index.html) | 交易・外交・戦の戦略シミュレーション | マウス（キーボード併用） | Claude Opus 5.5 |
 
 - **ぽん、と森は灯る**：胞子をとばすと、落ちた場所にキノコが生えます。生えたキノコを次の発射台にして、くらい森を灯しながら奥の大樹をめざします。
 - **ひとつぶ庭園**：砂・水・種・火種の四つの粒をびんに注ぎ、粒どうしの反応だけで、小さな夜の庭を咲かせます。
@@ -70,9 +71,10 @@
 - **REALMFORGE I — TOWN**：焚き火ひとつの集落を、王城のそびえる街まで育てる中世ファンタジーの街づくりゲーム。森のそばにきこり小屋、水辺に漁師小屋、道ぞいに家と、置いた場所で街の働きが変わり、暮らしの満ちた家はひとりでに建て替わっていきます。建物や木々はコードで積み上げたミニチュアで、街をぐるりと回して、どの角度からでも眺められます。王城が完成したあとも、そのまま街づくりを続けられます。
 - **REALMFORGE II — WORLD**：五つの領地を結ぶ川に「暁の大橋」を架ける、中世ファンタジーの都市開発・都市間戦略ゲーム。渡河領ローワンの領主になり、隣領の普請に道具を届けると、会館が建ったあとに返礼の木材が川を渡ってきます。広域地図で各領の商機と勢力関係を読みながら、交易・建設・外交を季節ごとに進め、領地の歩みは地図と年代記に残ります。
 - **REALMFORGE III — GROWTH**：谷の小村ハルネを、まわりの都市との交易で育てる中世ファンタジーの都市開発・都市間戦略ゲーム。麦を送れば鉱山町から石が届き、市場が建つと雲が晴れて新しい町が見えてきます。まわりの町もそれぞれ普請を進めていて、手伝えばその町が新しい品を出しはじめ、それがまたこちらの街を育てます。育った街は、ぐるりと回したり、夜の灯りをともしたりして眺められます。
+- **REALMFORGE IV — REALMS**：湾のほとりの小さな港村リーヴェルの領主になり、湾岸の諸侯を束ねる盟主をめざす、中世ファンタジーの交易・外交・戦の戦略シミュレーションです。エルフ、ドワーフ、商人共和国、北の辺境伯といった国々は、ひとりでに商い、手を結び、争います。戦が起きれば品の値が跳ね、道が断たれます。隊商で稼ぐか、使者で仲間を増やすか、兵を挙げるか。羊皮紙ふうの地図を、隊商の荷馬車や海の船、軍勢が行き交います。
 
 各作品は PC のブラウザ（Chrome / Edge 推奨）で遊ぶことを想定しています。音が出ます。
-操作やあそびかたの詳細は、各フォルダの README（[game](game/README.md) / [game2](game2/README.md) / [game3](game3/README.md) / [game4](game4/README.md) / [game5](game5/README.md) / [game6](game6/README.md) / [game7](game7/README.md) / [game8](game8/README.md) / [game9](game9/README.md) / [game10](game10/README.md) / [game11](game11/README.md) / [game12](game12/README.md) / [game13](game13/README.md) / [game14](game14/README.md) / [game15](game15/README.md) / [game16](game16/README.md) / [game17](game17/README.md) / [game18](game18/README.md) / [game19](game19/README.md) / [game20](game20/README.md) / [game21](game21/README.md) / [game22](game22/README.md) / [game23](game23/README.md) / [game24](game24/README.md) / [game25](game25/README.md)）にあります。
+操作やあそびかたの詳細は、各フォルダの README（[game](game/README.md) / [game2](game2/README.md) / [game3](game3/README.md) / [game4](game4/README.md) / [game5](game5/README.md) / [game6](game6/README.md) / [game7](game7/README.md) / [game8](game8/README.md) / [game9](game9/README.md) / [game10](game10/README.md) / [game11](game11/README.md) / [game12](game12/README.md) / [game13](game13/README.md) / [game14](game14/README.md) / [game15](game15/README.md) / [game16](game16/README.md) / [game17](game17/README.md) / [game18](game18/README.md) / [game19](game19/README.md) / [game20](game20/README.md) / [game21](game21/README.md) / [game22](game22/README.md) / [game23](game23/README.md) / [game24](game24/README.md) / [game25](game25/README.md) / [game26](game26/README.md)）にあります。
 
 ## BEYOND ONE PROMPT の作品
 
@@ -112,11 +114,11 @@ assets/
   js/beyond.js              BEYOND ONE PROMPT の作品リスト（改修版）
   js/main.js                カードとタブの組み立て、背景の演出
   thumbs/                   サムネイル（実際のゲーム画面、16:9）
-game/  game2/  game3/  game4/  game5/  game6/  game7/  game8/  game9/  game10/  game11/  game12/  game13/  game14/  game15/  game16/  game17/  game18/  game19/  game20/  game21/  game22/  game23/  game24/  game25/   WORLDS の各作品（それぞれ index.html から起動）
+game/  game2/  game3/  game4/  game5/  game6/  game7/  game8/  game9/  game10/  game11/  game12/  game13/  game14/  game15/  game16/  game17/  game18/  game19/  game20/  game21/  game22/  game23/  game24/  game25/  game26/   WORLDS の各作品（それぞれ index.html から起動）
 beyond1/  beyond2/ …        BEYOND ONE PROMPT の各作品（原型をコピーして改修したもの）
 Fable52_Autonomous_Game_Design_Prompt.md   制作に使った基本指示書（01〜08、Claude Fable 5.2）
 Opus55_Autonomous_Game_Design_Prompt.md    制作に使った基本指示書（09〜12・14〜22 は Claude Opus 5.5、13・23 は Claude Fable 5.2、24 は GPT-6.2 Astra）
-Autonomous_Game_Design_Prompt.md           制作に使った共通の基本指示書（v1.1、モデルに依存しない版。25 は Claude Opus 5.5）
+Autonomous_Game_Design_Prompt.md           制作に使った共通の基本指示書（v1.1、モデルに依存しない版。25・26 は Claude Opus 5.5）
 .nojekyll                   GitHub Pages でファイルをそのまま配信するための空ファイル
 ```
 

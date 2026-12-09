@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REALMFORGE IV — REALMS</title>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="loading">
+<div id="map"></div>
+<div id="top">
+  <div id="topinfo"></div>
+  <div id="ctrl">
+    <button data-a="speed" data-x="0" title="止める（Space）">❚❚</button><button data-a="speed" data-x="1" title="ふつう（1）">▶</button><button data-a="speed" data-x="2" title="はやい（2）">▶▶</button><button data-a="speed" data-x="4" title="とてもはやい（3）">▶▶▶</button>
+    <span class="gap"></span>
+    <button data-a="snd" title="音（M）">♪</button><button data-a="help" title="遊びかた（H）">?</button><button data-a="menu" title="メニュー（Esc）">≡</button>
+  </div>
+</div>
+<div id="side">
+  <div class="sbox race" id="race"></div>
+  <div class="sbox"><div class="shd">道しるべ</div><div id="goals"></div></div>
+  <div class="sbox"><div class="shd" id="reqsH">使者</div><div id="reqs"></div></div>
+  <div class="sbox grow"><div class="shd">便り</div><div id="news"></div></div>
+</div>
+<div id="panel" class="hidden"></div>
+<div id="toasts"></div>
+<div id="tbanner" class="hidden"></div>
+<div id="coach" class="coach hidden"></div>
+<div id="tip" class="hidden"></div>
+<div id="modal" class="hidden"></div>
+<div id="card" class="hidden"></div>
+<div id="title" class="hidden"></div>
+<div id="ending" class="hidden"></div>
+<div id="loadmsg">地図を描いています…</div>
+<script src="js/data.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/goals.js"></script>
+<script src="js/art.js"></script>
+<script src="js/map.js"></script>
+<script src="js/view.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
