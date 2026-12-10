@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAPPA MUNDI ― 1206 ユーラシア諸王記</title>
+<meta name="description" content="1206年のユーラシアで、ひとつの国を導く歴史戦略シミュレーション。都市を育て、交易し、軍勢を動かし、称号を上げていく。">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="vignette"></div>
+
+<div id="hud" class="hidden">
+  <header id="top"></header>
+  <aside id="side" class="hidden"></aside>
+  <div id="hints"></div>
+  <div id="modebar">
+    <button data-act="mode" data-m="nation" data-tip="国ごとの色">国</button>
+    <button data-act="mode" data-m="diplo" data-tip="自国との間柄で色分け（同盟・戦争・臣下…）">間柄</button>
+    <button data-act="mode" data-m="goods" data-tip="都市ごとの名産の品を表示">品</button>
+    <span class="sep"></span>
+    <button data-act="zoom" data-k="0.6" data-tip="引く（−）">－</button>
+    <button data-act="zoom" data-k="1.6" data-tip="寄る（＋）">＋</button>
+    <button data-act="home" data-tip="都へ（H）">都へ</button>
+  </div>
+  <div id="endbar"><button id="endBtn" class="gold" data-act="endTurn">季節を進める</button></div>
+</div>
+
+<div id="sheet" class="hidden"></div>
+<div id="pickbar"></div>
+<div id="title" class="hidden"></div>
+<div id="dlg" class="hidden"></div>
+<div id="toast"></div>
+<div id="tip" class="hidden"></div>
+<div id="loading"><h1>MAPPA MUNDI</h1><p id="loadStep">読みこんでいます…</p><div class="spin"></div></div>
+
+<script src="js/util.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/voxel.js"></script>
+<script src="js/models.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

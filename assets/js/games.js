@@ -378,5 +378,18 @@ window.OPW_GAMES = [
     ai: 'Claude Opus 5.5',
     createdDate: '2026-12-09',
     accent: '#7aa7f0'
+  },
+  {
+    title: 'MAPPA MUNDI ― 1206 ユーラシア諸王記',
+    genre: '歴史戦略シミュレーション',
+    description: '1206年、草原にひとりの王が立った。鎌倉の武家、南宋、ホラズム、デリー、ヴェネツィア。ユーラシアの諸国のひとつを選び、二十年の世を導く。都市に施設を建て、交易路で遠い国の品を集め、文化を学び、兵を挙げる。寄れば町の建物や畑、道を行く隊商と軍勢が見える。',
+    path: 'game27/index.html',
+    thumbnail: 'assets/thumbs/mappa-mundi-1206.webp',
+    thumbnailSmall: 'assets/thumbs/mappa-mundi-1206-640.webp',
+    thumbnailAlt: '「MAPPA MUNDI ― 1206 ユーラシア諸王記」の地図。南宋の都・臨安のまわりに、施設や畑、九重の塔が立ち並ぶ。都と都を結ぶ道には隊商の荷車が行き交い、港から沖へのびる航路には船が並ぶ。森と湖のある緑の平野を、国境の線が横切っている。',
+    controls: 'マウス（キーボード併用）',
+    ai: 'Claude Opus 5.5',
+    createdDate: '2026-12-11',
+    accent: '#5fc0a8'
   }
 ];
