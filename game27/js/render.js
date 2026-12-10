@@ -329,6 +329,7 @@
   // ======================================================================
   let lastT = 0;
   R.hits = [];
+  R.labelHits = [];
   R.fx = [];
   R.state = { sel: null, hover: null, mode: 'nation', preview: null, tradeFrom: null, tradeTargets: null, anim: null };
 
@@ -936,7 +937,8 @@
       }
       ctx.globalAlpha = 1;
     }
-    // 都市の名前
+    // 都市の名前（名前の札も、その都市のクリックの的にする）
+    R.labelHits = [];
     if (z >= 15) {
       const pc = ppvCity();
       for (const h of R.hits) {
@@ -956,6 +958,7 @@
         const w = ctx.measureText(txt).width;
         ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(24,16,10,0.82)'; ctx.fillStyle = mine ? '#fff0b8' : '#fbf6ea';
         ctx.strokeText(txt, h.x, ly); ctx.fillText(txt, h.x, ly);
+        R.labelHits.push({ id: ci, x0: h.x - w / 2 - (isCap ? 16 : 4), x1: h.x + w / 2 + (st.mode === 'goods' || z >= 120 ? 18 : 4), y0: ly - fs * 0.75, y1: ly + fs * 0.75 });
         if (isCap) {
           ctx.fillStyle = R.colOf(c.o); ctx.strokeStyle = 'rgba(24,16,10,0.9)'; ctx.lineWidth = 1.2;
           ctx.beginPath(); star(ctx, h.x - w / 2 - 9, ly, 6, 2.6); ctx.fill(); ctx.stroke();
@@ -1032,16 +1035,19 @@
     for (const h of (R.tradeHits || [])) { const d = Math.hypot(sx - h.cx, sy - h.cy); if (d < 40 && d < bd) { bd = d; best = h.b; } }
     return best;
   };
-  R.pick = function (sx, sy) {
-    let best = null, bd = 1e9;
+  // 指した場所にあるもの（近い順）。都市の名前の札がいちばん先、つぎに軍勢を少し優先
+  R.pickAll = function (sx, sy) {
+    const out = [];
+    for (const L of R.labelHits) if (sx >= L.x0 && sx <= L.x1 && sy >= L.y0 && sy <= L.y1) out.push({ type: 'city', id: L.id, score: -100 });
     for (const h of R.hits) {
       const d = Math.hypot(h.x - sx, h.y - sy);
       if (d > h.r) continue;
-      const score = d - (h.type === 'army' ? 6 : 0);
-      if (score < bd) { bd = score; best = h; }
+      if (out.some(o => o.type === h.type && o.id === h.id)) continue;
+      out.push(Object.assign({}, h, { score: d - (h.type === 'army' ? 6 : 0) }));
     }
-    return best;
+    return out.sort((a, b) => a.score - b.score);
   };
+  R.pick = function (sx, sy) { return R.pickAll(sx, sy)[0] || null; };
   // 見えている範囲で、いちばん近い都市
   R.nearestCity = function (sx, sy, maxPx) {
     const w = R.toWorld(sx, sy);

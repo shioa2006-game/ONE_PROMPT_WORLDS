@@ -508,7 +508,8 @@
 
   function clickMap(sx, sy, right) {
     const S = G.S; if (!S || G.busy) return;
-    const h = R.pick(sx, sy);
+    const list = R.pickAll(sx, sy);
+    const h = list[0] || null;
     // 交易の相手えらび
     if (R.state.tradeTargets) {
       const ci = R.pickTrade(sx, sy);
@@ -517,12 +518,20 @@
       else UI.toast('金色の札（または札の下の都市）をクリックして相手を選ぶ。やめるには Esc か右クリック');
       return;
     }
+    // 選んでいるものをもう一度クリックしたら、同じ場所に重なっている次のもの（軍勢→都市）へ
+    if (!right && G.sel && list.length > 1) {
+      const i = list.findIndex(x => x.type === G.sel.type && x.id === G.sel.id);
+      if (i >= 0) { const nx = list[(i + 1) % list.length]; G.select({ type: nx.type, id: nx.id }); return; }
+    }
     const selA = G.sel && G.sel.type === 'army' ? S.armies.find(a => a.id === G.sel.id) : null;
     const myA = selA && selA.f === S.player ? selA : null;
     if (myA && (G.moveMode || right)) {
       if (h && h.type === 'army' && !right) { G.select({ type: 'army', id: h.id }); return; }
       const ci = h && h.type === 'city' ? h.id : R.nearestCity(sx, sy, 34);
-      if (ci >= 0) { G.doOrder(myA.id, ci === myA.at && !myA.path.length && myA.att == null ? null : ci); return; }
+      const idleHere = ci === myA.at && !myA.path.length && myA.att == null;
+      // とどまっている軍勢で、その都市を左クリックしたら都市の札を開く
+      if (idleHere && !right && h && h.type === 'city') { G.select({ type: 'city', id: ci }); return; }
+      if (ci >= 0) { G.doOrder(myA.id, idleHere ? null : ci); return; }
       if (!right) G.select(null);
       return;
     }
