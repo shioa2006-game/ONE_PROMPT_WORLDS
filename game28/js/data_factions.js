@@ -1,0 +1,111 @@
+// 天下大洋 1565 ― 勢力データ
+// id: [名前, 略称, 色, 本拠, 文化, 精鋭, 難易度(1易〜5難), 地域, 金, 文物(空白区切り), 船(小型,大型,ガレオン), 紹介]
+// 地域：jp=日本 ea=東アジア・内陸アジア sa=南アジア・東南アジア wa=西アジア・アフリカ eu=ヨーロッパ
+(function (G) {
+  const TT = G.TT || (G.TT = {});
+  const JPT = 'teppo jokamachi';
+  TT.FACTIONS = {
+    // 日本
+    oda: ['織田家', '織田', '#d8452f', 'komaki', 'jp', 'samurai', 1, 'jp', 220, JPT, [6, 0, 0], '尾張の若き当主。東の松平とは同盟、北の斎藤とは戦の最中。京への道が開けている。'],
+    saito: ['斎藤家', '斎藤', '#6f8f3a', 'inabayama', 'jp', 'samurai', 4, 'jp', 120, JPT, [0, 0, 0], '美濃の大名。堅城の稲葉山を持つが、当主は若く家臣の心が離れつつある。'],
+    matsudaira: ['松平家', '松平', '#3b7fc4', 'okazaki', 'jp', 'samurai', 3, 'jp', 110, JPT, [3, 0, 0], '三河を固めたばかりの若い当主。織田と結び、今川の旧領をうかがう。'],
+    imagawa: ['今川家', '今川', '#9b5fb5', 'sunpu', 'jp', 'samurai', 4, 'jp', 160, JPT, [4, 0, 0], '駿河・遠江の名門。桶狭間の後、勢いを失いつつある。'],
+    takeda: ['武田家', '武田', '#b3262c', 'kofu', 'jp', 'samurai', 2, 'jp', 160, JPT, [0, 0, 0], '甲斐の虎。精強な騎馬と名将を抱えるが、海を持たない。'],
+    uesugi: ['上杉家', '上杉', '#2f5d8a', 'kasugayama', 'jp', 'samurai', 2, 'jp', 170, JPT, [4, 0, 0], '越後の龍。義を掲げて関東へ出兵を重ねる。'],
+    hojo: ['北条家', '北条', '#d9a521', 'odawara', 'jp', 'samurai', 2, 'jp', 220, JPT, [6, 0, 0], '関東の大勢力。小田原は天下の堅城。実権はなお先代の氏康にある。'],
+    mori: ['毛利家', '毛利', '#2c8c7e', 'koriyama', 'jp', 'samurai', 2, 'jp', 240, JPT, [10, 4, 0], '中国地方の覇者。石見銀山と村上水軍を持ち、尼子を追い詰めている。'],
+    amago: ['尼子家', '尼子', '#7a5230', 'gassan', 'jp', 'samurai', 5, 'jp', 80, JPT, [0, 0, 0], '月山富田城に籠もる名門。毛利の大軍に囲まれつつある。'],
+    urakami: ['浦上家', '浦上', '#b56a3a', 'tenjinyama', 'jp', 'samurai', 4, 'jp', 100, JPT, [3, 0, 0], '備前の大名。家臣の宇喜多が力をつけている。'],
+    yamana: ['山名家', '山名', '#8a8f3a', 'konosumi', 'jp', 'samurai', 4, 'jp', 110, JPT, [2, 0, 0], '但馬・因幡の守護。生野の銀山を持つ。'],
+    miyoshi: ['三好家', '三好', '#4f6b9e', 'iimori', 'jp', 'samurai', 3, 'jp', 200, JPT, [8, 2, 0], '畿内と四国を押さえた天下の実力者。若い当主を三人衆と松永が支える。'],
+    ashikaga: ['足利将軍家', '足利', '#c7b27a', 'kyo', 'jp', 'samurai', 5, 'jp', 120, JPT, [0, 0, 0], '室町幕府の将軍家。権威はあるが兵は少ない。'],
+    honganji: ['本願寺', '本願寺', '#7b6aa8', 'ishiyama', 'jp', 'samurai', 3, 'jp', 180, JPT, [4, 0, 0], '一向宗の本山。石山と加賀に信徒の大きな力を持つ。'],
+    asai: ['浅井家', '浅井', '#3d6e9c', 'odani', 'jp', 'samurai', 3, 'jp', 110, JPT, [0, 0, 0], '北近江の若き当主。国友の鉄砲鍛冶が領内にある。'],
+    asakura: ['朝倉家', '朝倉', '#5a7f53', 'ichijodani', 'jp', 'samurai', 3, 'jp', 180, JPT, [4, 0, 0], '越前の名門。一乗谷は北陸の小京都。'],
+    rokkaku: ['六角家', '六角', '#a87d4c', 'kannonji', 'jp', 'samurai', 4, 'jp', 150, JPT, [0, 0, 0], '南近江の守護。観音寺城下の楽市で知られる。'],
+    kitabatake: ['北畠家', '北畠', '#6c4f8a', 'okochi', 'jp', 'samurai', 4, 'jp', 120, JPT, [5, 1, 0], '伊勢の国司家。九鬼の水軍が近くにいる。'],
+    satake: ['佐竹家', '佐竹', '#4a6fa5', 'ota', 'jp', 'samurai', 3, 'jp', 130, JPT, [2, 0, 0], '常陸の雄。北条と争い、金山を持つ。'],
+    satomi: ['里見家', '里見', '#2e7d5b', 'kururi', 'jp', 'samurai', 4, 'jp', 90, JPT, [6, 1, 0], '房総の大名。水軍で江戸湾を北条と争う。'],
+    date: ['伊達家', '伊達', '#3a3f6e', 'yonezawa', 'jp', 'samurai', 3, 'jp', 110, JPT, [0, 0, 0], '奥羽の名門。のちの独眼竜はまだ生まれたばかり。'],
+    mogami: ['最上家', '最上', '#8e5d7a', 'yamagata', 'jp', 'samurai', 4, 'jp', 90, JPT, [0, 0, 0], '出羽の大名。'],
+    ashina: ['蘆名家', '蘆名', '#5d8a8a', 'kurokawa', 'jp', 'samurai', 3, 'jp', 120, JPT, [0, 0, 0], '会津の雄。名君の盛氏が治める。'],
+    nanbu: ['南部家', '南部', '#6a7a3a', 'sannohe', 'jp', 'samurai', 4, 'jp', 90, JPT, [2, 0, 0], '陸奥北部の大名。名馬の産地を持つ。'],
+    shimazu: ['島津家', '島津', '#2b2b2b', 'kagoshima', 'jp', 'samurai', 2, 'jp', 150, JPT, [6, 1, 0], '薩摩の大名。勇猛な四兄弟がそろい、南の海へ開けている。'],
+    ito: ['伊東家', '伊東', '#7d6b4a', 'sadowara', 'jp', 'samurai', 4, 'jp', 100, JPT, [3, 0, 0], '日向の大名。島津と争う。'],
+    otomo: ['大友家', '大友', '#3a6ea5', 'funai', 'jp', 'samurai', 2, 'jp', 230, JPT, [6, 2, 0], '豊後の大名。博多を押さえ、南蛮との交易に積極的。'],
+    ryuzoji: ['龍造寺家', '龍造寺', '#a33b3b', 'saga', 'jp', 'samurai', 3, 'jp', 100, JPT, [2, 0, 0], '肥前の熊。大友の下から独立をうかがう。'],
+    chosokabe: ['長宗我部家', '長宗我部', '#5b8c3a', 'okou', 'jp', 'samurai', 3, 'jp', 90, JPT, [3, 0, 0], '土佐の若き当主。一領具足を率いて四国をうかがう。'],
+    ryukyu: ['琉球王国', '琉球', '#c96f9a', 'shuri', 'ry', 'guard', 4, 'jp', 160, 'huoqi', [6, 2, 0], '東アジアと南海を結ぶ中継交易の王国。'],
+    // 東アジア・内陸アジア
+    ming: ['明', '明', '#e0b12f', 'beijing', 'cn', 'qijia', 3, 'ea', 900, 'huoqi kanryo jiki', [10, 8, 0], '世界一の大国。北のモンゴル、南の倭寇に悩み、海禁で民の海外渡航を禁じている。'],
+    joseon: ['朝鮮王朝', '朝鮮', '#4f8fbf', 'hanseong', 'kr', 'guard', 4, 'ea', 260, 'huoqi kanryo', [8, 4, 0], '儒教の王国。文治の国で兵は少ないが、板屋船の水軍を持つ。'],
+    chahar: ['チャハル部', 'チャハル', '#8c6b3e', 'chahar', 'mn', 'horsearcher', 4, 'ea', 80, 'kisha yuboku', [0, 0, 0], 'モンゴルの大ハーンの直轄部。'],
+    tumed: ['トゥメト部', 'トゥメト', '#b07a2a', 'banshin', 'mn', 'horsearcher', 3, 'ea', 120, 'kisha yuboku', [0, 0, 0], 'アルタン・ハーン率いる最強の部族。明の北辺を毎年おびやかす。'],
+    yarkand: ['ヤルカンド・ハン国', 'ヤルカンド', '#9c7c5a', 'yarkand', 'ca', 'horsearcher', 4, 'ea', 120, 'kisha caravan', [0, 0, 0], 'タリム盆地のオアシス国家。'],
+    kazakh: ['カザフ・ハン国', 'カザフ', '#5f9ea0', 'sighnaq', 'mn', 'horsearcher', 4, 'ea', 90, 'kisha yuboku', [0, 0, 0], 'ハクナザルのもとで勢いを取り戻した遊牧の国。'],
+    sibir: ['シビル・ハン国', 'シビル', '#6b8e6b', 'isker', 'mn', 'horsearcher', 5, 'ea', 60, 'kisha yuboku', [0, 0, 0], '西シベリアの森と草原の国。'],
+    bukhara: ['ブハラ・ハン国', 'ブハラ', '#2f7f6f', 'bukhara', 'ca', 'horsearcher', 3, 'ea', 180, 'kisha caravan', [0, 0, 0], 'シャイバーン朝。名目の当主の下で若きアブドゥッラーが実権を握る。'],
+    // 南アジア・東南アジア
+    mughal: ['ムガル帝国', 'ムガル', '#2e8b57', 'agra', 'in', 'rajput', 2, 'sa', 420, 'elephants kapikulu cannon', [0, 0, 0], '若き皇帝アクバルが北インドを固めつつある。'],
+    mewar: ['メーワール王国', 'メーワール', '#c0503a', 'chittor', 'in', 'rajput', 5, 'sa', 90, 'elephants', [0, 0, 0], 'ラージプートの誇り高い王国。'],
+    bijapur: ['ビジャープル王国', 'ビジャープル', '#3f7f4f', 'bijapur', 'in', 'guard', 3, 'sa', 200, 'elephants cannon', [0, 0, 0], 'ターリコータの勝者の一つ。'],
+    golconda: ['ゴールコンダ王国', 'ゴールコンダ', '#7f5f9f', 'golconda', 'in', 'guard', 3, 'sa', 200, 'elephants cannon', [3, 0, 0], 'ダイヤモンドの産地を持つ王国。'],
+    ahmadnagar: ['アフマドナガル王国', 'アフマドナガル', '#5f7f2f', 'ahmadnagar', 'in', 'guard', 4, 'sa', 160, 'elephants cannon', [0, 0, 0], 'ニザーム・シャーヒー朝。'],
+    vijayanagara: ['ヴィジャヤナガル王国', 'ヴィジャヤナガル', '#d4782f', 'penukonda', 'in', 'guard', 4, 'sa', 220, 'elephants menpu', [0, 0, 0], 'ターリコータの敗戦で都を失った南インドの大国。'],
+    bengal: ['ベンガル（カッラーニー朝）', 'ベンガル', '#4fa36f', 'tanda', 'in', 'guard', 3, 'sa', 220, 'elephants menpu', [4, 0, 0], '豊かなベンガルを治めるアフガン系の王朝。'],
+    toungoo: ['タウングー朝', 'タウングー', '#c9a227', 'pegu', 'se', 'guard', 2, 'sa', 260, 'elephants cannon koshi', [6, 2, 0], 'バインナウン王のもとで東南アジア最大の帝国となった。'],
+    ayutthaya: ['アユタヤ王国', 'アユタヤ', '#b84a6a', 'ayutthaya', 'se', 'guard', 4, 'sa', 160, 'elephants koshi', [4, 0, 0], 'タウングー朝に服属したシャムの王国。'],
+    lanxang: ['ラーンサーン王国', 'ラーンサーン', '#8fa34a', 'vientiane', 'se', 'guard', 4, 'sa', 90, 'elephants', [0, 0, 0], 'メコンの王国。'],
+    cambodia: ['カンボジア王国', 'カンボジア', '#4a8fa3', 'lovek', 'se', 'guard', 4, 'sa', 90, 'elephants', [2, 0, 0], 'アンコールの後継王国。'],
+    le: ['大越（後黎朝）', '黎', '#cf6a4f', 'thanhhoa', 'se', 'guard', 3, 'sa', 120, 'huoqi', [3, 0, 0], '黎の皇帝を鄭検が支え、莫と南北に争う。'],
+    mac: ['大越（莫朝）', '莫', '#6f4fcf', 'thanglong', 'se', 'guard', 4, 'sa', 130, 'huoqi', [3, 0, 0], '昇龍を押さえる莫朝。'],
+    aceh: ['アチェ王国', 'アチェ', '#2f6f5f', 'kutaraja', 'ml', 'guard', 3, 'sa', 160, 'koshi noen', [6, 1, 0], '胡椒の港市国家。オスマンと結び、マラッカのポルトガルと争う。'],
+    banten: ['バンテン王国', 'バンテン', '#9f8f2f', 'banten', 'ml', 'guard', 4, 'sa', 140, 'koshi noen', [4, 0, 0], 'ジャワ西部の胡椒の港。'],
+    brunei: ['ブルネイ王国', 'ブルネイ', '#c7a04f', 'brunei', 'ml', 'guard', 4, 'sa', 110, 'koshi', [4, 1, 0], 'ボルネオ北岸の交易国家。'],
+    // 西アジア・アフリカ
+    ottoman: ['オスマン帝国', 'オスマン', '#a8323e', 'istanbul', 'is', 'janissary', 3, 'wa', 800, 'kapikulu tenmon caravan cannon', [14, 8, 0], '壮麗帝スレイマンの晩年。三大陸にまたがる大帝国。'],
+    safavid: ['サファヴィー朝', 'サファヴィー', '#1f7a8c', 'qazvin', 'is', 'qizilbash', 3, 'wa', 360, 'tenmon caravan', [0, 0, 0], 'シーア派のイラン。オスマンと和を結び、東のウズベクに備える。'],
+    crimea: ['クリミア・ハン国', 'クリミア', '#7f9f3f', 'bahcesaray', 'mn', 'horsearcher', 4, 'wa', 90, 'kisha yuboku', [0, 0, 0], 'オスマンに服属する騎馬の国。'],
+    kartli: ['カルトリ王国', 'カルトリ', '#8f3f5f', 'tbilisi', 'eu', 'guard', 5, 'wa', 70, '', [0, 0, 0], 'コーカサスのキリスト教国。'],
+    saadi: ['サアド朝', 'サアド', '#4f7f3f', 'marrakesh', 'is', 'andalusi', 3, 'wa', 220, 'caravan cannon', [3, 0, 0], 'モロッコの王朝。ポルトガルの要塞と対峙する。'],
+    songhai: ['ソンガイ帝国', 'ソンガイ', '#c08f3f', 'gao', 'af', 'guard', 4, 'wa', 180, 'caravan', [0, 0, 0], 'ニジェール川の黄金の帝国。'],
+    malta: ['マルタ騎士団', 'マルタ', '#e8e8e8', 'malta', 'eu', 'knight', 5, 'eu', 80, 'cannon starfort', [3, 2, 0], 'オスマンの大軍を迎え撃つ聖ヨハネ騎士団。'],
+    // ヨーロッパ
+    spain: ['スペイン', 'スペイン', '#e2b33a', 'madrid', 'eu', 'tercio', 3, 'eu', 600, 'cannon oceanic galleon', [10, 6, 6], '日の沈まぬ帝国。新大陸の銀とイタリア・ネーデルラントを持つ。'],
+    portugal: ['ポルトガル', 'ポルトガル', '#2a8f6a', 'lisbon', 'eu', 'tercio', 4, 'eu', 360, 'cannon oceanic galleon', [10, 6, 6], 'アジアからアフリカに要塞と商館を連ねる海の帝国。幼い王を摂政が支える。'],
+    england: ['イングランド', 'イングランド', '#c8102e', 'london', 'eu', 'longbow', 3, 'eu', 260, 'cannon oceanic', [8, 4, 0], '即位7年目の女王エリザベス。'],
+    scotland: ['スコットランド', 'スコットランド', '#3d4fa3', 'edinburgh', 'eu', 'guard', 4, 'eu', 110, 'cannon', [3, 0, 0], '女王メアリーが治める北の王国。'],
+    france: ['フランス', 'フランス', '#2f4fb3', 'paris', 'eu', 'gendarme', 3, 'eu', 460, 'cannon oceanic', [6, 3, 0], '幼い国王を母后カトリーヌが支える。宗教の対立が国を揺らす。'],
+    hre: ['神聖ローマ帝国（ハプスブルク家）', 'ハプスブルク', '#e8d24a', 'vienna', 'eu', 'landsknecht', 3, 'eu', 360, 'cannon starfort', [0, 0, 0], '皇帝マクシミリアン2世。オスマンと国境で向き合う。'],
+    poland: ['ポーランド・リトアニア', 'ポーランド', '#d0506a', 'krakow', 'eu', 'hussar', 3, 'eu', 300, 'cannon', [3, 0, 0], 'ヤギェウォ朝最後の王。リヴォニアをめぐりロシアと戦う。'],
+    sweden: ['スウェーデン', 'スウェーデン', '#3a6fd0', 'stockholm', 'eu', 'guard', 4, 'eu', 160, 'cannon', [6, 3, 0], 'デンマークと北方七年戦争の最中。'],
+    denmark: ['デンマーク＝ノルウェー', 'デンマーク', '#b02a3a', 'copenhagen', 'eu', 'landsknecht', 3, 'eu', 220, 'cannon', [8, 4, 0], 'エーレスンド海峡の通行税で富む北の王国。'],
+    russia: ['ロシア・ツァーリ国', 'ロシア', '#5a8a3a', 'moscow', 'ru', 'streltsy', 3, 'eu', 280, 'cannon', [0, 0, 0], '雷帝イヴァン4世。カザン・アストラハンを併せ、西のリヴォニアに出ている。'],
+    venice: ['ヴェネツィア共和国', 'ヴェネツィア', '#a83a6a', 'venice', 'eu', 'guard', 3, 'eu', 380, 'cannon starfort', [10, 6, 0], '地中海の商業共和国。東地中海に島々を持つ。'],
+    genoa: ['ジェノヴァ共和国', 'ジェノヴァ', '#7a1f2f', 'genoa', 'eu', 'guard', 4, 'eu', 220, 'cannon', [6, 3, 0], '銀行家の共和国。コルシカで反乱が続く。'],
+    florence: ['フィレンツェ公国', 'フィレンツェ', '#b0302a', 'florence', 'eu', 'guard', 4, 'eu', 260, 'cannon starfort', [2, 0, 0], 'メディチ家のコジモ1世が治める。'],
+    papal: ['教皇領', '教皇領', '#f0e6b0', 'rome', 'eu', 'landsknecht', 4, 'eu', 240, 'cannon', [2, 0, 0], 'ローマ教皇の国。'],
+    savoy: ['サヴォイア公国', 'サヴォイア', '#4a7ab0', 'turin', 'eu', 'guard', 4, 'eu', 130, 'cannon starfort', [1, 0, 0], 'アルプスの両側にまたがる公国。'],
+    easthungary: ['東ハンガリー王国', '東ハンガリー', '#6f9f4f', 'gyulafehervar', 'eu', 'hussar', 4, 'eu', 110, 'cannon', [0, 0, 0], 'オスマンの宗主のもとにあるトランシルヴァニア。'],
+  };
+
+  // 勢力の色（独立勢力）
+  TT.INDEP_COLORS = ['#8a8070', '#7a8a78', '#8c7a88', '#78808c', '#8c8470', '#70887c', '#8a7470', '#7c7a90'];
+
+  // 開始時の関係：[a, b, 種類]。ally=同盟、war=交戦、truce=停戦(季)、vassal=aがbに臣従
+  TT.START_REL = [
+    ['oda', 'matsudaira', 'ally'], ['oda', 'saito', 'war'], ['takeda', 'hojo', 'ally'], ['takeda', 'imagawa', 'ally'],
+    ['hojo', 'imagawa', 'ally'], ['takeda', 'uesugi', 'war'], ['uesugi', 'hojo', 'war'], ['satomi', 'hojo', 'war'],
+    ['satake', 'hojo', 'war'], ['mori', 'amago', 'war'], ['mori', 'otomo', 'truce'], ['rokkaku', 'asai', 'war'],
+    ['shimazu', 'ito', 'war'], ['matsudaira', 'imagawa', 'war'], ['uesugi', 'satake', 'ally'],
+    ['ming', 'tumed', 'war'], ['ming', 'chahar', 'war'], ['ayutthaya', 'toungoo', 'vassal'],
+    ['vijayanagara', 'bijapur', 'war'], ['vijayanagara', 'golconda', 'war'], ['vijayanagara', 'ahmadnagar', 'war'],
+    ['mughal', 'mewar', 'war'], ['le', 'mac', 'war'], ['aceh', 'portugal', 'war'], ['toungoo', 'lanxang', 'war'],
+    ['ottoman', 'malta', 'war'], ['ottoman', 'spain', 'war'], ['ottoman', 'portugal', 'war'], ['ottoman', 'hre', 'truce'],
+    ['crimea', 'ottoman', 'vassal'], ['easthungary', 'ottoman', 'vassal'], ['crimea', 'russia', 'war'],
+    ['safavid', 'bukhara', 'war'], ['saadi', 'portugal', 'war'], ['easthungary', 'hre', 'war'],
+    ['sweden', 'denmark', 'war'], ['sweden', 'poland', 'war'], ['denmark', 'poland', 'ally'], ['russia', 'poland', 'war'],
+    ['spain', 'portugal', 'ally'], ['spain', 'malta', 'ally'], ['spain', 'papal', 'ally'], ['spain', 'genoa', 'ally'],
+    ['hre', 'spain', 'ally'], ['france', 'scotland', 'ally'],
+  ];
+})(typeof window !== 'undefined' ? window : globalThis);

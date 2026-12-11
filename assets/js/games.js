@@ -391,5 +391,18 @@ window.OPW_GAMES = [
     ai: 'Claude Opus 5.5',
     createdDate: '2026-12-11',
     accent: '#5fc0a8'
+  },
+  {
+    title: '天下大洋 ― 1565 戦国と大航海の世界',
+    genre: '歴史戦略シミュレーション',
+    description: '1565年の春。戦国の日本と大航海時代のユーラシアが、一枚の世界地図に並ぶ。織田・島津などの大名、明、オスマン帝国、ポルトガルから一つの家を選び、城を攻め、交易路を結び、小国を従えて、天下から大洋の向こうへ広げていく。武将や君主には一人ずつ肖像がある。',
+    path: 'game28/index.html',
+    thumbnail: 'assets/thumbs/tenka-taiyo-1565.webp',
+    thumbnailSmall: 'assets/thumbs/tenka-taiyo-1565-640.webp',
+    thumbnailAlt: '「天下大洋 ― 1565 戦国と大航海の世界」の地図。右に大きく描かれた日本列島が大名ごとの色に分かれ、城と旗が並ぶ。左には明の都市が並ぶ大陸と朝鮮半島、東シナ海の先に琉球の首里が見える。',
+    controls: 'マウス（キーボード併用）',
+    ai: 'Claude Opus 5.5',
+    createdDate: '2026-12-11',
+    accent: '#d0603e'
   }
 ];
