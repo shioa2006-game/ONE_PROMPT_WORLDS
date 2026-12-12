@@ -2,7 +2,7 @@
 
 2026年12月12日。リポジトリの AGENTS.md、CLAUDE.md、Autonomous_Game_Design_Prompt.md 共通版 v1.1（2026-12-09）に従った。追加条件は、行きに一筆で道を作り帰りに逆順で魔法が発動すること、PC向け日本語、マウス中心、正式な結末、指定8場面の実画面確認。制作範囲は game33/ に限定した。
 
-Codex（GPT-6）で制作。Windows、Node.js 24.13.1、Python 3.12.1、Playwright 1.55.0、Chrome 158.0.8127.109 のヘッドレス実行を使用。画像は内蔵 image_gen で本作用に生成した。制作時のプロンプトと素材の対応はネタバレ資料に収録。
+制作AIは GPT-6.3 Astra。Windows、Node.js 24.13.1、Python 3.12.1、Playwright 1.55.0、Chrome 158.0.8127.109 のヘッドレス実行を使用。画像は内蔵 image_gen で本作用に生成した。制作時のプロンプトと素材の対応はネタバレ資料に収録。
 
 ## 選んだ体験
 

@@ -18,6 +18,8 @@
  *   thumbnailAlt   画像の代替テキスト（任意）
  *   controls       主な操作（例: 'マウス'）
  *   ai             制作AI
+ *                  Codexで制作した新作は、別途指定がない限り「GPT-6.3 Astra」と表記する。
+ *                  各作品の検証記録でも同じ表記を使う。
  *   createdDate    作成日（任意。YYYY-MM-DD 形式）
  *   accent         カードのアクセント色
  */
@@ -467,7 +469,7 @@ window.OPW_GAMES = [
     thumbnailSmall: 'assets/thumbs/game33-640.webp',
     thumbnailAlt: '星空を映す湖の上で、魔法使いが色とりどりの魔法陣を金色の線でつないでいる。右には星の秘宝と白い守護者、下には帰りの魔法の譜面が並ぶ。',
     controls: 'マウス',
-    ai: 'GPT-6 (Codex)',
+    ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-12',
     accent: '#ffd676'
   }
