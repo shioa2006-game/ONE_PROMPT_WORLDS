@@ -404,5 +404,18 @@ window.OPW_GAMES = [
     ai: 'Claude Opus 5.5',
     createdDate: '2026-12-11',
     accent: '#d0603e'
+  },
+  {
+    title: '海天一統 — 1582',
+    genre: '箱庭型歴史戦略',
+    description: '本能寺に火の手が上がらなかった1582年。織田信長として城下に市を開き、兵を集め、天下を統一しよう。海の向こうでは、交易と同盟も国を広げる力になる。',
+    path: 'game29/index.html',
+    thumbnail: 'assets/thumbs/kaiten-1582.webp',
+    thumbnailSmall: 'assets/thumbs/kaiten-1582-640.webp',
+    thumbnailAlt: '金の屋根の安土城を中心に、市や田畑、織田の軍勢、姫路や浜松へ続く街道が見える日本の地図。',
+    controls: 'マウス',
+    ai: 'GPT-6（Codex）',
+    createdDate: '2026-12-12',
+    accent: '#ffda83'
   }
 ];
