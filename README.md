@@ -47,7 +47,7 @@
 | 26 | [REALMFORGE IV — REALMS](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game26/index.html) | 交易・外交・戦の戦略シミュレーション | マウス（キーボード併用） | Claude Opus 5.5 |
 | 27 | [MAPPA MUNDI ― 1206 ユーラシア諸王記](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game27/index.html) | 歴史戦略シミュレーション | マウス（キーボード併用） | Claude Opus 5.5 |
 | 28 | [天下大洋 ― 1565 戦国と大航海の世界](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game28/index.html) | 歴史戦略シミュレーション | マウス（キーボード併用） | Claude Opus 5.5 |
-| 29 | [海天一統 — 1582](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game29/index.html) | 箱庭型歴史戦略 | マウス | GPT-6（Codex） |
+| 29 | [海天一統 — 1582](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game29/index.html) | 箱庭型歴史戦略 | マウス | GPT-6.3Astra |
 
 - **ぽん、と森は灯る**：胞子をとばすと、落ちた場所にキノコが生えます。生えたキノコを次の発射台にして、くらい森を灯しながら奥の大樹をめざします。
 - **ひとつぶ庭園**：砂・水・種・火種の四つの粒をびんに注ぎ、粒どうしの反応だけで、小さな夜の庭を咲かせます。
@@ -124,7 +124,7 @@ game/  game2/  game3/  game4/  game5/  game6/  game7/  game8/  game9/  game10/  
 beyond1/  beyond2/ …        BEYOND ONE PROMPT の各作品（原型をコピーして改修したもの）
 Fable52_Autonomous_Game_Design_Prompt.md   制作に使った基本指示書（01〜08、Claude Fable 5.2）
 Opus55_Autonomous_Game_Design_Prompt.md    制作に使った基本指示書（09〜12・14〜22 は Claude Opus 5.5、13・23 は Claude Fable 5.2、24 は GPT-6.2 Astra）
-Autonomous_Game_Design_Prompt.md           制作に使った共通の基本指示書（v1.1、モデルに依存しない版。25〜28 は Claude Opus 5.5、29 は GPT-6（Codex））
+Autonomous_Game_Design_Prompt.md           制作に使った共通の基本指示書（v1.1、モデルに依存しない版。25〜28 は Claude Opus 5.5、29 は GPT-6.3Astra）
 .nojekyll                   GitHub Pages でファイルをそのまま配信するための空ファイル
 ```
 

@@ -414,7 +414,7 @@ window.OPW_GAMES = [
     thumbnailSmall: 'assets/thumbs/kaiten-1582-640.webp',
     thumbnailAlt: '金の屋根の安土城を中心に、市や田畑、織田の軍勢、姫路や浜松へ続く街道が見える日本の地図。',
     controls: 'マウス',
-    ai: 'GPT-6（Codex）',
+    ai: 'GPT-6.3Astra',
     createdDate: '2026-12-12',
     accent: '#ffda83'
   }
