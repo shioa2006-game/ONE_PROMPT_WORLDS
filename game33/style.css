@@ -2,8 +2,8 @@
 :root{--gold:#ffe4a1;--rim:#ceae72;--ink:#06112b;--white:#fff7dc;--serif:"Noto Serif JP","Yu Mincho",YuMincho,"Hiragino Mincho ProN",serif;--sans:"Noto Sans JP","Yu Gothic",Meiryo,sans-serif}
 body{margin:0;background:#020713;color:var(--white);overflow:hidden;font:500 18px var(--sans)}
 #game{width:1440px;height:810px;position:absolute;left:50%;top:50%;transform-origin:0 0;overflow:hidden;isolation:isolate;touch-action:none}
-#scenery,canvas,#screen,#loading,#veil,.full{position:absolute;inset:0;width:100%;height:100%}
-#scenery{background-size:cover;background-position:center;transition:filter .55s}
+#scenery,#field,#screen,#loading,#veil,.full{position:absolute;inset:0;width:100%;height:100%}
+.portrait canvas{width:100%;height:100%;display:block}
 #screen,.full{pointer-events:none}
 [hidden]{display:none!important}
 #loading,#veil{display:grid;place-content:center;background:#07112c}
@@ -70,7 +70,7 @@ svg{width:24px;height:24px;display:block;overflow:visible;flex-shrink:0}
 .catLine p{max-width:423px;text-wrap:balance}
 .catLine p:has(b){font-size:17px;line-height:1.57}
 .catLine b{margin-right:10px}
-.portrait{background:url('art/more.png') bottom right / 200% 200%;width:76px;height:76px;flex-shrink:0;filter:drop-shadow(0 2px 4px #04091a)}
+.portrait{width:76px;height:76px;flex-shrink:0;filter:drop-shadow(0 2px 4px #04091a)}
 .ribbon{position:absolute;inset:auto 0 0;height:154px;padding:20px 36px 21px;display:grid;align-items:center;grid-template-columns:241px 1fr 242px;gap:20px;background:linear-gradient(180deg,#051831f2,#08132cfb 62%,#040c1e);box-shadow:0 -18px 48px #010d236e;border-top:1px solid #edcc85}
 .ribbon:before{content:"";position:absolute;inset:5px 0 auto;height:1px;background:linear-gradient(90deg,transparent,#e9c28999,transparent)}
 .ribbon:after{position:absolute;content:'✦';top:-16px;left:calc(50% - 12px);color:#ffeaa5;font-size:21px;text-shadow:0 0 14px #ffe8a6}

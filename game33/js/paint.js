@@ -14,7 +14,7 @@
   ];
   const glyphs=shapes.map(s=>new Path2D(s));
   const rune=id=>'<svg viewBox="-20 -20 40 40" fill="currentColor" fill-rule="evenodd"><path d="'+shapes[id]+'"/></svg>';
-  const art={},parts=[],plates=new Map(),lightCache=new Map();
+  const parts=[],plates=new Map(),lightCache=new Map();
   const main=document.querySelector('#field');
   let c=main.getContext('2d'),clock=0;
   const clamp=(x,l=0,h=1)=>min(h,max(l,x));
@@ -48,29 +48,9 @@
     c.strokeStyle='#04132be0';c.lineWidth=border;c.strokeText(text,x,y);
     c.fillStyle=col;c.fillText(text,x,y);c.restore();
   }
-  // 素材の透明な余白に沿って精霊たちを切り出す。
-  function cut(name,coords) {
-    const img=art[name],u=img.width/1254;
-    const x=Math.min(...coords.map(p=>p[0])),y=Math.min(...coords.map(p=>p[1]));
-    const w=Math.max(...coords.map(p=>p[0]))-x,h=Math.max(...coords.map(p=>p[1]))-y;
-    const t=make(w,h),p=t.getContext('2d');
-    p.translate(-x,-y);p.beginPath();coords.forEach(([x,y])=>p.lineTo(x,y));p.closePath();p.clip();
-    p.drawImage(img,0,0,img.width/u,img.height/u);
-    return t;
-  }
-  const rect=(x,y,X,Y)=>[[x,y],[X,y],[X,Y],[x,Y]];
   async function init(){
-    await Promise.all(['title','sprites','more','lake'].map(async name=>{
-      const img=art[name]=new Image();img.src='art/'+name+'.png';await img.decode();
-    }));
-    // 初期画面と最初の探索に必要な絵を優先し、後の場所は裏で読み込む。
-    for(const name of ['bell','sky','morning']){
-      const img=art[name]=new Image();img.src='art/'+name+'.png';
-    }
-    parts.push(cut('sprites',rect(607,0,1254,582)),cut('more',rect(0,0,619,607)),
-      cut('sprites',[[0,600],[555,600],[634,643],[632,760],[585,908],[626,1100],[515,1254],[0,1254]]),
-      cut('more',rect(621,0,1254,620)),cut('sprites',[[640,643],[740,580],[1254,580],[1254,1254],[540,1254],[638,1050],[628,971],[614,947],[640,827]]),
-      cut('more',rect(0,619,622,1254)),cut('sprites',rect(0,0,600,593)));
+    for(let id=0;id<6;id++)parts.push(Guardians.make(id));
+    parts.push(Travelers.prepare());
     for(let i=0;i<6;i++)plate(i);
   }
   function plate(id){
@@ -311,7 +291,7 @@
     if(s.mode==='battle'&&b?.finish)label(b.won?'星を連れて、帰ろう':'あと '+(stage.hp-s.score.total)+' 届かない',720,334,42,'#fff2ce','"Noto Serif JP",serif');
   }
   function render(s,t,dt){
-    clock=t;c.clearRect(0,0,1440,810);c.save();background(s);
+    clock=t;c.clearRect(0,0,1440,810);c.save();Scenery.live(c,clock);background(s);
     if(s.mode!=='title'&&s.mode!=='ending')dungeon(s,dt);
     sparkles();c.restore();
   }

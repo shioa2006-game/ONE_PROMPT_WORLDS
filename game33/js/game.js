@@ -18,7 +18,7 @@
     game.style.transform='scale('+scale+') translate(-50%, -50%)';
   };
   fit();window.addEventListener('resize',fit);
-  const art=name=>$('scenery').style.backgroundImage='url("art/'+name+'.png")';
+  const art=Scenery.scene;
   const glyph={
     sound:'M3 9h4l5-5v16l-5-5H3Z M16 8q4 4 0 8 M19 5q7 7 0 14',
     mute:'M3 9h4l5-5v16l-5-5H3Z M16 9l6 6m0-6-6 6',
@@ -150,7 +150,7 @@
     data.current=i;data.started=true;data.ending=false;
     art(['lake','bell','sky'][stage.chapter]);Music.scene('plan',stage.chapter);toolbar();
     screen.innerHTML='<div class="topshade"></div><div class="mapLabel"><span class="seal">'+num(i)+'</span><div><small>'+names[stage.chapter]+'</small><h2>'+stage.name+'</h2></div></div>'+
-      '<div class="catLine"><div class="portrait"></div><p id="message"></p></div>'+
+      '<div class="catLine"><noah-portrait class="portrait"></noah-portrait><p id="message"></p></div>'+
       '<div class="foe"><div class="row"><b>'+beasts[stage.beast]+'</b><em id="health"></em></div><div class="hp"><i id="bar"></i></div><div class="law">'+(laws[stage.rule]||'帰り道で守護者を倒そう')+'</div></div><div class="ribbon" id="ribbon"></div>';
     refresh();health(stage.hp);
     if(!persistent)toast('このブラウザでは記録を保存できません');
@@ -334,7 +334,7 @@
     const stats='<div class="record">総威力 <b>'+r.total+'</b>　最大の一撃 <b>'+Math.max(...r.events.map(e=>e.power))+'</b>　共鳴 <b>'+r.events.filter(e=>e.combo).length+' 回</b></div>';
     screen.innerHTML='<div class="results full"><div class="panel"><div class="kicker">'+(b.won?'STAR RECOVERED':'TRY AGAIN')+'</div>'+
       '<h2>'+(b.won?'星を連れて帰った':'あと '+(v.hp-r.total)+' の魔力')+'</h2>'+(b.won?medals:'')+stats+
-      '<div class="gift"><div class="portrait"></div><p><strong>'+(b.won?header:'ノアのひとこと')+'</strong>'+(b.won?detail:v.hint+'　前の道はそのまま残っているよ。')+'</p></div>'+
+      '<div class="gift"><noah-portrait class="portrait"></noah-portrait><p><strong>'+(b.won?header:'ノアのひとこと')+'</strong>'+(b.won?detail:v.hint+'　前の道はそのまま残っているよ。')+'</p></div>'+
       '<div class="row">'+(b.won?btn('retry','もう一度','plain','clear')+action('next',i===14?'空を見上げる':'次の星へ')+btn('atlas','星図','plain','atlas'):btn('fresh','最初から描く','plain','clear')+action('retry','道を直す'))+'</div></div></div>';
   }
   function ending(){
