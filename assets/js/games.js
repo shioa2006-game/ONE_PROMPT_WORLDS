@@ -417,5 +417,18 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3Astra',
     createdDate: '2026-12-12',
     accent: '#ffda83'
+  },
+  {
+    title: '天海の旗 ― 1582 ―',
+    genre: '箱庭型歴史戦略シミュレーション',
+    description: '本能寺に火が上がらなかった天正十年。織田信長として川沿いに田畑を開き、街道に市場を築く。軍勢をどこへ送り、どの城を守るか。天下を統べた先には、海を越えた交易と外交が待つ。',
+    path: 'game30/index.html',
+    thumbnail: 'assets/thumbs/game30.webp',
+    thumbnailSmall: 'assets/thumbs/game30-640.webp',
+    thumbnailAlt: '瀬戸内の島々を望む箱庭地図。姫路から備中高松へ向かう織田軍の進路が青い矢印で示されている。',
+    controls: 'マウス',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-12',
+    accent: '#e3be79'
   }
 ];
