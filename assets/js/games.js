@@ -432,6 +432,20 @@ window.OPW_GAMES = [
     accent: '#e3be79'
   },
   {
+    title: 'まちかけら',
+    subtitle: '空くじらと谷の鐘',
+    genre: '街づくり配置パズル・自動生産シミュレーション',
+    description: '施設がくっついて分けられない「かけら」を回して、川の谷に置こう。荷運びの人が麦を風車へ、パンを家へと運びはじめ、街が育つと霧の向こうに新しい土地が開ける。',
+    path: 'game31/index.html',
+    thumbnail: 'assets/thumbs/game31.webp',
+    thumbnailSmall: 'assets/thumbs/game31-640.webp',
+    thumbnailAlt: '川の流れる谷の街。赤い屋根の家、麦畑と風車、漁師小屋が並び、下には施設がくっついたかけらを売る空くじらの市がある。',
+    controls: 'マウス（キーボード併用）',
+    ai: 'Claude Opus 5.5',
+    createdDate: '2026-12-12',
+    accent: '#5fa8a0'
+  },
+  {
     title: '空街ベーカリー',
     genre: '街づくり配置パズル × 自動生産シミュレーション',
     description: '麦畑とパン屋をくるりと回して、雲の上に街をつくろう。焼きたてのパンを運ぶツバメを追いかけて、次のひと区画をどこに置く？',
