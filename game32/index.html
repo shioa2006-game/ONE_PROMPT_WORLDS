@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>空街ベーカリー</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <div id="title">
+    <div id="titleContent">
+      <div class="brand">
+        <div class="sheaves"><svg viewBox="0 0 460 154"><g id="ear"><path d="M100 144Q32 107 38 29" stroke="#fff0b5" fill="none" stroke-width="4"/>
+        <path fill="#ffce4f" stroke="#fff4bf" stroke-width="2" d="M39 41Q19 16 38 3Q54 19 39 41M40 63Q11 57 13 32Q39 39 40 63M40 68Q38 44 64 36Q66 58 40 68M48 88Q18 85 16 63Q44 66 48 88M50 91Q44 63 70 55Q75 74 50 91M66 112Q40 116 28 96Q51 92 66 112M65 111Q56 90 78 76Q85 95 65 111M91 133Q67 144 48 124Q72 117 91 133M89 131Q75 114 95 96Q105 117 89 131"/></g><use href="#ear" transform="translate(460) scale(-1 1)"/></svg></div>
+        <h1><span data-title="空街">空街</span><b data-title="ベーカリー">ベーカリー</b></h1>
+        <div class="ribbon">SKYTOWN BAKERY</div>
+      </div>
+      <div class="titleButtons">
+        <button id="start" class="primary"></button>
+        <button id="choose" class="milky"><i data-icon="map"></i>島をえらぶ</button>
+        <button id="guideTitle" class="milky"><i data-icon="book"></i>遊び方</button>
+      </div>
+    </div>
+  </div>
+  <main id="game" hidden>
+    <canvas id="world" aria-label="空街の建設盤。ピースを選び、空き地をクリックして配置"></canvas>
+    <div id="quest" class="paper"></div>
+    <div id="controls">
+      <div class="speeds"><button id="pause" title="時間を止める（スペース）"><i data-icon="pause"></i></button><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button></div>
+      <button id="guide" class="round" title="遊び方と施設一覧"><i data-icon="book"></i></button>
+      <button id="menu" class="round" title="メニュー（Esc）"><i data-icon="menu"></i></button>
+    </div>
+    <aside class="paper" id="rack">
+      <header><i data-icon="blocks"></i><b>建築ピース</b><span id="remaining"></span></header>
+      <div id="pieces"></div>
+      <div class="pageBar"><button id="prev" title="前のページ"><i data-icon="left"></i></button><div id="pages"></div><button id="next" title="次のページ"><i data-icon="right"></i></button></div>
+      <div class="rackActions"><button id="rotate" class="action"><i data-icon="rotate"></i>回転 <kbd>R</kbd></button><button id="cancel" title="選択を解除（Esc）"><i data-icon="close"></i>解除</button></div>
+      <div id="ledger" hidden>
+        <b>注文別にルートを表示</b>
+        <div id="recipes"></div>
+        <div class="legend"><span>黄色の線は開通</span><span>赤い線は材料不足</span></div>
+        <button id="backRack" class="action"><i data-icon="blocks"></i>建築に戻る</button>
+      </div>
+    </aside>
+    <div class="tools">
+      <button id="routes" class="milky" title="配達ルートを表示（Tab）"><i data-icon="route"></i>配達網</button>
+      <button id="undo" class="milky" title="配置をひとつ戻す（Z）"><i data-icon="undo"></i>戻す</button>
+      <button id="observe" class="milky" title="街を眺める（V）"><i data-icon="eye"></i>眺める</button>
+    </div>
+    <button id="exitView" class="milky"><i data-icon="left"></i>街づくりに戻る</button>
+    <div id="info"></div>
+    <div id="toast" role="status"></div>
+    <button class="primary" id="completed" hidden>島の記録へ<i data-icon="right"></i></button>
+  </main>
+  <button id="sound" class="round" title="音の切り替え"></button>
+  <div id="dialog" hidden><section id="sheet" class="paper" role="dialog" aria-modal="true"></section></div>
+  <div id="saveNotice" hidden>このブラウザでは保存できません</div>
+</div>
+<script src="town.js"></script>
+<script src="art.js"></script>
+<script src="audio.js"></script>
+<script src="view.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

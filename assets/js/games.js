@@ -2,7 +2,7 @@
  * ONE PROMPT WORLDS — 作品リスト
  *
  * ゲームを増やすときは、この配列の末尾にオブジェクトを1つ追加するだけです。
- *   - 並び順がそのまま表示順になり、「WORLD 01」などの番号も自動で振られます。
+ *   - 並び順が表示順です。作品番号は gameN/ の N を使い、それ以外は表示順から決めます。
  *   - パスはすべて index.html からの相対パスで書きます（先頭に / を付けない）。
  *     GitHub Pages のプロジェクトサイト（/<リポジトリ名>/）でもそのまま動きます。
  *   - サムネイルは 16:9 の実際のゲーム画面。1280×720 と 640×360 の2枚を用意します。
@@ -430,5 +430,18 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-12',
     accent: '#e3be79'
+  },
+  {
+    title: '空街ベーカリー',
+    genre: '街づくり配置パズル × 自動生産シミュレーション',
+    description: '麦畑とパン屋をくるりと回して、雲の上に街をつくろう。焼きたてのパンを運ぶツバメを追いかけて、次のひと区画をどこに置く？',
+    path: 'game32/index.html',
+    thumbnail: 'assets/thumbs/game32.webp',
+    thumbnailSmall: 'assets/thumbs/game32-640.webp',
+    thumbnailAlt: '麦畑や風車が並ぶ浮島で、ツバメが家々へパンを運ぶゲーム画面',
+    controls: 'マウス',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-12',
+    accent: '#65dce5'
   }
 ];
