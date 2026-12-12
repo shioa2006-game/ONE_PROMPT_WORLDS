@@ -457,5 +457,18 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-12',
     accent: '#65dce5'
+  },
+  {
+    title: '帰り道の魔法使い',
+    genre: 'ルート構築 × 魔法コンボRPG',
+    description: '夜空から落ちた星を迎えに、黒猫のノアと水没した遺跡へ。魔法陣をひとつなぞるたび、ひとつ音が鳴る。星を手にして引き返すと、行きの旋律が逆から響き、追いかけてくる守護者に魔法が降り注ぐ。',
+    path: 'game33/index.html',
+    thumbnail: 'assets/thumbs/game33.webp',
+    thumbnailSmall: 'assets/thumbs/game33-640.webp',
+    thumbnailAlt: '星空を映す湖の上で、魔法使いが色とりどりの魔法陣を金色の線でつないでいる。右には星の秘宝と白い守護者、下には帰りの魔法の譜面が並ぶ。',
+    controls: 'マウス',
+    ai: 'GPT-6 (Codex)',
+    createdDate: '2026-12-12',
+    accent: '#ffd676'
   }
 ];
