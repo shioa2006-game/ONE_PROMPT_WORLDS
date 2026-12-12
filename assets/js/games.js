@@ -513,5 +513,18 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-13',
     accent: '#77ffda'
+  },
+  {
+    title: '風渡りの王国',
+    genre: '巡回 × 町づくりシミュレーション',
+    description: '雲の上に浮かぶ、たった6人の村。麦畑の次は風車パン屋へ。朝の巡回先を決めて鐘を鳴らすと、仕事がつながり収穫が増える。住民の手紙に応えながら、島をにぎやかな王国に育てよう。',
+    path: 'game37/index.html',
+    thumbnail: 'assets/thumbs/game37.webp',
+    thumbnailSmall: 'assets/thumbs/game37-640.webp',
+    thumbnailAlt: '雲海に浮かぶ緑の島。鐘の広場から麦畑や風車パン屋へ道が延び、川に架かる橋を住民が行き交う。',
+    controls: 'マウス',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-13',
+    accent: '#85e5bf'
   }
 ];
