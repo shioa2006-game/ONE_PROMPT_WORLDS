@@ -84,11 +84,14 @@
     box.innerHTML = '';
     const list = S.offers.map((o, k) => ({ o, k }));
     if (S.bellOffer) list.unshift({ o: { tpl: 'X', rot: 0, price: 0 }, k: 'bell' });
+    // 空くじらのおすそわけ（家がなく、コインも尽きたときだけ）
+    G.reliefShown = SIM.reliefAvail(S);
+    if (G.reliefShown) list.unshift({ o: { tpl: SIM.RELIEF_TPL, rot: 0, price: 0 }, k: 'relief' });
     list.forEach(({ o, k }) => {
       if (!o) return;
       const tpl = SIM.TPL[o.tpl];
       const card = document.createElement('div');
-      card.className = 'card' + (k === 'bell' ? ' special' : '') + (tpl.tier > 0 && tpl.tier === SIM.tierAvail(S) && G.newTier ? ' new' : '');
+      card.className = 'card' + (k === 'bell' || k === 'relief' ? ' special' : '') + (tpl.tier > 0 && tpl.tier === SIM.tierAvail(S) && G.newTier ? ' new' : '');
       card.dataset.k = k;
       const cells = SIM.shapeOf(tpl, o.rot);
       const xs = cells.map(c => c.dx), ys = cells.map(c => c.dy);
@@ -112,7 +115,9 @@
       card.appendChild(names);
       const pr = document.createElement('div');
       pr.className = 'price';
-      pr.innerHTML = k === 'bell' ? '<small style="font-size:11px">おくりもの</small>' : '<span class="coin-ic s"></span>' + o.price;
+      pr.innerHTML = k === 'bell' ? '<small style="font-size:11px">おくりもの</small>'
+        : k === 'relief' ? '<small style="font-size:11px">おすそわけ</small>'
+          : '<span class="coin-ic s"></span>' + o.price;
       card.appendChild(pr);
       card.addEventListener('click', () => G.pickOffer(k));
       card.addEventListener('mouseenter', () => { if (!G.hold) UI.cardInfo(k); });
@@ -145,7 +150,7 @@
     document.querySelectorAll('.speed button').forEach(b => b.classList.toggle('on', (+b.dataset.speed) === (G.paused ? 0 : G.speed)));
     document.querySelectorAll('.card').forEach(c => {
       const k = c.dataset.k;
-      const o = k === 'bell' ? { price: 0 } : S.offers[+k];
+      const o = k === 'bell' || k === 'relief' ? { price: 0 } : S.offers[+k];
       c.classList.toggle('poor', !!o && o.price > S.coins);
       c.classList.toggle('sel', !!G.hold && String(G.hold.k) === k);
     });
@@ -329,12 +334,13 @@
 
   UI.cardInfo = function (k) {
     const S = G.S;
-    const o = k === 'bell' ? { tpl: 'X', rot: 0, price: 0 } : S.offers[+k];
+    const o = k === 'bell' ? { tpl: 'X', rot: 0, price: 0 } : k === 'relief' ? { tpl: SIM.RELIEF_TPL, rot: 0, price: 0 } : S.offers[+k];
     if (!o) return;
     const tpl = SIM.TPL[o.tpl];
     const cells = SIM.shapeOf(tpl, 0);
     const seen = {};
-    let h = '<div class="sub">このかけらの施設（くっついていて、分けられない）</div>';
+    let h = k === 'relief' ? '<div class="sub"><b>空くじらのおすそわけ</b>：家が1軒もなく、コインも尽きたときだけ届く無料のかけら。</div>' : '';
+    h += '<div class="sub">このかけらの施設（くっついていて、分けられない）</div>';
     cells.forEach(c => {
       if (seen[c.k]) return; seen[c.k] = 1;
       const ty = TYPES[c.k];

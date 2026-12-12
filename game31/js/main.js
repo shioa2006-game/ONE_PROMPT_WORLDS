@@ -144,7 +144,9 @@
     if (G.scene !== 'play' || G.ending) return;
     const S = G.S;
     if (G.hold && String(G.hold.k) === String(k)) { cancelHold(); return; }
-    const o = k === 'bell' ? (S.bellOffer ? { tpl: 'X', rot: 0, price: 0 } : null) : S.offers[k];
+    const o = k === 'bell' ? (S.bellOffer ? { tpl: 'X', rot: 0, price: 0 } : null)
+      : k === 'relief' ? (SIM.reliefAvail(S) ? { tpl: SIM.RELIEF_TPL, rot: 0, price: 0 } : null)
+        : S.offers[k];
     if (!o) return;
     if (o.price > S.coins) {
       UI.shakeCard(k); AU.SFX.error();
@@ -152,7 +154,8 @@
       return;
     }
     G.mode = null; G.demolishArm = null;
-    G.hold = { k, tpl: o.tpl, rot: o.rot };
+    // 選んだときの品そのもの（offer）と値段を覚えておき、市の品が入れ替わったら持つのをやめる
+    G.hold = { k, tpl: o.tpl, rot: o.rot, price: o.price, offer: (k === 'bell' || k === 'relief') ? null : o };
     G.pvKey = '';
     AU.SFX.pick();
     cv.className = 'holding';
@@ -171,6 +174,29 @@
     UI.hideInfo();
     UI.update(true);
   }
+  // 持っているかけらが、今も市に同じ品・同じ値段で並んでいるか
+  function holdValid() {
+    const S = G.S, h = G.hold;
+    if (!h) return true;
+    if (h.k === 'bell') return !!S.bellOffer;
+    if (h.k === 'relief') return SIM.reliefAvail(S);
+    const o = S.offers[h.k];
+    return !!o && o === h.offer && o.tpl === h.tpl && o.price === h.price;
+  }
+  // 章が進んで市の品が入れ替わったときなどに、古いかけらを手放す（コインは使わない）
+  function checkHold(quiet) {
+    if (!G.hold || holdValid()) return true;
+    const normal = G.hold.k !== 'bell' && G.hold.k !== 'relief';
+    cancelHold();
+    UI.renderCards();
+    if (!quiet) {
+      // 章が進んだときの大きな知らせと重ならないよう、市のカードのすぐ上に出す
+      const text = normal ? '市に新しい品が届いた。かけらを選び直そう' : '市の品が変わった。かけらを選び直そう';
+      const r = document.getElementById('cards').getBoundingClientRect();
+      G.floats.push({ screen: true, x: r.left + r.width / 2, y: r.top - 14, text, color: '#2f6b6a', size: 15, t: 0, life: 3 });
+    }
+    return false;
+  }
   function rotateHold(dir) {
     if (!G.hold || G.hold.tpl === 'X') return;
     G.hold.rot = (G.hold.rot + (dir || 1) + 4) % 4;
@@ -188,6 +214,7 @@
   }
   function tryPlace() {
     const S = G.S;
+    if (!checkHold()) return;
     updatePreview();
     if (!G.pv) return;
     if (!G.pv.ok) {
@@ -197,10 +224,15 @@
       return;
     }
     const k = G.hold.k;
-    const offerCopy = k === 'bell' ? null : Object.assign({}, S.offers[k]);
+    const offerCopy = (k === 'bell' || k === 'relief') ? null : Object.assign({}, S.offers[k]);
     const pv = G.pv;
-    const r = SIM.place(S, k, G.hold.rot, G.hover.x, G.hover.y);
-    if (!r.ok) { AU.SFX.error(); return; }
+    // プレビューしていた品と値段で置けるときだけ置く（違っていたら置かずに手放す）
+    const r = SIM.place(S, k, G.hold.rot, G.hover.x, G.hover.y, { tpl: G.hold.tpl, price: G.hold.price });
+    if (!r.ok) {
+      if (r.why === 'changed' || r.why === 'nooffer') { G.hold.offer = null; checkHold(); }
+      else AU.SFX.error();
+      return;
+    }
     G.topo++;
     const p = S.pieces[r.pid];
     // 演出
@@ -215,7 +247,7 @@
       }
     });
     AU.SFX.place(n ? sum / n : 1);
-    G.lastPlace = { pid: r.pid, offerIdx: k, offer: offerCopy, at: performance.now() };
+    G.lastPlace = { pid: r.pid, offerIdx: k, offer: offerCopy, refill: r.refill, at: performance.now() };
     G.hold = null; G.pv = null;
     cv.className = '';
     UI.keysHelp(false);
@@ -236,6 +268,8 @@
     SIM.undo(G.S, G.lastPlace);
     G.lastPlace = null;
     G.topo++;
+    // 取り消しで並びが戻った枠のかけらを持っていたら、黙って手放す
+    checkHold(true);
     AU.SFX.cancel();
     UI.renderCards();
     G.save();
@@ -961,6 +995,18 @@
     ctx.restore();
   }
 
+  // 空くじらのおすそわけ（家がなく、コインも尽きたとき）が出たり消えたりしたら、市を描き直す
+  function checkRelief() {
+    const S = G.S;
+    if (!S || G.scene !== 'play') return;
+    const ra = SIM.reliefAvail(S);
+    if (ra !== !!G.reliefShown) UI.renderCards();
+    if (ra && !G.reliefHinted && !G.ending) {
+      G.reliefHinted = true;
+      UI.hint('relief', '家がなく、コインも尽きた谷に、空くじらが<b>家のかけら</b>をおすそわけしてくれた（市の左はし・無料）。家が建つと、<b>毎朝の家賃</b>が入る。');
+    }
+  }
+
   // ---------- ループ ----------
   let last = performance.now(), uiT = 0, issueT = 0;
   function frame(now) {
@@ -983,10 +1029,11 @@
     }
     if (G.scene === 'play') {
       processEvents();
+      checkHold();
       updateEnding(dtR);
       if (G.hold) updatePreview();
       uiT -= dtR;
-      if (uiT <= 0) { uiT = 0.2; UI.update(); if (G.sel && !G.hold && !G.hoverB && S.bs[G.sel]) UI.buildingInfo(S.bs[G.sel]); else if (G.hoverB && S.bs[G.hoverB] && !G.hold) UI.buildingInfo(S.bs[G.hoverB]); }
+      if (uiT <= 0) { uiT = 0.2; checkRelief(); UI.update(); if (G.sel && !G.hold && !G.hoverB && S.bs[G.sel]) UI.buildingInfo(S.bs[G.sel]); else if (G.hoverB && S.bs[G.hoverB] && !G.hold) UI.buildingInfo(S.bs[G.hoverB]); }
       issueT -= dtR;
       if (issueT <= 0) {
         issueT = 1;
@@ -1000,6 +1047,12 @@
       S.ev.length = 0;
     }
     updateCamera(dtR);
+    // かけらを持ったままカメラが動いたら（土地が開いたときの自動の移動、キーでの移動など）、
+    // プレビューをマウスの下のマスに合わせ直す（置かれるのはクリックしたマスなので、表示とずらさない）
+    if (G.hold && G.hover && G.mouse) {
+      const c = cellAt(G.mouse.x, G.mouse.y);
+      if (c.x !== G.hover.x || c.y !== G.hover.y) G.hover = c;
+    }
     updateFx(dtR);
   }
 
@@ -1020,8 +1073,8 @@
   window.MK31 = {
     G, SIM, D,
     hold(v) { G.debugHold = v !== false; },
-    step(n, dt) { for (let k = 0; k < (n || 1); k++) { SIM.step(G.S, dt || 0.05); } processEvents(); },
-    run(sec) { const n = Math.round(sec / 0.05); for (let k = 0; k < n; k++) SIM.step(G.S, 0.05); processEvents(); },
+    step(n, dt) { for (let k = 0; k < (n || 1); k++) { SIM.step(G.S, dt || 0.05); } processEvents(); checkHold(); },
+    run(sec) { const n = Math.round(sec / 0.05); for (let k = 0; k < n; k++) SIM.step(G.S, 0.05); processEvents(); checkHold(); },
     cellScreen(x, y) { return { x: sx(x + 0.5), y: sy(y + 0.5) }; },
     cardScreen(k) { const el = document.querySelector('.card[data-k="' + k + '"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; },
     btnScreen(id) { const el = document.getElementById(id); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; },

@@ -229,6 +229,7 @@ function run(policy, seed, opts) {
     SIM.step(S, dt);
     S.ev.length = 0;
     if (S.ch !== lastCh) { chTimes.push({ ch: lastCh, day: S.day, min: +(S.time / 60).toFixed(1), pop: S.pop, coins: S.coins, pieces: S.stats.placed }); lastCh = S.ch; }
+    if (opts.stop && opts.stop(S)) break; // 検証用：この状態になったら止める
   }
   const n = countTypes(S);
   const houses = Object.values(S.bs).filter(b => b.lv);

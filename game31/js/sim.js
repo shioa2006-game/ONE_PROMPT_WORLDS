@@ -428,9 +428,34 @@
     return res;
   }
 
-  function place(S, offerIdx, rot, ax, ay) {
-    const off = offerIdx === 'bell' ? { tpl: BELL.id, rot: 0, price: 0 } : S.offers[offerIdx];
+  // 空くじらのおすそわけ：家が1軒もなく、家賃が入らず、家のかけらを買うことも
+  // 市を入れ替えることもできないときだけ、家×2のかけらを1つ無料でくれる。
+  // 状態から毎回判断するので、保存データに何も足さない（前からのセーブでも働く）。
+  const RELIEF_TPL = 'HH';
+  function hasHouse(S) {
+    for (const id in S.bs) if (TYPES[S.bs[id].t].kind === 'house') return true;
+    return false;
+  }
+  function tplHas(tplId, kind) {
+    for (const row of TPL[tplId].rows) for (const ch of row) if (ch !== '.' && TYPES[KEY[ch]].kind === kind) return true;
+    return false;
+  }
+  function reliefAvail(S) {
+    if (hasHouse(S)) return false;
+    if (S.coins >= CONST.REROLL) return false;
+    for (const o of S.offers) if (o && o.price <= S.coins && tplHas(o.tpl, 'house')) return false;
+    return true;
+  }
+  function sameOffer(a, b) { return !!a && !!b && a.tpl === b.tpl && a.price === b.price && a.rot === b.rot; }
+
+  // expect：かけらを持ったときの品（{tpl, price}）。市の品がその後で変わっていたら置かない
+  function place(S, offerIdx, rot, ax, ay, expect) {
+    let off;
+    if (offerIdx === 'bell') off = S.bellOffer ? { tpl: BELL.id, rot: 0, price: 0 } : null;
+    else if (offerIdx === 'relief') off = reliefAvail(S) ? { tpl: RELIEF_TPL, rot: 0, price: 0 } : null;
+    else off = S.offers[offerIdx];
     if (!off) return { ok: false, why: 'nooffer' };
+    if (expect && (expect.tpl !== off.tpl || expect.price !== off.price)) return { ok: false, why: 'changed' };
     if (S.coins < off.price) return { ok: false, why: 'coins' };
     const cells = cellsAt(off.tpl, rot, ax, ay);
     const cp = canPlace(S, cells);
@@ -454,13 +479,20 @@
       S.bellOffer = false;
     }
     S.coins -= off.price;
-    S.bought++;
     S.stats.placed++;
-    if (offerIdx !== 'bell') { S.offers[offerIdx] = null; refillOffers(S); }
+    let refill = null;
+    if (offerIdx === 'relief') {
+      // おすそわけは買い物ではないので、市の値上がりには数えない
+      piece.relief = true;
+      S.stats.relief = (S.stats.relief || 0) + 1;
+    } else {
+      S.bought++;
+      if (offerIdx !== 'bell') { S.offers[offerIdx] = null; refillOffers(S); refill = Object.assign({}, S.offers[offerIdx]); }
+    }
     rebuild(S);
     checkMeisho(S);
     S.ev.push({ e: 'place', pid, cells });
-    return { ok: true, pid };
+    return { ok: true, pid, refill };
   }
 
   function removePiece(S, pid) {
@@ -503,15 +535,20 @@
   }
 
   // 直前の配置を取り消す（代金を返し、市の並びを戻す）
+  // rec.refill：置いたあとにその枠へ並んだ品。章が進むなどで市の並びが変わっていたら、並びは戻さない
   function undo(S, rec) {
     const p = S.pieces[rec.pid];
     if (!p) return false;
     removePiece(S, rec.pid);
     S.coins += p.price;
-    S.bought = Math.max(0, S.bought - 1);
     S.stats.placed--;
-    if (rec.offerIdx !== 'bell') S.offers[rec.offerIdx] = rec.offer;
-    else { S.bellOffer = true; S.bellId = 0; }
+    if (p.relief) {
+      S.stats.relief = Math.max(0, (S.stats.relief || 0) - 1);
+    } else {
+      S.bought = Math.max(0, S.bought - 1);
+      if (rec.offerIdx === 'bell') { S.bellOffer = true; S.bellId = 0; }
+      else if (!rec.refill || sameOffer(S.offers[rec.offerIdx], rec.refill)) S.offers[rec.offerIdx] = rec.offer;
+    }
     S.ev.push({ e: 'undo' });
     return true;
   }
@@ -904,7 +941,7 @@
 
   const SIM = {
     W, H, N, TPL, create, load, save, step, place, demolish, undo, reroll, preview, canPlace, cellsAt, shapeOf, evalAt, priceOf, basePrice,
-    chapterProgress, bAt, links, suppliers, walkerPos, houseCount, houseWant, capFor, needOf, tierAvail, refillOffers, rebuild, cellInfo, countTag, isDeliverer, outputsOf, acceptsStatic, rangeOf, bCells, rand, bellSupply, BELL_MAKER,
+    chapterProgress, bAt, links, suppliers, walkerPos, houseCount, houseWant, capFor, needOf, tierAvail, refillOffers, rebuild, cellInfo, countTag, isDeliverer, outputsOf, acceptsStatic, rangeOf, bCells, rand, bellSupply, BELL_MAKER, reliefAvail, hasHouse, sameOffer, RELIEF_TPL,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SIM;
   else root.MKSIM = SIM;
