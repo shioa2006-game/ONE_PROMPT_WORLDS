@@ -510,7 +510,7 @@ window.OPW_GAMES = [
     thumbnailSmall: 'assets/thumbs/game36-640.webp',
     thumbnailAlt: '巨大なキノコが光る地底の森。白い小竜が金色の軌跡を引き、蕾とつるでつながった金の実めがけて岩を突き破る。',
     controls: 'マウス / キーボード',
-    ai: 'GPT-6.3 Astra（Codex）',
+    ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-13',
     accent: '#77ffda'
   }
