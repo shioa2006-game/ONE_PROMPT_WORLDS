@@ -500,5 +500,18 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-12',
     accent: '#77d5ff'
+  },
+  {
+    title: '灯竜と地底の空',
+    genre: '飛行・探索アクション',
+    description: '赤いスカーフの小竜になって、地の底に広がる五つの空へ。岩ごと金の実を砕くと、つるを伝って蕾に光が戻る。大きな花がひらいたら、その先に何がいるか見にいこう。',
+    path: 'game36/index.html',
+    thumbnail: 'assets/thumbs/game36.webp',
+    thumbnailSmall: 'assets/thumbs/game36-640.webp',
+    thumbnailAlt: '巨大なキノコが光る地底の森。白い小竜が金色の軌跡を引き、蕾とつるでつながった金の実めがけて岩を突き破る。',
+    controls: 'マウス / キーボード',
+    ai: 'GPT-6.3 Astra（Codex）',
+    createdDate: '2026-12-13',
+    accent: '#77ffda'
   }
 ];
