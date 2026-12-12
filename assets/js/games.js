@@ -486,5 +486,19 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-12',
     accent: '#73e8d5'
+  },
+  {
+    title: '星鯨鉄道',
+    subtitle: 'The Starwhale Express',
+    genre: '列車育成 × 連鎖パズル',
+    description: '迷子の星鯨と、空を走る蒸気機関車で18駅の旅へ。同じ色の鉱石をまとめて炉にくべ、星釜を連鎖させて一気に加速。駅で薔薇の温室や水族館を連結すると、次に消したい色も変わっていく。',
+    path: 'game35/index.html',
+    thumbnail: 'assets/thumbs/game35.webp',
+    thumbnailSmall: 'assets/thumbs/game35-640.webp',
+    thumbnailAlt: '滝の流れる浮島を背に、赤い蒸気機関車が石造りの高架橋を渡る。寝台車や水族館車の上を、星模様の鯨が泳いでいる。',
+    controls: 'マウス',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-12',
+    accent: '#77d5ff'
   }
 ];
