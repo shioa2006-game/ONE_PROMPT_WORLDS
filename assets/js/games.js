@@ -472,5 +472,19 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-12',
     accent: '#ffd676'
+  },
+  {
+    title: 'LAST TRAIN',
+    subtitle: '暁を運ぶ列車',
+    genre: '列車編成 × ローグライト × 自動戦闘',
+    description: '大陸に残った最後の朝を、蒸気機関車で東の灯台へ。駅で2両一組の車両をくるりと返すと、魔力の行き先が変わる。もう一組つなぐか、蒸気を残して出発するか。汽笛が響けば、自分で組んだ列車と魔物の戦いが始まる。',
+    path: 'game34/index.html',
+    thumbnail: 'assets/thumbs/game34.webp',
+    thumbnailSmall: 'assets/thumbs/game34-640.webp',
+    thumbnailAlt: '夕映えの湖を渡る5両の列車。青緑に輝く魔導炉の隣から、空を飛ぶ魔物に向かって稲妻が伸びている。',
+    controls: 'マウス',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-12',
+    accent: '#73e8d5'
   }
 ];
