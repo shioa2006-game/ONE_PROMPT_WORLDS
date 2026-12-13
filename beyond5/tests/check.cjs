@@ -6,6 +6,7 @@ const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
+require('./release.cjs');
 const context=vm.createContext({});
 for(const file of ['../js/core/terrain.js','../js/core/map.js','../js/core/camp.js']){
  const text=readFileSync(path.join(__dirname,file),'utf8');
