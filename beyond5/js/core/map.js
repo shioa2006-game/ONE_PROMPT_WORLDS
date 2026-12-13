@@ -37,7 +37,14 @@ const Ground=(()=>{
  const permanent=k=>['royal','crew','wagon','hearth','desk'].includes(k);
  const seat=k=>['chair','bench','log'].includes(k);
  const tent=k=>['royal','crew','guest'].includes(k);
- const turnable=k=>tent(k)||seat(k)||['wagon','hearth','desk','fence','table','sign','guide','hedge'].includes(k);
+ // 正面は画面の時計回りに +i, +j, -i, -j。保存値 r は v0.1 の絵の向きを守る。
+ const turns=k=>tent(k)||seat(k)||['wagon','hearth','desk','sign','guide'].includes(k)?4:
+  ['table','fence','hedge'].includes(k)?2:1;
+ const turnable=k=>turns(k)>1;
+ const across=k=>seat(k)||k==='desk'||k==='sign';
+ const front=p=>across(p.k)?p.r^1:p.r;
+ const rotate=(k,r)=>(r+(across(k)?3:1))%turns(k);
+ const directions=['右手前','左手前','左奥','右奥'];
  const colorable=k=>['royal','crew','guest','flower','tree','chair','table','bench','path','pot','lamp','sign','parasol','hedge'].includes(k);
  const cost=k=>specs[k][3],name=k=>specs[k][0];
  const all=Array.from({length:N*N},(_,v)=>adj(v));
@@ -50,12 +57,14 @@ const Ground=(()=>{
   let [,w,h]=specs[k];if(r%2)[w,h]=[h,w];
   return {k,i,j,r,s,id,paid,w,h,...point(i+(w-1)/2,j+(h-1)/2)}
  }
- function side(p,d=0){
+ // 偶数幅では手前側の中央マスを選ぶ。盤外にも予告を描けるよう座標とキーを分ける。
+ function outside(p,d){
   const i=p.i+Math.floor(p.w/2),j=p.j+Math.floor(p.h/2);
-  return [key(p.i+p.w,j),key(i,p.j+p.h),key(p.i-1,j),key(i,p.j-1)][d]
+  return d===0?[p.i+p.w,j]:d===1?[i,p.j+p.h]:d===2?[p.i-1,j]:[i,p.j-1]
  }
- const door=p=>side(p,p.r%2);
- const chef=p=>side(p,1-p.r%2);
+ const side=(p,d=0)=>key(...outside(p,d));
+ const door=p=>side(p,front(p));
+ const chef=p=>side(p,p.r^1);
  const waters=a=>a>=0&&Terrain.type(I(a),J(a))==='river';
  const bank=a=>a>=0&&all[a].some(waters)&&!road(a);
  class Board{
@@ -93,10 +102,10 @@ const Ground=(()=>{
    return ''
   }
   // 正面に卓がある場合は両脇から回り込む。背もたれは通らない。
-  approaches(p){
-   const sideIndex=(p.r%2?0:1)+(p.r>=2?2:0);
+  approaches(p,connected=a=>this.open(a)){
+   const sideIndex=front(p);
    const aims=[side(p,sideIndex),side(p,(sideIndex+1)%4),side(p,(sideIndex+3)%4)];
-   return [...new Set(aims)].filter(v=>this.open(v))
+   return [...new Set(aims)].filter(connected)
   }
   weight(a){return road(a)?6:this.paths.has(a)?7:11}
   // 整数の所要時間順に探索し、経路と重みを同時に得る。地面の編集で破棄。
@@ -171,5 +180,5 @@ const Ground=(()=>{
  const wildflowers=nature.filter(p=>p.k==='flower');
  const obstacles=nature.filter(p=>p.k!=='flower');
  function initial(){return new Board(obstacles.map(p=>({...p})))}
- return {Board,initial,wildflowers,key,I,J,point,pos,tile,near,adj,road,side,door,chef,make,area,specs,tent,seat,permanent,turnable,colorable,cost,name}
+ return {Board,initial,wildflowers,key,I,J,point,pos,tile,near,adj,road,side,outside,door,chef,make,area,specs,tent,seat,permanent,turnable,turns,rotate,front,directions,colorable,cost,name}
 })();

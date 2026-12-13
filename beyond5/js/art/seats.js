@@ -19,7 +19,7 @@ const Seats=(()=>{
     return {box,dot,line}
   }
   // 皮付きの丸太。切り口の年輪・裂け目、樹皮の明暗と地際の葉。
-  function log({box,dot,line}){
+  function log({box,dot,line},back){
     const wood=['#65302b','#9c482b','#b85b27','#e5873f','#ffa853','#ffd376'];
     for(let j=-13;j<=12;j++){
       const y=R(j/2)-4;
@@ -52,44 +52,41 @@ const Seats=(()=>{
       box(x-1,y-3,2,1,'#a7d437');dot(x-1,y-4,'#ebf35e');
     }
     box(-12,-9,3,3,'#bf4b30');box(-13,-9,3,2,'#ff793a');dot(-12,-9,cream);
+    // 小さな敷布の房を膝の側に垂らし、空席でも腰掛ける向きを読めるようにする。
+    const d=back?-1:1;
+    for(let v=-3;v<=3;v++){
+      const x=-v,y=-8+v/2;
+      line(x-5,y-2.5,x+5,y+2.5,ink,3);
+      line(x-4,y-2,x+4,y+2,v===d*3?gold:v===-d*3?oak:v===d*2?'#aa3040':'#e55333',2);
+      if(v===0)line(x-4,y-2,x+4,y+2,'#ff8840');
+    }
+    for(const i of [-3,0,3]){
+      const x=i-d*3,y=-7+R((i+d*3)/2);
+      box(x,y,1,back?1:3,cream);
+      if(!back)dot(x,y+3,gold);
+    }
   }
 
-  // 背を向ける席では、既存の背板と同じ形を人物の手前に重ねる。
-  function rail({box,dot,line},bench,s){
-    const w=bench?11:4;
-    const dark=bench?oak:['#aa3040','#195565','#992e63'][s];
-    const light=bench?gold:['#ff7b3e','#53cab1','#ff89a2'][s];
-    for(const i of [-w,w]){
-      const x=i-4,y=R((i+4)/2);
-      box(x-1,y-16,3,17,'#422b3c');box(x-1,y-16,2,16,'#98512e');
-      box(x-1,y-16,1,14,'#e29a52');box(x-1,y-16,2,1,'#ffe5a9');dot(x,y-17,gold);
-    }
-    for(const y of [-14,-10]){
-      line(-w-5,y-(w+1)/2,w-3,y+(w+1)/2,'#422b3c',4);
-      line(-w-4,y+1-w/2,w-4,y+1+w/2,dark,2);
-      line(-w-4,y+1-w/2,w-4,y+1+w/2,light);
-    }
-    for(const i of [-w,w]){
-      const y=R((i+4)/2);
-      dot(i-4,y-14,cream);dot(i-4,y-10,gold);
-    }
-  }
-  function seated(g,brush,who,t,flip,back){
+  function seated(g,brush,who,t,flip,back,posture,hasBowl){
     const {box,dot,line}=brush,front=back?1:-1;
     const cloth=hems[who],fold=folds[who],skin=hands[who];
-    // ひざを座面の先に出し、左右の靴を地面の傾きに合わせる。
+    // 座面に腰を下ろす直前に少し身を浮かせ、膝を前に出す。足先は地面に残す。
+    const liftHip=R(2*posture+2*sin(Math.PI*posture));
     for(const i of [-2,2]){
-      const x=i+front*5,y=R(i/2)-2*front;
+      const x=i+front*R(5*posture),y=R((i/2-2*front)*posture);
       box(x-1,y-6,3,7,ink);box(x,y-5,1,4,bark);
-      box(x-1+(back?0:-1),y-1,4,3,ink);box(x-1,y,2,1,oak);
-      line(i,-8+i/2,x,y-8,ink,4,2);
-      line(i,-7+i/2,x,y-7,fold,2);
-      line(i,-7+i/2,x,y-7,cloth);
+      box(x-1+front,y-1,4,3,ink);box(x+front-1,y,2,1,oak);
+      box(x-1,y-4,3,1,bark);dot(x,y-4,gold);
+      const hip=-6-liftHip+R(i*posture/2),knee=y-6-R(2*posture);
+      line(i,hip,x,knee,ink,4,2);
+      line(i,hip+1,x,knee+1,fold,2);
+      line(i,hip+1,x,knee+1,cloth);
     }
+    g.translate(0,2-liftHip);
     box(-4,-8,9,3,ink);box(-3,-8,7,2,cloth);
     const time=t+who*.7;
-    const lift=[0,0,1,2,3,3,2,1,0,0,0,0][F(time*5)%12];
-    const x=front*(back?7:6),y=-9-lift-(back?2:0);
+    const lift=posture===1?[0,0,1,2,3,3,2,1,0,0,0,0][F(time*5)%12]:0;
+    const x=front*((back?9:7)-R(lift/3)),y=-9-lift-(back?2:0);
     function bowl(){
       box(x-3,y-1,7,4,ink);box(x-2,y,5,2,'#a5797a');
       box(x-3,y-2,7,2,ink);box(x-3,y-1,7,2,cream);box(x-2,y-1,5,1,'#ef803b');
@@ -104,33 +101,46 @@ const Seats=(()=>{
         if(u<.65)dot(a+1,b-1,'#fff9d9a1');
       }
     }
-    if(back)bowl();
+    // 背を向けたときは器、頭と上着、手前の袖と指の順に重ねる。
+    if(back&&hasBowl)bowl();
     g.save();g.beginPath();g.rect(-16,-32,32,27);g.clip();g.translate(0,-2);
-    People.draw(g,who,time,back?'up':flip?'right':'left','idle');
+    const dir=back?(flip?'up-left':'up-right'):(flip?'right':'left');
+    People.draw(g,who,time,dir,'seated');
     g.restore();
-    if(!back){
-      line(-1,-9,x+2,y+2,ink,3,2);
-      line(-1,-8,x+2,y+3,cloth,1,2);
-      bowl();box(x+2,y+1,2,2,skin);dot(x+3,y+2,bark);
-    }
+    const wrist=hasBowl?x-front*2:front*R(1+posture*3),cuff=hasBowl?y+2:-7;
+    line(front,-11,wrist,cuff-1,ink,4,2);
+    line(front,-10,wrist,cuff,fold,2,2);
+    line(front,-10,wrist,cuff,cloth,1,2);
+    dot(wrist-front,cuff,gold);
+    if(!back&&hasBowl)bowl();
+    box(wrist,cuff-1,2,2,skin);dot(wrist+1,cuff,bark);
   }
   const cache=new Map();
-  function draw(g,k,s=0,r=0,who=null,t=0){
+  // posture は立位 0 から着席 1。dx,dy は席の中心から接近中の足元までの原画上の差。
+  function draw(g,k,s=0,r=0,who=null,t=0,posture=1,hasBowl=true,dx=0,dy=0){
     const flip=!!(r%2),back=r>=2;
     const key=k+'/'+s+'/'+r;
     if(!cache.has(key)){
       const image=document.createElement('canvas');
       image.width=48;image.height=40;
       const ctx=image.getContext('2d');ctx.translate(24,28);
-      if(k==='log')log(brush(ctx,flip));
+      if(k==='log')log(brush(ctx,flip),back);
       else Furnish.draw(ctx,k,s,flip,0,back);
-      cache.set(key,image);
+      let rail;
+      if(back&&k!=='log'){
+        rail=image.cloneNode();
+        const layer=rail.getContext('2d');layer.translate(24,28);
+        Furnish.draw(layer,k,s,flip,0,back,true);
+      }
+      cache.set(key,{image,rail});
     }
-    g.drawImage(cache.get(key),-24,-28);
+    const {image,rail}=cache.get(key);
+    g.drawImage(image,-24,-28);
     if(who==null)return;
-    const brushSet=brush(g,flip);
-    seated(g,brushSet,who,t,flip,back);
-    if(back&&k!=='log')rail(brushSet,k==='bench',s);
+    g.save();g.translate(R(dx),R(dy));
+    seated(g,brush(g,flip),who,t,flip,back,posture,hasBowl);
+    g.restore();
+    if(rail)g.drawImage(rail,-24,-28);
   }
   return {draw}
 })();

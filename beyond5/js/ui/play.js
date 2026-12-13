@@ -162,7 +162,7 @@ const Play=(()=>{
   // 橋を渡り終えるころに視野を広げ、川の行き先と海岸を一度見渡す。
   const moving=Math.min(1,progress*arrivalTime/4.6),a=smooth(moving);
   const pan=smooth(Math.max(0,Math.min(1,(progress*arrivalTime-2.6)/2.4)));
-  const q=point(14.6+6.8*a,23.5);
+  const q=point(stage==='title'?14.6:7.6+13.8*a,23.5);
   const z=Math.min(innerWidth/(403+pan*850),innerHeight/(225+pan*482));
   if(scale!==z)zoom(z);
   position(q.x-cam.w*.207*(1-a),q.y+cam.h*(.015+.074*a));
@@ -225,6 +225,7 @@ const Play=(()=>{
   if(f.who===0&&f.task==='welcome')return 'リーヴェへようこそ。よかったら、ひと休みどうぞ。';
   return f.words||['この街道の先に、どんな町ができるだろう。','お代は帳簿につけておくわ。','ここの木は目が詰まってて、いい板になるぞ。','ゆっくり煮込むと、お豆が甘くなるんだ。','荷物をおろして、ひと息つきたいな。','川辺に咲く花を探してるの。','一曲どうだい？','ゆっくり行こうかね。'][f.who]
  }
+ const facing=p=>Ground.turns(p.k)===4?'・'+Ground.directions[Ground.front(p)]:'';
  function status(){
   const bar=$('status'),p=e.sel,f=e.person&&s.roster.find(a=>a.id===e.person);
   let msg='';
@@ -236,7 +237,7 @@ const Play=(()=>{
   }else if(e.person){e.person=null;say('街道の先へ旅立ちました')}
   else if(p){
    const user=w.reserved(p.id),busy=user?.task==='sleep'&&user.checkDay===day(s.time);
-   msg='<div><strong>'+name(p.k)+'</strong>　'+p.w+'×'+p.h+'　'+w.info(p);
+   msg='<div><strong>'+name(p.k)+'</strong>　'+p.w+'×'+p.h+facing(p)+'　'+w.info(p);
    if(busy)msg+='<p>朝より前に移動・撤去すると、宿代16枚を返金します。</p>';
    msg+='</div>';
    if(user)msg+=action('guest',label(user)+'を見る');
@@ -246,7 +247,7 @@ const Play=(()=>{
   }else if(e.tool==='erase')msg='撤去するものをクリック　・　購入額をお返しします　／　Esc で終了';
   else if(specs[e.tool]){
    const k=e.tool,q=make(k,0,0,e.r);
-   msg='<strong>'+(e.moving?'移動　':'')+name(k)+'　'+q.w+'×'+q.h+'</strong>　'+
+   msg='<strong>'+(e.moving?'移動　':'')+name(k)+'　'+q.w+'×'+q.h+facing(q)+'</strong>　'+
     (k==='path'?'なぞって敷く　・　草地より早く歩けます':
      k==='hearth'?'緑は受け渡し口、金は料理人の場所。両方を空けましょう。':
      k==='royal'?'緑の印が入口です。外観も変えられます。':
@@ -279,7 +280,11 @@ const Play=(()=>{
   trafficPanel();
   const h=hour(s.time),phase=h<5||h>=19?'☽':h<8||h>=16?'◒':'☀';
   for(const [id,str] of Object.entries({today:day(s.time)+'日目',hour:hh(s.time),cash:String(s.cash),phase})){
-   if($(id).textContent!==str)$(id).textContent=str
+   if($(id).textContent===str)continue;
+   // 桁の幅は CSS で固定。Georgia が等幅数字に非対応でも時刻を動かさない。
+   if(id==='hour'){
+    $(id).replaceChildren(...Array.from(str,d=>{const span=document.createElement('span');span.textContent=d;return span}))
+   }else $(id).textContent=str
   }
   $('orb').style.background=phase==='☽'?'#3e3e6c':phase==='◒'?'#ac5635':'#397975';
   $('letter').hidden=!(s.advice&&!s.advice.read);
@@ -350,7 +355,7 @@ const Play=(()=>{
    const p=e.ghost=make(k,I(a),J(a),e.r,e.s,e.moving?.id||0);
    e.error=w.check(p,e.moving);
    text=e.error||w.survey(p,e.moving);
-   if(!e.error&&(seat(k)||tent(k)||k==='hearth'))e.previewPath=w.sample?.path;
+   if(!e.error&&(seat(k)||tent(k)||['hearth','desk','wagon'].includes(k)))e.previewPath=w.sample?.path;
   }else{
    const hit=Scene.pick(e,wx,wy),p=b.obj(a);
    if(pointer.altKey)e.target={p};
@@ -363,8 +368,16 @@ const Play=(()=>{
   }
   if(text){
    label.hidden=false;label.classList.toggle('warn',!!e.error);label.textContent=text;
-   label.style.left=Math.min(innerWidth-label.offsetWidth-10,pointer.clientX+19)+'px';
-   label.style.top=(pointer.clientY>innerHeight-199?pointer.clientY-39:pointer.clientY+19)+'px'
+   // 入口の印は物件の外周まで張り出す。案内を原画と重ねない。
+   const item=e.ghost||(e.target?.p===e.sel?e.sel:null);
+   let x=pointer.clientX+19,y=pointer.clientY>innerHeight-199?pointer.clientY-39:pointer.clientY+19;
+   if(item&&Ground.turns(item.k)===4){
+    const center=(item.x-cam.l)*innerWidth/cam.w;
+    const gap=(10+16*Math.max(item.w,item.h))*scale+12;
+    x=center+gap+label.offsetWidth<innerWidth?center+gap:center-gap-label.offsetWidth
+   }
+   label.style.left=Math.max(8,Math.min(innerWidth-label.offsetWidth-10,x))+'px';
+   label.style.top=y+'px'
   }
  }
  function select(p){clear();e.sel=p;ui()}
@@ -384,7 +397,8 @@ const Play=(()=>{
  function change(rotation){
   const p=e.sel,k=p?.k||e.tool;
   if(!(rotation?turnable(k):colorable(k)))return;
-  const r=((p?.r??e.r)+Number(rotation))%(k==='chair'?4:2);
+  const current=p?.r??e.r;
+  const r=rotation?Ground.rotate(k,current):current;
   const s0=((p?.s??e.s)+Number(!rotation))%3;
   if(p){
    const q=make(k,p.i,p.j,r,s0,p.id);
@@ -489,9 +503,9 @@ const Play=(()=>{
    '<p>設営の朝は時が止まっています。領主の幕・焚き火・席を好きな順で置き「旅人を迎える」で出発。幕と焚き火は移動できます。道しるべがあれば街道から遠い鍋にも気づきます。</p>'+
    '<p>草地を歩き、小道で足取りが軽くなります。席を選ぶと鍋からの道筋が見えます。鍋の緑の印は受け渡し口、金は料理人の場所。赤は通れない場所です。席の前か横に一歩分の空きを。夕方には寝床を探す人もいます。</p>'+
    '<p>開営後の「足あと」では旅人が歩いたマスと、どの位置で何杯食べたかを今日・昨日で比べられます。見送りは、食事を希望しても席に案内できなかった人数です。</p>'+
-   '<p>下の絵で建築。小道はなぞって敷けます。「見る」で人や物をクリック。移動・撤去は物件を選んで操作。Alt で足元を優先します。</p>'+
+   '<p>下の絵で建築。小道はなぞって敷けます。「見る」で人や物をクリック。移動・撤去は物件を選んで操作。Alt で足元を優先します。矢印は正面、緑は入口や利用位置、金は料理人、赤は通行不可です。</p>'+
    '<p class="note">R 向き　C 外観　G 格子　T 自動透過　H 鑑賞　J 旅日誌<br>ドラッグ・WASDで移動　ホイールで拡縮　M 全景　Home 帰還<br>Space 停止・再開　1／2／4 倍速　Ctrl＋Z 戻す　右クリック・Esc 解除</p>'+
-   '<p class="note">正式開発版 v0.1 専用の自動保存。設営の完了時と再開時に、取り消し履歴はリセットされます。</p><div class="actions">'+action('toTitle','タイトルへ')+action('save','今すぐ保存')+'</div>'
+   '<p class="note">正式開発版 v0.1.1 の自動保存。設営の完了時と再開時に、取り消し履歴はリセットされます。</p><div class="actions">'+action('toTitle','タイトルへ')+action('save','今すぐ保存')+'</div>'
   }
   body.innerHTML='<h2>'+title+'</h2>'+html+'<div class="actions">'+action('close',stage==='title'?'戻る':'地図に戻る')+'</div>';
   portraits(body);if(!book.open)book.showModal();book.scrollTop=0

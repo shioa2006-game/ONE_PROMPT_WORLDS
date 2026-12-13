@@ -290,3 +290,237 @@ test('設営状態が不明、必須の鍋が欠落、予約が重複した記�
  }
  resume(w);
 });
+
+// v0.1.1。保存値と画面上の正面が同じとは限らない。
+const frontByKind={
+ royal:0,crew:0,guest:0,wagon:0,hearth:0,guide:0,
+ desk:1,chair:1,bench:1,log:1,sign:1
+};
+function turned(p){
+ return make(p.k,p.i,p.j,Ground.rotate(p.k,p.r),p.s);
+}
+function rotate(w,p){
+ const q=turned(p);
+ assert.equal(w.put(q,p),'');
+ return q;
+}
+function edge(p,d){
+ const i=p.i+Math.floor(p.w/2),j=p.j+Math.floor(p.h/2);
+ return [key(p.i+p.w,j),key(i,p.j+p.h),key(p.i-1,j),key(i,p.j-1)][d];
+}
+
+test('11種の正面が同じ順に一周。起点、柄、購入額を保ち、占有と入口だけを更新できる',()=>{
+ for(const [k,start] of Object.entries(frontByKind)){
+  const w=Camp.fresh(),s=Ground.colorable(k)?1:0;
+  const first=build(w,k,25,16,0,s,w.b.find(k)),cash=w.s.cash;
+  assert.equal(Ground.turns(k),4);
+  let p=first;
+  for(let n=1;n<=4;n++){
+   const was=Ground.area(p);
+   p=rotate(w,p);
+   const d=(n+start)%4;
+   assert.equal(Ground.front(p),d,k);
+   assert.equal(door(p),edge(p,d),k);
+   if(k==='hearth')assert.equal(chef(p),edge(p,[1,0,3,2][d]));
+   assert.deepEqual([p.i,p.j,p.id,p.paid,p.s,w.s.cash],[25,16,first.id,first.paid,s,cash]);
+   assert.deepEqual([p.w,p.h],n%2?[first.h,first.w]:[first.w,first.h]);
+   const now=Ground.area(p);
+   for(const a of now)assert.equal(w.b.obj(a),p);
+   for(const a of was)if(!now.includes(a))assert.ok(w.b.open(a));
+   if(n===2)assert.deepEqual(resume(w).b.find(k),p);
+  }
+  assert.deepEqual(p,first);
+  for(let n=0;n<4;n++)assert.equal(w.back(),'');
+  assert.equal(w.b.find(k),first);
+  audit(w);
+ }
+ for(const k of ['table','fence','hedge'])assert.equal(Ground.turns(k),2);
+ for(const k of ['tree','flower','lamp','pot','flag'])assert.equal(Ground.turns(k),1);
+});
+
+test('v0.1 の正面2種と椅子の背面2種は保存値のまま復元し、範囲外の回転値は拒否する',()=>{
+ for(const [k,start] of Object.entries(frontByKind)){
+  const w=Camp.fresh();
+  const first=build(w,k,25,16,0,0,w.b.find(k));
+  const save=JSON.parse(w.pack()),obj=save.map.find(o=>o.id===first.id);
+  const legacy=start?[1,0,3,2]:[0,1];
+  for(let r=0;r<(k==='chair'?4:2);r++){
+   Object.assign(obj,make(k,25,16,r,0,first.id,first.paid));
+   const p=Camp.World.unpack(JSON.stringify(save)).b.find(k);
+   assert.equal(p.r,r);
+   assert.equal(Ground.front(p),legacy[r]);
+  }
+  obj.r=4;
+  assert.throws(()=>Camp.World.unpack(JSON.stringify(save)));
+ }
+});
+
+test('回転後の街道・重複・入口・調理位置を先に検査し、失敗時は元の物件と履歴が残る',()=>{
+ const w=street();
+ const log=w.b.find('log');
+ rejected(w,()=>w.put(turned(log),log));
+ const bench=build(w,'bench',26,16);
+ build(w,'flower',26,17);
+ rejected(w,()=>w.put(turned(bench),bench));
+ const tent=w.b.find('royal');
+ build(w,'fence',20,18);
+ rejected(w,()=>w.put(turned(tent),tent));
+ const fire=w.fire;
+ build(w,'fence',25,18);
+ rejected(w,()=>w.put(make('hearth',24,19,2),fire));
+ assert.equal(w.back(),'');
+ build(w,'hearth',24,19,2,0,fire);
+ assert.equal(w.back(),'');
+ assert.equal(w.fire,fire);
+ open(w);
+});
+
+test('向かい合う椅子は長卓の横から着席する。背もたれしか残らなければ使えない',()=>{
+ const w=Camp.fresh();
+ build(w,'royal',19,15);
+ build(w,'hearth',23,19);
+ build(w,'table',27,19);
+ const seats=[build(w,'chair',27,18,0),build(w,'chair',27,20,2)];
+ for(const p of seats){
+  const sides=w.b.approaches(p);
+  assert.deepEqual([...sides].sort(),[key(26,p.j),key(28,p.j)].sort());
+  for(const a of sides)build(w,'fence',I(a),J(a));
+  assert.ok(w.b.open(edge(p,(Ground.front(p)+2)%4)));
+  assert.equal(w.b.seatPoint(p,door(w.fire)),undefined);
+  assert.equal(w.back(),'');
+  assert.equal(w.back(),'');
+ }
+ open(w);
+ until(w,()=>w.s.total.food===8);
+ const f=w.s.roster.find(f=>f.task==='eat');
+ assert.equal(J(f.at),w.b.objects.get(f.seat).j);
+ assert.ok([26,28].includes(I(f.at)));
+});
+
+test('4方向で料理側と受取口、着席と離席、宿泊と翌朝の出口を実際の営業で確認する',()=>{
+ for(let r=0;r<4;r++){
+  const w=Camp.fresh();
+  build(w,'royal',19,15,r);
+  build(w,'hearth',24,19,r);
+  const guest=build(w,'guest',28,17,r),chair=build(w,'chair',26,22,r);
+  open(w);
+  const cook=w.s.roster[3],theo=w.s.roster[4];
+  until(w,()=>theo.task==='receive');
+  assert.equal(theo.at,door(w.fire));
+  assert.equal(cook.at,chef(w.fire));
+  assert.equal(cook.act,'serve');
+  rejected(w,()=>w.put(turned(w.fire),w.fire));
+  until(w,()=>theo.task==='sit');
+  assert.ok(w.b.approaches(chair).includes(theo.at));
+  const at=theo.at;
+  for(const task of ['sit','eat','rise']){
+   until(w,()=>theo.task===task);
+   rejected(w,()=>w.put(turned(chair),chair));
+   assert.equal(w.reserved(chair.id),theo);
+  }
+  until(w,()=>!theo.seat);
+  assert.equal(theo.at,at);
+  assert.equal(w.s.total.food,8);
+  until(w,()=>w.reserved(guest.id)?.task==='sleep');
+  const visitor=w.reserved(guest.id);
+  assert.equal(visitor.at,door(guest));
+  rejected(w,()=>w.put(turned(guest),guest));
+  until(w,()=>!visitor.bed);
+  assert.equal(visitor.at,door(guest));
+  assert.equal(w.s.total.stay,16);
+  assert.ok(w.s.firstRest);
+ }
+});
+
+test('運搬の一歩の途中で椅子を回してUndo。位置と予約を保ち、再開後に一度だけ精算する',()=>{
+ const w=Camp.fresh();
+ build(w,'royal',19,15);
+ build(w,'hearth',24,19);
+ const p=build(w,'chair',29,19,2);
+ open(w);
+ const f=w.s.roster[4];
+ until(w,()=>f.task==='carry'&&f.progress>.2);
+ const here=w.position(f),original=f.approach;
+ const check=chair=>{
+  assert.deepEqual(w.position(f),here);
+  assert.equal(w.reserved(p.id),f);
+  assert.ok(f.bowl&&!f.paid);
+  assert.equal(f.to,f.approach);
+  assert.ok(w.b.approaches(chair).includes(f.approach));
+ };
+ const q=rotate(w,p);
+ check(q);
+ assert.notEqual(f.approach,original);
+ assert.equal(w.back(),'');
+ check(p);
+ assert.equal(f.approach,original);
+ rotate(w,p);
+ const r=resume(w),customer=r.reserved(p.id);
+ until(r,()=>customer.task==='eat');
+ assert.equal(customer.at,customer.approach);
+ assert.equal(r.s.total.food,8);
+ assert.equal(r.s.total.supply,3);
+ until(w,()=>f.task==='eat');
+ rejected(w,()=>w.back());
+ until(w,()=>!f.seat);
+ assert.equal(w.back(),'');
+ assert.equal(w.s.total.food,8);
+});
+
+test('予約した席の唯一の接近点を背にする回転とUndoは、運搬中の一歩を巻き戻さない',()=>{
+ for(const undo of [false,true]){
+  const w=street(),p=build(w,'chair',29,19,undo?1:2);
+  for(const [i,j] of [[29,18],[29,20],[30,19]])build(w,'fence',i,j);
+  open(w);
+  assert.equal(w.remove(w.b.find('log')),'');
+  if(undo)rotate(w,p);
+  const f=w.s.roster[4];
+  until(w,()=>f.task==='carry'&&f.progress>.7);
+  assert.equal(f.approach,key(28,19));
+  rejected(w,()=>undo?w.back():w.put(turned(p),p));
+  until(w,()=>f.task==='eat');
+  assert.equal(w.s.total.food,8);
+  until(w,()=>!f.seat);
+  assert.equal(undo?w.back():w.put(turned(p),p),'');
+  assert.equal(w.b.approaches(w.b.find('chair')).length,0);
+ }
+});
+
+test('入室前のテントを回転すると入口まで歩き直す。宿泊中のUndoは返金せず保留する',()=>{
+ const w=street(),p=build(w,'guest',28,17);
+ open(w);
+ until(w,()=>w.reserved(p.id)?.task==='bed'&&w.reserved(p.id).progress>.1);
+ const f=w.reserved(p.id),here=w.position(f);
+ const q=rotate(w,p);
+ assert.equal(w.reserved(p.id),f);
+ assert.equal(f.to,door(q));
+ assert.deepEqual(w.position(f),here);
+ assert.equal(w.back(),'');
+ assert.equal(f.to,door(p));
+ assert.deepEqual(w.position(f),here);
+ rotate(w,p);
+ until(w,()=>f.task==='sleep');
+ assert.equal(f.at,door(q));
+ rejected(w,()=>w.back());
+ const r=resume(w);
+ until(r,()=>r.s.firstRest);
+ assert.equal(r.s.total.stay,16);
+});
+
+test('調理中の鍋の回転と取り消し。新しい作業位置で再開しテオの再訪まで営業できる',()=>{
+ const w=street();
+ open(w);
+ const cook=w.s.roster[3],p=w.fire;
+ until(w,()=>cook.act==='work');
+ const here=w.position(cook);
+ rotate(w,p);
+ assert.deepEqual(w.position(cook),here);
+ assert.equal(w.back(),'');
+ assert.equal(w.fire,p);
+ build(w,'hearth',24,19,3,0,p);
+ const r=resume(w);
+ until(r,()=>r.s.total.food>0);
+ assert.equal(r.s.roster[3].at,chef(r.fire));
+ until(r,()=>r.s.advice,450);
+ assert.ok(r.s.theo.visits>=2);
+});

@@ -1,4 +1,5 @@
-/* 街道のキャンプ　原画は敷地の中心から1px単位。入口は右手前、反転時は左手前。
+/* 原画は敷地の中心から1px単位。flip は左右の面、back は奥向きの図案を選ぶ。
+   幕・馬車・鍋の受け渡し口は右手前が基準。机だけは長辺の左手前から使う。
    布の陰影は左上光源。火と旗は同じ2秒で一巡する。 */
 const Props=(()=>{
   'use strict';
@@ -13,7 +14,7 @@ const Props=(()=>{
   const linen=[bark,'#b87762',tan,sand,ivory,white];
   const fire=['#922837','#d94225','#ff711c','#ffa42a','#ffdf4e','#fff6a3'];
 
-  function draw(ctx,k,s=0,flip=false,lit=false,t=0){
+  function draw(ctx,k,s=0,flip=false,lit=false,t=0,back=false){
     const dir=flip?-1:1,phase=t*PI,royal=k==='royal';
     const p=royal?blue:k==='crew'?teal:[red,teal,berry][s];
     function box(x,y,w,h,c){
@@ -104,6 +105,36 @@ const Props=(()=>{
         dot(a,b-h,sand);
       }
     }
+    // 幕の背面を留める帯。布の合わせ目を交互に縫い、脇の綱へ金具を渡す。
+    function lacing(x,y,h){
+      box(x-2,y,5,h,p[0]);box(x-1,y,3,h,p[2]);box(x-dir,y,1,h,p[4]);
+      for(let j=1;j<h-1;j+=4){
+        line(x-1,y+j,x+1,y+j+2,brass);
+        line(x+1,y+j,x-1,y+j+2,ivory);
+      }
+      box(x-2,y+h-2,5,2,bark);box(x-1,y+h-2,3,1,gold);
+    }
+    // 紋章旗は丸い幕の手前側の弧に合わせて一列ずつ垂らす。
+    function standard(){
+      for(let i=-9;i<=9;i++){
+        const a=15+i,b=R(.45*sqrt(31*31-a*a))-22;
+        box(a,b,1,4,ink);
+        box(a,b+1,1,2,brass);dot(a,b+1,glint);
+        if(abs(i)>7){dot(a,b,ivory);continue}
+        const h=19-R(abs(i)*.65),u=b+3;
+        const v=(flip?3:2)+(i%5===0?-1:i%5===-1||i%5===4?1:0);
+        box(a,u,1,h+2,p[0]);box(a,u,1,h-1,p[v]);
+        if(abs(i)===6)box(a,u,1,h-1,gold);
+        if(abs(i)%3===0)dot(a,u+1,glint);
+        dot(a,u+h-2,brass);dot(a,u+h-1,glint);
+      }
+      for(const d of [-1,1]){
+        line(15,-6,15+4*d,-1,gold);line(15+4*d,-1,15,5,gold);
+        dot(15+4*d,1,ivory);
+      }
+      star(15,-1);
+      for(let i=0;i<4;i++)dot(15,12+i,i===2?glint:brass);
+    }
     // 円形の天幕。頂点から縫い目を放射状に伸ばし、手前の弧に沿って房飾りを落とす。
     function pavilion(){
       const r=royal?34:22,h=royal?26:19,top=royal?60:38,ex=royal?19:11;
@@ -180,9 +211,26 @@ const Props=(()=>{
       }
       oval(0,-top,4,2,ink);oval(0,-top-1,3,1,brass);dot(-dir,-top-2,glint);
       if(!royal)star(0,-top-3);
-      flap(ex,royal?12:8,royal?10:7,royal?23:17);
-      const x=royal?3:1,y=royal?17:11;
-      post(x,y,royal?19:15);lamp(x,y-(royal?12:8));
+      if(!back){
+        flap(ex,royal?12:8,royal?10:7,royal?23:17);
+        const x=royal?3:1,y=royal?17:11;
+        post(x,y,royal?19:15);lamp(x,y-(royal?12:8));
+      }else if(royal){
+        lacing(2,-6,17);
+        standard();
+        peg(26,-12,31,11);
+      }else{
+        // 縫い取りの三日月は、旅人用の夜窓の目印。
+        oval(11,-4,6,6,p[0]);oval(11,-4,5,5,brass);oval(11,-4,4,4,lit?fire[2]:blue[0]);
+        oval(10,-4,3,3,glint);oval(12,-5,3,3,lit?fire[2]:blue[0]);
+        dot(12,-5,white);dot(12,-3,gold);dot(7,-7,ivory);
+        for(let i=6;i<17;i++){
+          const b=2-R((i-10)*.3);
+          box(i,b,1,3,p[0]);box(i,b,1,2,p[flip?3:2]);dot(i,b,gold);
+          if(i%3===0)dot(i,b+2,glint);
+        }
+        lacing(0,-4,10);peg(0,4,2,12);
+      }
       if(royal){
         peg(-15,-7,-16,15);
         oval(0,-25,6,6,ink);oval(0,-25,5,5,brass);
@@ -226,7 +274,36 @@ const Props=(()=>{
       }
       line(19,-25,32,-18,ink,3);line(19,-25,32,-18,p[2],2);
       peg(31,-17,37,1);
-      flap(18,10,8,23);post(5,15,17);lamp(5,5);
+      if(!back){
+        flap(18,10,8,23);post(5,15,17);lamp(5,5);
+      }else{
+        // 棟の端から吊った巻き上げ窓。奥の灯を木枠と帆布越しに見せる。
+        for(let i=-12;i<=12;i++){
+          const x=18+i,y=9-R(i/2),h=35-R(abs(i)*1.15);
+          box(x,y-h+2,1,4,p[0]);box(x,y-h+3,1,2,p[flip?3:2]);
+          dot(x,y-h+4,gold);
+          if(abs(i)%5===2)box(x,y-h+6,1,h-10,lit?fire[2]:linen[flip?3:1]);
+          if(abs(i)%5===3)box(x,y-h+6,1,h-10,lit?fire[4]:linen[flip?5:3]);
+          if(abs(i)<=6){
+            const a=y-16;
+            box(x,a,1,12,p[0]);box(x,a+1,1,10,wood);
+            if(abs(i)<6&&i)box(x,a+2,1,8,lit?brass:blue[1]);
+            if(abs(i)<5&&i){
+              box(x,a+2,1,3,lit?glint:blue[5]);box(x,a+6,1,4,lit?gold:blue[4]);
+              dot(x,a+6,lit?glint:blue[5]);
+            }
+            if(!(i%3))dot(x,a+11,sand);
+          }
+        }
+        line(11,-3,25,-10,ink,4);line(11,-3,25,-10,p[flip?4:3],3);
+        line(11,-3,25,-10,sand);
+        for(const d of [-1,1]){
+          const x=18+d*5,y=-7-R(d*2.5);
+          box(x-1,y,2,4,p[1]);box(x,y,1,3,brass);dot(x,y+1,glint);
+        }
+        oval(18,-15,4,4,p[0]);oval(18,-15,3,3,p[2]);star(18,-15);
+        lacing(7,1,11);peg(7,8,12,17);
+      }
     }
     function wheel(x,y,r){
       function ring(a,b,c,w){
@@ -243,9 +320,58 @@ const Props=(()=>{
       ring(r-1,r,pine,1);
       oval(x,y,3,3,ink);oval(x,y-1,2,2,oak);box(x-1,y-2,2,2,gold);dot(x-1,y-2,ivory);
     }
-    // 覆いの幌は丸い骨組みに沿わせる。荷台の後ろには切り出した材木。
+    // 後ろは幌を下ろして革紐で編み上げる。木戸の内側に道具箱を積む。
+    function tailboard(){
+      for(let i=-11;i<=11;i++){
+        const x=12+i,b=R(6-i/2),h=R(17*sqrt(1-(i/13)**2));
+        let l=flip?3:2;
+        if(abs(i)>8||i%6===0)l--;
+        if(abs(i)%6===1)l++;
+        box(x,b-13-h,1,h+4,linen[l]);
+        box(x,b-13-h,1,2,linen[l-1]);
+        dot(x,b-11,red[2]);
+      }
+      line(3,-9,22,-18,bark,2);
+      for(const a of [5,10,15,20]){
+        const b=R(-7-a/2);
+        line(a-1,b,a+1,b+3,gold);line(a+1,b-1,a+2,b+2,ivory);
+      }
+      lacing(12,-22,9);
+      // 斜めの天板、鉄の帯と錠前。
+      for(let i=-8;i<=8;i++){
+        const x=17+i,y=-4-R(i/2),rim=abs(i)>6;
+        box(x,y-1,1,7,ink);box(x,y,1,5,rim?gray:teal[1]);
+        dot(x,y,rim?stone:teal[4]);dot(x,y+2,rim?sand:teal[0]);
+      }
+      for(let j=5;j>=1;j--){
+        const x=17-j,y=-5-R(j/2);
+        line(x-8,y+4,x+8,y-4,j===5?ink:j>2?teal[2]:teal[3]);
+        for(const d of [-1,1])box(x+6*d,y-3*d,2,1,j===2?stone:slate);
+      }
+      box(15,-4,5,4,bark);box(16,-4,3,3,brass);dot(17,-4,glint);dot(17,-3,ink);
+      // 横木と蝶番。歩く側を空け、両端の柱に赤い反射板をつける。
+      for(let i=-10;i<=10;i++){
+        const x=19+i,y=5-R(i/2);
+        box(x,y-4,1,10,ink);box(x,y-3,1,7,flip?oak:wood);
+        dot(x,y-4,pine);dot(x,y,wood);dot(x,y+1,oak);
+        if(abs(i-1)===6)box(x-1,y+1,2,4,slate);
+      }
+      for(const x of [9,29]){
+        const b=10-R(x/2);
+        post(x,b,8);
+        box(x-2,b-8,5,4,ink);box(x-1,b-7,3,2,red[3]);dot(x-dir,b-7,sand);
+      }
+      line(6,9,29,-2,ink,3);line(6,9,29,-2,wood,2);line(6,9,29,-2,oak);
+    }
+    // 覆いの幌は丸い骨組みに沿わせる。表側の開口には切り出した材木。
     function wagon(){
-      wheel(23,-8,7);
+      if(back){
+        for(const [x,y] of [[-24,-4],[-17,-10]]){
+          line(x,y,x-14,y-7,ink,4);line(x,y,x-14,y-7,wood,3);line(x,y,x-14,y-7,pine);
+          dot(x-13,y-6,sand);
+        }
+      }
+      wheel(23,-8,back?8:7);
       for(let i=-17;i<=17;i++){
         const y=R(i/2);
         box(i-10,y-14,1,14,ink);box(i-10,y-13,1,11,wood);
@@ -309,6 +435,12 @@ const Props=(()=>{
         box(x,y-1,1,4,wood);oval(x,y+3,2,3,ink);
         oval(x,y+2,1,2,c[3]);dot(x-1,y+1,c[5]);
       }
+      if(back){
+        tailboard();
+        wheel(-23,-7,9);wheel(2,5,8);
+        post(-28,-9,18);lamp(-28,-22);
+        return;
+      }
       for(const [x,y] of [[17,1],[22,-2],[27,-5],[19,-4],[24,-7]]){
         line(x-7,y-5,x,y,wood,5,3);line(x-7,y-5,x,y,pine,2,3);
         oval(x,y,3,3,bark);oval(x,y,2,2,sand);oval(x,y,1,1,pine);dot(x,y,wood);
@@ -323,7 +455,28 @@ const Props=(()=>{
       wheel(-23,-7,8);wheel(2,5,9);
       post(5,1,18);lamp(5,-11);
     }
+    // 受け渡し口の器置き。奥を向いたときは鍋の向こう側に回る。
+    function counter(x,y){
+      for(const d of [-5,5])post(x+d,y-R(d/2),7);
+      for(let i=-6;i<=6;i++){
+        const b=y-7-R(i/2);
+        line(x+i-2,b-1,x+i+2,b+1,ink,4);
+        line(x+i-2,b-1,x+i+2,b+1,wood,3);
+        line(x+i-2,b-1,x+i+2,b+1,i%4?pine:oak);
+        dot(x+i+2,b+1,sand);
+      }
+      oval(x,y-9,4,2,ink);
+      for(let j=0;j<3;j++){
+        const b=y-9-j*2;
+        box(x-4,b-2,9,3,ink);
+        box(x-2,b,5,1,j===1?blue[2]:tan);
+        box(x-3,b-1,7,1,ivory);dot(x-3*dir,b-1,white);
+      }
+      box(x-2,y-15,5,1,ivory);box(x-1,y-14,3,1,brass);
+      for(const d of [-5,5])dot(x+d+1,y-6-R(d/2),gold);
+    }
     function hearth(){
+      if(back)counter(-15,-7);
       oval(0,0,20,10,'#53302f88');
       oval(0,0,17,8,ink);oval(0,0,15,7,red[2]);
       for(let n=0;n<16;n++){
@@ -360,20 +513,23 @@ const Props=(()=>{
         box(-w,y,w*2+1,1,ink);
         box(-w+1,y,w*2-1,1,j>9?brass:j===9?red[2]:blue[0]);
         if(j<9){
-          box(-w+1,y,5,1,blue[1]);box(-w+2,y,2,1,j<6?blue[4]:gray);
-          box(w-3,y,3,1,ink);dot(w-1,y,oak);
+          // 鉄の縁の照り返しは常に画面左。
+          box(flip?w-5:-w+1,y,5,1,blue[1]);box(flip?w-3:-w+2,y,2,1,j<6?blue[4]:gray);
+          box(flip?-w+1:w-3,y,3,1,ink);dot(dir*(w-1),y,oak);
         }
       }
       for(const x of [-11,11]){
         oval(x,-13,3,2,ink);oval(x,-13,1,1,gray);dot(x,-14,stone);
       }
       oval(0,-15,10,4,ink);oval(0,-15,9,3,stone);oval(0,-15,8,2,wood);
-      oval(0,-15,8,2,brass);box(-5,-12,9,1,gray);box(-5,-12,3,1,white);
+      oval(0,-15,8,2,brass);box(-5,-12,11,1,gray);box(flip?3:-5,-12,3,1,white);
       for(let i=0;i<8;i++){
         const x=i*5%13-6,y=-15+R(sin(i*1.5+phase*2));
         box(x,y,2,1,[glint,'#7bc43e',red[2]][i%3]);
       }
-      line(4,-14,11,-24,bark,1,3);line(5,-14,12,-24,pine);dot(12,-24,ivory);
+      const side=back?1:-1;
+      line(side*4-1,-14,side*12-1,-24,bark,1,3);line(side*4,-14,side*12,-24,pine);dot(side*12,-24,ivory);
+      if(!back)counter(15,9);
       for(let n=0;n<3;n++){
         const f=(n/3+t*.5)%1;
         for(let j=0;j<6;j++){
@@ -394,6 +550,33 @@ const Props=(()=>{
         line(x,y,x+26,y+13,j%3?pine:oak);
       }
       line(-19,-15,7,-2,sand);line(7,-2,19,-8,oak);
+      if(back){
+        // 引き出しの裏板。次に帳簿を反対向きに開き、筆立てと本の山を入れ替える。
+        for(let i=-11;i<=11;i++){
+          const x=i-5,y=R((i+5)/2)-9;
+          box(x,y,1,6,bark);box(x,y,1,3,flip?wood:oak);dot(x,y+4,wood);
+          dot(x,y,flip?oak:pine);if(abs(i)===9)dot(x,y+1,gold);
+        }
+        for(let i=-6;i<=6;i++){
+          const a=-3+i,b=-13+R(i/2);
+          line(a-4,b+2,a+4,b-2,bark,4);
+          line(a-4,b+1,a+4,b-3,i===0?oak:i<0?white:sand,3);
+          if(i%2)line(a-2,b+1,a+2,b-1,gray);
+        }
+        line(-1,-15,1,-18,red[2],1,2);dot(1,-18,gold);
+        oval(-13,-16,3,2,ink);box(-15,-20,5,4,blue[0]);dot(-13-dir,-19,blue[4]);
+        line(-13,-20,-19,-30,bark,1,2);
+        for(let j=0;j<=8;j++){
+          const a=R(-15-j*.6),w=j>6?1:2;
+          box(a-w,-22-j,2*w+1,1,teal[1]);box(a-1,-22-j,w,1,j%3?white:blue[5]);dot(a,-22-j,sand);
+        }
+        for(let n=0;n<3;n++){
+          const a=10-n%2,b=-6-3*n,c=[teal,red,blue][n];
+          oval(a,b,7,3,ink);oval(a,b-1,6,2,c[flip?3:2]);
+          box(a-5,b-1,6,1,c[4]);dot(a+3,b,gold);
+        }
+        return;
+      }
       // 左に本の山、右に見開きの帳簿と羽根ペン。
       for(let n=0;n<3;n++){
         const a=-10+n%2,b=-17-3*n;
@@ -416,16 +599,25 @@ const Props=(()=>{
       }
     }
     function guide(){
-      post(0,1,29);oval(0,-29,3,2,bark);oval(0,-30,2,1,pine);dot(-1,-31,ivory);
+      function pole(){
+        post(0,1,29);oval(0,-29,3,2,bark);oval(0,-30,2,1,pine);dot(-dir,-31,ivory);
+      }
+      if(!back)pole();
       for(const d of [-1,1]){
         const y=d===-1?-22:-13;
         for(let j=-5;j<=13;j++){
-          const q=max(j-9,0),x=j*d,v=y+R(j*.22);
+          const q=max(j-9,0),x=j*d*(back?-1:1),v=y+R(j*(back?-.27:.27));
           box(x,v-4+q,1,9-2*q,ink);
           if(q<4){
             box(x,v-3+q,1,7-2*q,wood);box(x,v-3+q,1,4-q,oak);
             dot(x,v-3+q,pine);dot(x,v-2+q,sand);
+            if(back&&q===0)dot(x,v+1,bark);
           }
+        }
+        if(back){
+          box(-6*d-1,y-4,3,6,slate);box(-6*d,y-4,1,5,gray);
+          dot(-6*d,y-3,ivory);dot(-6*d,y,brass);dot(4*d,y+1,gold);
+          continue;
         }
         dot(-3*d,y,stone);dot(8*d,y+2,gold);
         if(d===-1){
@@ -434,6 +626,10 @@ const Props=(()=>{
         }else{
           line(1,y+1,3,y-1,ivory);line(3,y-1,6,y+3,ivory);dot(4,y+2,gold);
         }
+      }
+      if(back){
+        pole();
+        for(const y of [-22,-13]){box(-2,y-1,5,3,bark);box(-2,y-1,5,1,gold);dot(0,y,sand)}
       }
       for(let i=-3;i<=3;i++){
         box(i*2,-R(abs(i)/2),2,2,'#246055');dot(i*2,-2,'#b5de3c');

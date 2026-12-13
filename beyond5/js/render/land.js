@@ -3,7 +3,7 @@ const Land=(()=>{
  const {R,F,sin,cos,abs,min,max,use,sheet,set,rand,int,rect,dot,line,oval,diamond,star,grad}=Ink;
  const X=1808,Y=1048,W=X*2,H=Y*2;
  const glints=[],motes=[];
- let field;
+ let field,frontRail;
 
  const {bank,shore,type}=Terrain;
 
@@ -188,6 +188,8 @@ const Land=(()=>{
 
  function bridge(){
   const oak='#8c4832', edge='#542e35', sun='#ffe093';
+  // 街道の両端に2pxずつ余白を足し、車輪と同行者を欄干の内側に置く。
+  const half=18;
   function beam(a,b,v,h,color,r=2){
    const [x,y]=world(a,v),[u,w]=world(b,v);
    line(x,y-h,u,w-h,color,1,r);
@@ -198,38 +200,44 @@ const Land=(()=>{
    rect(x-1,y-high,1,high+5,'#e68e41');
    rect(x-2,y-high+1,5,2,'#643b39');rect(x-2,y-high+1,2,1,'#edb15c');
    diamond(x,y-high,4,2,edge);diamond(x,y-high-1,4,2,sun);
-   dot(x,y-high-1,'#a36438');
+   dot(x,y-high-1,'#a36438');dot(x-1,y-high-2,'#fff8cd');
+   rect(x,y-5,2,2,edge);dot(x,y-5,'#ffe27a');
   }
-  for(let v=-16;v<=16;v++)beam(-161,-111,v,-6,'#15475695',3);
-  for(const v of [-15,15])for(let u=-160;u<=-112;u+=24){
+  for(let v=-half;v<=half;v++)beam(-161,-111,v,-6,'#15475695',3);
+  for(const v of [1-half,half-1])for(let u=-160;u<=-112;u+=24){
    const [x,y]=world(u,v);
    rect(x-3,y,7,9,edge);rect(x-2,y,4,8,'#b36333');rect(x-2,y,2,9,'#dc8437');
    rect(x-5,y+10,11,1,'#b6ffdd');rect(x-2,y+11,12,1,'#7ceccf');
   }
-  for(let v=-17;v<=17;v++)beam(-163,-109,v,-1,edge,3);
-  beam(-163,-109,17,-2,oak);
-  beam(-162,-110,16,0,'#efae5c');
+  for(let v=-half-1;v<=half+1;v++)beam(-163,-109,v,-1,edge,3);
+  beam(-163,-109,half+1,-2,oak);
+  beam(-162,-110,half,0,'#efae5c');
   for(let u=-162;u<=-110;u++){
    const m=(u+162)%4;
    const col=[edge,sun,'#de8b43','#c47039'][m];
-   for(let v=-16;v<=16;v++){
+   for(let v=-half;v<=half;v++){
     const x=u-v,y=F((u+v)/2);
-    rect(x,y,2,1,m===2&&rand()<.22?'#f4a954':col);
-    if(m===3&&(v===-12||v===12))dot(x,y,edge);
+    // 縁の追加分は地形の乱数列を進めない。
+    rect(x,y,2,1,m===2&&abs(v)<=16&&rand()<.22?'#f4a954':col);
+    if(m===3&&abs(v)===half-4)dot(x,y,edge);
    }
   }
   for(let i=0;i<3;i++){
-   const [x,y]=world(-109+i*2,-16);
-   line(x,y,x-32,y+16,edge,1,2);
-   line(x,y-1,x-32,y+15,i===0?'#ffcc74':'#d88d47');
+   const [x,y]=world(-109+i*2,-half);
+   line(x,y,x-2*half,y+half,edge,1,2);
+   line(x,y-1,x-2*half,y+half-1,i===0?'#ffcc74':'#d88d47');
   }
-  for(const v of [-16,16]){
+  function rail(v){
    beam(-162,-110,v,2,edge,3);beam(-162,-110,v,2,'#f2a84d',1);
-   beam(-160,-112,v,6,edge,3);beam(-160,-112,v,6,oak,2);
-   beam(-160,-112,v,7,sun,1);
-   for(let u=-160;u<=-112;u+=12)pillar(u,v,u%24===-16?10:8);
+   beam(-160,-112,v,9,edge,5);beam(-160,-112,v,7,oak,2);
+   beam(-160,-112,v,8,sun,1);
+   for(let u=-160;u<=-112;u+=12)pillar(u,v,u%24===-16?11:9);
   }
+  rail(-half);
+  // 手前の欄干だけを独立させ、通行人の足や車輪の上に重ねる。
+  frontRail=sheet(64,48,186,88,()=>rail(half));
  }
+ function drawFront(g){g.drawImage(frontRail,-186,-88)}
 
  // 北の森に混じる露岩。柱の左の面に日を当て、段差には苔と草を生やす。
  function slope(x,y,w,h){
@@ -358,5 +366,5 @@ const Land=(()=>{
    rect(a-d,b-1,d,1,'#fffee1');rect(a+1,b-1,d,1,'#ffffcf');dot(a,b,'#e3ad42');
   }
  }
- return {init,draw};
+ return {init,draw,drawFront};
 })();

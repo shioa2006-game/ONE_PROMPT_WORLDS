@@ -123,7 +123,7 @@ window.OPW_BEYOND = [
     path: 'beyond5/index.html',
     basedOn: ['game40'],
     status: 'dev',
-    version: '0.1',
+    version: '0.1.1',
     updatedDate: '2026-12-13',
     changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond5/CHANGELOG.md',
     thumbnail: 'assets/thumbs/beyond5.webp',

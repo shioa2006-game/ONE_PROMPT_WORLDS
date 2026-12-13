@@ -72,7 +72,7 @@ const Scene=(()=>{
   if(!memo.has(code)){
    const img=sheet(112,120,56,90,g=>{
     set(82);
-    if(Props.has(k))Props.draw(g,k,s,flip,lit,phase/12);
+    if(Props.has(k))Props.draw(g,k,s,flip,lit,phase/12,r>=2);
     else if(seat(k))Seats.draw(g,k,s,r,null,0);
     else if(k==='path')paving(s,phase);
     else if(k==='rock')Meadow.rock(0,0,1);
@@ -99,9 +99,11 @@ const Scene=(()=>{
  }
  function pick(e,x,y){
   for(let n=e.hits.length-1;n>=0;n--){
+   if(e.hits[n].rail||e.hits[n].hidden)continue;
    const {p,f,img,u,v}=e.hits[n],dx=F(x-u),dy=F(y-v);
    if(f){
-    if(abs(dx)<9&&dy<=1&&dy>=-25)return {f};
+    const tx=dx-(e.hits[n].dx||0),ty=dy-(e.hits[n].dy||0);
+    if(abs(tx)<9&&ty<=1&&ty>=-25)return {f};
    }else if(abs(dx)<55&&dy>=-89&&dy<29){
     if(!alpha.has(img))alpha.set(img,img.getContext('2d').getImageData(0,0,112,120).data);
     if(alpha.get(img)[((dy+90)*112+dx+56)*4+3]>75)return {p}
@@ -150,14 +152,42 @@ const Scene=(()=>{
    diamond(x,y,3,2,'#204043ba');diamond(x,y,2,1,'#ffea99')
   }
  }
+ // 屋根や背もたれより手前に重ねる。矢印の方向と経路の起点は同じ辺から求める。
  function mark(b,p,connected=a=>b.reach(a)){
-  if(!tent(p.k)&&p.k!=='hearth')return;
-  for(const a of p.k==='hearth'?[door(p),chef(p)]:[door(p)]){
-   if(a<0)continue;const {x,y}=pos(a);
-   diamond(x,y,9,5,'#493039');diamond(x,y,7,4,!connected(a)?'#ff7050':a===door(p)?'#8affc5':'#ffde61');
-   const d=(x>p.x?1:-1);
-   line(x-d*2,y-1,x+d*2,y+1,'#284147',2,1);rect(x-d*3,y-2,3,2,'#284147')
-  }
+  if(Ground.turns(p.k)!==4)return;
+  const d=Ground.front(p);
+  const marker=(dir,kind)=>{
+   const [i,j]=Ground.outside(p,dir),a=key(i,j);
+   const {x,y}=point(i,j),dx=dir===0||dir===3?1:-1,dy=dir<2?1:-1;
+   const open=a>=0&&connected(a);
+   if(kind==='access'){
+    diamond(x,y,5,3,'#243537');diamond(x,y,3,2,open?'#91ffd2':'#ff7963');return
+   }
+   const color=kind==='face'?'#fff3ba':!open?'#ff8060':kind==='cook'?'#ffdb56':'#81ffce';
+   diamond(x,y,12,7,'#283337');diamond(x,y,10,6,color);
+   const ink='#234146';
+   if(!open&&kind!=='face'){
+    line(x-3,y-2,x+3,y+2,ink,2,1);line(x+3,y-2,x-3,y+2,ink,2,1)
+   }else{
+    // 斜めの軸を先に、矢尻の二辺を直角に打つ。左右上下で同じ太さを保つ。
+    for(let u=-3;u<=2;u++)for(let v=0;v<2;v++){
+     dot(x+dx*u,y+dy*(R(u*.75)-v),ink);
+     dot(x+dx*(u+1),y+dy*R(u*.75),ink)
+    }
+    for(let u=-1;u<=3;u++)for(let v=0;v<2;v++){
+     dot(x+dx*(3-v),y+dy*(u-1),ink);
+     dot(x+dx*u,y+dy*(2-v),ink)
+    }
+   }
+  };
+  if(seat(p.k)){
+   for(const offset of [1,3])marker((d+offset)%4,'access');
+   // 正面が卓でも両脇から座れる。向きと通路を別の印で示す。
+   marker(d,'face');
+   const {x,y}=point(...Ground.outside(p,d));
+   diamond(x,y+7,4,2,connected(door(p))?'#91ffd2':'#ff7963')
+  }else marker(d,['sign','guide'].includes(p.k)?'face':'entrance');
+  if(p.k==='hearth')marker(d^1,'cook')
  }
  function glow(g,x,y,r,c){
   const a=g.createRadialGradient(x,y,0,x,y,r);
@@ -173,28 +203,114 @@ const Scene=(()=>{
   g.save();g.translate(R(x),R(y));g.transform(1,0,sunset*.92,1+sunset,0,0);
   oval(3+R(w*sunset*.35),1,w,R(w*.38),'#23344154');g.restore()
  }
- // 夜の照明で目や衣装の輪郭が白く飛ばないよう、見えている部分だけ原色を少し戻す。
- const detail=Ink.canvas(1,1);
- function lamplight(g,hits,c,t,night,b){
-  if(!night||c.w>1200)return;
-  if(detail.width!==c.w||detail.height!==c.h){detail.width=c.w;detail.height=c.h}
-  const layer=detail.getContext('2d');
-  layer.clearRect(0,0,c.w,c.h);
-  for(const {u,v,p,img,f} of hits){
+ // 透過はゲーム内時刻に依存させない。カーソルが境界を横切る間は少し待ってから戻す。
+ const fading=new WeakMap(),rims=new WeakMap();
+ // 木の葉と屋根の外周だけは元の色を薄く残し、夜の灯りに溶け込むのを防ぐ。
+ function rim(img){
+  if(!rims.has(img)){
+   const w=img.width,h=img.height,outline=Ink.canvas(w,h);
+   const data=img.getContext('2d').getImageData(0,0,w,h),px=data.data,src=px.slice();
+   for(let i=3;i<px.length;i+=4){
+    if(src[i-4]&&src[i+4]&&src[i-4*w]&&src[i+4*w])px[i]=0
+   }
+   outline.getContext('2d').putImageData(data,0,0);rims.set(img,outline)
+  }
+  return rims.get(img)
+ }
+ function opacity(p,hide,now,quiet){
+  let a=fading.get(p);
+  if(quiet){fading.delete(p);return 1}
+  if(!a){
+   if(!hide)return 1;
+   a={level:1,last:now,hold:now};fading.set(p,a)
+  }
+  if(hide)a.hold=now+100;
+  const target=(hide||now<a.hold) ? .38 : 1;
+  const step=min(1,(now-a.last)/165);a.last=now;
+  a.level+=max(-step,min(step,target-a.level));
+  if(a.level>=1&&!hide&&now>=a.hold)fading.delete(p);
+  return a.level
+ }
+ function actor(g,hit,t){
+  const {f,chair,dx,dy,posture}=hit;
+  if(chair){
+   Seats.draw(g,chair.k,chair.s,chair.r,f.who,t,posture,f.task!=='rise',dx,dy);
+   return
+  }
+  People.draw(g,f.who,t+f.id*.27,f.dir,f.act);
+  if(f.bowl){
+   const d=f.dir==='left'?-5:5;
+   oval(d,-8,4,2,'#542d38');oval(d,-9,4,2,'#fff5c3');oval(d,-9,3,1,'#e89437');
+   dot(d,-12-R(sin(t*7)),'#fffeed')
+  }
+ }
+ // 光は一枚に重ね、強度の上限を決めてからスクリーン合成する。
+ const lightSheet=Ink.canvas(1,1);
+ function buffer(canvas,c){
+  if(canvas.width!==c.w||canvas.height!==c.h){canvas.width=c.w;canvas.height=c.h}
+  const ctx=canvas.getContext('2d');
+  ctx.resetTransform();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  ctx.clearRect(0,0,c.w,c.h);use(ctx);
+  ctx.translate(-c.l,-c.top);return ctx
+ }
+ function lamplight(g,hits,c,t,night){
+  if(!night)return;
+  const layer=buffer(lightSheet,c);
+  // 本来見えている輪郭だけを戻す。手前の物件、半透明の木、橋の欄干も同じ順に抜く。
+  for(const hit of hits){
+   const {u,v,p,img,f,rail}=hit;
+   layer.globalCompositeOperation=f?'source-over':'destination-out';
+   if(rail){Land.drawFront(layer);continue}
    layer.setTransform(1,0,0,1,u-c.l,v-c.top);
-   if(f){
-    layer.globalCompositeOperation='source-over';
-    if(f.task==='eat'){
-     const seat=b.objects.get(f.seat);Seats.draw(layer,seat.k,seat.s,seat.r,f.who,t)
-    }else People.draw(layer,f.who,t+f.id*.27,f.dir,f.act)
-   }else if(p){
-    layer.globalCompositeOperation='destination-out';layer.drawImage(img,-56,-90)
+   if(f)actor(layer,hit,t);
+   else if(p){
+    layer.globalAlpha=hit.opacity;layer.drawImage(img,-56,-90);
+    // 炎と鍋は灯りを発する側。火の芯と鍋の縁の明暗も、人物と同じ奥行きで残す。
+    if(p.k==='hearth'){
+     layer.globalCompositeOperation='source-over';layer.drawImage(img,-56,-90)
+    }
+    layer.globalAlpha=1
+   }
+   layer.setTransform(1,0,0,1,-c.l,-c.top)
+  }
+  use(g);g.globalAlpha=night*.65;
+  g.drawImage(lightSheet,c.l,c.top);g.globalAlpha=1
+ }
+ // 売上は顔の真上を避けて上昇。先に発生した表示の位置も予約する。
+ function proceeds(g,a,u,hits,popups,c){
+  if(a.x<c.l-24||a.x>c.l+c.w+24)return;
+  if(a.lane===undefined){
+   let best=Infinity;
+   const left=c.l+8,right=c.l+c.w-28;
+   for(const lift of [0,17,34,51])for(const dx of [-9,18,-36,44,-62]){
+    const x=max(left,min(right,a.x+dx)),y=a.y-37-lift;
+    let score=lift+abs(dx+9)*.42+(y<c.top+24?90:0);
+    for(const h of hits)if(h.f&&abs(h.u+(h.dx||0)-x-10)<26&&abs(h.v+(h.dy||0)-y-10)<23)score+=110;
+    for(const q of popups)if(abs(q.x-x)<35&&abs(q.y-y)<21)score+=180;
+    if(score<best){a.lane=x;a.base=y;best=score}
    }
   }
-  layer.resetTransform();g.globalAlpha=night*.43;
-  g.drawImage(detail,c.l,c.top);g.globalAlpha=1
+  const x=a.lane,y=a.base-R(19*u);
+  popups.push({x,y});
+  g.globalAlpha=clamp((1-u)*4);
+  oval(x,y,5,5,'#562f34');oval(x,y-1,4,4,'#f5a827');oval(x,y-2,3,3,'#ffffaa');star(x,y-2,2,'#ffc049');
+  g.font='bold 11px Georgia';g.lineWidth=2;g.strokeStyle='#472c28';g.fillStyle='#fff2b8';
+  g.strokeText('+'+a.value,x+7,y+3);g.fillText('+'+a.value,x+7,y+3);
+  for(let n=0;n<4;n++)star(x+8+sin(n*5)*u*22,y+cos(n*5)*u*8,1,'#fff1a2')
  }
  const clamp=v=>min(1,max(0,v));
+ // 鍋に身を寄せる動きだけを描画側で補間。回転直後も歩行の足元へ滑らかに戻す。
+ const cookPose=new WeakMap();
+ function besidePot(f,t,x,y){
+  const prev=cookPose.get(f);
+  if(prev){
+   const step=max(0,t-prev.t)*90;
+   x=prev.x+max(-step,min(step,x-prev.x));
+   y=prev.y+max(-step,min(step,y-prev.y))
+  }
+  cookPose.set(f,{x,y,t});
+  return [R(x),R(y)]
+ }
  function draw(g,e,t){
   const {cam:c,world:w,quiet}=e,s=w.s,b=w.b,h=Camp.hour(s.time);
   const dusk=clamp(1-abs(17.7-h)/2.5)+clamp(1-abs(6-h)/1.5)*.62;
@@ -206,15 +322,21 @@ const Scene=(()=>{
   const rows=[],lights=[],hits=e.hits=[],seated=new Map(),beds=new Set();
   const watch=s.roster.find(f=>!quiet&&f.id===e.person);
   const watched=watch?.task==='sleep'?b.objects.get(watch.bed):watch?w.position(watch):null;
-  if(e.journey)rows.push({...e.journey,z:e.journey.y+6,carriage:true});
+  if(e.journey)rows.push({...e.journey,z:0,carriage:true});
   else for(const f of s.roster){
    if(f.task==='sleep'){beds.add(f.bed);continue}
-   if(f.task==='eat'){seated.set(f.seat,f);continue}
+   if(['sit','eat','rise'].includes(f.task)){seated.set(f.seat,f);continue}
    const {x,y}=w.position(f);
    if(visible(x,y)){
     const cook=f.who===3&&f.task==='work';
     const reach=cook&&f.act==='serve'?clamp(min(f.until-t,t+1.25-f.until)*4):0;
-    rows.push({f,x:R(x)+(cook?(f.dir==='right'?1:-1)*R(3+reach*4):0),y:R(y)-(cook?R(15-reach*11):0),z:y+3})
+    const rear=(cook||f.task==='receive')&&w.fire.r>=2;
+    const receive=rear&&f.task==='receive'?clamp(min(f.until-t,t+.85-f.until)*5):0;
+    const direction=f.dir==='right'?1:-1;
+    const [hand,offset]=f.who===3?
+     besidePot(f,t,cook?direction*(rear?11+reach:3+reach*4):0,cook?(rear?3:reach*11-15):0):
+     [direction*R(receive*11),R(receive*2)];
+    rows.push({f,x:R(x)+hand,y:R(y)+offset,z:y+3})
    }
   }
   for(const p of b.paths.values())if(visible(p.x,p.y))g.drawImage(sprite(p,false,0),p.x-56,p.y-90);
@@ -244,21 +366,21 @@ const Scene=(()=>{
   for(const p of b.objects.values()){
    const {x,y,k}=p;if(k==='path'||!visible(x,y)||(e.journey&&k==='wagon'))continue;
    shadow(g,x,y,k==='royal'?39:tent(k)||k==='wagon'?29:k==='tree'?20:seat(k)||k==='table'||k==='hearth'?14:8,dusk);
-   rows.push({x,y,p,z:y+(tent(k)?4:0)})
+   // 隊列は街道に沿って長い。赴任中は街道の両側に分け、奥の木が馬に被らないようにする。
+   const z=e.journey?y+(y<x*.5?-1024:1024):y+(tent(k)?4:0);
+   rows.push({x,y,p,z})
   }
+  // 奥の欄干は地面と一緒に焼き込み、手前の欄干だけを通行人の後に重ねる。
+  rows.push({rail:true,z:e.journey?1:-45});
+  const now=performance.now();
   for(const row of rows.sort((a,z)=>a.z-z.z)){
+   if(row.rail){Land.drawFront(g);hits.push({rail:true});continue}
    const {x,y,p,f}=row;
    if(row.carriage){Caravan.draw(g,x,y,t,row.pace);use(g);continue}
    if(f){
     shadow(g,x,y,7,dusk);
-    g.save();g.translate(x,y);
-    People.draw(g,f.who,t+f.id*.27,f.dir,f.act);
-    if(f.bowl){
-     const d=f.dir==='left'?-5:5;
-     oval(d,-8,4,2,'#542d38');oval(d,-9,4,2,'#fff5c3');oval(d,-9,3,1,'#e89437');
-     dot(d,-12-R(sin(t*7)),'#fffeed')
-    }
-    g.restore();hits.push({f,u:x,v:y});continue
+    const hit={f,u:x,v:y};
+    g.save();g.translate(x,y);actor(g,hit,t);g.restore();hits.push(hit);continue
    }
    const {k,r}=p;
    const lit=(k==='guest'?beds.has(p.id):night>.15);
@@ -266,46 +388,68 @@ const Scene=(()=>{
    const tall=height[k]>=30;
    const behind=focus&&b.obj(focus.a)!==p&&covers(p,focus);
    const hide=!quiet&&tall&&((e.auto&&(behind||covers(p,e.sel)))||covers(p,watched));
-   g.globalAlpha=!quiet&&p===e.moving ? .24 : hide ? .23 : 1;
+   const opacityNow=opacity(p,hide,now,quiet);
+   g.globalAlpha=!quiet&&p===e.moving ? .24 : opacityNow;
    if(patron){
-    g.save();g.translate(x,y);Seats.draw(g,k,p.s,r,patron.who,t);g.restore();
-    hits.push({f:patron,u:x,v:y});
-   }else g.drawImage(img,x-56,y-90);
+    const loc=w.position(patron),dx=R(loc.x-x),dy=R(loc.y-y);
+    const u=clamp((patron.until-s.time)/.44);
+    const progress=patron.task==='sit'?1-u:patron.task==='rise'?u:1;
+    const hit={f:patron,u:x,v:y,chair:p,dx,dy,posture:clamp((progress-.48)/.52)};
+    g.save();g.translate(x,y);actor(g,hit,t);g.restore();
+    hits.push(hit)
+   }else{
+    g.drawImage(img,x-56,y-90);
+    hits.push({p,img,u:x,v:y,hidden:hide,opacity:g.globalAlpha});
+    if(opacityNow<1&&p!==e.moving&&(tent(k)||k==='tree')){
+     g.globalAlpha=(1-opacityNow)*.82;
+     g.drawImage(rim(img),x-56,y-90);g.globalAlpha=opacityNow
+    }
+   }
    if(k==='royal'&&s.firstRest)welcome(g,x,y,t);
-   if(!hide&&!patron)hits.push({p,img,u:x,v:y});
-   if(!hide&&(k==='hearth'||k==='lamp'||lit&&tent(k)))lights.push(p);
+   if(k==='hearth'||k==='lamp'||lit&&tent(k))lights.push({p,alpha:g.globalAlpha});
    g.globalAlpha=1
   }
   if(dusk>0){g.globalAlpha=dusk;rect(c.l,c.top,c.w,c.h,'#ff802840');g.globalAlpha=1}
   if(night>0){
    g.globalAlpha=night;rect(c.l,c.top,c.w,c.h,'#1718549b');g.globalAlpha=1
   }
-  g.globalCompositeOperation='lighter';
-  for(const p of lights){
-   const {x,y,k}=p;
-   if(k==='hearth'){
-    glow(g,x,y-6,44+R(sin(t*8)*3),'#ff761927');g.globalAlpha=night;
-    glow(g,x,y-6,75,'#ff8a2660');glow(g,x,y-6,20,'#ff76138a')
-   }else if(k==='lamp'){
-    g.globalAlpha=night;glow(g,x,y-21,45,'#ff9e3cc0');star(x,y-21,4,'#fff5b5')
-   }else{
-    g.globalAlpha=night;glow(g,x,y-8,44,'#ff8e3f64');
-    glow(g,x+(p.r%2?-13:13),y-7,23,'#ff9d3388')
+  if(night>0){
+   const layer=buffer(lightSheet,c);
+   for(const {p,alpha} of lights){
+    const {x,y,k}=p;
+    layer.globalAlpha=night*alpha;
+    if(k==='hearth'){
+     glow(layer,x,y-6,75,'#ff8a266c');glow(layer,x,y-6,20,'#ff7613a6')
+    }else if(k==='lamp'){
+     glow(layer,x,y-21,45,'#ff9e3cd0');star(x,y-21,4,'#fff5b5')
+    }else{
+     const rear=p.r>=2;
+     const wx=rear?(k==='royal'?-12:k==='guest'?11:18):13;
+     glow(layer,x,y-8,44,'#ff8e3f64');
+     glow(layer,x+(p.r%2?-wx:wx),y-(rear?(k==='guest'?4:1):7),23,'#ff9d3399')
+    }
    }
-   g.globalAlpha=1
-  }
-  if(night>.05){
-   g.globalAlpha=night;
+   layer.globalAlpha=night;
    for(const f of s.roster)if(f.task!=='sleep'){
-    const {x,y}=w.position(f);glow(g,x,y-13,24,'#ffc88134')
+    const {x,y}=w.position(f);glow(layer,x,y-13,24,'#ffc88134')
    }
    for(let i=0;i<110;i++){
     const x=R(462*cos(15*i)+9*sin(t+i)),y=R(249*sin(73*i)+6*cos(t*2+i));
-    if(sin(i+t*2)>.27){star(x,y,1,'#ffe77a');glow(g,x,y,7,'#ffd44f8f')}
+    if(sin(i+t*2)>.27){star(x,y,1,'#ffe77a');glow(layer,x,y,7,'#ffd44f8f')}
    }
+   layer.globalAlpha=1;use(g);
+   g.globalCompositeOperation='screen';g.globalAlpha=.86;
+   g.drawImage(lightSheet,c.l,c.top);g.globalAlpha=1
+  }
+  // 火の中心と街灯の光点だけは発光させ、周囲の人物には同じ光を何度も足さない。
+  g.globalCompositeOperation='lighter';
+  for(const {p,alpha} of lights){
+   g.globalAlpha=alpha;
+   if(p.k==='hearth')glow(g,p.x,p.y-6,44+R(sin(t*8)*3),'#ff761927');
+   if(p.k==='lamp'){g.globalAlpha=night*alpha;star(p.x,p.y-21,3,'#fff5b5')}
   }
   g.globalAlpha=1;g.globalCompositeOperation='source-over';
-  lamplight(g,hits,c,t,night,b);
+  lamplight(g,hits,c,t,night);
   if(counts)labels(g,counts);
   if(!quiet){
    const selected=e.sel,ghost=e.ghost;
@@ -315,7 +459,9 @@ const Scene=(()=>{
      const ok=!e.error;
      highlight(ghost,ok?'#a4ffb992':'#f04140a1',ok?'#fffee4':'#ffd3bb');
      g.globalAlpha=ok?.8:.46;g.drawImage(sprite(ghost,false,t),ghost.x-56,ghost.y-90);
-     g.globalAlpha=1;mark(b,ghost,ok?b.preview(ghost,e.moving):()=>false)
+     g.globalAlpha=1;
+     const usable=ok||!b.check(ghost,e.moving);
+     mark(b,ghost,usable?b.preview(ghost,e.moving):()=>false)
     }else if(e.target?.p){
      highlight(e.target.p,e.tool==='erase'?'#eb434188':'#ffdd6633',e.tool==='erase'?'#ffe4c2':'#fff2ad')
     }else if(e.grid)edge(focus.x,focus.y,16,8,'#fff2ac')
@@ -325,16 +471,15 @@ const Scene=(()=>{
     diamond(x,y,6,5,'#442e2c');diamond(x,y,5,4,'#ffdf59');star(x,y,2,'#fff6cb')
    }
   }
+  const popups=[];
   if(!quiet)for(const a of e.effects){
    const u=(performance.now()-a.time)/1300;if(u>1)continue;
-   const x=a.x,y=a.y-R(32+u*21);
-   g.globalAlpha=clamp((1-u)*4);
-   if(a.value){
-    oval(x,y,5,5,'#562f34');oval(x,y-1,4,4,'#f5a827');oval(x,y-2,3,3,'#ffffaa');star(x,y-2,2,'#ffc049');
-    g.font='bold 11px Georgia';g.lineWidth=2;g.strokeStyle='#472c28';g.fillStyle='#fff2b8';
-    g.strokeText('+'+a.value,x+7,y+3);g.fillText('+'+a.value,x+7,y+3)
+   if(a.value)proceeds(g,a,u,hits,popups,c);
+   else{
+    const x=a.x,y=a.y-R(32+u*21);
+    g.globalAlpha=clamp((1-u)*4);
+    for(let n=0;n<7;n++)star(x+sin(n*5)*u*30,y+cos(n*5)*u*19,1+n%2,'#fff1a2')
    }
-   for(let n=0;n<7;n++)star(x+sin(n*5)*u*30,y+cos(n*5)*u*19,1+n%2,'#fff1a2');
    g.globalAlpha=1
   }
   g.restore()

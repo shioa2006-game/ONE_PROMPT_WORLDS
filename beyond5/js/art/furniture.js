@@ -11,7 +11,7 @@
   const cloth=[red,teal,berry];
   const petals=[['#ab2949','#fa4356','#ffcac9'],['#593c9e','#9865ed','#ffe6ff'],['#a36221','#ffb621','#ffffc7']];
 
-  function draw(g,kind,s=0,flip=false,night=0,back=false) {
+  function draw(g,kind,s=0,flip=false,night=0,back=false,railOnly=false) {
     const p=cloth[s], side=flip?-1:1;
     const light=flip?oak:pine, shade=flip?pine:oak;
     function box(x,y,w,h,c){
@@ -44,8 +44,9 @@
       line(x+w-d+1,y+(w+d)/2,x+w+d-1,y+(w-d)/2,shade);
     }
     function post(x,y,h){
-      box(x-1,y-h,3,h+1,ink);box(x-1,y-h,2,h,wood);
-      box(x-1,y-h,1,h-2,pine);box(x-1,y-h,2,1,sun);
+      const edge=x+(flip?0:-1);
+      box(x-1,y-h,3,h+1,ink);box(edge,y-h,2,h,wood);
+      box(x-side,y-h,1,h-2,pine);box(edge,y-h,2,1,sun);
     }
     function blossom(x,y,c){
       line(x,y+1,x,y+4,green);box(x-2,y+2,2,1,leaf);dot(x+1,y+3,lime);
@@ -123,14 +124,27 @@
       box(x-6,y-6,4,4,cream);box(x-5,y-5,2,1,p[2]);dot(x-5,y-4,p[2]);
     }
     function sign(){
-      post(0,1,21);
+      // 正面は店の絵。裏面には木目、斜めの補強材、手前に支柱が通る。
+      if(!back)post(0,1,21);
       for(let i=-6;i<=6;i++){
         const y=-16+R(i/2);
-        box(i,y,1,10,ink);box(i,y+1,1,8,pine);box(i,y+2,1,6,p[0]);
+        box(i,y,1,10,ink);box(i,y+1,1,8,light);box(i,y+2,1,6,back?wood:p[0]);
+        if(back){
+          box(i,y+2,1,2,side*i<1?pine:oak);
+          box(i,y+6,1,2,side*i<1?oak:wood);
+          dot(i,y+5,bark);
+        }
       }
       strip(0,-17,-7,7,0,ink,2);strip(0,-17,-7,7,0,sun);
       strip(0,-7,-6,6,0,oak);
-      if(s===0){
+      if(back){
+        line(-5,-11,5,-13,bark,3);line(-5,-11,5,-13,light,2);
+        for(const i of [-5,5]){dot(i,-11-i/5,ink);dot(i,-12-i/5,sun)}
+        post(0,1,21);
+        for(const y of [-16,-10]){
+          box(-2,y,5,3,ink);box(-2,y,4,2,p[2]);dot(-side,y,p[4]);dot(0,y+1,honey);
+        }
+      }else if(s===0){
         oval(0,-12,4,2,wood);oval(0,-13,4,1,honey);
         for(const x of [-2,0,2])dot(x,-14,cream);
       }else if(s===1){
@@ -140,7 +154,7 @@
         blossom(0,-13,petals[2]);
       }
       box(-1,-22,3,2,ink);dot(0,-22,honey);dot(0,-23,cream);
-      blossom(-4,-3,petals[s]);
+      blossom(back?4:-4,-3,petals[s]);
     }
     function umbrella(){
       oval(0,0,5,2,ink);oval(0,-1,4,2,oak);post(0,0,34);
@@ -187,6 +201,7 @@
     // 空席の原画。人物を含む座り姿の合成は Seats.draw に集約する。
     function seat(bench){
       const half=bench?11:4, rear=back?4:-4;
+      if(railOnly){backrest();return}
       for(const i of [-half,half])for(const j of [-3,3])post(i-j,(i+j)/2,7);
       board(0,-6,half+1,4,2);
       if(!bench){
@@ -201,8 +216,8 @@
         for(let k=0;k<2;k++){
           const y=-16+k*4;
           strip(0,y,-half-1,half+1,rear,ink,4);
-          strip(0,y+1,-half,half,rear,bench?oak:p[1],2);
-          strip(0,y+1,-half,half,rear,bench?honey:p[4]);
+          strip(0,y+1,-half,half,rear,bench?(flip?wood:oak):p[1],2);
+          strip(0,y+1,-half,half,rear,bench?(flip?pine:honey):p[flip?3:4]);
         }
         for(const i of [-half,half]){
           const x=i-rear,y=R((i+rear)/2);

@@ -17,6 +17,7 @@ const Camp=(()=>{
  const comfort=(q,taste,h)=>(q.table?25:0)+(q.river?(taste==='river'?105:18):0)+
   (q.flowers?14:0)+(q.fire?18:0)+(q.lamp&&h>=17?25:0);
  const carryLimit=value=>160+value*.5;
+ const faceObject=d=>d===0||d===3?'left':'right';
  // 足あとは二日分。席を動かしても記録は食べた時点の地面に残す。
  const footprints=()=>({steps:{},bowls:{},missed:0});
  function tally(counts,a){counts[a]=(counts[a]||0)+1}
@@ -96,6 +97,7 @@ const Camp=(()=>{
    const spot=b.scenery(p);
    return '入口まで街道から'+b.routes(gate).path(door(p)).length+'歩'+(spot.river?'　川沿い':spot.flowers?'　緑のそば':'')
   }
+  if(k==='desk'||k==='wagon')return b.reach(door(p))?'作業場所まで通れます':'作業場所を空けてください';
   if(k==='guide')return marked(p)?'街道を行く旅人に鍋を案内できます':'街道から遠く、道しるべが見えません';
   return ''
  }
@@ -134,7 +136,7 @@ const Camp=(()=>{
    const b=new Ground.Board();
    for(const p of map){
     if(!Ground.specs[p.k]||!Number.isSafeInteger(p.id)||p.id<1||b.objects.has(p.id)||
-     !Number.isInteger(p.i)||!Number.isInteger(p.j)||!Number.isInteger(p.r)||!Number.isFinite(p.paid))bad();
+     !Number.isInteger(p.i)||!Number.isInteger(p.j)||!Number.isInteger(p.r)||p.r<0||p.r>=Ground.turns(p.k)||!Number.isFinite(p.paid))bad();
     const shape=make(p.k,p.i,p.j,p.r);
     if(shape.w!==p.w||shape.h!==p.h||p.x!==shape.x||p.y!==shape.y||b.check(p)||
       (p.k==='path'&&b.obj(key(p.i,p.j)))||(permanent(p.k)&&b.find(p.k)))bad();
@@ -173,7 +175,7 @@ const Camp=(()=>{
    return value
   }
   survey(p,old){
-   if(!seat(p.k)&&!tent(p.k)&&p.k!=='hearth'&&p.k!=='guide')return '';
+   if(!seat(p.k)&&!tent(p.k)&&!['hearth','guide','desk','wagon'].includes(p.k))return '';
    const h=hour(this.s.time);
    const tag=[this.b.version,p.k,p.i,p.j,p.r,old?.id,h>=17].join('/');
    if(this.sample?.tag===tag)return this.sample.note;
@@ -184,7 +186,7 @@ const Camp=(()=>{
    if(seat(q.k)&&b.find('hearth')){
     const start=door(b.find('hearth')),end=b.seatPoint(q,start);
     if(end!==undefined)path={start,steps:b.routes(start).path(end)}
-   }else if(tent(q.k)||q.k==='hearth'){
+   }else if(tent(q.k)||['hearth','desk','wagon'].includes(q.k)){
     const start=access(b,q).gate;
     if(start>=0)path={start,steps:b.routes(start).path(door(q))}
    }
@@ -242,9 +244,12 @@ const Camp=(()=>{
    this.spawn(theo?4:5+(wave*5+day(s.time))%3,east,east?0:47,theo||wave%4!==1,late&&(wave%3!==0||theo))
   }
   go(f,to,task){
-   const route=this.b.routes(f.at).path(to);
+   // 編集時も踏み出した一歩を終えてから新しい道に入る。
+   const moving=f.path.length>0&&f.progress>0;
+   const route=this.b.routes(moving?f.path[0]:f.at).path(to);
    if(!route)return false;
-   f.task=task;f.to=to;f.path=route;f.progress=0;f.until=0;
+   if(moving)route.unshift(f.path[0]);else f.progress=0;
+   f.task=task;f.to=to;f.path=route;f.until=0;
    f.act=route.length?'walk':'idle';return true
   }
   stop(f,task,dt,act='idle'){
@@ -301,8 +306,8 @@ const Camp=(()=>{
     this.stop(f,'wait',.3);return
    }
    f.waitStart=0;s.serving=s.time+1.25;
-   this.stop(cook,'work',1.25,'serve');cook.dir=this.fire.r%2?'left':'right';f.bowl=true;
-   this.stop(f,'receive',.85);f.dir=this.fire.r%2?'right':'left';
+   this.stop(cook,'work',1.25,'serve');cook.dir=faceObject(this.fire.r^1);f.bowl=true;
+   this.stop(f,'receive',.85);f.dir=faceObject(this.fire.r);
    if(f.who===4&&s.theo.meals) line(s,3,'テオ、いつものだね。今日は豆を多めにしたよ。')
   }
   payFood(f){
@@ -375,7 +380,9 @@ const Camp=(()=>{
       !s.roster.some(z=>z.at===a||z.path.length&&z.to===a)&&this.b.routes(a).dist[d]<=limit);
      if(wait!==undefined&&this.go(f,wait,'seek'))return
     }
-    this.stop(f,'seek',.7);return
+    if(f.path.length&&f.progress>0)this.go(f,f.path[0],'seek');
+    else this.stop(f,'seek',.7);
+    return
    }
    if(f.hungry&&!f.paid){
     s.missed=(s.missed||0)+1;s.tracks.missed++;
@@ -445,6 +452,7 @@ const Camp=(()=>{
    const s=this.s,b=this.b,h=hour(s.time),fire=this.fire;
    if(f.task==='errand'&&f.who!==3){
     this.stop(f,f.job,4+f.id%3,f.job==='finish'||f.job==='work'?'work':f.job==='welcome'?'greet':'idle');
+    if(f.job==='work'&&f.workDir)f.dir=f.workDir;
     if(f.job==='night'){
      f.dir=pos(f.at).x<fire.x?'right':'left';
      if(!s.firstFire&&s.roster.slice(0,3).every(z=>z.task==='night')&&s.news?.until<s.time){
@@ -455,17 +463,22 @@ const Camp=(()=>{
    }
    const free=a=>b.reach(a)&&a!==chef(fire)&&a!==door(fire)&&
     !s.roster.some(z=>z!==f&&(z.at===a||z.path.length&&z.to===a));
-   const beside=(p,n=1)=>p&&[side(p,n),...area(p).flatMap(Ground.adj)].find(free);
+   const workplace=p=>{
+    if(!p||!free(door(p)))return;
+    f.workDir=faceObject(Ground.front(p));
+    return door(p)
+   };
    let dest,job='work';
    f.turn=(f.turn||0)+1;
    if(f.who===3){
     dest=chef(fire);
     if(dest===f.at){
-     this.stop(f,'work',1,'work');f.dir=fire.r%2?'left':'right';return
+     this.stop(f,'work',1,'work');f.dir=faceObject(fire.r^1);return
     }
    }else if(h>=20||h<5){
     job='night';
-    const ring=[side(fire,2),side(fire,3),key(fire.i-1,fire.j-1)];
+    const ring=fire.r<2?[side(fire,2),side(fire,3),key(fire.i-1,fire.j-1)]:
+     [side(fire,0),side(fire,1),key(fire.i+fire.w,fire.j+fire.h)];
     dest=[ring[f.who],...ring,...area(fire).flatMap(Ground.adj)].find(free)
    }else if(f.who===0){
     const royal=b.find('royal');
@@ -475,15 +488,15 @@ const Camp=(()=>{
      dest=[key(i-1,25),key(i+1,22),key(i-2,24),key(i+2,23)].find(free)
     }else{
      const visit=[royal,b.find('desk')||b.find('wagon'),b.find('crew')||fire];
-     dest=beside(visit[(f.turn/2-1)%visit.length],royal.r%2)
+     dest=workplace(visit[(f.turn/2-1)%visit.length])??workplace(royal)
     }
    }else if(f.who===1){
-    dest=beside(b.find('desk')||b.find('royal'),f.turn%3?1:0)
+    dest=workplace(b.find('desk'))??workplace(b.find('royal'))
    }else{
     const p=b.objects.get(s.latest);
     if(p&&p.id!==f.finished){
-     f.finished=p.id;job='finish';dest=beside(p)
-    }else dest=beside(b.find('wagon'),f.turn%2?0:3)
+     f.finished=p.id;job='finish';dest=[door(p),...area(p).flatMap(Ground.adj)].find(free)
+    }else dest=workplace(b.find('wagon'))
    }
    if(dest===undefined||!this.go(f,dest,'errand')){
     this.stop(f,'idle',2);return
@@ -510,8 +523,19 @@ const Camp=(()=>{
    s.roster=s.roster.filter(f=>!f.done)
   }
   // 建築履歴には物件の前後と支払差額だけを記録。過ぎた時間・商いは巻き戻さない。
+  turning(p,old){
+   if(!old||p.r===old.r)return '';
+   const task=this.reserved(old.id)?.task;
+   if(task==='sleep')return '宿泊中です。朝の出発後に回せます';
+   if(['sit','eat','rise'].includes(task))return '利用中です。席を立ってから回せます';
+   if(task&&seat(p.k)&&!this.b.approaches(p,this.b.preview(p,old)).length)
+    return '予約中です。席の前か横に通り道を残してください';
+   if(p.k==='hearth'&&this.s.roster[3].act==='serve')return '手渡し中です。少し待ってから回せます';
+   return ''
+  }
   check(p,old){
    if(old&&old.k!==p.k)return '移動するものを選び直してください';
+   const pause=this.turning(p,old);if(pause)return pause;
    const b=this.b,error=b.check(p,old);
    if(permanent(p.k)&&b.find(p.k)&&b.find(p.k)!==old)return name(p.k)+'は一つ。選んで移動できます';
    if(error)return error==='水辺の陸地に置けます'?'敷地が水面にかかります。陸の方へ':error;
@@ -537,6 +561,14 @@ const Camp=(()=>{
    const b=this.b,s=this.s;
    if(s.cash<delta)return '銀貨が足りません';
    if(before.some(p=>b.objects.get(p.id)!==p))return '選び直してください';
+   // Undo も含め、新しい入口・接近点へ案内し直す予約を特定する。
+   const turns=new Set();
+   for(const p of after){
+    const prior=b.objects.get(p.id);
+    if(!prior||p.r===prior.r)continue;
+    const pause=this.turning(p,prior);if(pause)return pause;
+    turns.add(p.id)
+   }
    const changing=new Set(before.filter(p=>!after.some(q=>q.id===p.id&&q.i===p.i&&q.j===p.j&&q.r===p.r)).map(p=>p.id));
    const sleeping=s.roster.filter(f=>f.task==='sleep'&&changing.has(f.bed)&&f.checkDay===day(s.time));
    if(s.cash-delta<sleeping.length*16)return '宿代16枚を返せません。朝の出発をお待ちください';
@@ -556,23 +588,33 @@ const Camp=(()=>{
    }
    if(after.length&&after[0].k!=='path')s.latest=after[0].id;
    if(!s.open)return '';
-   const movedFire=before.some(p=>p.k==='hearth');
+   const movedFire=before.some(p=>p.k==='hearth'&&changing.has(p.id));
    for(const f of s.roster){
     const p=b.objects.get(f.seat),sleep=b.objects.get(f.bed);
-    if((f.seat&&(changing.has(f.seat)||!p||!b.reach(f.approach)||(!f.bowl&&!f.paid&&
-        (movedFire||!b.reach(chef(this.fire))||!b.reach(door(this.fire))))))||
+    if(turns.has(f.seat)){
+     const origin=f.bowl?f.at:door(this.fire);
+     // 注文済みの人は距離で再選考せず、予約した席へ向かう。
+     f.approach=b.seatPoint(p,origin);
+     if(f.task==='carry'){this.go(f,f.approach,'carry');continue}
+    }
+    if(turns.has(f.bed)&&b.reach(door(sleep))){
+     this.go(f,door(sleep),'bed');continue
+    }
+    if((f.seat&&(!p||changing.has(f.seat)&&!turns.has(f.seat)||!b.reach(f.approach)))||
        (f.bed&&(changing.has(f.bed)||!sleep||!b.reach(door(sleep))))){
      if(f.task==='sleep')this.wake(f);else this.recover(f);
      continue
     }
-    if(!f.visitor&&(movedFire||before.some(p=>permanent(p.k)))){
-     this.stop(f,'idle',.05);continue
+    if(movedFire&&f.seat&&!f.bowl&&!f.paid){
+     this.recover(f);continue
+    }
+    if(!f.visitor&&before.some(p=>permanent(p.k)&&changing.has(p.id)&&(f.who!==3||movedFire))){
+     if(f.path.length&&f.progress>0)this.go(f,f.path[0],'idle');
+     else this.stop(f,'idle',.05);
+     continue
     }
     if(f.path.length){
-     const path=b.routes(f.at).path(f.to);
-     if(!path){this.recover(f);continue}
-     if(path[0]!==f.path[0])f.progress=0;
-     f.path=path
+     if(!this.go(f,f.to,f.task))this.recover(f)
     }
    }
    return ''

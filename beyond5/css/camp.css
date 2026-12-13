@@ -45,12 +45,13 @@ header{position:absolute;display:flex;gap:12px;left:16px;right:16px;top:14px}
 #orb{position:relative;display:grid;place-items:center;width:42px;height:42px;background:#397975;border-radius:50%}
 #orb svg{position:absolute;inset:0;fill:none;stroke:#edc37a}
 #orb span{font:24px Georgia;color:#ffda62}
-.day{margin:0 10px 0 4px;font-size:12px;line-height:1.35;letter-spacing:.1em}
-#hour{display:block;font:700 18px/1 Georgia;color:#ffe094;letter-spacing:.08em}
+.day{flex:0 0 66px;margin:0 10px 0 4px;font-size:12px;line-height:1.35;letter-spacing:.06em;white-space:nowrap}
+#today,#hour,#cash{font-variant-numeric:tabular-nums}
+#hour{display:grid;grid-template-columns:13px 13px 8px 13px 13px;text-align:center;font:700 18px/1 Georgia,serif;color:#ffe094;letter-spacing:0}
 #tempo{display:flex;gap:2px;border-left:var(--line);padding-left:8px}
 #tempo button{font:700 15px Georgia;width:35px;min-height:31px;padding:0}
 #money{padding:0 6px;gap:10px}
-#money b{font:700 20px Georgia;color:#ffedaa}
+#money b{font:700 19px Georgia,serif;letter-spacing:0;color:#ffedaa;display:block;width:68px;text-align:right}
 #money span{font-size:12px;border-left:var(--line);padding-left:10px}
 .coin{display:inline-block;height:16px;width:16px;border-radius:50%;background:#d48730;border:2px solid #ffe78a;box-shadow:0 2px #b65f22,inset 1px 1px #7c4c1c}
 .coin:before{content:"";display:block;transform:rotate(45deg);width:6px;height:6px;background:#fff0a9;margin:3px}

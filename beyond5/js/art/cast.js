@@ -172,14 +172,14 @@ const People = (() => {
     const {box:b,line:l,poly:p,part:a,oval:o,star}=brush(ctx);
     const [h,c,e,s]=cast[id];
     const dwarf=id===2,cat=id===3,old=id===7;
-    const walk=act==='walk', work=act==='work', wave=act==='greet';
+    const walk=act==='walk', work=act==='work', wave=act==='greet', seated=act==='seated';
     const reach=[0,1,2,2,1,0,-1,-1][n], step=walk?[0,1,2,1,0,-1,-2,-1][n]:0;
     const sway=Math.sign(step), shift=side?1:0, r=dwarf?5:side?2:3;
-    const rise=walk?Number(step===0):act==='idle'?n%2:reach===2?1:0;
-    const blink=act==='idle'&&n>1||wave&&n===6;
+    const rise=walk?Number(step===0):act==='idle'||seated?n%2:reach===2?1:0;
+    const blink=(act==='idle'||seated)&&n>1||wave&&n===6;
     const sleeve=dwarf?navy:cat?teal:c;
     // 足裏を固定し、歩幅と逆に腕を振る。
-    for(const d of [-1,1]){
+    if(!seated)for(const d of [-1,1]){
       const x=side?d*(walk?step:1):d*(dwarf?3:2), y=d*step>0?-2:0;
       const toe=x+(side||d>0?0:-2);
       b(ink,x-1,y-5,3,6);b(ink,toe-1,y-1,5,2);
@@ -238,7 +238,7 @@ const People = (() => {
       b(leather[3],x+1,-11,6,4);b(gold[3],x+1,-8,5);
       b(ink,x+3,-8,2,2);b(gold[3],x+3,-8);
     }
-    if(!wave&&!work)arm(1,side?-step:r+2,-6+sway);
+    if(!wave&&!work&&!seated)arm(1,side?-step:r+2,-6+sway);
     ctx.save();
     ctx.translate(side&&work&&reach>0?1:0,dwarf?2:old?1:0);
     // 目と前髪。横顔は視線を進行方向へ寄せる。
@@ -335,6 +335,23 @@ const People = (() => {
       if(back)o(c[2],0,-17,7,6);
       l(c[4],-8,-17,-6,-22,-1,-25);star(-6,-17,2);
     }
+    // 斜め後ろでは手前の耳と頬だけをのぞかせ、後頭部に沿った房と頭巾の折り目を描く。
+    if(side&&back){
+      if(id===5){
+        l(c[1],-6,-13,-2,-11,3,-12,6,-16,7,-20);
+        l(c[3],-5,-18,-4,-20,0,-22,4,-21);
+        l(c[3],-4,-14,-1,-15,3,-18);
+        b(c[4],-3,-20,2);b(c[4],-5,-16,2);
+      }else{
+        l(h[0],-6,-15,-4,-13,0,-11,4,-12,5,-16);
+        l(h[3],-5,-17,-3,-16,0,-16);b(h[4],-4,-17,2);
+        l(h[2],-3,-15,1,-14,4,-16);
+        b(s[1],4,-16,2,3);b(s[3],4,-16,2,2);
+      }
+      b(ink,7,-17,1,4);b(ink,6,-13,1,2);
+      b(s[2],6,-16,1,3);b(s[4],6,-16);
+      if(old)b(h[4],5,-13,2,2);
+    }
     if(id===0)b(h[3],-5,-20,2);
     if(cat&&!back){b(rust[1],-6,-18,3,2);b(gold[3],-5,-18)}
     ctx.restore();
@@ -355,7 +372,7 @@ const People = (() => {
       l(gold[1],-5,-7,-9,-12);b(leather[1],-5,-8,1,2);
       b(gold[4],-6,-6,2);
     }
-    if(id===7){
+    if(id===7&&!seated){
       l(ink,7,-16,8,0);l(leather[3],8,-15,9,-1);
       o(ink,7,-16,2);o(gold[2],7,-16,1);b(snow,7,-17);
     }
@@ -676,17 +693,19 @@ const People = (() => {
     const img=document.createElement('canvas');img.width=img.height=w;return img;
   }
   function draw(ctx,id,t=0,dir='down',act='idle'){
-    const side=dir==='left'||dir==='right',back=dir==='up';
+    const diagonal=dir==='up-left'||dir==='up-right';
+    const side=dir==='left'||dir==='right'||diagonal,back=dir==='up'||diagonal;
+    const mirror=dir==='left'||dir==='up-left';
     if(act==='joy')act='greet';
-    const n=act==='idle'?Math.floor(t*1.8)%2+(t%3.9>3.76?2:0):Math.floor(t*(act==='walk'?10:7))%8;
-    const key=[id,side?1:back?2:0,act,n].join('/');
+    const n=act==='idle'||act==='seated'?Math.floor(t*1.8)%2+(t%3.9>3.76?2:0):Math.floor(t*(act==='walk'?10:7))%8;
+    const key=[id,diagonal?3:side?1:back?2:0,act,n].join('/');
     if(!frames.has(key)){
       const img=canvas(32),g=img.getContext('2d');g.translate(16,30);
       frame(g,id,side,back,act,n);frames.set(key,img);
     }
     ctx.save();ctx.imageSmoothingEnabled=false;
-    if(dir==='left')ctx.scale(-1,1);
-    ctx.drawImage(frames.get(key),dir==='left'?-17:-16,-30);
+    if(mirror)ctx.scale(-1,1);
+    ctx.drawImage(frames.get(key),mirror?-17:-16,-30);
     ctx.restore();
   }
 

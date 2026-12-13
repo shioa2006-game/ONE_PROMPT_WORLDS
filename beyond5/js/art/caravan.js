@@ -61,11 +61,12 @@ const Caravan=(()=>{
  }
 
  // 四拍子の常歩。接地中の足先は車体に対して街道に沿って後退する。
- function leg(x,y,t,front,near,pace,bob){
-  const u=t%1,step=(u<.6?.5-u/.6:-.5+(u-.6)/.4)*10*pace;
-  const lift=u<.6?0:sin((u-.6)*Math.PI*2.5)*pace;
+ function leg(x,y,t,front,near,reach,bob){
+  const u=t%1,step=(u<.6?.5-u/.6:-.5+(u-.6)/.4)*24*.6*reach;
+  const lift=u<.6?0:sin((u-.6)*Math.PI*2.5)*reach;
   const dx=R(step),dy=R(step*.5-lift*4),k=x+R(step*.34)+(front?1:-1)*(1+R(lift*2));
   const mid=y-7+R(dy*.57),p=near?hide:[ink,mane,shadow,sorrel];
+  oval(x+dx,y+R(step*.5),4,1,'#23344165');
   line(x-3,y-15+bob,k-2,mid-2,p[0],5,4);
   line(k-2,mid-1,x+dx-1,y+dy-2,p[0],4,3);
   line(x-2,y-14+bob,k-1,mid-2,p[2],3,3);
@@ -75,8 +76,8 @@ const Caravan=(()=>{
   rect(x+dx-1,y+dy-2,4,3,p[0]);dot(x+dx,y+dy-2,slate);
   rect(x+dx,y+dy-1,4,2,p[0])
  }
- function horse(t,pace){
-  const step=t*1.25,bob=R(sin(step*Math.PI*4)*pace);
+ function horse(t,pace,step){
+  const reach=min(1,pace*3),bob=R(sin(step*Math.PI*4)*pace);
   const nod=R(sin(step*Math.PI*4-.6)*pace*1.3+sin(t*2.5)*(1-pace)*.9);
   const flick=R(sin(t*4)*1.8+sin(t*8)*pace);
   // 尾の先と奥の脚。
@@ -84,10 +85,10 @@ const Caravan=(()=>{
    const x=38-R(4*sin(i*.17)+i*.26)+R(flick*i/16),y=i-1+bob;
    rect(x-3,y,6,2,ink);rect(x-2,y,3,1,hair[2]);dot(x-1,y,hair[3])
   }
-  leg(44,18,step+.5,false,false,pace,bob);
-  leg(60,26,step+.75,true,false,pace,bob);
-  leg(36,23,step,false,true,pace,bob);
-  leg(53,32,step+.25,true,true,pace,bob);
+  leg(44,18,step+.5,false,false,reach,bob);
+  leg(60,26,step+.75,true,false,reach,bob);
+  leg(36,23,step,false,true,reach,bob);
+  leg(53,32,step+.25,true,true,reach,bob);
 
   // 臀部と胸部を街道と同じ勾配でつなぐ。
   for(let i=0;i<6;i++){
@@ -142,27 +143,30 @@ const Caravan=(()=>{
   oval(x,y,3,3,ink);oval(x,y-1,2,2,wood);
   rect(x-1,y-2,2,2,gold);dot(x-1,y-2,white)
  }
- let roll=0,last=0;
  function draw(g,x,y,t,pace){
-  roll+=max(0,min(.16,t-last))*pace;last=t;
+  // 街道上では x の増分が進んだ距離。歩幅と車輪の位相を移動量に合わせる。
+  const distance=x+384;
   g.save();g.translate(R(x),R(y));Ink.use(g);
-  const bob=R(pace*(.41*sin(t*15)+.25*cos(t*22)));
+  const bob=R(pace*(.41*sin(distance*.48)+.25*cos(distance*.72)));
   function person(i,x,y){
    oval(x,y,8,3,'#21383052');
-   g.save();g.translate(x,y);People.draw(g,i,t+i*.19,pace>.08?'right':'down',pace>.08?'walk':'idle');g.restore()
+   const walking=pace>.08;
+   g.save();g.translate(x,y);People.draw(g,i,(walking?distance/35:t)+i*.19,walking?'right':'down',walking?'walk':'idle');g.restore()
   }
   oval(-1,2,34,12,'#23344154');oval(1,3,26,9,'#2334414e');
   oval(47,22,19,7,'#23344154');
-  for(const [u,v] of [[-23,1],[2,14],[36,23],[44,18],[53,32],[60,26]])oval(u,v,5,2,'#2334414e');
-  if(pace>.1)for(let i=0;i<7;i++){
+  for(const [u,v] of [[-23,1],[2,14]])oval(u,v,5,2,'#2334414e');
+  // 後輪が木の床に乗ったら土ぼこりを止める。
+  if(pace>.1&&(x<-152||x>-98))for(let i=0;i<7;i++){
    const u=(t*1.5+i*.39)%1;
-   oval(R(-26-15*u+(i%3)*5),R(2-u*u*5+i),R(2*u),1,'#ffe59e59')
+   oval(R(-24-14*u+(i%3)*2),R(1-7*u-u*u*4+i%3),R(2*u),1,'#ffe59e59')
   }
-  person(1,-51,-34);
-  person(3,-43,-6);
+  // 街道の横方向 v = y - x/2。欄干の内側に足を収め、幌の後ろは二列で歩く。
+  person(1,-55,-37);
+  person(3,-48,-14);
   g.save();g.translate(0,bob);
   Props.draw(g,'wagon',0,false,false,t);
-  wheel(-23,-7,5,roll*3);wheel(2,5,6,roll*2.7);
+  wheel(-23,-7,5,distance/8);wheel(2,5,6,distance/9);
   // 御者のバルドは幌の開口に座る。
   g.save();g.translate(17,0);People.draw(g,2,t,'right','idle');g.restore();
   line(9,5,27,-4,ink,1,3);line(9,5,27,-4,'#ce7542');dot(11,5,gold);
@@ -173,8 +177,9 @@ const Caravan=(()=>{
   }
   line(20,-10,24,-8,ink,2,2);rect(23,-9,3,2,light);
   g.restore();
-  horse(t,pace);
-  person(0,21,27);
+  horse(t,pace,distance/24);
+  // シオンは梶棒と重ならないよう馬を先導する。
+  person(0,78,49);
   g.restore()
  }
  return {draw}
