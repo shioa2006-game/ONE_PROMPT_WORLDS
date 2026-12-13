@@ -526,5 +526,18 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-13',
     accent: '#85e5bf'
+  },
+  {
+    title: '星織りの魔女',
+    genre: '魔法研究シューティング',
+    description: '火の次に雷。順番を逆にしたら、どんな魔法になるだろう？　塔の上でふたつの印を織り、夜空に向けて試し撃ち。見つけた魔法を重ねて影の群れを祓い、四つの星座を取り戻そう。',
+    path: 'game38/index.html',
+    thumbnail: 'assets/thumbs/game38.webp',
+    thumbnailSmall: 'assets/thumbs/game38-640.webp',
+    thumbnailAlt: '月明かりに浮かぶ古城と湖。塔の上の魔女が杖を振ると、紫の稲妻が夜空を飛ぶ影を渡り、次々に火花が咲く。',
+    controls: 'マウス',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-13',
+    accent: '#8ff5e5'
   }
 ];
