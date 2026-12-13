@@ -539,5 +539,18 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-13',
     accent: '#8ff5e5'
+  },
+  {
+    title: 'うみいろ写真館',
+    genre: '海中撮影アドベンチャー',
+    description: '呼び鈴を鳴らすと、しましまの魚が集まり、フグがぷくっとふくらむ。潜水ネコのミロと五つの海をめぐり、海の底から聞こえる歌を追いながら、自分だけの写真帖を作ろう。',
+    path: 'game39/index.html',
+    thumbnail: 'assets/thumbs/game39.webp',
+    thumbnailSmall: 'assets/thumbs/game39-640.webp',
+    thumbnailAlt: '赤いサンゴ礁の前で、丸くふくらんだハナフグと、まわりに集まったオレンジ色のミカンノミを緑の撮影枠に収めている。',
+    controls: 'マウス',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-13',
+    accent: '#58d3db'
   }
 ];
