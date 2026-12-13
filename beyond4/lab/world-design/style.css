@@ -145,3 +145,11 @@ table.stats tr.sep td { border-top: 1px solid #b8a985; }
 #detail .route small { display: block; color: var(--sub); }
 #detail .route b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 1280px) { #left { width: 252px; } #right { width: 300px; } }
+
+#edition { margin-bottom: 6px; }
+#edition button.on { background:#245954; }
+#segMode button[data-k="diff"] { grid-column:1 / -1; border-top:1px solid #b8a985; }
+#segMode button[data-k="diff"].on { background:#245954; }
+#modeLegend span { line-height:1.55; }
+
+.editionNote { display:block; color:var(--sub); font-size:11.5px; margin:4px 0; }

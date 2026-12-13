@@ -212,5 +212,6 @@ if (process.argv.includes('--write') || process.argv.includes('--check')) {
     if (n && s !== original && process.argv.includes('--write')) { fs.writeFileSync(fp, s); console.log(`  ${f}：表を ${n} か所更新`); }
   }
 }
+if (process.argv.includes('--write') || process.argv.includes('--check')) require('./survey.cjs');
 if (errs.length) { console.log(`\n問題 ${errs.length} 件`); errs.forEach((e) => console.log('  - ' + e)); process.exit(1); }
 console.log('\n点検：問題なし');

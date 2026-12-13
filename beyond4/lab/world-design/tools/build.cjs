@@ -27,6 +27,9 @@ const W = require(path.join(OUT, 'world.js'));
 require(path.join(OUT, 'world_map.js'));
 require(path.join(OUT, 'derive.js'));
 const ARGS = new Set(process.argv.slice(2));
+const research = ARGS.has('--research');
+if (research) require(path.join(OUT, 'research.js'));
+const target = research ? 'territory_1582.js' : 'territory.js';
 
 const { lon0: LON0, lon1: LON1, lat0: LAT0, lat1: LAT1 } = W.meta.window;
 const RES = 0.1;
@@ -600,14 +603,14 @@ function main() {
     area: Array.from(area, (x) => Math.round(x)),
     grid: { res: RES * 2, w: CW, h: CH, rle },
   };
-  fs.writeFileSync(path.join(OUT, 'territory.js'),
+  fs.writeFileSync(path.join(OUT, target),
     '/* 生成物：区画の領域・陸の隣接と境界線。data/world_map.js の基準点から tools/build.cjs が作る。編集しない */\n' +
-    '(function (root) { const W = (root.WORLD_DESIGN = root.WORLD_DESIGN || {}); W.territory = ' + JSON.stringify(terr) +
+    '(function (root) { const W = (root.WORLD_DESIGN = root.WORLD_DESIGN || {}); ' + (research ? 'if (W.research) ' : '') + 'W.territory = ' + JSON.stringify(terr) +
     '; if (typeof module !== "undefined" && module.exports) module.exports = W; })(typeof globalThis !== "undefined" ? globalThis : this);\n');
-  log(`territory.js：弧 ${arcOut.length} 本 ${outPts} 点、粗い格子の連 ${rle.length / 2}`);
+  log(`${target}：弧 ${arcOut.length} 本 ${outPts} 点、粗い格子の連 ${rle.length / 2}`);
 
-  if (warn.length) { console.log(`\n注意 ${warn.length} 件`); warn.forEach((w) => console.log('  - ' + w)); } else console.log('\n注意なし');
-  for (const f of ['geo.js', 'territory.js', 'relief.png']) {
+  if (warn.length) { process.exitCode = 1; console.log(`\n注意 ${warn.length} 件`); warn.forEach((w) => console.log('  - ' + w)); } else console.log('\n注意なし');
+  for (const f of ['geo.js', target, 'relief.png']) {
     const fp = path.join(OUT, f);
     if (fs.existsSync(fp)) console.log(`  ${f}  ${(fs.statSync(fp).size / 1024).toFixed(0)} KB`);
   }

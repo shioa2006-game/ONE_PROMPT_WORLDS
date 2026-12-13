@@ -2,8 +2,8 @@
 #
 #   python tools/shot.py 出力フォルダ 名前:view=jp;v=S;stage=1  名前2:box=100,20,125,42;sel=nation:ming ...
 #
-# 指定できるもの：view（all/jp/ea/sea/sas/ias/was/eeu/weu）、box（経度0,緯度0,経度1,緯度1）、v（S/M/L）、
-#   mode（nation/unit/blank/culture/area/region）、stage（0〜3）、sel（nation:id / city:id）、on / off（表示するものの鍵、+ 区切り）、
+# 指定できるもの：view（all/jp/ea/sea/sas/ias/was/eeu/weu）、box（経度0,緯度0,経度1,緯度1）、v（Rまたは旧S/M/L）、
+#   mode（nation/unit/blank/culture/area/region/diff）、stage（0〜3）、sel（nation:id / city:id）、on / off（表示するものの鍵、+ 区切り）、
 #   left=0（左の欄を閉じる）、table=1（国力の一覧を開く）、size=幅x高さ
 import os
 import sys
@@ -33,6 +33,10 @@ def main():
         page.wait_for_function('window.WDV !== undefined', timeout=15000)
         page.wait_for_timeout(600)
         for name, opt in shots:
+            research = opt.get('v', 'R') == 'R'
+            if page.evaluate('!!WORLD_DESIGN.research') != research:
+                page.goto(URL + ('?edition=survey' if research else '?edition=old#v=' + opt['v']))
+                page.wait_for_function('window.WDV !== undefined', timeout=15000)
             if 'size' in opt:
                 w, h = opt['size'].split('x')
                 page.set_viewport_size({'width': int(w), 'height': int(h)})

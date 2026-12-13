@@ -13,6 +13,11 @@
     C: { name: '自然地域', color: '#a2bda4', travel: '可通行地のみ・高コスト' },
     D: { name: '対象外', color: '#b5b2aa', travel: '不可' },
   };
+  if (W.research) W.blankTypes = {
+    C: { name:'地域勢力・共同体',color:'#b3b0d5',travel:'地形に従い通過のみ' },
+    D: { name:'自然地域',color:'#bac7a6',travel:'地形に従い高コスト' },
+    E: { name:'攻略範囲外',color:'#bdb9ae',travel:'不可' },
+  };
   // 各欄の / は規模案で左の都市がない場合の代替。隣接の自動推定ではなく、峠・港を含む地域の要所を指定。
   const omitted = {
     w_ezo: 'odawara kasugayama/azuchi', w_amur: 'hetuala/guihua liaoyang/beijing',
@@ -43,6 +48,10 @@
 
   function blank(p, d, i) {
     if (!p.kind && !d.minor[i]) return null;
+    if (W.research) {
+      if (!p.reason || !W.blankTypes[p.landType]) throw Error('分類なし '+p.id);
+      return {...W.blankTypes[p.landType], id:p.id, type:p.landType, initial:p.initial, reason:p.reason, gates:[], joined:null};
+    }
     const type = p.kind === 'out' ? 'D' : natural.has(p.id) ? 'C' : omitted[p.id] ? 'A' : 'B';
     const spec = omitted[p.id] || small[p.id];
     const gates = spec ? spec.split(' ').map(x => x.split('/').find(k => d.cityProv.has(k))) : [];
@@ -100,9 +109,15 @@
     '守勢': [1, 1, 1, 3, 1], '遊牧': [3, 1, 1, 1, 3],
   };
   const preferences = {
+    ottoman: W.research ? [[3,2,2,3,2],'南岸各州の留守兵を確保し、シチリア海峡と紅海を比較']
+      : [[3, 2, 2, 2, 2], '隣接する城と地中海沿岸'],
+    ...(W.research ? {
+      gowa:[[1,3,3,2,2],'海峡と香料航路を重視'],
+      johor:[[1,3,3,2,1],'海峡の両口と近隣港を優先'],
+      swiss:[[1,1,1,3,1],'峠と隣接州を防衛'],
+    } : {}),
     spain: [[3, 3, 2, 2, 3], '本国の隣国と海外の前進港を比較'],
     portugal: [[1, 3, 3, 2, 3], '海峡・交易港を海外領から確保'],
-    ottoman: [[3, 2, 2, 2, 2], '隣接する城と地中海沿岸'],
     ming: [[2, 1, 2, 3, 1], '広い国境と沿岸の防衛を優先'],
     mughal: [[3, 1, 1, 2, 2], '平原から亜大陸の都市へ'],
     russia: [[3, 1, 1, 2, 3], '街道・河川沿いの陸上拡張'],

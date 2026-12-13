@@ -66,7 +66,7 @@ def run(page):
     page.wait_for_selector('#launch button')
     assert page.title() == '万国布武 — 1582 —' and '天下布武、その先へ。' in page.inner_text('#intro')
     shot('title')
-    page.goto((ROOT / 'index.html').as_uri())
+    page.goto((ROOT / 'index.html').as_uri() + '#v=M')
     page.wait_for_selector('#segMode button')
     shot('start')
     start = state()

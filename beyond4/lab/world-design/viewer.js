@@ -20,7 +20,7 @@
   const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const hex = (a) => '#' + a.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
   const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * t)); };
-  const REGION_COLOR = { jp: '#cf5248', ea: '#e0b040', sea: '#49a39f', sas: '#d8894a', ias: '#a8926f', was: '#6aa35f', eeu: '#5a8fb8', weu: '#8a78c2' };
+  const REGION_COLOR = { naf: '#ad7246', jp: '#cf5248', ea: '#e0b040', sea: '#49a39f', sas: '#d8894a', ias: '#a8926f', was: '#6aa35f', eeu: '#5a8fb8', weu: '#8a78c2' };
   const SERIF = '"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP","MS PMincho",serif';
   const SANS = '"Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo","Noto Sans JP",sans-serif';
 
@@ -55,10 +55,15 @@
     ['was', '西アジア', [24, 10, 72, 47]],
     ['eeu', 'ロシア・東欧', [13, 39, 72, 70]],
     ['weu', '西欧・地中海', [-12, 33.5, 33, 67]],
+    ['med', '地中海・北アフリカ', [-12, 25.5, 37, 47]],
+    ['alps', 'アルプス', [1, 41, 14, 50]],
+    ['asia', '中央アジア', [45, 29, 96, 53]],
+    ['malay', '海峡と島々', [94,-9,132,15]],
   ];
   const MODES = [['nation', '国家'], ['unit', '支配エリア'], ['blank', '空白地'], ['area', '地方'], ['culture', '文化圏'], ['region', '地域']];
+  if(W.research) MODES.push(['diff','旧標準との差分']);
   const AREA_PAL = ['#e2a096', '#e4c284', '#b7d196', '#9bcdc0', '#a3c0e4', '#c2afe0', '#e2adcd', '#d6c69e', '#a6c59f', '#d9b08a'];
-  const state = { v: 'M', mode: 'nation', stage: 0, sel: null, layers: {}, tool: 'view', learned: false, routeNation: 'oda' };
+  const state = { v: W.research ? 'R' : 'M', mode: 'nation', stage: 0, sel: null, layers: {}, tool: 'view', learned: false, routeNation: 'oda' };
   LAYERS.forEach(([k, , on]) => { state.layers[k] = on; });
 
   const trials = Object.fromEntries(W.variants.map(v => [v.id, { taken: new Set(), annex: false, past: [] }]));
@@ -109,6 +114,30 @@
     return path;
   });
 
+  // 旧標準の境界は同じ投影で重ねる。変更の着色は新旧の領域パスの交差で切り分ける。
+  const oldFront = new Path2D(), oldEmpty = new Path2D(), oldControlled = new Path2D();
+  if (W.research) {
+    const {territory:t,standard:m}=W.previous;
+    for(const [i,rings] of t.rings.entries()) {
+      const dest=m.control[i]?oldControlled:oldEmpty;
+      for(const ring of rings) {
+        let first=true;
+        for(const ref of ring) {
+          const a=t.arcs[Math.abs(ref)-1];
+          for(let j=0;j<a.length;j+=2) {
+            const k=ref>0?j:a.length-2-j;
+            dest[first?'moveTo':'lineTo'](MX(a[k]*U),MY(a[k+1]*U)); first=false;
+          }
+        }
+        dest.closePath();
+      }
+    }
+    t.arcs.forEach((a,k)=>{
+      const i=t.pair[k*2]-1,j=t.pair[k*2+1]-1;
+      if(i<0||j<0||m.control[i]===m.control[j]) return;
+      for(let l=0;l<a.length;l+=2) oldFront[l?'lineTo':'moveTo'](MX(a[l]*U),MY(a[l+1]*U));
+    });
+  }
   // 粗い格子（国名の置き場所を探すため）
   const CW = T.grid.w, CH = T.grid.h, cellW = T.grid.res * K, cellH = T.grid.res;
   const cg = new Int16Array(CW * CH);
@@ -166,8 +195,14 @@
   function fillKeyColor(pi) {
     const p = P[pi], b = D.blanks[pi];
     const n = nById.get(D.owner[pi]);
+    if(state.mode==='diff') {
+      if (b) return [b.type,b.color];
+      const key=W.changeFor(D.control[pi].id);
+      return [key, {継続:'#e2d7c0',追加:'#e4b36e',移設:'#c88193'}[key]];
+    }
     if (state.mode === 'blank') return b ? ['b:' + b.type, b.color] : ['base', '#eee5d3'];
     if (b && (!b.joined || state.mode !== 'nation')) {
+      if(W.research) return [b.type,b.type==='C'?'#c9c4d7':b.type==='E'?OUT:WILD];
       if (b.type === 'D') return ['out', OUT];
       if (D.minor[pi]) return ['m:' + pi, mix(nById.get(p.nation).color, WILD, 0.66)];
       return ['wild', WILD];
@@ -331,7 +366,9 @@
     P.forEach((p, pi) => {
       const blank = D.blanks[pi];
       if (blank && (!blank.joined || state.mode !== 'nation')) {
-        const text = D.minor[pi] ? '（' + nById.get(p.nation).label + '）' : p.name.replace(/（.*?）/g, '');
+        const text = W.research && p.landType==='C' && state.mode==='blank'
+          ? ({w_amur:'アムール',ob:'オビ',lena:'レナ',yenisei:'エニセイ',baikal:'バイカル',w_ezo:'蝦夷地',w_lapland:'サーミ',w_taiwan:'台湾',w_borneo:'ボルネオ',w_baluch:'バルーチ',najd:'ナジュド',w_gond:'ゴンド',w_papua:'ニューギニア'}[p.id]||p.name)
+          : D.minor[pi] ? '（' + nById.get(p.nation).label + '）' : p.name.replace(/（.*?）/g, '');
         groupOf[pi] = add('w' + pi, { text, style: 'wild', color: '#6f6654', mainOnly: true });
         return;
       }
@@ -449,6 +486,15 @@
     if (Ly.border) { ctx.lineWidth = 11 / s; ctx.stroke(borders.national); ctx.lineWidth = 5.5 / s; ctx.stroke(borders.national); }
     ctx.strokeStyle = 'rgba(120,140,150,0.22)'; ctx.lineWidth = 7 / s; ctx.stroke(landPath);
     ctx.globalCompositeOperation = 'source-over';
+    if(state.mode==='diff') {
+      for(const [path,controlled,color] of [[oldEmpty,true,'#65bcac'],[oldControlled,false,'#ac9abb']]) {
+        ctx.save(); ctx.clip(path,'evenodd'); ctx.fillStyle=color;
+        for(let i=0;i<P.length;i++) if(!!D.control[i]===controlled) ctx.fill(provPath[i],'evenodd');
+        ctx.restore();
+      }
+      ctx.lineWidth=.85/s; ctx.strokeStyle='#765032'; ctx.stroke(borders.province);
+      ctx.lineWidth=1.4/s; ctx.strokeStyle='#554888'; ctx.setLineDash([4/s,3/s]); ctx.stroke(oldFront); ctx.setLineDash([]);
+    }
     // 選択した国のほかを薄くする
     if (state.sel && state.sel.type === 'nation' && groupPath.has(state.sel.id)) {
       ctx.fillStyle = 'rgba(246,242,230,0.5)';
@@ -548,7 +594,13 @@
         }
         const x = SX(L.x), y = SY(L.y);
         if (x < -200 || x > vw + 200 || y < -100 || y > vh + 100) continue;
-        { const n = L.chars.length, len = px * (n * (1 + L.ls) - L.ls) / 2 + 2, hh = px * 0.62; nameBoxes.push(L.vert ? [x - hh, y - len, x + hh, y + len] : [x - len, y - hh, x + len, y + hh]); }
+        const len = px * (L.chars.length * (1 + L.ls) - L.ls) / 2 + 2, hh = px * 0.62;
+        const box = L.vert ? [x-hh,y-len,x+hh,y+len] : [x-len,y-hh,x+len,y+hh];
+        if (W.research && (box[0]<0 || box[1]<0 || box[2]>vw || box[3]>vh)) {
+          if (st==='unit') centered.delete(D.cities.find(c=>c.name===L.text)?.id);
+          continue;
+        }
+        nameBoxes.push(box);
         if (st === 'nation' || st === 'unit') spaced(L.text, L.chars, x, y, px, L.ls, L.vert, L.color, 'rgba(250,246,235,0.72)', `700 ${px}px ${SERIF}`);
         else spaced(L.text, L.chars, x, y, px, Math.min(L.ls, 0.6), L.vert, st === 'minor' ? 'rgba(92,80,60,0.95)' : 'rgba(110,100,84,0.92)', 'rgba(250,246,235,0.6)', `italic 500 ${px}px ${SERIF}`);
       }
@@ -576,6 +628,15 @@
         }
       }
     }
+    if (state.mode==='diff' && Ly.city) {
+      for (const [id,old] of Object.entries(W.replacements)) {
+        const a=W.previous.standard.byCity.get(old), b=D.byCity.get(id);
+        const x=SX(MX(a.lon)),y=SY(MY(a.lat));
+        ctx.beginPath(); ctx.moveTo(SX(MX(b.lon)),SY(MY(b.lat))); ctx.lineTo(x,y);
+        ctx.moveTo(x-4,y-4);ctx.lineTo(x+4,y+4);ctx.moveTo(x-4,y+4);ctx.lineTo(x+4,y-4);
+        ctx.strokeStyle='#982248';ctx.lineWidth=1.8;ctx.stroke();
+      }
+    }
     // 都市
     if (Ly.city) {
       const zf = Math.max(0.78, Math.min(1.45, 0.8 + 0.16 * Math.log2(s / 8)));
@@ -586,6 +647,10 @@
         const t = Ly.tier ? o.c.tier : 1;
         const r = (t === 3 ? 6 : t === 2 ? 4.5 : 3.3) * zf;
         o.r = r;
+        if (state.mode==='diff' && W.changeFor(o.c.id)!=='継続') {
+          ctx.beginPath(); ctx.arc(o.x,o.y,r+2.8,0,6.3);
+          ctx.strokeStyle=W.replacements[o.c.id]?'#982248':'#105951';ctx.lineWidth=1.8;ctx.stroke();
+        }
         if (owned(o.c) || routePort(o.c)) {
           ctx.beginPath(); ctx.arc(o.x, o.y, r + 4, 0, 6.3);
           ctx.strokeStyle = '#fffce9'; ctx.lineWidth = 5; ctx.stroke();
@@ -701,10 +766,11 @@
   // ───────── 欄 ─────────
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   function popText(pop) {
+    if(pop[0]===null) return '未設定';
     const f = (m) => { const man = Math.round(m * 100); if (man >= 10000) { const oku = Math.floor(man / 10000), rest = man % 10000; return oku + '億' + (rest ? rest.toLocaleString() + '万' : ''); } return man.toLocaleString() + '万'; };
     return (pop[0] === pop[1] ? '約 ' + f(pop[0]) : f(pop[0]) + '〜' + f(pop[1])) + '人';
   }
-  const popSrc = (pop) => (pop[2] === 'U' ? '利用者が提示した参考値（1600年前後の推計）' : '制作 AI の見立て（資料との照合は未了）');
+  const popSrc = (pop) => pop[0]===null ? '圏域別の推計値が不足' : (pop[2] === 'U' ? '利用者が提示した参考値（1600年前後の推計）' : '制作 AI の見立て（資料との照合は未了）');
   const bar = (v) => '<span class="bar' + (v >= 5 ? ' g' : '') + '">' + [1, 2, 3, 4, 5].map((i) => `<i class="${i <= v ? 'f' : ''}"></i>`).join('') + '</span>';
   const lnk = (type, id, text) => `<a class="lnk" data-t="${type}" data-id="${id}">${esc(text)}</a>`;
   const areaOf = (pred) => P.reduce((a, p, pi) => a + (pred(pi) ? T.area[pi] : 0), 0);
@@ -718,7 +784,8 @@
       <p>天下布武、その先へ。<br>都市を一つ選び、どこまでがその城の領土かを確かめてください。</p>
       <dl><dt>都市</dt><dd>${st.cities}（都 ${st.tiers[3]}・府 ${st.tiers[2]}・城 ${st.tiers[1]}、うち港湾 ${st.ports}）</dd>
       <dt>国家</dt><dd>${st.nations}</dd><dt>地方</dt><dd>${st.areas}（駐留・反乱の単位）</dd><dt>支配エリア</dt><dd>${st.units}（各都市に一つ）</dd></dl>
-      ${D.nations.length === 1 ? '<h3>全都市を制圧</h3><p>「条件を満たす空白地を編入」で統一時の色を比較できます。駐留の充足はこの設計図では判定しません。</p>' : `
+      ${W.research ? '<h3>旧標準からの変更</h3><p>81都市から'+st.cities+'都市へ。「旧標準との差分」で追加された港や峠を探せます。薄紫は独自の地域勢力・共同体です。周囲の都市を取っても編入されません。</p>' : ''}
+      ${D.nations.length === 1 ? '<h3>全都市を制圧</h3><p>'+ (W.research?'地域勢力・自然地域・対象外は残ります。':'「条件を満たす空白地を編入」で統一時の色を比較できます。')+'駐留の充足はこの設計図では判定しません。</p>' : `
       <h3>最初に試す</h3>
       <p>「支配エリア」で${lnk('city', state.v === 'S' ? 'nanjing' : 'busan', state.v === 'S' ? '南京' : '釜山')}を探し、「日本領にする」を押すと、隣の都市を残して国境が変わります。</p>
       ${D.cityCount.has('portugal') ? '<p>「航路」で' + lnk('nation', 'portugal', 'ポルトガル') + 'を選ぶと、各地の港から届く範囲が見えます。</p>' : ''}`}
@@ -745,7 +812,7 @@
     const list = own.map(c => `<div class="cityline">${lnk('city', c.id, c.name)}<small>${TIER[c.tier]}${c.port ? '・港' : ''}${c.id === cap ? '・首都' : ''}　${esc(W.areas[D.areaOfProv[D.cityProv.get(c.id)]].name)}地方</small></div>`).join('');
     $('detail').innerHTML = `
       <h2 class="title"><i style="background:${n.color}"></i>${esc(nationName(id))}</h2>
-      <div class="kind">${own.length} 都市 ・ ${nAreas} 地方　${cap !== D.initialCapital.get(id) ? '移転先' : '首都'}　${lnk('city', cap, D.byCity.get(cap).name)}</div>${here}
+      <div class="kind">${own.length} 都市 ・ ${nAreas} 地方　${cap !== D.initialCapital.get(id) ? '移転先' : W.representatives?.includes(cap)?'代表拠点':'首都'}　${lnk('city', cap, D.byCity.get(cap).name)}</div>${here}
       ${maritime ? routeDetails() : ''}
       <h3>所有都市</h3>${list}
       <h3>拡張の傾向案</h3><p>${strategy}</p>
@@ -771,7 +838,7 @@
     const posts = W.posts.filter((x) => x.host === id);
     $('detail').innerHTML = `
       <h2 class="title"><i style="background:${n.color}"></i>${esc(c.name)}</h2>
-      <div class="kind">都市${D.capital.get(c.nation) === id ? '（' + esc(n.label) + 'の都）' : ''}</div>
+      <div class="kind">${W.representatives?.includes(id) ? '代表拠点' : '都市'}${D.capital.get(c.nation) === id ? '（' + esc(n.label) + (W.representatives?.includes(id)?'の本拠）':'の都）') : ''}</div>
       <div><span class="tag">${TIER[c.tier]}</span>${c.port ? '<span class="tag port">港湾</span>' : '<span class="tag">内陸</span>'}${c.works.map((w) => `<span class="tag work">技の拠点：${WORKS[w]}</span>`).join('')}</div>
       <dl><dt>所属国家</dt><dd>${lnk('nation', n.id, nationName(n.id))}（${D.cityCount.get(n.id)} 都市）</dd>
       <dt>初期所属</dt><dd>${esc(nById.get(c.initial).name)}${c.initial !== c.nation ? ' ・ 残り ' + (D.cityCount.get(c.initial) || 0) + ' 都市' : ''}</dd>
@@ -784,6 +851,7 @@
       <dt>登場する案</dt><dd>${W.variants.filter((x) => W.variantOrder[c.v] <= W.variantOrder[x.id]).map((x) => x.name.replace('（推奨）', '')).join('・')}</dd>
       <dt>位置</dt><dd>${c.lon >= 0 ? '東経' : '西経'} ${Math.abs(c.lon).toFixed(1)}°、${c.lat >= 0 ? '北緯' : '南緯'} ${Math.abs(c.lat).toFixed(1)}°</dd></dl>
       ${c.nation !== 'oda' ? '<button id="takeCity" class="action">日本領にする</button>' : '<p class="hint">織田家の支配エリアです。</p>'}
+      ${W.research ? '<h3>旧標準との比較</h3><p>'+W.changeFor(c.id)+(W.replacements[c.id]?'（旧拠点　'+esc(W.previous.standard.byCity.get(W.replacements[c.id]).name)+'）':'')+(W.previous.standard.cityCount.has(c.initial)?'':' ・ 追加勢力')+'</p>' : ''}
       <h3>地理的・歴史的な特徴</h3><p>${esc(c.feat)}</p>
       <h3>経済・軍事上の役割</h3><p>${esc(c.role)}</p>
       ${posts.length ? `<h3>商館</h3><ul>${posts.map((x) => `<li>${esc(x.name)}（${esc(nById.get(x.owner).label)}）<small style="color:#6d5f4b">　${esc(x.note)}</small></li>`).join('')}</ul>` : ''}`;
@@ -811,8 +879,9 @@
       <dt>通行</dt><dd>${b.travel}</dd><dt>施設建設</dt><dd>不可</dd>
       <dt>直接征服</dt><dd>不可</dd><dt>駐留・反乱</dt><dd>対象外</dd>
       <dt>統一条件</dt><dd>算入しない</dd><dt>広さ</dt><dd>${areaText(T.area[pi])}</dd></dl>
-      <h3>編入条件の推奨案</h3>
-      <p>${possible ? b.gates.map(id => lnk('city',id,D.byCity.get(id).name)).join(' と ') + ' を同じ国が支配し、少なくとも一方が初期所有国から移ったとき。条件を失えば戻ります。' : '編入なし。統一後も地形色・対象外色のまま。'}</p>
+      <h3>${W.research?'この範囲を残す理由':'編入条件の推奨案'}</h3>
+      ${b.reason?'<p>'+esc(b.reason)+'</p>':''}
+      <p>${possible ? b.gates.map(id => lnk('city',id,D.byCity.get(id).name)).join(' と ') + ' を同じ国が支配し、少なくとも一方が初期所有国から移ったとき。条件を失えば戻ります。' : '編入なし。統一後もこの分類のまま。'}</p>
       ${possible ? '<p>「条件を満たす空白地を編入」を有効にすると、条件成立時に国家図で同じ国の色になります。空白地図は元の分類を示します。</p>' : ''}`;
   }
   function select(sel, pi) {
@@ -925,15 +994,24 @@
     select({ type: 'nation', id: 'oda' }); fitView('all');
   };
   function buildPanels() {
+    seg($('edition'), [['M','旧設計（3案）'],['R','調査反映案']], W.research?'R':'M', k=>{
+      if ((k==='R')===!!W.research) return;
+      const camera=[view.x,view.y,view.s].join(',');
+      const mode=state.mode==='diff'?'nation':state.mode;
+      location.hash='v='+k+'&mode='+mode+'&camera='+camera;
+      location.reload();
+    });
+    $('edition').title='新旧を切り替えると現在の試行を終了し、同じ位置の初期配置を開きます';
+    $('segVariant').hidden=!!W.research;
     seg($('segVariant'), W.variants.map((v,i) => [v.id, v.name.replace('（推奨）','') + ' ' + initialStats[i].cities]), state.v, switchScale);
     seg($('tools'), [['view','閲覧'],['take','仮想征服'],['sea','航路']], state.tool, switchTool);
-    $('variantNote').textContent = '初期配置を比較　' + D.stats.cities + ' 都市・' + D.stats.units + ' 支配エリア';
+    $('variantNote').textContent = (W.research?'初期配置　':'旧案を比較　') + D.stats.cities + ' 都市・' + D.stats.units + ' 支配エリア';
     const sea = state.tool === 'sea', t = trial();
     $('scenario').hidden = state.tool !== 'take';
     $('routes').hidden = !sea;
     $('tour').hidden = state.tool === 'take';
     for (const btn of $('tour').children) btn.disabled = !D.cityCount.has(btn.dataset.id);
-    $('annexRow').hidden = state.tool !== 'take' && state.mode !== 'blank' && !t.annex;
+    $('annexRow').hidden = W.research || state.tool !== 'take' && state.mode !== 'blank' && !t.annex;
     $('annex').checked = t.annex;
     $('undo').disabled = !t.past.length;
     $('testJapan').hidden = D.united;
@@ -964,7 +1042,9 @@
       `<tr><td>支配エリア</td>${cell(all.map((s) => s.units))}</tr></tbody>`;
     $('statsTable').onclick = (e) => { const th = e.target.closest('th[data-k]'); if (th) switchScale(th.dataset.k); };
     seg($('segMode'), MODES, state.mode, (k) => { state.mode = k; refresh(); });
-    $('modeLegend').innerHTML = state.mode === 'blank' ? Object.entries(W.blankTypes).map(([k,b]) => `<span class="chip"><i style="background:${b.color}"></i>${k} ${b.name}</span>`).join('')
+    $('modeLegend').innerHTML = state.mode==='diff' ?
+      '<span style="color:#105951">● 青緑　旧空白から攻略対象へ</span><span style="color:#965515">● 黄　旧領内に拠点追加</span><span style="color:#982248">● 紅　代表地変更（×は旧位置）</span><span>紫破線　旧支配境界 ／ 実線　新境界</span>' :
+      state.mode === 'blank' ? Object.entries(W.blankTypes).map(([k,b]) => `<span class="chip"><i style="background:${b.color}"></i>${k} ${b.name}</span>`).join('')
       : state.mode === 'unit' ? '隣り合う支配エリアを色分け。選択で対応都市を表示。'
       : state.mode === 'culture' ? W.cultures.map((c) => `<span class="chip"><i style="background:${mix(c.color, PAPER, 0.3)}"></i>${c.name}</span>`).join('')
       : state.mode === 'region' ? W.regions.map((r) => `<span class="chip"><i style="background:${mix(REGION_COLOR[r.id], PAPER, 0.32)}"></i>${r.name}</span>`).join('')
@@ -1120,12 +1200,12 @@
   }
   function readHash() {
     const q = new URLSearchParams(location.hash.slice(1));
-    if (Object.hasOwn(W.variantOrder, q.get('v'))) state.v = q.get('v');
+    if (W.variants.some(v=>v.id===q.get('v'))) state.v = q.get('v');
     if (['sea','take'].includes(q.get('tool'))) state.tool = q.get('tool');
     if (nById.has(q.get('nav'))) state.routeNation = q.get('nav');
     const valid = new Set(W.derive(state.v).cities.filter(c => c.nation !== 'oda').map(c => c.id));
     trial().taken = new Set((q.get('taken') || '').split(',').filter(id => valid.has(id)));
-    trial().annex = q.has('annex'); state.learned = q.has('learn');
+    trial().annex = !W.research && q.has('annex'); state.learned = q.has('learn');
     if (MODES.some((m) => m[0] === q.get('mode'))) state.mode = q.get('mode');
     if (q.get('stage')) state.stage = Math.max(0, Math.min(3, +q.get('stage') || 0));
     (q.get('toggle') || '').split(',').forEach((k) => { if (k in state.layers) state.layers[k] = !state.layers[k]; });
@@ -1149,10 +1229,14 @@
     labels() { return labels.map((l) => ({ t: l.text, s: +l.s.toFixed(2), ls: l.ls, v: l.vert, main: l.main, cells: l.cells, st: l.style })); },
   };
 
+  const camera=new URLSearchParams(location.hash.slice(1)).get('camera')?.split(',').map(Number);
   const init = readHash();
   buildStatic();
   resize();
   rebuild();
   if (init.sel && (init.sel.type === 'wild' || (init.sel.type === 'nation' && nById.has(init.sel.id)) || (init.sel.type === 'city' && D.cities.some((c) => c.id === init.sel.id)))) select(init.sel); else select(null);
   if (init.view) fitView(init.view);
+  if(camera?.length===3 && camera.every(Number.isFinite) && camera[2]>0) {
+    [view.x,view.y,view.s]=camera; clampView(); requestDraw();
+  }
 })();
