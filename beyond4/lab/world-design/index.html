@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>天海の旗 Beyond ― ユーラシア世界設計図（1582年・レビュー前）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <button id="toggleLeft" title="左の欄を開閉" aria-label="左の欄を開閉">☰</button>
+  <h1>天海の旗 Beyond <span class="sub">ユーラシア世界設計図 ― 1582年</span></h1>
+  <span class="badge">レビュー前の設計案</span>
+  <span class="note">国境・都市・数値はゲーム設計のための初期案です。史実の厳密な復元ではありません。</span>
+  <span class="spacer"></span>
+  <button id="btnTable">国力の一覧</button>
+  <button id="btnHelp">使い方</button>
+</header>
+
+<div id="app">
+  <aside id="left">
+    <section>
+      <h2>都市数の規模案</h2>
+      <div class="seg" id="segVariant"></div>
+      <p class="hint" id="variantNote"></p>
+      <table class="stats" id="statsTable"></table>
+    </section>
+    <section>
+      <h2>塗り分け</h2>
+      <div class="seg" id="segMode"></div>
+      <div id="modeLegend" class="chips"></div>
+    </section>
+    <section>
+      <h2>三つの段階の活動範囲</h2>
+      <div class="seg" id="segStage"></div>
+      <p class="hint" id="stageNote"></p>
+    </section>
+    <section>
+      <h2>地域へ移動</h2>
+      <div class="btns" id="jump"></div>
+    </section>
+    <section>
+      <h2>表示するもの</h2>
+      <div class="checks" id="layers"></div>
+    </section>
+    <section>
+      <h2>凡例</h2>
+      <div id="legend"></div>
+    </section>
+    <section>
+      <h2>国家の一覧 <small id="nationCount"></small></h2>
+      <div id="nationList"></div>
+    </section>
+  </aside>
+
+  <main id="stage">
+    <canvas id="map"></canvas>
+    <div id="zoomBtns">
+      <button id="zoomIn" title="拡大">＋</button>
+      <button id="zoomOut" title="縮小">－</button>
+      <button id="zoomAll" title="全体を表示">全</button>
+    </div>
+    <div id="hud"><span id="hudLevel"></span><span id="hudScale"><i></i><b></b></span><span id="hudPos"></span></div>
+    <div id="tip" hidden></div>
+  </main>
+
+  <aside id="right">
+    <div id="detail"></div>
+  </aside>
+</div>
+
+<div id="overlay" hidden>
+  <div id="sheet">
+    <button id="sheetClose" aria-label="閉じる">×</button>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<script src="data/world.js"></script>
+<script src="data/world_map.js"></script>
+<script src="data/derive.js"></script>
+<script src="data/geo.js"></script>
+<script src="data/territory.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>

@@ -6,6 +6,7 @@ ONE PROMPT WORLDS 第30作『天海の旗 ― 1582 ―』（`game30/`）を原�
 
 - **v0.0（2026-12-13）初期移植**：原型と同じ内容で動きます。変えたのは保存場所の分離と版の表示だけです。
 - これからの開発方針・設計案・ロードマップは [docs/](docs/00_開発方針と資料案内.md) にまとめています。設計案はレビュー前のもので、確定した仕様ではありません。
+- **Phase 0.5（2026-12-13）世界設計**：ユーラシア全体の国・都市・領土の設計案を、地図の上で確かめるページ [lab/world-design/](lab/world-design/index.html) を加えました。ゲームではなく、設計を見るためのページです。ゲーム本体は v0.0 のままです。
 
 ## 起動
 
@@ -33,6 +34,7 @@ python -m http.server 8040 --directory beyond4
 | `index.html`・`style.css`・`js/`・`portraits/` | ゲーム本体 |
 | `tools/` | 検査・再現・計測のためのプログラム（[検証計画](docs/11_検証計画.md)に使い方） |
 | `docs/` | Beyond の分析・設計・ロードマップ（レビュー用の設計案。ゲームの進行や結末に触れます） |
+| `lab/` | 設計の確認と試作のためのページ。ゲーム本体とは独立しています。`lab/world-design/` は世界設計図（[説明](lab/world-design/README.md)） |
 | `origin_game30/` | 原型 game30 の制作・検証・攻略の記録（過去の記録。Beyond の仕様ではありません） |
 | [SOURCES.md](SOURCES.md)・[GEO.md](GEO.md)・[portraits/SOURCES.md](portraits/SOURCES.md) | 史料・地図データ・肖像の出典と利用条件（引き続き有効） |
 | [CHANGELOG.md](CHANGELOG.md) | 更新履歴 |
