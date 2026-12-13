@@ -76,9 +76,9 @@ const Caravan=(()=>{
   rect(x+dx-1,y+dy-2,4,3,p[0]);dot(x+dx,y+dy-2,slate);
   rect(x+dx,y+dy-1,4,2,p[0])
  }
- function horse(t,pace,step){
+ function horse(t,pace,step,free=false,bend=0,loaded=false){
   const reach=min(1,pace*3),bob=R(sin(step*Math.PI*4)*pace);
-  const nod=R(sin(step*Math.PI*4-.6)*pace*1.3+sin(t*2.5)*(1-pace)*.9);
+  const nod=R(sin(step*Math.PI*4-.6)*pace*1.3+sin(t*2.5)*(1-pace)*.9+bend*18);
   const flick=R(sin(t*4)*1.8+sin(t*8)*pace);
   // 尾の先と奥の脚。
   for(let i=0;i<16;i++){
@@ -112,7 +112,7 @@ const Caravan=(()=>{
   oval(55,10+bob,8,9,ink);oval(55,10+bob,7,8,sorrel);
   oval(54,8+bob,6,7,copper);
   for(let i=15;i>=0;i--){
-   const x=50+R(i*.39),y=9-i+bob+R((nod-bob)*i/15);
+   const x=50+R(i*(.39+bend*.59)),y=9-i+bob+R((nod-bob)*i/15);
    rect(x-1,y,12,2,ink);rect(x,y,10,1,copper);
    rect(x-2,y-2,i%4?5:4,3,mane);rect(x-1,y-2,2,1,hair[2]);
    dot(x-2,y-2,i%4<2?hair[3]:hair[4]);
@@ -123,6 +123,17 @@ const Caravan=(()=>{
   line(50,14+bob,59,17+bob,ink,1,3);
   line(50,15+bob,59,18+bob,bronze);
   rect(48,10+bob,5,5,ink);rect(49,11+bob,3,3,gold);dot(50,12+bob,blue[2]);
+  if(free){
+   if(loaded){
+    rect(37,bob-6,15,17,ink);rect(38,bob-5,13,15,wood);
+    for(let y=-4;y<10;y+=4)rect(38,bob+y,13,2,'#d47a39');
+    for(const x of [39,47]){
+     rect(x,bob-6,3,17,mane);rect(x,bob-5,1,15,honey);rect(x,bob+1,3,3,gold)
+    }
+    rect(37,bob-6,14,2,light);dot(40,bob+1,white)
+   }
+   head(54+R(bend*9),-11+nod,t);return
+  }
   // 手前の梶棒と手綱。
   line(20,11,49,14+bob,ink,1,3);line(20,12,49,15+bob,wood);
   line(26,12,48,14+bob,honey);
@@ -182,5 +193,82 @@ const Caravan=(()=>{
   person(0,78,49);
   g.restore()
  }
- return {draw}
+ // 遠ざかるときは頭・肩から描き、手前の腰と尾が鞍の端に重なる。
+ function away(t,loaded){
+  const step=t*1.65,bob=R(sin(step*Math.PI*4));
+  leg(43,27,step+.5,false,false,.87,bob);
+  leg(58,18,step+.75,true,false,.87,bob);
+  leg(64,23,step+.25,true,true,.87,bob);
+  leg(35,33,step,false,true,.87,bob);
+  head(52,-15+bob,t);
+  for(let i=0;i<19;i++){
+   const x=52-R(i*.27),y=i-13+bob;
+   rect(x,y,11,2,ink);rect(x+1,y,9,2,sorrel);rect(x+7,y,3,1,copper);
+   rect(x-1,y,7,2,mane);rect(x,y,3,1,hair[2]);dot(x+2,y,hair[3])
+  }
+  for(let i=0;i<5;i++){
+   const x=39,y=11+bob-i,r=9-2*i;
+   line(x,y-r,55,y-8-r,hide[i],1,2*r+1);
+   oval(x,y,r,r,hide[i]);oval(55,y-8,r,r,hide[i])
+  }
+  for(let i=0;i<14;i++){
+   const x=41+i,y=2-R(i/2)+bob;
+   rect(x,y,1,13,blue[0]);rect(x,y,1,12,i===1||i===12?gold:blue[2]);
+   dot(x,y+10,gold);dot(x,y,blue[3])
+  }
+  Ink.diamond(49,3+bob,3,4,gold);dot(49,2+bob,white);
+  if(loaded){
+   rect(41,-5+bob,15,16,ink);rect(42,-4+bob,13,14,wood);
+   for(let i=0;i<3;i++)rect(42,i*4-4+bob,13,2,honey);
+   for(const x of [43,52]){rect(x,bob-4,2,14,mane);rect(x,bob,2,3,gold)}
+  }
+  for(let i=0;i<18;i++){
+   const x=35-R(4*sin(i*.13))+R(sin(t*4)*i*.13),y=9+bob+i;
+   rect(x-3,y,7,1,ink);rect(x-2,y,5,1,mane);rect(x-1,y,2,1,hair[2]);dot(x,y,hair[3])
+  }
+ }
+ function companion(g,f,t){
+  const moving=f.path.length>0,down=!moving&&(f.task==='graze'||f.task==='drink');
+  const bend=down?min(1,max(0,.45+.85*sin(t*1.75))):0;
+  g.save();Ink.use(g);
+  if(f.dir==='left'||f.dir==='down')g.scale(-1,1);
+  g.translate(-48,-25);
+  if(moving&&(f.dir==='left'||f.dir==='up'))away(t,f.loaded);
+  else horse(t,moving?.87:0,t*1.65,true,bend,f.loaded);
+  if(bend>.8&&f.task==='graze')for(let i=0;i<3;i++)line(74,24,72+i*3,27-i,'#689333');
+  g.restore()
+ }
+ function portrait(g){
+  const image=Ink.sheet(32,32,-47,19,()=>{
+   horse(0,0,0,true)
+  });
+  g.imageSmoothingEnabled=false;g.drawImage(image,0,0,64,64)
+ }
+ // 榛の横木に編み綱、青い飾り布と干し草の桶。
+ function hitch(g,flip){
+  g.save();if(flip)g.scale(-1,1);
+  for(const d of [-1,1]){
+   const x=13*d,y=6*d;
+   rect(x-3,y-19,7,22,ink);rect(x-2,y-18,5,20,wood);
+   rect(x-2,y-18,2,18,honey);rect(x+1,y-15,1,14,sorrel);
+   Ink.diamond(x,y-18,5,3,ink);Ink.diamond(x,y-19,4,2,light);
+   rect(x-3,y-5,7,3,mane);dot(x-2,y-4,gold)
+  }
+  line(-16,-21,14,-6,ink,3,6);line(-15,-20,14,-6,wood,2,4);
+  line(-15,-20,14,-6,light,2,1);
+  for(const x of [-12,10])for(let i=0;i<3;i++){
+   line(x+i,R(x/2)-15,x+i-2,R(x/2)-10,i===1?bronze:cream)
+  }
+  for(let i=-7;i<=7;i++){
+   const y=R(i*.5+5*cos(i/5));
+   rect(i,y-12,1,3,ink);dot(i,y-11,gold)
+  }
+  rect(3,-13,6,10,blue[0]);rect(4,-12,4,8,blue[2]);Ink.diamond(6,-9,2,2,gold);
+  oval(-7,4,8,4,ink);rect(-15,-3,17,8,ink);rect(-14,-3,15,8,wood);
+  for(let i=-13;i<1;i+=4)rect(i,-2,2,7,honey);
+  rect(-14,2,15,2,mane);oval(-7,-3,8,4,ink);oval(-7,-3,7,3,bronze);
+  for(let i=-6;i<=6;i++)line(-7+i,-3,-7+R(i*1.3),-6-(i*i%5),[gold,honey,cream][(i+6)%3]);
+  g.restore()
+ }
+ return {draw,companion,portrait,hitch}
 })();

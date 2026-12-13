@@ -28,7 +28,7 @@ test('起動用のJSとCSSを全件列挙し、各URLの版と内容のSHA-256�
  for(const [,file,v,hashes] of tags){
   assert.equal(v,version,file);
   const lf=read(file).replace(/\r\n/g,'\n');
-  for(const content of [lf,lf.replace(/\n/g,'\r\n')]){
+  for(const content of [read(file),lf,lf.replace(/\n/g,'\r\n')]){
    const sha='sha256-'+createHash('sha256').update(content).digest('base64');
    assert.ok(hashes.split(' ').includes(sha),file+' の内容と照合値が異なります')
   }
@@ -124,4 +124,8 @@ test('不一致の自動再取得は1回。CSSや操作ファイルが揃わな�
   const restored=await start({query});
   assert.ok(restored.ready&&restored.started)
  }
+});
+
+test('配信ファイルの改行混在は、起動時に照合で拒否される前に検出する',()=>{
+ assert.throws(()=>plan(file=>file==='css/camp.css'?'a\nb\r\n':read(file)),/改行が混在/)
 });

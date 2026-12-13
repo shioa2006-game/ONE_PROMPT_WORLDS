@@ -3,7 +3,7 @@ const Scene=(()=>{
  const {rect,oval,dot,diamond,star,edge,sheet,use,line,R,F,min,max,abs,sin,cos,set,int}=Ink;
  const {seat,tent,area,pos,key,door,chef,I,J,point}=Ground;
  const memo=new Map(),alpha=new WeakMap();
- const height={royal:80,crew:52,wagon:50,desk:30,hearth:44,guest:46,guide:34,flag:60,log:16,
+ const height={royal:80,crew:52,wagon:50,hitch:29,desk:30,hearth:44,guest:46,guide:34,flag:60,log:16,
   chair:21,bench:25,table:22,crate:15,barrel:16,tree:56,hedge:20,parasol:41,sign:27,flower:16,pot:18,lamp:32,rock:10,fence:16,path:10};
  // 野草は地表にだけ咲く。花壇のように土地を占有したり、代金がついたりしない。
  const wilds=Ground.wildflowers;
@@ -73,6 +73,7 @@ const Scene=(()=>{
    const img=sheet(112,120,56,90,g=>{
     set(82);
     if(Props.has(k))Props.draw(g,k,s,flip,lit,phase/12,r>=2);
+    else if(k==='hitch')Caravan.hitch(g,flip);
     else if(seat(k))Seats.draw(g,k,s,r,null,0);
     else if(k==='path')paving(s,phase);
     else if(k==='rock')Meadow.rock(0,0,1);
@@ -102,6 +103,7 @@ const Scene=(()=>{
    if(e.hits[n].rail||e.hits[n].hidden)continue;
    const {p,f,img,u,v}=e.hits[n],dx=F(x-u),dy=F(y-v);
    if(f){
+    if(f.who===8&&abs(dx)<21&&dy<6&&dy>=-39)return {f};
     const tx=dx-(e.hits[n].dx||0),ty=dy-(e.hits[n].dy||0);
     if(abs(tx)<9&&ty<=1&&ty>=-25)return {f};
    }else if(abs(dx)<55&&dy>=-89&&dy<29){
@@ -233,6 +235,7 @@ const Scene=(()=>{
  }
  function actor(g,hit,t){
   const {f,chair,dx,dy,posture}=hit;
+  if(f.who===8){Caravan.companion(g,f,t);return}
   if(chair){
    Seats.draw(g,chair.k,chair.s,chair.r,f.who,t,posture,f.task!=='rise',dx,dy);
    return
@@ -320,10 +323,11 @@ const Scene=(()=>{
   use(g);g.save();g.translate(-c.l,-c.top);
   Land.draw(g,c,t);wildflowers(g,b,visible);
   const rows=[],lights=[],hits=e.hits=[],seated=new Map(),beds=new Set();
-  const watch=s.roster.find(f=>!quiet&&f.id===e.person);
+  const company=[...s.roster,s.horse];
+  const watch=company.find(f=>!quiet&&f.id===e.person);
   const watched=watch?.task==='sleep'?b.objects.get(watch.bed):watch?w.position(watch):null;
   if(e.journey)rows.push({...e.journey,z:0,carriage:true});
-  else for(const f of s.roster){
+  else for(const f of company){
    if(f.task==='sleep'){beds.add(f.bed);continue}
    if(['sit','eat','rise'].includes(f.task)){seated.set(f.seat,f);continue}
    const {x,y}=w.position(f);
@@ -378,7 +382,7 @@ const Scene=(()=>{
    const {x,y,p,f}=row;
    if(row.carriage){Caravan.draw(g,x,y,t,row.pace);use(g);continue}
    if(f){
-    shadow(g,x,y,7,dusk);
+    shadow(g,x,y,f.who===8?19:7,dusk);
     const hit={f,u:x,v:y};
     g.save();g.translate(x,y);actor(g,hit,t);g.restore();hits.push(hit);continue
    }
@@ -430,7 +434,7 @@ const Scene=(()=>{
     }
    }
    layer.globalAlpha=night;
-   for(const f of s.roster)if(f.task!=='sleep'){
+   for(const f of company)if(f.task!=='sleep'){
     const {x,y}=w.position(f);glow(layer,x,y-13,24,'#ffc88134')
    }
    for(let i=0;i<110;i++){
@@ -453,6 +457,15 @@ const Scene=(()=>{
   if(counts)labels(g,counts);
   if(!quiet){
    const selected=e.sel,ghost=e.ghost;
+   if(!e.journey&&(s.horse.loved>s.time||e.pat>now)){
+    const loc=w.position(s.horse),x=R(loc.x),y=R(loc.y-54+sin(now/195)*2);
+    for(let i=0;i<8;i++){
+     const r=[3,4,5,4,3,2,1,0][i];
+     rect(x-r,y+i,r*2+1,1,'#802439');
+     if(r>0)rect(x-r+1,y+i,r*2-1,1,i<3?'#ff9290':'#ed425b')
+    }
+    rect(x-1,y,3,1,'#802439');dot(x,y+1,'#802439');dot(x-2,y+1,'#fff7d0')
+   }
    if(selected&&!ghost){highlight(selected,'#ffda5926','#fff5aa');mark(b,selected)}
    if(focus){
     if(ghost){
@@ -467,7 +480,7 @@ const Scene=(()=>{
     }else if(e.grid)edge(focus.x,focus.y,16,8,'#fff2ac')
    }
    if(watched){
-    const x=R(watched.x),y=R(watched.y-(watch.task==='sleep'?50:watch.who===3&&watch.task==='work'?48:33)+sin(t*4)*2);
+    const x=R(watched.x),y=R(watched.y-(watch.task==='sleep'?50:watch.who===8?51:watch.who===3&&watch.task==='work'?48:33)+sin(t*4)*2);
     diamond(x,y,6,5,'#442e2c');diamond(x,y,5,4,'#ffdf59');star(x,y,2,'#fff6cb')
    }
   }

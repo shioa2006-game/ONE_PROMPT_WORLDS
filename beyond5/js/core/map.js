@@ -30,16 +30,17 @@ const Ground=(()=>{
   hearth:['焚き火と鍋',2,2,0,'豆と野菜のスープ。銀貨8枚で提供、仕入れは一杯3枚。'],
   royal:['領主のテント',3,3,0,'若い領主シオンが、ここで明日の地図を広げます。'],
   crew:['仲間のテント',3,2,0,'開拓団の寝床。みんなの着替えと毛布もここに。'],
-  wagon:['荷馬車',3,2,0,'バルドの仕事場。街道から材木が届きます。'],
+  wagon:['荷馬車',3,2,0,'バルドの仕事場。マロンがここから荷を運びます。'],
+  hitch:['馬つなぎ場',2,1,0,'マロンの帰る場所。荷馬車から通える草地に。'],
   desk:['帳簿机',2,1,0,'旅人の数と今日の売上をエルナが書き留めます。'],
   rock:['岩',1,1,0,'河岸や森に転がる岩。']
  };
- const permanent=k=>['royal','crew','wagon','hearth','desk'].includes(k);
+ const permanent=k=>['royal','crew','wagon','hearth','desk','hitch'].includes(k);
  const seat=k=>['chair','bench','log'].includes(k);
  const tent=k=>['royal','crew','guest'].includes(k);
  // 正面は画面の時計回りに +i, +j, -i, -j。保存値 r は v0.1 の絵の向きを守る。
  const turns=k=>tent(k)||seat(k)||['wagon','hearth','desk','sign','guide'].includes(k)?4:
-  ['table','fence','hedge'].includes(k)?2:1;
+  ['table','fence','hedge','hitch'].includes(k)?2:1;
  const turnable=k=>turns(k)>1;
  const across=k=>seat(k)||k==='desk'||k==='sign';
  const front=p=>across(p.k)?p.r^1:p.r;

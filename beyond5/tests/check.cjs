@@ -8,21 +8,26 @@ const path=require('node:path');
 const vm=require('node:vm');
 require('./release.cjs');
 const context=vm.createContext({});
-for(const file of ['../js/core/terrain.js','../js/core/map.js','../js/core/camp.js']){
+for(const file of ['../js/core/terrain.js','../js/core/map.js','../js/core/company.js','../js/core/camp.js','../js/ui/talk.js']){
  const text=readFileSync(path.join(__dirname,file),'utf8');
  vm.runInContext(text,context,{filename:file});
 }
-const {Camp,Ground}=vm.runInContext('({Camp,Ground})',context);
+const {Camp,Ground,Company,Talk}=vm.runInContext('({Camp,Ground,Company,Talk})',context);
 const {make,key,I,J,door,chef}=Ground;
 
+// 既存の建築・経路試験は全道具を持つ街で実行。初期の入手経路は別途試験する。
+function equipped(){
+ const w=Camp.fresh();
+ w.s.learned=Object.keys(Company.kits);
+ return w
+}
 function build(w,k,i,j,r=0,s=0,old){
  const p=make(k,i,j,r,s);
  const error=w.put(p,old);
  assert.equal(error,'',k+' ('+i+','+j+') '+error);
  return p;
 }
-function street(){
- const w=Camp.fresh();
+function street(w=equipped()){
  build(w,'royal',19,15);
  build(w,'hearth',24,19);
  build(w,'log',26,22);
@@ -74,7 +79,7 @@ function rejected(w,fn){
 }
 
 test('馬車と開拓団の到着。設営中は時間も所持金も減らず、席から置いて中断できる',()=>{
- const w=Camp.fresh();
+ const w=equipped();
  assert.equal(w.s.open,false);
  assert.equal(w.s.cash,84);
  assert.equal(w.s.roster.length,4);
@@ -113,7 +118,7 @@ test('街道脇。最低限の持参品で開営し、設営のUndoや重複し�
 });
 
 test('対岸の川辺。席、向きを変えた鍋、領主幕の順で設営。旅人が川の席を覚える',()=>{
- const w=Camp.fresh();
+ const w=equipped();
  const chair=build(w,'chair',13,25);
  build(w,'hearth',9,25,1);
  build(w,'royal',6,27);
@@ -159,7 +164,7 @@ test('領主幕の入口、鍋の受取口と料理側は塞げない。席の�
 });
 
 test('遠い鍋と道しるべ。配置予告で盤面は変わらず、道しるべを外すと再判定される',()=>{
- const w=Camp.fresh();
+ const w=equipped();
  build(w,'royal',19,15);
  build(w,'chair',19,5);
  const before=w.pack();
@@ -312,7 +317,7 @@ function edge(p,d){
 
 test('11種の正面が同じ順に一周。起点、柄、購入額を保ち、占有と入口だけを更新できる',()=>{
  for(const [k,start] of Object.entries(frontByKind)){
-  const w=Camp.fresh(),s=Ground.colorable(k)?1:0;
+  const w=equipped(),s=Ground.colorable(k)?1:0;
   const first=build(w,k,25,16,0,s,w.b.find(k)),cash=w.s.cash;
   assert.equal(Ground.turns(k),4);
   let p=first;
@@ -341,7 +346,7 @@ test('11種の正面が同じ順に一周。起点、柄、購入額を保ち、
 
 test('v0.1 の正面2種と椅子の背面2種は保存値のまま復元し、範囲外の回転値は拒否する',()=>{
  for(const [k,start] of Object.entries(frontByKind)){
-  const w=Camp.fresh();
+  const w=equipped();
   const first=build(w,k,25,16,0,0,w.b.find(k));
   const save=JSON.parse(w.pack()),obj=save.map.find(o=>o.id===first.id);
   const legacy=start?[1,0,3,2]:[0,1];
@@ -377,7 +382,7 @@ test('回転後の街道・重複・入口・調理位置を先に検査し、�
 });
 
 test('向かい合う椅子は長卓の横から着席する。背もたれしか残らなければ使えない',()=>{
- const w=Camp.fresh();
+ const w=equipped();
  build(w,'royal',19,15);
  build(w,'hearth',23,19);
  build(w,'table',27,19);
@@ -400,7 +405,7 @@ test('向かい合う椅子は長卓の横から着席する。背もたれし�
 
 test('4方向で料理側と受取口、着席と離席、宿泊と翌朝の出口を実際の営業で確認する',()=>{
  for(let r=0;r<4;r++){
-  const w=Camp.fresh();
+  const w=equipped();
   build(w,'royal',19,15,r);
   build(w,'hearth',24,19,r);
   const guest=build(w,'guest',28,17,r),chair=build(w,'chair',26,22,r);
@@ -434,7 +439,7 @@ test('4方向で料理側と受取口、着席と離席、宿泊と翌朝の出�
 });
 
 test('運搬の一歩の途中で椅子を回してUndo。位置と予約を保ち、再開後に一度だけ精算する',()=>{
- const w=Camp.fresh();
+ const w=equipped();
  build(w,'royal',19,15);
  build(w,'hearth',24,19);
  const p=build(w,'chair',29,19,2);
@@ -524,4 +529,120 @@ test('調理中の鍋の回転と取り消し。新しい作業位置で再開�
  assert.equal(r.s.roster[3].at,chef(r.fire));
  until(r,()=>r.s.advice,450);
  assert.ok(r.s.theo.visits>=2);
+});
+
+
+// v0.2 は持参品から始める。既存の街と違い、建築条件を会話か商いで満たす。
+test('会話を開いただけでは入手せず、相談の返事で家具を使える。移動・撤去・Undoで知識を失わない',()=>{
+ const w=Camp.fresh(),s=w.s,f=s.roster[2];
+ const initial=w.pack();
+ const page=Talk.page(w,f,'hello','こんにちは');
+ assert.equal(w.pack(),initial);
+ rejected(w,()=>w.put(make('bench',26,22)));
+ const answer=page.choices.find(q=>q.learn==='wood');
+ Talk.respond(s,f,answer);Talk.respond(s,f,answer);
+ assert.equal(s.events.length,1);
+ const bench=build(w,'bench',26,22);
+ assert.equal(w.remove(bench),'');
+ assert.equal(w.back(),'');
+ assert.equal(w.back(),'');
+ assert.ok(Company.available(resume(w).s,'bench'));
+ assert.equal(s.cash,84);
+ assert.equal(s.time,8)
+});
+
+test('会話・馬つなぎ場・宿泊なしでも、開営から翌朝までに従来の全設置物が揃う',()=>{
+ const w=street(Camp.fresh());
+ open(w);
+ assert.ok(Company.available(w.s,'guide'));
+ assert.ok(!Company.available(w.s,'lamp'));
+ until(w,()=>w.s.total.food>0);
+ assert.ok(Company.available(w.s,'flower'));
+ assert.match(w.s.news.text,/最初の一杯/);
+ until(w,()=>Camp.day(w.s.time)===2);
+ const r=resume(w);
+ for(const k of Object.keys(Ground.specs))assert.ok(Company.available(r.s,k),k);
+ assert.equal(r.s.learned.length,4)
+});
+
+test('初客と料理人に相談して街灯や花壇を先に置ける。撫でた記録は一日一回',()=>{
+ const w=street(Camp.fresh()),s=w.s;
+ open(w);
+ for(const [who,id,k] of [[3,'garden','flower'],[4,'goods','lamp'],[8,'pet',null]]){
+  const f=who===8?s.horse:s.roster.find(v=>v.who===who);
+  const answer=Talk.page(w,f,'hello','').choices.find(q=>q.to===id);
+  Talk.respond(s,f,answer);Talk.respond(s,f,answer);
+  if(k)assert.ok(Company.available(s,k))
+ }
+ assert.equal(s.events.filter(a=>a.text.includes('たてがみ')).length,1);
+ assert.equal(s.total.food,0);
+ assert.equal(s.cash,84);
+ assert.equal(resume(w).s.petted,1)
+});
+
+test('馬つなぎ場の回転と運搬中の保存・撤去・Undo。到着後の木箱と樽は一度だけ入手',()=>{
+ const w=street(Camp.fresh());
+ const p=build(w,'hitch',19,26);
+ assert.equal(rotate(w,p).h,2);
+ assert.equal(w.back(),'');
+ rejected(w,()=>w.put(make('hitch',25,18)));
+ open(w);
+ until(w,()=>w.s.horse.loaded&&w.s.horse.path.length>0);
+ const r=resume(w);
+ assert.equal(r.remove(r.b.find('hitch')),'');
+ assert.ok(!r.s.horse.loaded);
+ assert.equal(r.back(),'');
+ until(r,()=>r.s.horse.delivered);
+ assert.ok(r.s.time<48);
+ assert.ok(Company.available(r.s,'crate')&&Company.available(r.s,'barrel'));
+ until(r,()=>r.s.time>60);
+ assert.equal(r.s.events.filter(e=>e.text.includes('旅の積み荷')).length,1);
+ assert.ok(r.b.reach(r.s.horse.at));
+ audit(resume(r))
+});
+
+test('馬は草地と川岸を歩き、夜は横木へ戻る。足元に建ててもセーブが壊れない',()=>{
+ const w=street(Camp.fresh());
+ build(w,'hitch',21,26);
+ const f=w.s.horse;
+ build(w,'flag',25,22);
+ assert.ok(w.b.reach(f.at));
+ open(w);
+ until(w,()=>f.task==='drink'&&!f.path.length);
+ until(w,()=>f.task==='graze'&&!f.path.length);
+ until(w,()=>Camp.hour(w.s.time)>20&&f.task==='rest'&&!f.path.length);
+ assert.ok(Company.around(w.b,w.b.find('hitch')).includes(f.at));
+ resume(w)
+});
+
+test('旧版記録にマロンと全道具を追加。人と所持品は維持し、壊れた馬の経路は拒否',()=>{
+ const w=street();
+ build(w,'chair',28,19,2);
+ const prior=JSON.parse(w.pack());
+ delete prior.horse;delete prior.learned;
+ const r=Camp.World.unpack(JSON.stringify(prior));
+ assert.equal(r.s.learned.length,4);
+ assert.ok(r.b.reach(r.s.horse.at));
+ const upgraded=JSON.parse(r.pack());
+ delete upgraded.horse;delete upgraded.learned;
+ assert.deepEqual(prior,upgraded);
+ r.s.horse.path=[-1];
+ assert.throws(()=>Camp.World.unpack(r.pack()))
+});
+
+test('川沿いで配膳を妨げた花壇をエルナと相談し、別の場所に移すと商いが戻る',()=>{
+ const w=Camp.fresh(),s=w.s;
+ Talk.respond(s,s.roster[2],Talk.page(w,s.roster[2],'hello','').choices.find(q=>q.learn==='wood'));
+ build(w,'chair',13,25);
+ build(w,'hearth',9,25,1);
+ build(w,'royal',6,27);
+ open(w);
+ Talk.respond(s,s.roster[3],Talk.page(w,s.roster[3],'hello','').choices.find(q=>q.learn==='garden'));
+ const p=build(w,'flower',12,25);
+ assert.equal(w.readiness().ready,false);
+ assert.match(Talk.page(w,s.roster[1],'advice','').text,/前か横/);
+ build(w,'flower',10,28,0,0,p);
+ assert.ok(w.readiness().ready);
+ until(w,()=>s.theo.meals>0);
+ assert.equal(s.theo.favorite,'川辺')
 });

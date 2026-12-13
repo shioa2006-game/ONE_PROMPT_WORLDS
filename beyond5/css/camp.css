@@ -169,3 +169,43 @@ tr.total{color:#ffe28b}
  #status .face{width:42px;height:42px}
  #tabs:before,#tabs:after{width:45px}
 }
+
+/* 仲間の肖像と、地図を見渡しながら選べる返事。 */
+#items .hint{background:linear-gradient(#32665c,#163d3c);color:#ffe7a5;border:1px dashed #debe7c;box-shadow:none;font-size:12px}
+#items .hint:hover,#items .hint:focus-visible{background:#346e60}
+#items .hint .face{width:41px;height:41px;margin:3px}
+#items .hint small{color:#d7efe0;font:500 10px "Yu Gothic UI",sans-serif}
+#items .hint small:before{display:none}
+#pages .people{gap:10px;border-top:1px solid #f8da903b}
+#pages .people span{flex:1}
+#pages .people .face{width:52px;height:52px}
+#book.conversation{
+ width:min(820px,94vw);margin:auto auto clamp(18px,4vh,58px);padding:18px 25px 21px;
+ background:linear-gradient(120deg,#244d46,#123c3a 58%,#122f33);
+ border:2px solid #ecc379;box-shadow:0 0 0 3px #143333,inset 0 0 0 4px #103233,inset 0 0 0 5px #ceac6466,0 10px 50px #0c182782
+}
+#book.conversation::backdrop{background:linear-gradient(#09202708,#08211f28 55%,#071b23a6)}
+body:has(#book.conversation[open]) #dock{visibility:hidden}
+.speech .earned{float:right;margin-right:24px;font:600 14px/2.5 "Yu Gothic UI",sans-serif;letter-spacing:0;color:#ffdf87}
+.speech{display:flex;align-items:center;gap:24px;min-height:122px;padding-right:23px}
+.speech .face{width:116px;height:116px;border:2px solid #ffd581;box-shadow:0 0 0 3px #102f32,0 0 0 4px #c58e46}
+.speech div{flex:1}
+.speech h2{font-size:23px;margin:0;padding-bottom:5px;border-bottom:1px solid #f4d18b4d}
+.speech h2:before{content:"✦ ";font-size:15px}
+.speech small{font:500 14px "Yu Gothic UI",sans-serif;letter-spacing:.1em;color:#f5deb0}
+.speech p{font-size:18px;line-height:1.7;margin:8px 0;text-wrap:pretty}
+.answers{display:grid;grid-template-columns:repeat(2,1fr);gap:7px 10px;margin-top:13px}
+.answers button{justify-content:flex-start;min-height:39px;font-size:15px;background:#091f274d;border-color:#e8c27c70;white-space:normal;text-align:left}
+.answers kbd{font:700 14px Georgia;color:#ffda82;min-width:22px}
+.answers button:hover,.answers button:focus-visible{background:linear-gradient(105deg,#ffeabd,#e5b468);color:#3d281d}
+.answers button:is(:hover,:focus-visible) kbd{color:#8b461d}
+@media(min-width:800px){
+ .answers:has(:nth-child(5)){grid-template-columns:repeat(6,1fr)}
+ .answers:has(:nth-child(5)) button{grid-column:span 2}
+ .answers:has(:nth-child(5)) button:nth-child(n+4){grid-column:span 3}
+}
+@media(max-width:720px){
+ .speech .face{width:76px;height:76px}
+ .speech p{font-size:15px}
+ .answers{grid-template-columns:1fr}
+}

@@ -1,17 +1,17 @@
 // 時間、客の行程、予約と会計は一つの保存単位。予約の所有者は人物のみ。
 const Camp=(()=>{
  const {key,I,J,seat,tent,door,chef,side,pos,area,make,permanent,cost,name}=Ground;
- const names=['シオン','エルナ','バルド','ミルカ','テオ','リナ','ユール','オルド'];
- const roles=['若き開拓領主','開拓団の補佐官','ドワーフの大工','猫の料理人','旅の行商人','巡礼の薬草師','旅の楽師','旅の語り部'];
+ const names=['シオン','エルナ','バルド','ミルカ','テオ','リナ','ユール','オルド','マロン'];
+ const roles=['若き開拓領主','開拓団の補佐官','ドワーフの大工','猫の料理人','旅の行商人','巡礼の薬草師','旅の楽師','旅の語り部','開拓団の栗毛'];
  const bynames=[['リナ','ニナ','メイ','セラ','ロゼ','リズ'],['ユール','モーリ','イオ','ライ','カイ','ジン'],['オルド','グレン','マルコ','サム','ウィル','ニコ']];
  const label=f=>f.nickname||names[f.who];
  const tasks={unload:'荷をほどいている',arrive:'街道を歩いている',leave:'旅を続ける',soup:'スープを受け取りに',wait:'鍋の前で待っている',carry:'スープを運んでいる',sit:'腰を下ろす',eat:'スープを味わっている',rise:'席を立つ',bed:'テントに向かう',sleep:'テントで眠っている',seek:'空きを探している',idle:'ひと休み',work:'仕事中',night:'焚き火を囲む',welcome:'旅人にご挨拶',finish:'仕上げの手入れ',blocked:'通り道を探している'};
  const hour=t=>(6+t/4)%24,day=t=>1+Math.floor(t/96);
  const hh=t=>[Math.floor(hour(t)),Math.floor(t*15)%60].map(x=>String(x).padStart(2,'0')).join(':');
- const line=(s,who,text,important=false)=>{
+ const line=(s,who,text,important=false,announce=true)=>{
   s.events.unshift({day:day(s.time),at:hh(s.time),who,text,important});
   s.events.length=Math.min(48,s.events.length);
-  s.news={who,text,important,until:s.time+(important?8:5)};
+  if(announce)s.news={who,text,important,until:s.time+(important?8:5)};
  };
  // 近さと居心地の両方を評価。表示も同じ距離の上限を使う。
  const comfort=(q,taste,h)=>(q.table?25:0)+(q.river?(taste==='river'?105:18):0)+
@@ -38,7 +38,8 @@ const Camp=(()=>{
   const s={v:1,open:false,firstRest:false,tracks:footprints(),previous:null,time:8,cash:84,total:freshBook(),today:freshBook(),yesterday:null,
    roster:camp.map((a,i)=>actor(i,i+1,a)),serial:10,
    next:12,wave:0,theo:{visits:0,meals:0,stays:0,memories:[]},events:[],advice:null,
-   muted:false,latest:0,lastHint:-100};
+   muted:false,latest:0,lastHint:-100,learned:[]};
+  Company.prepare(s,b,false);
   for(const f of s.roster)f.task='unload';
   return new World(s,b)
  }
@@ -156,6 +157,7 @@ const Camp=(()=>{
      claims.add(id)
     }
    }
+   Company.prepare(s,b,true);
    return new World(s,b)
   }
   get fire(){return this.b.find('hearth')}
@@ -201,6 +203,7 @@ const Camp=(()=>{
    for(const f of s.roster)this.staff(f);
    const i=I(access(this.b,this.fire).gate),east=i>=5;
    this.spawn(4,east,i+(east?-5:5),true,true);
+   Company.learn(s,'wood');
    line(s,3,'さあ、火を入れるよ。最初のお客さんは誰かな？',true);
    return ''
   }
@@ -451,6 +454,15 @@ const Camp=(()=>{
   staff(f){
    const s=this.s,b=this.b,h=hour(s.time),fire=this.fire;
    if(f.task==='errand'&&f.who!==3){
+    if(f.job==='groom'){
+     const horse=s.horse;
+     if(horse.path.length||Ground.near(f.at,horse.at)!==1){this.stop(f,'idle',.2);return}
+     this.stop(f,'groom',2.4,'greet');
+     horse.until=s.time+2.5;horse.task='rest';horse.loved=s.time+2.2;
+     f.dir=pos(f.at).x<pos(horse.at).x?'right':'left';
+     horse.dir=f.dir==='right'?'left':'right';
+     return
+    }
     this.stop(f,f.job,4+f.id%3,f.job==='finish'||f.job==='work'?'work':f.job==='welcome'?'greet':'idle');
     if(f.job==='work'&&f.workDir)f.dir=f.workDir;
     if(f.job==='night'){
@@ -496,7 +508,16 @@ const Camp=(()=>{
     const p=b.objects.get(s.latest);
     if(p&&p.id!==f.finished){
      f.finished=p.id;job='finish';dest=[door(p),...area(p).flatMap(Ground.adj)].find(free)
-    }else dest=workplace(b.find('wagon'))
+    }else{
+     const horse=s.horse;
+     if(f.patDay!==day(s.time)&&horse.task==='graze'&&!horse.path.length){
+      dest=Ground.adj(horse.at).find(a=>free(a)&&b.routes(f.at).dist[a]<80);
+      if(dest!==undefined){
+       job='groom';f.patDay=day(s.time);horse.until=s.time+5
+      }
+     }
+     if(dest===undefined)dest=workplace(b.find('wagon'))
+    }
    }
    if(dest===undefined||!this.go(f,dest,'errand')){
     this.stop(f,'idle',2);return
@@ -520,7 +541,12 @@ const Camp=(()=>{
     if(f.until>s.time)continue;
     if(f.visitor)this.guest(f);else this.staff(f)
    }
-   s.roster=s.roster.filter(f=>!f.done)
+   s.roster=s.roster.filter(f=>!f.done);
+   Company.tick(this,dt);
+   // 会話を見逃した場合にも商いと時間の経過で全品が揃う。
+   if(s.total.food||s.total.stay||day(s.time)>1)Company.learn(s,'garden');
+   if(s.time>=48)Company.learn(s,'cargo');
+   if(s.total.stay||day(s.time)>1)Company.learn(s,'goods')
   }
   // 建築履歴には物件の前後と支払差額だけを記録。過ぎた時間・商いは巻き戻さない。
   turning(p,old){
@@ -534,6 +560,7 @@ const Camp=(()=>{
    return ''
   }
   check(p,old){
+   if(!old&&!Company.available(this.s,p.k))return 'まだ道具が揃っていません';
    if(old&&old.k!==p.k)return '移動するものを選び直してください';
    const pause=this.turning(p,old);if(pause)return pause;
    const b=this.b,error=b.check(p,old);
@@ -587,6 +614,7 @@ const Camp=(()=>{
     if(this.undo.length>64)this.undo.shift()
    }
    if(after.length&&after[0].k!=='path')s.latest=after[0].id;
+   Company.edited(this,[...before,...after].some(p=>p.k==='hitch'||p.k==='wagon'));
    if(!s.open)return '';
    const movedFire=before.some(p=>p.k==='hearth'&&changing.has(p.id));
    for(const f of s.roster){
@@ -638,6 +666,8 @@ const Camp=(()=>{
   }
   info(p){
    const b=this.b,f=this.reserved(p.id);
+   if(p.k==='hitch')return !Company.around(b,p).length||!Company.around(b,b.find('wagon')).length?
+    '荷馬車と馬つなぎ場の脇に通り道を空けましょう':this.s.horse.delivered?'マロンの寝床。最初の荷物が届きました。':'開営後、マロンが荷馬車から荷物を運びます。';
    if(f)return (f.task==='sleep'?'宿泊中':f.task==='eat'?'食事中':'予約中')+'　'+label(f);
    const note=outlook(b,p,hour(this.s.time));
    if(p.k==='hearth')return '豆のスープ 8枚　'+note;
@@ -645,11 +675,14 @@ const Camp=(()=>{
   }
  }
  function status(f){
+  if(f.who===8)return Company.status(f);
+  if(f.task==='groom')return 'マロンを撫でている';
+  if(f.task==='errand'&&f.job==='groom')return 'マロンの様子を見に';
   if(f.task==='work')return ['地図を広げる','帳簿をつけている','材木を削っている',f.act==='serve'?'スープを手渡す':'鍋をかき混ぜる'][f.who];
   if(f.task==='errand'&&f.job==='night')return '焚き火へ戻る';
   if(f.task==='errand'&&f.job==='finish')return '新しい道具の仕上げに';
   if(f.task==='errand')return ['仲間の様子を見に','帳簿をつけに','仕事場に向かう','鍋に向かう'][f.who];
   return tasks[f.task]||'スープを受け取る'
  }
- return {fresh,World,hour,day,hh,profit,names,roles,status,label}
+ return {fresh,World,hour,day,hh,profit,names,roles,status,label,line}
 })();

@@ -10,10 +10,12 @@ function once(source,pattern,replace){
  if(matches?.length!==1)throw Error('更新箇所を一つに特定できません '+pattern);
  return source.replace(pattern,replace)
 }
-function integrity(data){
+function integrity(data,file){
  // Pages の LF と Windows の CRLF の両方に対応する。
  const lf=data.replace(/\r\n/g,'\n');
- return [...new Set([lf,lf.replace(/\n/g,'\r\n')])].map(text=>
+ const crlf=lf.replace(/\n/g,'\r\n');
+ if(data!==lf&&data!==crlf)throw Error(file+' の改行が混在しています。LFかCRLFに統一してください');
+ return [...new Set([lf,crlf])].map(text=>
   'sha256-'+createHash('sha256').update(text).digest('base64')).join(' ')
 }
 function assets(source,version,read){
@@ -25,7 +27,7 @@ function assets(source,version,read){
    const valid=css?/^css\/[\w/-]+\.css$/:/^js\/[\w/-]+\.js$/;
    if(!valid.test(file)||found.has(file))throw Error('不正な参照または重複 '+file);
    found.add(file);
-   const args='"'+file+'?v='+version+'" integrity="'+integrity(read(file))+'"';
+   const args='"'+file+'?v='+version+'" integrity="'+integrity(read(file),file)+'"';
    return css?'<link rel="stylesheet" href='+args+'>':'<script src='+args+'></script>'
   });
   if(!/^<template id="assets">\s*<\/template>$/.test(updated.replace(link,'')))
