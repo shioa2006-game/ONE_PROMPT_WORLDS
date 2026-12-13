@@ -1,0 +1,170 @@
+:root{
+ --gold:#ffd887;--ink:#143639;--cream:#fff3ce;--rim:#c59552;
+ --line:1px solid #ffd88794;--shadow:0 0 0 2px #122e33,0 3px 0 2px #0b222681,0 6px 15px #142a3c45;
+ font:600 14px/1.5 "Yu Gothic UI","Meiryo",sans-serif;color:var(--cream);
+ background:#1c657d;user-select:none;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;overflow:hidden}
+#land{display:block;width:100vw;height:100vh;image-rendering:pixelated;touch-action:none;cursor:grab}
+#ui{position:fixed;inset:0;pointer-events:none}
+.bar,dialog,#hover,#toast{
+ background:linear-gradient(170deg,#22544e,#113638 78%);border:1px solid var(--rim);border-radius:10px;
+ box-shadow:inset 0 0 0 2px #082c2cad,inset 0 0 0 3px #ffd88738,var(--shadow);color:var(--cream)
+}
+.bar{display:flex;align-items:center;gap:3px;padding:6px;pointer-events:auto}
+button{font:inherit;letter-spacing:.03em;border:1px solid transparent;color:inherit;background:none;
+ cursor:pointer;border-radius:6px;min-height:33px;padding:4px 10px;display:flex;justify-content:center;align-items:center;
+ white-space:nowrap;gap:6px;transition:background .12s,box-shadow .12s}
+button:hover:enabled,button:focus-visible{background:#fff1ae18;border-color:var(--gold);color:#fff6b6;outline:none}
+button.on,button.on:hover,.gold,.gold:hover:enabled{
+ background:linear-gradient(#fff2bc,#efbe68);color:#37271d;border:1px solid #ebac54;
+ box-shadow:inset 0 1px #ffffe9,0 2px 0 #7d4b29
+}
+button:active:enabled{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:default}
+button svg{width:18px;height:18px;flex:none;color:var(--gold)}
+button.on svg{color:#5d4124}
+#tabs{display:flex;align-items:center;gap:6px}
+#tabs:before,#tabs:after{content:"";width:85px;height:1px;margin-inline:8px;background:linear-gradient(90deg,transparent,#ffde88)}
+#tabs:after{transform:rotate(180deg)}
+#tabs button{min-height:25px;padding:1px 19px;font-size:13px;letter-spacing:.1em}
+#items{display:flex;gap:5px;justify-content:center;min-width:680px}
+#items button{position:relative;flex-direction:column;gap:1px;padding:2px 0 3px;width:76px;
+ background:radial-gradient(ellipse at 50% 30%,#fffbe2,#f5d79e);border:1px solid #ce995d;
+ box-shadow:inset 0 0 0 2px #fff3cf,0 2px 0 #9f673e;color:#44382b;font-size:13px}
+#items button:hover,#items button:focus-visible{transform:translateY(-3px);background:#fff5ce;box-shadow:0 0 0 2px #f2b951}
+#items button.on{background:#ffe490;box-shadow:inset 0 0 0 2px #fff2ac,0 0 0 2px #f4a433;transform:translateY(-4px)}
+#items canvas{width:70px;height:51px}
+
+header{position:absolute;display:flex;gap:12px;left:16px;right:16px;top:14px}
+#nav{margin-left:auto}
+#nav button{padding:5px 8px}
+#clock{padding:4px 8px}
+#orb{position:relative;display:grid;place-items:center;width:42px;height:42px;background:#397975;border-radius:50%}
+#orb svg{position:absolute;inset:0;fill:none;stroke:#edc37a}
+#orb span{font:24px Georgia;color:#ffda62}
+.day{margin:0 10px 0 4px;font-size:12px;line-height:1.35;letter-spacing:.1em}
+#hour{display:block;font:700 18px/1 Georgia;color:#ffe094;letter-spacing:.08em}
+#tempo{display:flex;gap:2px;border-left:var(--line);padding-left:8px}
+#tempo button{font:700 15px Georgia;width:35px;min-height:31px;padding:0}
+#money{padding:0 6px;gap:10px}
+#money b{font:700 20px Georgia;color:#ffedaa}
+#money span{font-size:12px;border-left:var(--line);padding-left:10px}
+.coin{display:inline-block;height:16px;width:16px;border-radius:50%;background:#d48730;border:2px solid #ffe78a;box-shadow:0 2px #b65f22,inset 1px 1px #7c4c1c}
+.coin:before{content:"";display:block;transform:rotate(45deg);width:6px;height:6px;background:#fff0a9;margin:3px}
+#news,#letter{position:absolute;top:78px;left:17px;pointer-events:auto;cursor:pointer}
+#news{display:flex;align-items:center;gap:9px;width:327px;background:linear-gradient(110deg,#f7dfae,#fff2d4);color:#44291e;padding:7px 12px 8px 8px;border:2px solid #be8345;border-radius:9px;box-shadow:var(--shadow);font-size:13px}
+#news strong{display:block;color:#894423;letter-spacing:.12em;margin-bottom:2px}
+.face{image-rendering:pixelated;background:radial-gradient(ellipse,#f7d783 30%,#b26636);border:1px solid #ffda8d;box-shadow:0 0 0 1px #714626;border-radius:7px;flex:none;width:62px;height:62px}
+#letter{left:auto;right:16px;background:#fff2c9;color:#723d24;border:1px solid #eaa64e;box-shadow:var(--shadow)}
+#letter svg{color:#9f4231}
+#zoom{position:absolute;right:16px;top:46%;transform:translateY(-50%);flex-direction:column;padding:5px}
+#zoom button{min-height:36px;padding:5px 8px}
+#zoom svg{width:20px;height:20px}
+#dock{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;flex-direction:column;gap:10px}
+#palette{padding:6px 8px 10px;gap:9px;align-items:flex-end}
+#toolbar,#rotatebox,#material{display:flex;flex-direction:column;gap:4px}
+#material{align-items:center;gap:6px}
+#toolbar button,#rotatebox button{width:76px;min-height:36px}
+#items small{font:700 12px/1.1 Georgia,"Yu Gothic UI",serif;color:#75412a}
+#items small:before{content:"◆";font-size:9px;margin-right:3px;color:#b86c13}
+#items .poor{filter:grayscale(.78)}
+#tabs button{min-width:120px}
+#status{padding:6px 10px;gap:10px;white-space:nowrap;min-height:38px;max-width:95vw}
+#status strong{color:var(--gold)}
+#status small{font-size:12px;color:#f3daab}
+#status button{border:var(--line);font-size:13px;min-height:27px;padding:4px 10px}
+#status .face{height:54px;width:54px}
+#status p{margin:0;margin-top:1px}
+#back,#toast,#hover,#save{position:fixed;color:#fff1c2;background:#112f30f2;border:1px solid var(--rim);border-radius:7px;padding:5px 11px;box-shadow:0 2px 6px #142f3238;font-size:13px}
+#back{right:14px;bottom:14px;opacity:0}
+#back:hover,#back:focus-visible,body.awake #back{opacity:.85}
+#hover.warn,#save{background:#772e33}
+#toast{left:50%;top:85px;transform:translateX(-50%);font-size:14px;border-radius:20px;padding:6px 17px}
+#save{top:140px;right:16px}
+dialog{position:relative;max-height:88vh;width:min(530px,95vw);padding:22px 26px;scrollbar-width:thin}
+dialog::backdrop{background:#0a1d27a1}
+#close{position:absolute;top:12px;right:12px;font-size:24px}
+h2,h3{font-family:"Yu Mincho",serif;color:var(--gold);letter-spacing:.12em;margin:0 0 .6em}
+h3{margin-top:18px}
+dialog p{font-weight:500;margin:8px 0 14px;line-height:1.8}
+dialog button{border:var(--line)}
+dialog .actions{display:flex;gap:10px;justify-content:center;margin:16px 0 0}
+dialog .note{font-size:12px;color:#c4e9d7}
+table{width:100%;border-collapse:collapse;text-align:right}
+td,th{padding:6px;border-bottom:1px solid #ffeeac35}
+th:first-child{text-align:left}
+tr.total{color:#ffe28b}
+#pages .people{display:flex;gap:14px;width:100%;text-align:left;justify-content:flex-start;padding:8px;margin:7px 0}
+.people small{display:block;font-size:12px;color:#bcd5cf}
+.record{display:flex;gap:12px;align-items:start;border-top:var(--line);padding:10px 0}
+.record .face{width:48px;height:48px}
+.record .date{color:var(--gold);font-size:12px}
+.paper{background:linear-gradient(120deg,#f3d399,#fff5d2);border-radius:5px;color:#392c23;padding:16px 20px;box-shadow:inset 0 0 0 3px #ffeec7,inset 0 0 0 4px #ae712a}
+.paper .face{width:84px;height:84px;float:right;margin:5px 0 10px 12px}
+.paper p{font:600 16px/1.9 "Yu Mincho",serif}
+
+/* 設営・開営と旅人の足あと */
+#planning{color:var(--gold);letter-spacing:.15em;padding:0 7px 0 12px;border-left:var(--line)}
+#found{margin-left:auto;gap:1px}
+#found button[data-kit]{padding-inline:7px;font-size:13px}
+#found button[data-kit]:before{content:"◇";color:#ffda83}
+#found button.done[data-kit]{color:#9af3cc}
+#found button.done[data-kit]:before{content:"✓";color:inherit}
+#welcome{margin-inline:7px 2px;letter-spacing:.07em}
+#welcome:not(:disabled):after{content:"▸"}
+#items .issued small:before{display:none}
+#items .issued small{color:#735023;font:700 11px/1.2 "Yu Gothic UI",sans-serif}
+#items .issued.placed{background:linear-gradient(#eaf9d2,#bee4c0);border-color:#bbf39a}
+#items .issued.placed small{color:#21573f}
+#flowbar{margin-left:auto}
+#flowbar button{padding:3px 8px;font-size:13px}
+#flowinfo{position:absolute;left:16px;top:78px;padding:10px 15px;
+ background:#103733f5;border:1px solid #f0c777;border-radius:8px;box-shadow:var(--shadow);line-height:1.9;font-size:13px}
+#flowinfo b{font-size:15px;color:#ffe7a7}
+#flowinfo i{font-style:normal;color:#72ffec}
+#flowinfo em{font:700 12px Georgia;background:#ffe49a;color:#462b22;padding:0 4px}
+#flowinfo small{color:#b3e8d6}
+#hover{pointer-events:none}
+#status{font-size:13px}
+#pages .actions{flex-wrap:wrap}
+#pages .date{color:#ffd990}
+#clock{flex-shrink:0}
+#book .gold{padding:6px 16px}
+
+@media(max-height:780px){
+ header{top:10px}#dock{bottom:10px;gap:8px}
+ #items canvas{height:43px;width:59px}
+ #toolbar button,#rotatebox button{min-height:32px}
+ #palette{padding-top:4px}
+}
+@media(max-width:980px){
+ #items{min-width:0}#items button{width:7.4vw}#items canvas{max-width:100%}
+ #nav button{padding-inline:3px}#toolbar button,#rotatebox button{width:66px}
+}
+@media(max-width:1190px){
+ header{gap:5px;left:8px;right:8px}
+ #found button[data-kit]{padding-inline:3px}
+ #nav button{padding-inline:4px}
+ #planning{font-size:12px;padding:0 1px 0 5px}
+ #money span{display:none}
+ #clock{padding-inline:5px}
+ #nav{gap:1px}
+}
+@media(max-width:1010px){
+ #planning,#found button[data-kit]:before,#nav #journal svg{display:none}
+ #found button[data-kit]{font-size:12px}
+ #found button.done[data-kit]{background:#275f53}
+ #welcome{margin:0;padding:0 4px}
+ #orb{display:none}
+}
+@media(max-height:680px){
+ #dock{bottom:5px}
+ #status{padding:4px 7px}
+ #toolbar button,#rotatebox button{min-height:27px;padding:2px}
+ #items canvas{height:36px;width:50px}
+ #status .face{width:42px;height:42px}
+ #tabs:before,#tabs:after{width:45px}
+}

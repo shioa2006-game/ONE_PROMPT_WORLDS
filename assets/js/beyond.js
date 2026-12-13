@@ -120,7 +120,7 @@ window.OPW_BEYOND = [
     subtitle: 'リーヴェの街角',
     genre: '街づくり・経営シミュレーション',
     description: '若き領主シオンと仲間たちが、馬車で海の見える領地にやってきた。街道の脇か、橋を渡った川辺か。最初の火を灯す場所を選び、旅人の足あとをたどりながら、自分だけの宿場を育てよう。',
-    path: 'beyond5/frontier/index.html',
+    path: 'beyond5/index.html',
     basedOn: ['game40'],
     status: 'dev',
     version: '0.1',

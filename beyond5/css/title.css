@@ -1,0 +1,48 @@
+/* 開拓の旅　タイトルと到着演出 */
+#title,#arrival,#veil{position:fixed;inset:0}
+#title{
+ background:linear-gradient(90deg,#072a2dfc 0%,#0e3937ed 21%,#0c3637b9 38%,transparent 61%),
+            linear-gradient(#04363635,transparent 40%,transparent 80%,#112c2d61);
+ color:#fee8a4;display:flex;align-items:center
+}
+.inset{position:absolute;inset:17px;border:1px solid #f4d28796;pointer-events:none;
+ outline:1px solid #ffdd924f;outline-offset:4px}
+.inset:after,.inset:before{content:"✦";position:absolute;left:-8px;font:20px Georgia;color:#ffe08d;text-shadow:0 1px 2px #714519}
+.inset:before{top:-11px}.inset:after{bottom:-11px}
+.titlecopy{width:53vw;display:flex;align-items:center;flex-direction:column;transform:translateY(-3vh)}
+.crest{width:min(20vw,37vh);filter:drop-shadow(0 2px 2px #072128);color:#ffda81}
+h1{white-space:nowrap;font:normal min(5.92vw,11vh)/1.15 Georgia,"Times New Roman",serif;
+ letter-spacing:.035em;margin:.07em 0 .1em;color:#fff2cd;text-shadow:0 2px #96623a,0 4px 0 #0d302c,0 5px 17px #001d20}
+h1 b{font-weight:400;color:#ffd880}
+.jp{display:flex;align-items:center;justify-content:center;gap:1em;padding-left:.36em;
+ color:#fff2c8;font:700 min(2vw,3.6vh)/1.5 "Yu Mincho",serif;letter-spacing:.37em;text-shadow:0 2px 4px #001d20}
+.jp i{height:1px;background:linear-gradient(90deg,transparent,#eec672);width:6vw;position:relative}
+.jp i:after{content:"";position:absolute;right:0;top:-2px;width:5px;height:5px;transform:rotate(45deg);background:#ffda88}
+.jp i:last-child{transform:rotate(180deg);margin-left:-.36em}
+.startButtons{display:flex;align-items:center;flex-direction:column;gap:10px;margin-top:8vh}
+.startButtons button{width:clamp(210px,20vw,350px);min-height:46px;font:700 clamp(16px,1.25vw,23px)/1.6 "Yu Mincho",serif;
+ letter-spacing:.2em;padding:.43em 1em .43em 1.2em;background:#0b302ca8;border:1px solid #f8ce81;color:#ffeaaf}
+.startButtons button.primary{
+ background:linear-gradient(#ffecb3,#e8ac4b);color:#423322;border-color:#ffe9a9;
+ box-shadow:inset 0 0 0 3px #edbf67,inset 0 0 0 4px #ae702a,0 3px #5d381f,0 0 0 3px #172e25,0 6px 20px #0016197d
+}
+.startButtons button.primary:before,.startButtons button.primary:after{content:"✦";font:15px Georgia;color:#98622b}
+.startButtons button.primary:before{margin-right:auto}
+.startButtons button.primary:after{margin-left:auto}
+.startButtons button:hover{filter:brightness(1.13);color:#ffffd9}
+.startButtons button.primary:hover{color:#492913}
+#record{letter-spacing:.1em;margin:1px auto .8em;color:#ffeab7}
+.edition{position:absolute;left:4vw;bottom:5vh;color:#ffebb8db;font:13px Georgia;letter-spacing:.2em}
+#titleSound,#skip{position:absolute;right:38px;bottom:36px;border:1px solid #efc87b;background:#103d38dc;box-shadow:0 2px 2px #183131ab}
+#titleSound{border-radius:50%;height:42px;width:42px}
+#arrival{background:linear-gradient(transparent 59%,#0d272edb);text-align:center}
+#caption{position:absolute;bottom:6%;width:100%;font-family:"Yu Mincho",serif;text-shadow:0 1px 4px #051324,0 2px 1px #102124}
+#caption span{color:var(--gold);letter-spacing:.29em;font-size:15px}
+#caption p{font-size:clamp(17px,1.45vw,28px);letter-spacing:.09em;line-height:1.85;margin:.48em 0 0}
+#veil{pointer-events:none;background:#f9e5b0;opacity:0;z-index:3}
+#veil.light{animation:dawn .65s ease-out forwards}
+@keyframes dawn{from{opacity:.9}to{opacity:0}}
+@media(max-width:1010px){
+ #caption p{font-size:15px}
+ #skip{bottom:auto;top:18px;right:18px}
+}
