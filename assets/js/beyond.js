@@ -101,5 +101,18 @@ window.OPW_BEYOND = [
     controls: 'タッチ・マウス・キーボード',
     ai: 'Claude Opus 5.5',
     accent: '#ffc94d'
+  },
+  {
+    // 仮登録（制作中）。遊べる版ができるまで path とサムネイルは置かない。
+    // path が無いとカード番号が並び順から付くので、この項目は 4 番目に置いておく（BEYOND 04 ＝ beyond4/）。
+    title: '万国布武 — 1582 —',
+    genre: '箱庭型歴史戦略シミュレーション',
+    description: '本能寺の変が起きなかった 1582 年。織田信長として日本をまとめ、海を渡って東アジアへ、さらにユーラシアの国々へ。一枚の地図の上で城下を育て、国ごとに違う軍や技と出会いながら版図を広げる。いまは設計を進めている制作中の作品で、まだ遊べない。',
+    basedOn: ['game30'],
+    status: 'dev',
+    updatedDate: '2026-12-13',
+    controls: 'マウス',
+    ai: 'Claude Fable 5.2・GPT-6.3 Astra・Claude Opus 5.5',
+    accent: '#e3be79'
   }
 ];
