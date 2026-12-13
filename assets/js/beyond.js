@@ -114,5 +114,22 @@ window.OPW_BEYOND = [
     controls: 'マウス',
     ai: 'Claude Fable 5.2・GPT-6.3 Astra・Claude Opus 5.5',
     accent: '#e3be79'
+  },
+  {
+    title: 'LITTLE LIEVE',
+    subtitle: 'リーヴェの街角',
+    genre: '街づくり・経営シミュレーション',
+    description: '焚き火のそばにもう一席。それとも、川辺まで小道を延ばしてみようか。ミルカのスープを手にした旅人が、思い思いの席を選ぶ。小さな宿場を育てる Phase 1「街道のキャンプ」。',
+    path: 'beyond5/lab/roadside-camp/index.html',
+    basedOn: ['game40'],
+    status: 'dev',
+    updatedDate: '2026-12-13',
+    changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond5/CHANGELOG.md',
+    thumbnail: 'assets/thumbs/beyond5.webp',
+    thumbnailSmall: 'assets/thumbs/beyond5-640.webp',
+    thumbnailAlt: '木の橋が架かる川のほとりに、荷馬車と色とりどりのテントが並ぶ。焚き火のそばでミルカがスープを作っている。',
+    controls: 'マウス・キーボード',
+    ai: 'GPT-6.3 Astra Ultra',
+    accent: '#ffcf78'
   }
 ];
