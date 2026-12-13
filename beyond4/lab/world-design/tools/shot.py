@@ -3,7 +3,7 @@
 #   python tools/shot.py 出力フォルダ 名前:view=jp;v=S;stage=1  名前2:box=100,20,125,42;sel=nation:ming ...
 #
 # 指定できるもの：view（all/jp/ea/sea/sas/ias/was/eeu/weu）、box（経度0,緯度0,経度1,緯度1）、v（S/M/L）、
-#   mode（nation/culture/area/region）、stage（0〜3）、sel（nation:id / city:id）、on / off（表示するものの鍵、+ 区切り）、
+#   mode（nation/unit/blank/culture/area/region）、stage（0〜3）、sel（nation:id / city:id）、on / off（表示するものの鍵、+ 区切り）、
 #   left=0（左の欄を閉じる）、table=1（国力の一覧を開く）、size=幅x高さ
 import os
 import sys

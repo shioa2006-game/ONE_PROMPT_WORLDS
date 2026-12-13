@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>天海の旗 Beyond ― ユーラシア世界設計図（1582年・レビュー前）</title>
+<title>万国布武 — 1582 — ｜ユーラシア世界設計図</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header id="bar">
   <button id="toggleLeft" title="左の欄を開閉" aria-label="左の欄を開閉">☰</button>
-  <h1>天海の旗 Beyond <span class="sub">ユーラシア世界設計図 ― 1582年</span></h1>
-  <span class="badge">レビュー前の設計案</span>
+  <h1>万国布武 — 1582 — <span class="sub">ユーラシア世界設計図</span></h1>
+  <span class="badge">Phase 0.5  設計案</span>
   <span class="note">国境・都市・数値はゲーム設計のための初期案です。史実の厳密な復元ではありません。</span>
   <span class="spacer"></span>
   <button id="btnTable">国力の一覧</button>
@@ -20,24 +20,48 @@
 <div id="app">
   <aside id="left">
     <section>
-      <h2>都市数の規模案</h2>
-      <div class="seg" id="segVariant"></div>
-      <p class="hint" id="variantNote"></p>
-      <table class="stats" id="statsTable"></table>
+      <div class="seg" id="segVariant" aria-label="規模案"></div>
+      <details><summary id="variantNote"></summary><table class="stats" id="statsTable"></table></details>
     </section>
     <section>
-      <h2>塗り分け</h2>
+      <h2>地図の表示</h2>
       <div class="seg" id="segMode"></div>
       <div id="modeLegend" class="chips"></div>
+      <select id="blankPick" aria-label="空白地を選択" hidden></select>
+    </section>
+    <section>
+      <h2>設計を試す</h2>
+      <div class="seg" id="tools"></div>
+      <select id="nationPick" aria-label="国家を選択"></select>
+      <div id="tour" class="btns">
+        <button data-id="spain">スペイン</button><button data-id="portugal">ポルトガル</button>
+        <button data-id="ming">明</button><button data-id="ottoman">オスマン</button>
+      </div>
+      <div id="scenario" hidden>
+        <p class="hint">都市か支配エリアを押すと日本領に変わります。</p>
+        <div class="btns">
+          <button id="undo">一手戻す</button><button id="reset">初期状態</button>
+          <button id="unite">日本統一</button><button id="allCities">全都市征服</button>
+        </div>
+      </div>
+      <div id="routes" hidden>
+        <div class="btns"><button id="testJapan">日本統一後の港で試す（仮想征服）</button></div>
+        <label><input id="learn" type="checkbox">日本が遠洋能力を獲得</label>
+        <div class="checks" id="seaChecks"></div>
+        <p class="hint">自国港からの一航程を強調。段階の制限・外交は除外。</p>
+      </div>
+      <label id="annexRow" hidden><input id="annex" type="checkbox">条件を満たす空白地を編入</label>
+      <div id="tally" aria-live="polite"></div>
+      <select id="cityPick" aria-label="都市を探す"></select>
+    </section>
+    <section>
+      <h2>地域へ移動</h2>
+      <div class="btns" id="jump"></div>
     </section>
     <section>
       <h2>三つの段階の活動範囲</h2>
       <div class="seg" id="segStage"></div>
       <p class="hint" id="stageNote"></p>
-    </section>
-    <section>
-      <h2>地域へ移動</h2>
-      <div class="btns" id="jump"></div>
     </section>
     <section>
       <h2>表示するもの</h2>
@@ -81,6 +105,7 @@
 <script src="data/derive.js"></script>
 <script src="data/geo.js"></script>
 <script src="data/territory.js"></script>
+<script src="data/review.js"></script>
 <script src="viewer.js"></script>
 </body>
 </html>

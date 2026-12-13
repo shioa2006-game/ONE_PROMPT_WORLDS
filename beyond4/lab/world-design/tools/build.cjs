@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 天海の旗 Beyond ― 世界設計図の地理データと領土を作る（Phase 0.5 の設計用。本番ゲームとは別物）
+/* 万国布武 — 1582 —　世界設計図の地理データと領土を作る（Phase 0.5 の設計用。本番ゲームとは別物）
  *
  *   node tools/build.cjs            … data/geo.js、data/territory.js、data/relief.png を作り直す
  *   node tools/build.cjs --no-geo   … 海岸線と陰影は作り直さず、領土だけ作り直す（基準点の調整用）
@@ -10,10 +10,10 @@
  *
  * 領土の作り方
  *   1. 0.1 度の格子に陸・湖を焼き込む。
- *   2. 地方ごとの基準点（data/world_map.js）から、地形を考慮した距離（山は遠く、海はさらに遠い）で
- *      陸の全格子を最も近い地方に割り当てる。
- *   3. 格子の境界をたどって地方どうしの境界線（弧）を取り出し、なめらかにする。
- *      弧は両側の地方で共有するので、塗りと線にすき間ができない。
+ *   2. 区画ごとの基準点（data/world_map.js）から、地形を考慮した距離（山は遠く、海はさらに遠い）で
+ *      陸の全格子を最も近い区画に割り当てる。
+ *   3. 格子の境界をたどって区画どうしの境界線（弧）を取り出し、なめらかにする。
+ *      弧は両側の区画で共有するので、塗りと線にすき間ができない。
  */
 'use strict';
 const fs = require('fs');
@@ -335,7 +335,8 @@ function main() {
 
   // 基準点から広げる
   const label = new Int16Array(N);
-  const dist = new Float32Array(N).fill(Infinity);
+  // ヒープと精度をそろえる。丸めで正しい候補が古い候補として捨てられるのを防ぐ。
+  const dist = new Float64Array(N).fill(Infinity);
   const heap = new Heap(1 << 21);
   const warn = [];
   W.provinces.forEach((p, pi) => {
@@ -409,6 +410,19 @@ function main() {
   }
 
   // 面積・都市の所属の点検・粗い格子
+  // 陸同士の辺だけを集計。海に延ばした描画用の縁取りや斜め接触は除く。
+  const neighbors = W.provinces.map(() => new Set());
+  for (let c = 0; c < N; c++) {
+    if (!land[c]) continue;
+    const a = label[c] - 1;
+    if (!neighbors[a]) throw new Error('所属のない陸 ' + c);
+    for (const b of [c % GW ? c - 1 : -1, c - GW]) {
+      if (land[b] && label[b] !== label[c]) {
+        neighbors[a].add(label[b] - 1);
+        neighbors[label[b] - 1].add(a);
+      }
+    }
+  }
   const area = new Float64Array(W.provinces.length);
   for (let j = 0; j < GH; j++) {
     const cellKm2 = (RES * 111.32) ** 2 * cosRow[j];
@@ -427,6 +441,7 @@ function main() {
   }
   W.provinces.forEach((p, i) => { if (area[i] < 1) warn.push(`${p.id}：陸の面積が無い`); });
 
+  if (warn.length) throw new Error(warn.join("\n"));
   const CW = GW / 2, CH = GH / 2;
   const rle = [];
   let cur = -1, run = 0;
@@ -481,7 +496,7 @@ function main() {
   }
   log(`境界線 ${arcs.length} 本`);
 
-  // 輪を組む（地方ごとに、自分が左側になる向きで弧をつなぐ）
+  // 輪を組む（区画ごとに、自分が左側になる向きで弧をつなぐ）
   const rings = W.provinces.map(() => []);
   const starts = W.provinces.map(() => new Map());
   arcs.forEach((a, k) => {
@@ -577,6 +592,8 @@ function main() {
   const terr = {
     note: '生成物。編集しない（tools/build.cjs）',
     res: RES, params: PRM,
+    ids: W.provinces.map(p => p.id),
+    landNeighbors: neighbors.map(s => [...s].sort((a, b) => a - b)),
     arcs: arcOut,
     pair: arcs.flatMap((a) => [a.l, a.r]),
     rings,
@@ -584,7 +601,7 @@ function main() {
     grid: { res: RES * 2, w: CW, h: CH, rle },
   };
   fs.writeFileSync(path.join(OUT, 'territory.js'),
-    '/* 生成物：地方の領域と境界線。data/world_map.js の基準点から tools/build.cjs が作る。編集しない */\n' +
+    '/* 生成物：区画の領域・陸の隣接と境界線。data/world_map.js の基準点から tools/build.cjs が作る。編集しない */\n' +
     '(function (root) { const W = (root.WORLD_DESIGN = root.WORLD_DESIGN || {}); W.territory = ' + JSON.stringify(terr) +
     '; if (typeof module !== "undefined" && module.exports) module.exports = W; })(typeof globalThis !== "undefined" ? globalThis : this);\n');
   log(`territory.js：弧 ${arcOut.length} 本 ${outPts} 点、粗い格子の連 ${rle.length / 2}`);

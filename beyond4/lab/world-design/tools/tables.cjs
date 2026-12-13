@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-/* 天海の旗 Beyond ― 世界設計データの点検と、設計資料に載せる表の生成（Phase 0.5）
+/* 万国布武 — 1582 —　世界設計データの点検と、設計資料に載せる表の生成（Phase 0.5）
  *
  *   node tools/tables.cjs           … 点検だけ行う（問題があれば終了コード 1）
- *   node tools/tables.cjs --write   … docs/15・16・17・19 の <!-- AUTO:名前 --> 〜 <!-- /AUTO:名前 --> の間を表で置き換える
+ *   node tools/tables.cjs --write   … docs/15・16・17・19・21・22 の <!-- AUTO:名前 --> 〜 <!-- /AUTO:名前 --> の間を表で置き換える
  *
- * 資料の表は data/world.js・data/world_map.js から作る。表を手で直さず、データを直してから作り直す。
+ * 資料の表は data/ 内の共通定義と導出結果から作る。表を手で直さず、データを直してから作り直す。
  */
 'use strict';
 const fs = require('fs');
@@ -15,6 +15,7 @@ require(path.join(ROOT, 'data', 'world_map.js'));
 require(path.join(ROOT, 'data', 'derive.js'));
 const hasTerr = fs.existsSync(path.join(ROOT, 'data', 'territory.js'));
 if (hasTerr) require(path.join(ROOT, 'data', 'territory.js'));
+require(path.join(ROOT, 'data', 'review.js'));
 const DOCS = path.join(ROOT, '..', '..', 'docs');
 
 const P = W.provinces;
@@ -59,11 +60,11 @@ W.cities.forEach((c) => {
 });
 VS.forEach((v) => {
   const d = D[v];
-  d.cities.forEach((c) => { const o = d.owner[pIdx.get(c.prov)]; if (o !== c.nation) errs.push(`${VNAME[v]}案：都市 ${c.id}（${c.nation}）が、${o} の地方 ${c.prov} にある`); });
+  d.cities.forEach((c) => { const o = d.ownerRaw[pIdx.get(c.prov)]; if (o !== c.nation) errs.push(`${VNAME[v]}案：都市 ${c.id}（${c.nation}）が、${o} の地方 ${c.prov} にある`); });
   d.provinces.forEach((i) => { if (!d.provCities.has(i)) errs.push(`${VNAME[v]}案：区画 ${P[i].id} に都市が無い`); });
 });
 W.relations.forEach((r) => { if (!nById.has(r.a) || !nById.has(r.b)) errs.push(`関係 ${r.a}–${r.b}：国家が無い`); });
-[...W.roads, ...W.sealanes].forEach((r) => r.via.forEach((v) => { if (typeof v === 'string' && !cById.has(v)) errs.push(`${r.id}：経由地 ${v} が無い`); }));
+[...W.roads].forEach((r) => r.via.forEach((v) => { if (typeof v === 'string' && !cById.has(v)) errs.push(`${r.id}：経由地 ${v} が無い`); }));
 W.posts.forEach((s) => { if (!cById.has(s.host)) errs.push(`商館 ${s.id}：都市 ${s.host} が無い`); if (!nById.has(s.owner)) errs.push(`商館 ${s.id}：国家 ${s.owner} が無い`); });
 
 // ───────── 表 ─────────
@@ -80,6 +81,45 @@ const area = (pred) => (hasTerr ? P.reduce((a, p, i) => a + (pred(i) ? W.territo
 const km = (x) => (x >= 10000 ? (x / 10000).toFixed(x >= 1e6 ? 0 : 1) + ' 万' : String(Math.round(x / 100) * 100));
 
 const AUTO = {};
+const reviews = Object.fromEntries(VS.map(v => [v, W.review(v)]));
+const M = reviews.M;
+const counts = (d,t) => d.routes.filter(r => r.type === t).length;
+AUTO.surfaces = () => table(['初期分類','標準案の数','広さの推定（km²）','統一時の国家図（編入あり）'],
+  [null, ...Object.keys(W.blankTypes)].map(t => {
+    const is = i => t ? M.blanks[i]?.type === t : !!M.control[i];
+    return [t ? W.blankTypes[t].name : '都市の支配エリア', t ? P.filter((_,i) => is(i)).length : M.provinces.length,
+      km(area(is)), !t || 'AB'.includes(t) ? '日本色' : t === 'C' ? '自然色' : '対象外色'];
+  }));
+AUTO.blankRules = () => table(['地域','分類','初期表示','通行','簡潔の要所','標準の要所','詳細の要所'],
+  P.flatMap((p,i) => {
+    const b = reviews.S.blanks[i];
+    if (!b) return [];
+    const gates = VS.map(v => {
+      const x = reviews[v].blanks[i];
+      return x ? x.gates.map(k => cById.get(k).name).join('＋') || '編入なし' : '都市あり';
+    });
+    return [[p.name, b.type, b.initial, b.travel, ...gates]];
+  }));
+AUTO.profiles = () => table(['国家','性格','陸','海','港','守備','距離','優先する行動','航海','初期遠洋'],
+  W.nations.map(n => {
+    const [values,note] = W.strategy(n);
+    return [n.label, n.persona, ...values, note, n.r[6], W.oceanPowers.includes(n.id) ? '可' : '不可'];
+  }));
+AUTO.access = () => table(['初期国・仮定','航海','保有港','通常','遠洋（うち地図外）','出航できる区間'],
+  ['oda','jp','learn','ming','ottoman','spain','portugal'].map(k => {
+    const jp = ['jp','learn'].includes(k);
+    const d = jp ? W.review('M',new Set(M.japan)) : M;
+    const a = W.reach(d,jp ? 'oda' : k,k === 'learn');
+    return [jp ? k === 'jp' ? '日本統一後' : '同・遠洋習得後' : nById.get(k).name, a.nav, a.ports.size,
+      a.routes.filter(x => !x.global).length, a.routes.filter(x => x.global).length + '（' + a.routes.filter(x => x.offMap).length + '）',
+      a.routes.map(x => x.name).join('、') || 'なし'];
+  }));
+AUTO.reviewCounts = () => table(['規模','都市＝支配エリア','国家','地方','A','B','C','D','通常沿岸','通常横断','遠洋域内','地図外'],
+  VS.map(v => {
+    const d = reviews[v];
+    return [VNAME[v],d.stats.units,d.stats.nations,d.stats.areas,...Object.keys(W.blankTypes).map(t => d.blanks.filter(b => b?.type===t).length),
+      ...Object.keys(W.laneNames).map(t => counts(d,t))];
+  }));
 AUTO.variants = () => {
   const head = ['地域', '段階', ...VS.map((v) => VNAME[v])];
   const rows = W.regions.map((r, ri) => [r.name, W.stages[r.stage - 1].name, ...VS.map((v) => D[v].stats.byRegion[ri].cities)]);
@@ -88,7 +128,7 @@ AUTO.variants = () => {
   rows.push(['うち 港湾', '', ...VS.map((v) => D[v].stats.ports)]);
   rows.push(['**国家の数**', '', ...VS.map((v) => `**${D[v].stats.nations}**`)]);
   rows.push(['**地方の数**', '', ...VS.map((v) => `**${D[v].stats.areas}**`)]);
-  rows.push(['区画の数', '', ...VS.map((v) => D[v].stats.units)]);
+  rows.push(['支配エリアの数', '', ...VS.map((v) => D[v].stats.units)]);
   return table(head, rows);
 };
 AUTO['variants-nations'] = () => table(['地域', ...VS.map((v) => VNAME[v])], W.regions.map((r, ri) => [r.name, ...VS.map((v) => D[v].stats.byRegion[ri].nations)]).concat([['**合計**', ...VS.map((v) => `**${D[v].stats.nations}**`)]]));
@@ -123,11 +163,13 @@ AUTO.units = () => W.regions.map((r) => {
     ps.map((p) => [`**${p.name}**`, areaName(pIdx.get(p.id)), cul.get(p.culture), nById.get(p.nation).label, alt(p, 'L'), alt(p, 'M'), alt(p, 'S'), hasTerr ? km(W.territory.area[pIdx.get(p.id)]) : '―']));
 }).join('\n\n');
 
-AUTO.wild = () => table(['名前', '種類', '広さ（km²）'], P.filter((p) => p.kind).map((p) => [p.name, p.kind === 'out' ? '範囲外（描くだけ）' : '無主地（都市なし）', hasTerr ? km(W.territory.area[pIdx.get(p.id)]) : '―']));
+AUTO.wild = () => table(['名前', '種類', '広さ（km²）'], P.filter((p) => p.kind).map((p) => [p.name, M.blanks[pIdx.get(p.id)].name, hasTerr ? km(W.territory.area[pIdx.get(p.id)]) : '―']));
 AUTO.relations = () => table(['国', '国', '関係', '備考'], W.relations.map((r) => [nById.get(r.a).label, nById.get(r.b).label, r.type, r.note]));
 AUTO.posts = () => table(['商館', '持ち主', '受け入れ先の都市', '備考'], W.posts.map((s) => [s.name, nById.get(s.owner).label, cById.get(s.host).name + (cById.get(s.host).v === 'L' ? '（詳細案のみ）' : ''), s.note]));
 AUTO.roads = () => table(['街道', '経由する都市'], W.roads.map((r) => [r.name, r.via.filter((v) => typeof v === 'string').map((v) => cById.get(v).name).join(' → ')]));
-AUTO.lanes = () => table(['航路', '種類', '結ぶ都市'], W.sealanes.map((l) => [l.name, { coast: '沿岸', ocean: '外洋', off: '地図の外' }[l.type], l.via.filter((v) => typeof v === 'string').map((v) => cById.get(v).name).join(' ― ') || '（海上の分岐）']));
+AUTO.lanes = () => table(['航路','種類','起点・終点（上陸口は片道）','必要な航海段','月数案','登場案'],
+  W.sealanes.map(r => [r.name, W.laneNames[r.type], W.endpoint(r.from) + (W.landings[r.to] ? ' → ' : ' ↔ ') + W.endpoint(r.to),
+    r.minNav + (r.global ? '＋遠洋能力' : ''), r.months, VS.filter(v => reviews[v].routes.includes(r)).join('・')]));
 
 AUTO.power = () => W.regions.map((r) => {
   const ns = W.nations.filter((n) => regionOfNation(n) === r.id);
@@ -139,7 +181,7 @@ AUTO.basis = () => W.regions.map((r) => {
   return `#### ${r.name}\n\n` + table(['国家', '主な強み', '主な弱み', '根拠と扱い'], ns.map((n) => [`**${n.label}**`, n.strong, n.weak, n.basis]));
 }).join('\n\n');
 AUTO.works = () => table(['技', '拠点の都市（標準案）', '詳細案で加わる拠点'], Object.keys(WORKS).map((k) => [WORKS[k], D.M.cities.filter((c) => c.works.includes(k)).map((c) => c.name + '（' + nById.get(c.nation).label + '）').join('、') || '―', D.L.cities.filter((c) => c.v === 'L' && c.works.includes(k)).map((c) => c.name + '（' + nById.get(c.nation).label + '）').join('、') || '―']));
-AUTO.minor = () => table(['国家', '登場する規模案', '標準案での扱い'], W.nations.filter((n) => !D.M.cityCount.has(n.id)).map((n) => { const ps = P.map((p, i) => i).filter((i) => !P[i].kind && P[i].nation === n.id); const merged = ps.filter((i) => D.M.eff[i] !== i || D.M.owner[i] !== n.id); return [n.name, '詳細案のみ', merged.length ? '領土は「' + [...new Set(merged.map((i) => nById.get(D.M.owner[i]).label))].join('・') + '」に含める' : '都市のない小勢力として、領土と名前だけを描く']; }));
+AUTO.minor = () => table(['国家', '登場する規模案', '標準案での扱い'], W.nations.filter((n) => !D.M.cityCount.has(n.id)).map((n) => { const ps = P.map((p, i) => i).filter((i) => !P[i].kind && P[i].nation === n.id); const merged = ps.filter((i) => D.M.eff[i] !== i || D.M.ownerRaw[i] !== n.id); return [n.name, '詳細案のみ', merged.length ? '領土は「' + [...new Set(merged.map((i) => nById.get(D.M.ownerRaw[i]).label))].join('・') + '」に含める' : '都市のない小勢力として、領土と名前だけを描く']; }));
 AUTO.scale = () => { const wgt = [0, 1, 2.5, 5]; const idx = (n) => D.M.cities.filter((c) => c.nation === n.id).reduce((x, c) => x + wgt[c.tier], 0); const base = idx(nById.get('oda')); const ns = W.nations.filter((n) => D.M.cityCount.has(n.id) && (D.M.cityCount.get(n.id) >= 2 || regionOfNation(n) === 'jp')).sort((x, y) => idx(y) - idx(x)); return table(['国家', '人口の規模', '都市数', '都／府／城', '規模の指数', '織田を 1 とした比'], ns.map((n) => { const cs = D.M.cities.filter((c) => c.nation === n.id); const t = [3, 2, 1].map((k) => cs.filter((c) => c.tier === k).length).join('／'); return ['**' + n.label + '**', popText(n.pop), String(cs.length), t, String(idx(n)), (idx(n) / base).toFixed(1)]; })); };
 AUTO.top = () => {
   const rows = W.factors.map((f, i) => {
@@ -153,19 +195,21 @@ AUTO.top = () => {
 // ───────── 出力 ─────────
 console.log('規模案  都市  国家  地方  区画  港  都/府/城');
 VS.forEach((v) => { const s = D[v].stats; console.log(`  ${VNAME[v]}   ${s.cities}   ${s.nations}   ${s.areas}   ${s.units}   ${s.ports}   ${s.tiers[3]}/${s.tiers[2]}/${s.tiers[1]}`); });
-console.log(`地方 ${W.areas.length}、区画 ${P.filter((p) => !p.kind).length}、無主地 ${P.filter((p) => p.kind === 'wild').length}、範囲外 ${P.filter((p) => p.kind === 'out').length}、街道 ${W.roads.length}、航路 ${W.sealanes.length}、商館 ${W.posts.length}`);
+console.log(`地方 ${W.areas.length}、区画 ${P.filter((p) => !p.kind).length}、常設空白地 ${P.filter((p) => p.kind === 'wild').length}、範囲外 ${P.filter((p) => p.kind === 'out').length}、街道 ${W.roads.length}、航路 ${W.sealanes.length}、商館 ${W.posts.length}`);
 
-if (process.argv.includes('--write')) {
+if (process.argv.includes('--write') || process.argv.includes('--check')) {
   for (const f of fs.readdirSync(DOCS)) {
     if (!/\.md$/.test(f)) continue;
     const fp = path.join(DOCS, f);
-    let s = fs.readFileSync(fp, 'utf8'), n = 0;
+    let s = fs.readFileSync(fp, 'utf8').replace(/\r\n/g, '\n'), n = 0;
+    const original = s;
     s = s.replace(/<!-- AUTO:([\w-]+) -->[\s\S]*?<!-- \/AUTO:\1 -->/g, (m, k) => {
       if (!AUTO[k]) { errs.push(`${f}：表 ${k} の作り方が無い`); return m; }
       n++;
       return `<!-- AUTO:${k} -->\n${AUTO[k]()}\n<!-- /AUTO:${k} -->`;
     });
-    if (n) { fs.writeFileSync(fp, s); console.log(`  ${f}：表を ${n} か所更新`); }
+    if (n && s !== original && process.argv.includes('--check')) errs.push(f + '：自動生成表が古い');
+    if (n && s !== original && process.argv.includes('--write')) { fs.writeFileSync(fp, s); console.log(`  ${f}：表を ${n} か所更新`); }
   }
 }
 if (errs.length) { console.log(`\n問題 ${errs.length} 件`); errs.forEach((e) => console.log('  - ' + e)); process.exit(1); }
