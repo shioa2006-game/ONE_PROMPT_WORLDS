@@ -457,7 +457,8 @@ const Scene=(()=>{
   if(counts)labels(g,counts);
   if(!quiet){
    const selected=e.sel,ghost=e.ghost;
-   if(!e.journey&&(s.horse.loved>s.time||e.pat>now)){
+   const heart=!e.journey&&(s.horse.loved>s.time||e.pat>now);
+   if(heart){
     const loc=w.position(s.horse),x=R(loc.x),y=R(loc.y-54+sin(now/195)*2);
     for(let i=0;i<8;i++){
      const r=[3,4,5,4,3,2,1,0][i];
@@ -479,7 +480,7 @@ const Scene=(()=>{
      highlight(e.target.p,e.tool==='erase'?'#eb434188':'#ffdd6633',e.tool==='erase'?'#ffe4c2':'#fff2ad')
     }else if(e.grid)edge(focus.x,focus.y,16,8,'#fff2ac')
    }
-   if(watched){
+   if(watched&&!(watch===s.horse&&heart)){
     const x=R(watched.x),y=R(watched.y-(watch.task==='sleep'?50:watch.who===8?51:watch.who===3&&watch.task==='work'?48:33)+sin(t*4)*2);
     diamond(x,y,6,5,'#442e2c');diamond(x,y,5,4,'#ffdf59');star(x,y,2,'#fff6cb')
    }

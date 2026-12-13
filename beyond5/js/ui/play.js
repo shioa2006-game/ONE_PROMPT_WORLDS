@@ -141,7 +141,7 @@ const Play=(()=>{
    btn.innerHTML=face(who)+q.title+'<small>'+tip+'</small>';
    btn.onclick=()=>{
     const f=who===8?s.horse:s.roster.find(a=>a.who===who);
-    if(f&&f.task!=='sleep')talk(f,id==='cargo'?'home':'hello');
+    if(f&&f.task!=='sleep')talk(f,id==='cargo');
     else say('テオが立ち寄った時に相談できます。宿泊か翌朝にも届きます。')
    };
    out.append(btn)
@@ -236,26 +236,12 @@ const Play=(()=>{
   if(item){zoom(base());position(item.x,item.y+25);select(item)}
   else{tab=0;palette();tool(k)}
  };
- function remark(f){
-  if(f.who===8)return f.loaded?'鞍に積んだ荷物が、こつこつと鳴っている。':'栗毛のたてがみが風に揺れている。';
-  if(!s.open)return ['あの海まで、いつか僕たちの街が続くんだね。','ここから先がリーヴェ領。最初の一筆は、どこに引きましょう。','幕を張るなら、大きな木を残してもいいな。','お鍋を下ろしたら、一番に豆のスープを作るね。'][f.who];
-  if(f.task==='night')return ['ここから見える星を、町の旗に縫い取りたいな。','今日はもう、帳簿を閉じてもいいわね。','こいつはいい火だ。明日は何を作ろうか。'][f.who];
-  if(f.task==='sleep')return 'すう、すう……';
-  if(f.task==='seek')return 'スープを飲んでいきたいな。座れるところはあるかな？';
-  if(f.task==='bed')return '今夜はもう、荷を下ろそう。';
-  if(f.task==='eat'&&f.who!==4)return ({川辺:'川の音と、あったかいスープ。いい旅だなあ。',食卓:'卓があると、荷をほどいてゆっくりできるね。','花のそば':'ここ、風がいい香りだね。','焚き火のそば':'火にあたると、足の疲れも抜けてくよ。'})[f.place]||'ほっ。お腹の底から温まるよ。';
-  if(f.who===3&&f.act==='serve')return 'はい、熱いから気をつけてね。';
-  if(f.who===2&&f.task==='finish')return 'ほら、これでぐらつかねえぞ。';
-  if(f.who===0&&f.task==='welcome')return 'リーヴェへようこそ。よかったら、ひと休みどうぞ。';
-  return f.words||['この街道の先に、どんな町ができるだろう。','お代は帳簿につけておくわ。','ここの木は目が詰まってて、いい板になるぞ。','ゆっくり煮込むと、お豆が甘くなるんだ。','荷物をおろして、ひと息つきたいな。','川辺に咲く花を探してるの。','一曲どうだい？','ゆっくり行こうかね。'][f.who]
- }
  const facing=p=>Ground.turns(p.k)===4?'・'+Ground.directions[Ground.front(p)]:'';
  function status(){
   const bar=$('status'),p=e.sel,f=e.person&&member(e.person);
   let msg='';
   if(f){
-   const text=remark(f);
-   msg=face(f.who,f.task==='eat'||f.task==='welcome')+'<div><strong>'+label(f)+'</strong>　<small>'+roles[f.who]+'　／　'+Camp.status(f)+'</small><p>'+esc(text)+'</p></div>';
+   msg=face(f.who,f.task==='eat'||f.task==='welcome')+'<div><strong>'+label(f)+'</strong>　<small>'+roles[f.who]+'　／　'+Camp.status(f)+'</small></div>';
    if(f.task!=='sleep')msg+='<button class="gold" data-act="talk">'+(f.who===8?'ふれあう':'話す')+'</button>';
    if(f.seat||f.bed)msg+=action('use','利用先');
    msg+=action('follow','居場所')+action('cancel','閉じる')
@@ -499,49 +485,29 @@ const Play=(()=>{
   zoom(scale*Math.pow(1.18,-Math.sign(ev.deltaY)),ev.clientX,ev.clientY);
   pointer=ev;preview()
  };
- function talk(f,topic='hello',earned=null){
+ function talk(f,guide=false){
   if(!f||f.task==='sleep')return;
   pressed.clear();pointer=null;preview();
-  const page=Talk.page(w,f,topic,remark(f)),body=$('pages');
+  const {text,earned,smile,pet}=Talk.speak(w,f,guide),body=$('pages');
+  if(pet)e.pat=performance.now()+2500;
   book.classList.add('conversation');
-  body.innerHTML='<article class="speech">'+face(f.who,page.smile)+
+  body.innerHTML='<article class="speech">'+face(f.who,smile)+
    '<div><h2>'+esc(label(f))+' <small>'+roles[f.who]+'</small>'+
    (earned?'<span class="earned">✦ '+Company.kits[earned].title+' が増えました</span>':'')+
-   '</h2><p aria-live="polite">'+esc(page.text)+'</p></div></article><div class="answers"></div>';
-  const answers=body.querySelector('.answers');
-  page.choices.forEach((choice,i)=>{
-   const btn=document.createElement('button');
-   btn.innerHTML='<kbd>'+(i+1)+'</kbd>'+choice.text;
-   btn.onclick=()=>{
-    const gain=choice.learn&&!s.learned.includes(choice.learn)?choice.learn:null;
-    Talk.respond(s,f,choice);save();hud();
-    if(choice.to==='pet')e.pat=performance.now()+2500;
-    const [to,id]=choice.to.split(':');
-    if(to==='close'){book.close();return}
-    Music.fx(gain?'ready':'select');
-    if(to==='book'){modal(id);return}
-    if(to==='build'){
-     book.close();tab=tabs.findIndex(list=>list.includes(id));palette();tool(id);return
-    }
-    talk(f,to,gain)
-   };
-   answers.append(btn)
-  });
-  portraits(body);if(!book.open)book.showModal();
-  answers.firstChild.focus({preventScroll:true});book.scrollTop=0;
-  Music.fx('talk')
+   '</h2><p aria-live="polite">'+esc(text)+'</p></div></article>';
+  portraits(body);
+  if(!book.open)book.showModal();
+  $('close').focus({preventScroll:true});book.scrollTop=0;
+  if(earned||pet){save();hud()}
+  Music.fx(earned?'ready':'talk')
  }
+ book.addEventListener('click',ev=>{
+  if(ev.target.closest('.speech'))book.close()
+ });
  book.addEventListener('keydown',ev=>{
-  if(!book.classList.contains('conversation')||ev.ctrlKey||ev.metaKey||ev.altKey)return;
-  const buttons=[...book.querySelectorAll('.answers button')];
-  const d={ArrowUp:-1,ArrowDown:1,ArrowLeft:-1,ArrowRight:1}[ev.key];
-  if(d){
-   ev.preventDefault();buttons[(buttons.indexOf(document.activeElement)+buttons.length+d)%buttons.length].focus()
-  }else if(/^[1-5]$/.test(ev.key)){
-   ev.preventDefault();ev.stopPropagation();if(!ev.repeat)buttons[Number(ev.key)-1]?.click()
-  }else if(ev.key==='Enter'||ev.key===' '){
-   ev.stopPropagation();if(ev.repeat)ev.preventDefault()
-  }
+  if(!book.classList.contains('conversation')||!['Enter',' '].includes(ev.key))return;
+  ev.preventDefault();ev.stopPropagation();
+  if(!ev.repeat)book.close()
  });
  function modal(mode){
   book.classList.remove('conversation');
@@ -583,7 +549,7 @@ const Play=(()=>{
    title='LITTLE LIEVE';
    html='<h3>リーヴェの街角　旅のはじまり</h3><p>王国から領地を授かったシオンたちが、森を抜けて街道へ。通りかかる旅人に、ミルカのスープをどうぞ。</p>'+
    '<p>設営の朝は時が止まっています。領主の幕・焚き火・席を好きな順で置き「旅人を迎える」で出発。幕と焚き火は移動できます。道しるべがあれば街道から遠い鍋にも気づきます。</p>'+
-   '<p>「仲間」や人物を選んで「話す」。会話中は時間が止まり、数字か矢印と Enter で返事を選べます。道具は会話のほか営業でも増えます。馬つなぎ場を置くと、開営後にマロンが荷を運びます。</p>'+
+   '<p>「仲間」や人物を選んで「話す」。その時の一言が聞けます。会話中は時間が止まります。台詞をクリックするか Enter・Space・Esc で閉じます。道具は会話のほか営業でも増えます。馬つなぎ場を置くと、開営後にマロンが荷を運びます。</p>'+
    '<p>草地を歩き、小道で足取りが軽くなります。席を選ぶと鍋からの道筋が見えます。鍋の緑の印は受け渡し口、金は料理人の場所。赤は通れない場所です。席の前か横に一歩分の空きを。夕方には寝床を探す人もいます。</p>'+
    '<p>開営後の「足あと」では旅人が歩いたマスと、どの位置で何杯食べたかを今日・昨日で比べられます。見送りは、食事を希望しても席に案内できなかった人数です。</p>'+
    '<p>下の絵で建築。小道はなぞって敷けます。「見る」で人や物をクリック。移動・撤去は物件を選んで操作。Alt で足元を優先します。矢印は正面、緑は入口や利用位置、金は料理人、赤は通行不可です。</p>'+

@@ -533,14 +533,13 @@ test('調理中の鍋の回転と取り消し。新しい作業位置で再開�
 
 
 // v0.2 は持参品から始める。既存の街と違い、建築条件を会話か商いで満たす。
-test('会話を開いただけでは入手せず、相談の返事で家具を使える。移動・撤去・Undoで知識を失わない',()=>{
+test('バルドに話すだけで家具を使える。移動・撤去・Undoで知識を失わない',()=>{
  const w=Camp.fresh(),s=w.s,f=s.roster[2];
- const initial=w.pack();
- const page=Talk.page(w,f,'hello','こんにちは');
- assert.equal(w.pack(),initial);
  rejected(w,()=>w.put(make('bench',26,22)));
- const answer=page.choices.find(q=>q.learn==='wood');
- Talk.respond(s,f,answer);Talk.respond(s,f,answer);
+ const line=Talk.speak(w,f);
+ assert.match(line.text,/ベンチ/);
+ assert.equal(line.earned,'wood');
+ assert.equal(Talk.speak(w,f).earned,null);
  assert.equal(s.events.length,1);
  const bench=build(w,'bench',26,22);
  assert.equal(w.remove(bench),'');
@@ -570,8 +569,9 @@ test('初客と料理人に相談して街灯や花壇を先に置ける。撫�
  open(w);
  for(const [who,id,k] of [[3,'garden','flower'],[4,'goods','lamp'],[8,'pet',null]]){
   const f=who===8?s.horse:s.roster.find(v=>v.who===who);
-  const answer=Talk.page(w,f,'hello','').choices.find(q=>q.to===id);
-  Talk.respond(s,f,answer);Talk.respond(s,f,answer);
+  const result=Talk.speak(w,f);
+  assert.equal(result.pet?'pet':result.earned,id);
+  Talk.speak(w,f);
   if(k)assert.ok(Company.available(s,k))
  }
  assert.equal(s.events.filter(a=>a.text.includes('たてがみ')).length,1);
@@ -632,17 +632,41 @@ test('旧版記録にマロンと全道具を追加。人と所持品は維持�
 
 test('川沿いで配膳を妨げた花壇をエルナと相談し、別の場所に移すと商いが戻る',()=>{
  const w=Camp.fresh(),s=w.s;
- Talk.respond(s,s.roster[2],Talk.page(w,s.roster[2],'hello','').choices.find(q=>q.learn==='wood'));
+ Talk.speak(w,s.roster[2]);
  build(w,'chair',13,25);
  build(w,'hearth',9,25,1);
  build(w,'royal',6,27);
  open(w);
- Talk.respond(s,s.roster[3],Talk.page(w,s.roster[3],'hello','').choices.find(q=>q.learn==='garden'));
+ Talk.speak(w,s.roster[3]);
  const p=build(w,'flower',12,25);
  assert.equal(w.readiness().ready,false);
- assert.match(Talk.page(w,s.roster[1],'advice','').text,/前か横/);
+ assert.match(Talk.speak(w,s.roster[1]).text,/前か横/);
  build(w,'flower',10,28,0,0,p);
  assert.ok(w.readiness().ready);
  until(w,()=>s.theo.meals>0);
  assert.equal(s.theo.favorite,'川辺')
+});
+
+test('マロンは草地・運搬・水飲み・夜で反応が変わる。荷運びの案内だけでは撫でない',()=>{
+ const w=Camp.fresh(),f=w.s.horse;
+ assert.match(Talk.speak(w,f,true).text,/馬つなぎ場/);
+ assert.equal(w.s.petted,undefined);
+ assert.match(Talk.speak(w,f).text,/草/);
+ assert.match(Talk.speak(w,f).text,/また/);
+ f.loaded=true;assert.match(Talk.speak(w,f).text,/荷箱/);
+ f.loaded=false;f.task='drink';assert.match(Talk.speak(w,f).text,/波紋/);
+ f.task='rest';w.s.time=64;assert.match(Talk.speak(w,f).text,/目を閉じ/);
+ assert.equal(w.s.events.length,1)
+});
+
+test('同じ相手でも食事や手渡しの瞬間に合わせて話す。話すだけで会計は変えない',()=>{
+ const w=street(Camp.fresh());open(w);
+ const s=w.s,guest=s.roster[4];
+ until(w,()=>s.roster[3].act==='serve');
+ assert.match(Talk.speak(w,s.roster[3]).text,/両手/);
+ until(w,()=>guest.task==='eat');
+ const cash=s.cash;
+ assert.equal(Talk.speak(w,guest).text,guest.words);
+ assert.match(Talk.speak(w,s.roster[1]).text,/スープが1杯/);
+ assert.equal(s.cash,cash)
 });

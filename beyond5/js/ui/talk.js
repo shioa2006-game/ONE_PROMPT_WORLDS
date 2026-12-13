@@ -1,112 +1,78 @@
-// 台詞を表示しただけでは進行させない。プレイヤーが選んだ返事だけを確定する。
+// 話しかけた瞬間の行動、野営地の様子、時刻から一言を選ぶ。
 const Talk=(()=>{
- const {label,profit,day,hour}=Camp;
- const {available}=Company;
- function page(w,f,topic,remark){
-  const {s,b}=w,who=f.who,h=hour(s.time),night=h>=19||h<6;
-  const root=topic==='hello',choices=[];
-  const option=(text,to,learn)=>choices.push({text,to,learn});
-  const build=k=>option(Ground.name(k)+'を置いてみる','build:'+k);
-  const seen=id=>s.learned.includes(id);
-  let text=remark,smile=!root;
-  if(who===0){
-   text=s.open?'あの橋を渡ってきた朝を、ここに暮らす誰かに話す日が来るかな。':'王国からの地図には、川と街道しか描いてない。最初に書き足すのは、僕たちの野営地だ。';
-   if(root){
-    option('どんな街にしよう？','dream');option('設営の様子を確かめる','plan')
-   }else if(topic==='dream'){
-    text='いつか海から来た人と、峠を越えてきた人が、同じ卓でパンをちぎっていたらいいな。';
-    if(available(s,'table'))build('table')
-   }else text=s.open?'幕の場所も、小道の行き先も、これから何度だって変えていいんだ。':w.readiness().ready?'もう旅人を迎えられる。ミルカの鍋から、いい匂いがしてきた。':w.readiness().reason+'。あとは僕たちの好きにしよう。'
-  }else if(who===1){
-   if(root){
-    option('今の野営地はどう？','advice');option('今日の商いを聞く','money');option('旅の話を聞かせて','travel')
-   }else if(topic==='money'){
-    text='今日はスープが'+s.today.food/8+'杯、お泊まりが'+s.today.stay/16+'人。仕入れを引いた利益は銀貨'+profit(s.today)+'枚です。'+(s.today.build?'建築には別に'+s.today.build+'枚使いました。':'最初の一杯も、ちゃんとここに書きますよ。');
-    option('帳簿を開く','book:money')
-   }else if(topic==='travel'){
-    text='峠で車輪がぬかるんだ時、最初に荷を降ろしたのはシオン様でしたね。あれで私、この旅が楽しみになったんです。'
-   }else if(!s.open){
-    text='私なら、まず火の場所を決めます。川から遠くても、鍋からお席まで歩ければ大丈夫。'+(seen('wood')?'街道沿いに道しるべも立てられますよ。':'家具の相談はバルドにどうぞ。')
-   }else if(!w.readiness().ready){
-    const check=w.readiness();
-    text='いま少し気になるところが。'+check.reason+'。道を塞いでいる物は「見る」で選んで移動できますよ。';
-    if(!check.seat)build('chair')
-   }else if(s.tracks.missed){
-    text='今日はもう'+s.tracks.missed+'人、お席へご案内できませんでした。席の数と、鍋からの道を確かめませんか？';
-    build('bench')
-   }else if(!b.find('guest')){
-    text='お泊まりの用意はまだですね。夜の街道は冷えますから、火の近くに一張りいかがです？';build('guest')
-   }else text='今のところ、食事のお席にご案内できなかった方はいません。皆さんの足あとに、道を敷くヒントがありそうです。'
-  }else if(who===2){
-   if(root){
-    option(seen('wood')?'どんな家具が作れる？':'食卓と腰掛けを作りたい','wood','wood');
-    option('マロンの荷運びについて','post');option('大工になったきっかけは？','past')
-   }else if(topic==='wood'){
-    text='荷台の板、取っておいてよかったぜ。川を見るならベンチ、話し込むなら長卓と椅子だ。看板や柵もこしらえるぞ。';
-    build('bench');build('table');build('chair')
-   }else if(topic==='post'){
-    text=s.horse.delivered?'あいつ、帰る場所をちゃんと覚えたな。夜は横木のそばで休むんだ。':'馬つなぎ場を置けば、店を開けたらあいつが荷を運ぶぞ。荷馬車にも横木にも、ぐるりと歩ける余地を残してやってくれ。';
-    if(!b.find('hitch'))build('hitch')
-   }else text='子どもの頃、背が届かなくてな。親父の仕事を見たくて自分で踏み台を作った。あれが最初の一作さ。'
-  }else if(who===3){
-   if(root){
-    option(!s.open?'お客さんを迎えたら？':seen('garden')?'庭の相談をする':'食卓のそばに緑がほしい','garden',s.open?'garden':null);
-    option('今日のスープの秘密は？','soup');option('どこで食べたい？','seat')
-   }else if(topic==='garden'){
-    text=s.open?'荷ほどきしてたら、花の種が出てきたよ！ 食卓のそばを花で囲もうか。それとも木陰にしようか？':'最初のお客さんを迎えたら、花の種をまこうよ。広い庭じゃなくても、ひと隅だけでいいの。';
-    if(s.open){build('flower');build('tree')}
-   }else if(topic==='soup'){
-    text='お鍋の底で玉ねぎを、きつね色のもうちょっと先まで炒めるの。……味見、ひと口ならいいよ。';
-    option('じゃあ、ひと口だけ','taste');option('みんなと一緒に食べるよ','seat')
-   }else if(topic==='taste'){
-    text='ふふっ、熱かった？　シオンのその顔、初めて見た。ほら、お水。……次はちゃんと冷ましてからね。'
-   }else{
-    const river=b.list().some(p=>Ground.seat(p.k)&&b.scenery(p).river);
-    text=night?'焚き火の前！　片付けが済んだら、残りのスープをみんなで分けるの。':river?'もう川辺に席があるんだね！　お皿の底に水の光が揺れるあの場所、朝ごはんにぴったりだよ。':'川のすぐそばかな。お皿の底に水の光が揺れるところ、見てみたいな。';
-    build(seen('wood')?'bench':'log')
-   }
-  }else if(who===4){
-   if(root){
-    if(s.advice)option('ここでの暮らしについて','settle');
-    option(seen('goods')?'おすすめの品は？':'旅の荷を見せてほしい','goods','goods');
-    option('リーヴェの印象は？','memory')
-   }else if(topic==='goods'){
-    text='南の織り布の日傘に、小さな植木鉢、それから街灯。どれも取り寄せられるよ。代金は置く時でいいんだ。';
-    build('lamp');build('parasol');build('pot')
-   }else if(topic==='settle'){
-    text='朝は店先に雑貨を並べて、夕方はこの道で旅人を迎えたい。急がないよ。僕の手紙、旅日誌に挟んでおいてくれる？';
-    option('手紙を読み返す','book:letter')
-   }else text=s.advice?.first||s.theo.memories[0]?.text||'この橋から煙が見えてね。峠を下ってから初めて、荷を下ろしたいって思ったよ。'
-  }else if(who===8){
-   const p=b.find('hitch');
-   text=f.loaded?'鞍の両側で荷物がこつこつ鳴る。マロンは耳だけをこちらに向けた。':night?'目を細めて、ゆっくり息をしている。':s.petted===day(s.time)?'こちらに気づいて、甘えるように鼻を鳴らした。':'峠を一緒に越えた栗毛。額にひと筋、白い星。こちらを見て耳をぴんと立てた。';
-   if(root){
-    option('たてがみを撫でる','pet');option('荷運びと寝床を確かめる','home')
-   }else if(topic==='pet')text='ブルルッ……。手のひらに温かい鼻先が触れた。しばらく離してくれそうにない。';
-   else{
-    text=p?w.info(p):'馬つなぎ場があれば、開営後に荷馬車から木箱や樽を届けてくれる。夜にはそこで休むようだ。';
-    if(!p)build('hitch')
-   }
-  }else{
-   if(root){
-    option('旅の目的を聞く','road');option('どこでひと息つきたい？','place')
-   }else if(topic==='road')text=[
-    '川霧の晴れる頃にしか咲かない薬草を探しています。乾かして、峠の村まで届けるんです。',
-    '橋を渡る時の、馬の蹄の音がいい拍子でね。忘れないうちに一曲にしようと思って。',
-    '孫にとっておきの話をひとつ持って帰る約束でね。今日は新しい領主さまのお話にしようかね。'
-   ][who-5];
-   else text=f.place?'さっきの'+f.place+'がいいね。次に通る時も、あそこに座りたいな。':f.taste==='river'?'川の音が聞こえると、長旅の疲れもほどけます。':f.taste==='table'?'卓があると、地図を広げながら食べられて助かるよ。':'道からすぐ腰を下ろせるとありがたいね。まだ先が長いから。'
-  }
-  if(!root)option('ほかの話をする','hello');
-  option(who===8?'そっと離れる':'またあとで','close');
-  return {text,choices,smile}
+ const {hour,day,profit}=Camp;
+ function marron(w,guide){
+  const {s,b}=w,f=s.horse,post=b.find('hitch');
+  if(guide)return post?w.info(post):'マロンが荷馬車のほうを見ている。馬つなぎ場を用意すれば、開営後に荷物を運んでくれそうだ。';
+  if(f.loaded)return '荷箱がこつこつ鳴る。首筋に触れると、こちらに片耳を向けた。';
+  if(f.path.length)return f.task==='drink'?'川音に耳を立て、軽い足取りで水辺へ向かっている。':'すれ違いざまに、柔らかな鼻先が手のひらをかすめた。';
+  if(f.task==='drink')return '水を飲むたびに、小さな波紋が広がる。鼻先からぽたりと雫が落ちた。';
+  if(f.task==='deliver')return '荷を下ろして、ふうっと息をついた。たてがみを撫でると、得意げに胸を張った。';
+  if(f.task==='load')return '荷馬車の脇でじっと待っている。背を撫でると、小さく鼻を鳴らした。';
+  if(f.loved>s.time)return 'バルドの手に大きな頭を預け、気持ちよさそうに目を細めている。';
+  if(hour(s.time)>=19||hour(s.time)<6)return 'たてがみをそっと撫でると、目を閉じたまま、長く温かい息を吐いた。';
+  return s.petted===day(s.time)?'また撫でてほしいらしい。袖の下に鼻先をぐいっと差し込んできた。':'たてがみを撫でると、草をはむ口を止めて、頬をすり寄せてきた。'
  }
- function respond(s,f,choice){
-  if(choice.learn)Company.learn(s,choice.learn);
-  if(choice.to==='pet'&&f.who===8&&s.petted!==day(s.time)){
+ function visitor(w,f){
+  const s=w.s;
+  if(f.task==='bed')return '今夜はもう、荷を下ろそう。朝までぐっすり眠れそうだ。';
+  if(f.task==='seek')return 'いい匂いだなあ。どこか、腰を下ろせるところはあるかな？';
+  if(['soup','wait'].includes(f.task))return '鍋の底までいい色だ。峠を越えてきた甲斐があったよ。';
+  if(['receive','carry','sit'].includes(f.task))return 'おっと、熱い。ひとしずくもこぼしたくないな。';
+  if(f.task==='eat')return f.who===4&&f.words||({
+   川辺:'水の音を聞きながら食べていたら、足の疲れまでほどけてきたよ。',
+   食卓:'こうして卓に肘をつけるだけで、ずいぶんほっとするもんだね。',
+   花のそば:'風が吹くたび、花の香りがするね。',
+   焚き火のそば:'火にあたると、指先まで温まるよ。'
+  })[f.place]||'ほっ。お腹の底から温まるよ。';
+  if(f.who===4&&s.advice)return '朝は店先に雑貨を並べて、夕方はこの道で旅人を迎えたい。手紙、読んでもらえるとうれしいな。';
+  if(f.task==='leave'||f.task==='rise')return f.paid?'ごちそうさま。次にこの道を通るときも、ここでひと息つきたいな。':'そろそろ行かなくちゃ。次の峠まで、まだずいぶんあるんだ。';
+  if(f.who===4)return f.words||'橋の向こうから煙が見えてね。ここで荷をほどいてもいいかい？';
+  return ['川霧の晴れる頃にしか咲かない薬草を探しています。','橋を渡る馬の蹄がいい拍子でね。忘れないうちに一曲にしよう。','孫に話してやろうかね。街道に、新しい灯りがともったって。'][f.who-5]
+ }
+ function line(w,f,guide=false){
+  const {s,b}=w,h=hour(s.time),night=h>=19||h<6;
+  if(f.who===8)return marron(w,guide);
+  if(f.task==='sleep')return 'すう、すう……';
+  if(f.visitor)return visitor(w,f);
+  if(!s.open){
+   if(f.who===1&&w.readiness().ready)return 'もうお客様を迎えられますよ。ミルカの鍋からいい匂いがしてきましたね。';
+   return ['王国の地図は、ここから先が真っ白だ。最初に描き込むのは僕たちの野営地だね。','川辺も素敵ですけど、街道沿いなら旅人が火を見つけてくれそうですね。','荷台の板を取っておいてよかったぜ。川を見るならベンチ、話し込むなら長卓だな。','お鍋を下ろしたら、まず豆のスープね。荷物の奥には花の種もあるんだ。'][f.who]
+  }
+  if(f.who===1){
+   const check=w.readiness();
+   if(!check.ready)return 'ちょっと気になるところが。'+check.reason+'。';
+   if(s.tracks.missed)return '今日はもう'+s.tracks.missed+'人、お席にご案内できませんでした。鍋の近くにもう一席いかがです？';
+   if(s.today.food||s.today.stay)return '今日はスープが'+s.today.food/8+'杯、お泊まりが'+s.today.stay/16+'人。仕入れを引いて銀貨'+profit(s.today)+'枚の黒字ですよ。';
+   return night?'今夜はもう帳簿を閉じましょう。火のそばが空いていますよ。':'最初の一杯が売れたら、この頁に書きますね。'
+  }
+  if(f.who===0){
+   if(f.task==='welcome')return 'リーヴェへようこそ。よかったら、ひと休みどうぞ。';
+   if(night)return 'ここから見える星を、いつか町の旗に縫い取りたいな。';
+   return day(s.time)>1?'あの橋を渡ってきた朝のこと、いつかこの街の子どもたちに話せるかな。':'いつか海から来た人と、峠を越えた人が、同じ卓でパンをちぎっていたらいいな。'
+  }
+  if(f.who===2){
+   if(f.task==='groom')return 'おう、そこが気持ちいいのか。よしよし、今日もよく働いたな。';
+   if(f.task==='finish')return 'ほら、これでぐらつかねえぞ。';
+   if(night)return 'こいつはいい火だ。明日は何を作ろうか。';
+   if(s.horse.loaded)return 'あいつ、荷を積むと急に足取りがしっかりするんだ。頼もしいだろう？';
+   return b.find('hitch')?'横木の高さ、マロンにちょうどよかったみたいだな。':'荷馬車から歩けるところに馬つなぎ場があると、マロンも荷を運べるぞ。'
+  }
+  if(f.act==='serve')return 'はい、熱いから両手でね。お豆もたっぷり入れといたよ。';
+  if(night)return '片付けが済んだら、残りのスープをみんなで分けようよ。';
+  if(b.list().some(p=>Ground.seat(p.k)&&b.scenery(p).river))return '川辺のあの席、朝ごはんにぴったりだね。お皿の底に水の光が揺れるの。';
+  return h<12?'荷ほどきしてたら、花の種が出てきたよ。食卓のそばに咲いたら素敵だね！':'玉ねぎはね、きつね色のもうちょっと先まで炒めるの。それがおいしいスープの秘密。'
+ }
+ function speak(w,f,guide=false){
+  const s=w.s,text=line(w,f,guide);
+  const kit=f.who===2?'wood':f.who===3&&s.open?'garden':f.who===4&&f.task!=='sleep'?'goods':null;
+  const earned=kit&&Company.learn(s,kit)?kit:null;
+  const pet=f.who===8&&!guide;
+  if(pet&&s.petted!==day(s.time)){
    s.petted=day(s.time);
    Camp.line(s,0,'マロンのたてがみを撫でた。手に草の匂いが残っている。',false,false)
   }
+  return {text,earned,pet,smile:!!earned||['welcome','eat','finish','groom'].includes(f.task)||f.act==='serve'}
  }
- return {page,respond}
+ return {speak}
 })();

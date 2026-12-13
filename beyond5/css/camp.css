@@ -170,7 +170,7 @@ tr.total{color:#ffe28b}
  #tabs:before,#tabs:after{width:45px}
 }
 
-/* 仲間の肖像と、地図を見渡しながら選べる返事。 */
+/* 仲間の肖像と、野営地を眺めながら読める一言。 */
 #items .hint{background:linear-gradient(#32665c,#163d3c);color:#ffe7a5;border:1px dashed #debe7c;box-shadow:none;font-size:12px}
 #items .hint:hover,#items .hint:focus-visible{background:#346e60}
 #items .hint .face{width:41px;height:41px;margin:3px}
@@ -194,18 +194,9 @@ body:has(#book.conversation[open]) #dock{visibility:hidden}
 .speech h2:before{content:"✦ ";font-size:15px}
 .speech small{font:500 14px "Yu Gothic UI",sans-serif;letter-spacing:.1em;color:#f5deb0}
 .speech p{font-size:18px;line-height:1.7;margin:8px 0;text-wrap:pretty}
-.answers{display:grid;grid-template-columns:repeat(2,1fr);gap:7px 10px;margin-top:13px}
-.answers button{justify-content:flex-start;min-height:39px;font-size:15px;background:#091f274d;border-color:#e8c27c70;white-space:normal;text-align:left}
-.answers kbd{font:700 14px Georgia;color:#ffda82;min-width:22px}
-.answers button:hover,.answers button:focus-visible{background:linear-gradient(105deg,#ffeabd,#e5b468);color:#3d281d}
-.answers button:is(:hover,:focus-visible) kbd{color:#8b461d}
-@media(min-width:800px){
- .answers:has(:nth-child(5)){grid-template-columns:repeat(6,1fr)}
- .answers:has(:nth-child(5)) button{grid-column:span 2}
- .answers:has(:nth-child(5)) button:nth-child(n+4){grid-column:span 3}
-}
+.speech{cursor:pointer}
 @media(max-width:720px){
  .speech .face{width:76px;height:76px}
  .speech p{font-size:15px}
- .answers{grid-template-columns:1fr}
+ .speech .earned{float:none;display:block}
 }
