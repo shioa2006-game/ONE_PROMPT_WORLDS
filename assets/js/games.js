@@ -552,5 +552,18 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-13',
     accent: '#58d3db'
+  },
+  {
+    title: '星灯りのリーヴェ',
+    genre: '住民と育てる箱庭シミュレーション',
+    description: '「花のそばにパン屋を開きたいな」旅のパン職人リコの願いから始まる街づくり。店先に花を植え、小道をつないだら、今度は誰が遊びに来るだろう？',
+    path: 'game40/index.html',
+    thumbnail: 'assets/thumbs/game40.webp',
+    thumbnailSmall: 'assets/thumbs/game40-640.webp',
+    thumbnailAlt: '花壇に囲まれたパン屋と虹の架かる噴水。赤い屋根と風車が並ぶ街で、リコとフィンが川に架かる木の橋を渡っている。',
+    controls: 'マウス',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-13',
+    accent: '#ffda7b'
   }
 ];
