@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#03091b">
+<title>蒼閃機 レイヴァル ｜ ONE PROMPT WORLDS 041</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="screen" aria-label="蒼閃機 レイヴァル">
+  <canvas id="space" width="1280" height="720" aria-label="レイヴァル戦闘画面"></canvas>
+  <div id="panel">
+    <div id="menu" class="stack">
+      <button id="go" class="primary">出 撃<span class="arrow"></span></button>
+      <button id="how"><svg viewBox="0 0 32 24"><path d="M2 4H10L16 7 22 4H30V21H22L16 23 10 21H2ZM16 7V22"/></svg>操作説明</button>
+    </div>
+    <div id="bar">
+      <button id="audio" aria-label="サウンド切替"><svg viewBox="0 0 32 32"><path class="fill" d="M2 11H8L16 5V27L8 21H2Z"/><path class="on" d="M20 10Q26 16 20 22M24 6Q35 16 24 26"/><path class="off" d="M21 12L29 20M21 20L29 12"/></svg></button>
+      <button id="pause" aria-label="一時停止" hidden><svg viewBox="0 0 32 32"><path class="fill" d="M8 6H13V26H8ZM19 6H24V26H19Z"/></svg></button>
+    </div>
+    <section id="info" hidden>
+      <div id="read">
+        <h2 id="heading">操作説明</h2>
+        <p id="story">停電した居住環ミナトへ。試作機レイヴァルで送電橋を守れ。</p>
+        <div class="row"><b>移動</b><span class="key">方向キー / WASD</span><span class="pad">左側をドラッグ</span><span>近くの敵へ自動照準・連射</span></div>
+        <div class="row"><b>加速</b><span class="key">Shift / X</span><span class="pad">左の「加速」</span><span>移動方向に急加速して回避</span></div>
+        <div class="row"><b>連閃</b><span class="key">Space / Z</span><span class="pad">右の「連閃」</span><span>青い照準の敵を一気に斬る</span></div>
+        <p class="advice">敵に近づくと照準がつながる。3機以上の連閃で装甲回復！</p>
+        <div class="choice"><button id="leave">タイトルへ</button><button id="catalog">機体資料</button><button id="back" class="primary">戻る</button></div>
+      </div>
+    </section>
+    <div id="hangar" class="choice" hidden><button id="prev">前の機体</button><button id="next">次の機体</button><button id="close" class="primary">戻る</button></div>
+    <div id="endmenu" class="choice" hidden><button id="home">タイトルへ</button><button id="again" class="primary">再出撃</button></div>
+    <div id="touch" hidden><button id="boost">加速</button><button id="slash">連閃</button></div>
+    <div id="turn" hidden><svg viewBox="0 0 80 68"><rect x="12" y="19" width="56" height="30" rx="5"/><path d="M60 31V37M17 9Q57 -7 75 20L75 10M75 20L65 19M63 59Q23 75 5 48L5 58M5 48L15 49"/></svg>横向きでプレイしてください</div>
+  </div>
+</main>
+<script src="./cosmos.js"></script>
+<script src="./hero.js"></script>
+<script src="./logo.js"></script>
+<script src="./foes.js"></script>
+<script src="./sound.js"></script>
+<script src="./battle.js"></script>
+<script src="./render.js"></script>
+<script src="./game.js"></script>
+</body>
+</html>

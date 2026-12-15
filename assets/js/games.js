@@ -565,5 +565,18 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-13',
     accent: '#ffda7b'
+  },
+  {
+    title: '蒼閃機 レイヴァル',
+    genre: '横スクロールシューティング',
+    description: '停電した居住環ミナトへ、白い試作機で出撃。敵の編隊に飛び込み、青い照準がつながったら「連閃」！　最大5機を一気に斬り抜け、反転して次の波を迎え撃つ。',
+    path: 'game41/index.html',
+    thumbnail: 'assets/thumbs/game41.webp',
+    thumbnailSmall: 'assets/thumbs/game41-640.webp',
+    thumbnailAlt: '「蒼閃機 レイヴァル」のタイトル画面。惑星の地平線から昇る朝日を背に、白い試作機の青緑の観測窓が光る。',
+    controls: 'キーボード / タッチ',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-15',
+    accent: '#55faff'
   }
 ];
