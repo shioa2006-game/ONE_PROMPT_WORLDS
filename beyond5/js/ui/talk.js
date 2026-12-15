@@ -37,23 +37,29 @@ const Talk=(()=>{
   if(f.visitor)return visitor(w,f);
   if(!s.open){
    if(f.who===1&&w.readiness().ready)return 'もうお客様を迎えられますよ。ミルカの鍋からいい匂いがしてきましたね。';
-   return ['王国の地図は、ここから先が真っ白だ。最初に描き込むのは僕たちの野営地だね。','川辺も素敵ですけど、街道沿いなら旅人が火を見つけてくれそうですね。','荷台の板を取っておいてよかったぜ。川を見るならベンチ、話し込むなら長卓だな。','お鍋を下ろしたら、まず豆のスープね。荷物の奥には花の種もあるんだ。'][f.who]
+   return ['王国の地図は、ここから先が真っ白だ。最初に描き込むのは僕たちの野営地だね。','川辺も素敵ですけど、街道沿いなら旅人が火を見つけてくれそうですね。','荷馬車の原木と木材で、まずは腰掛けと卓だな。足りなくなりゃ、そこらの木を伐ればいい。','お鍋を下ろしたら、まず豆のスープね。荷物の奥には花の種もあるんだ。'][f.who]
   }
   if(f.who===1){
    const check=w.readiness();
    if(!check.ready)return 'ちょっと気になるところが。'+check.reason+'。';
    if(s.tracks.missed)return '今日はもう'+s.tracks.missed+'人、お席にご案内できませんでした。鍋の近くにもう一席いかがです？';
-   if(s.today.food||s.today.stay)return '今日はスープが'+s.today.food/8+'杯、お泊まりが'+s.today.stay/16+'人。仕入れを引いて銀貨'+profit(s.today)+'枚の黒字ですよ。';
+   if(f.task==='pick')return '野花は根を残して摘めば、また咲きますよ。花壇に植え替えたら、道ゆく人の足が止まるかしら。';
+   if(s.today.food||s.today.stay)return '今日はスープが'+s.today.food/8+'杯、お泊まりが'+s.today.stay/16+'人。食材の仕入れを引いて、営業利益は銀貨'+profit(s.today)+'枚です。';
    return night?'今夜はもう帳簿を閉じましょう。火のそばが空いていますよ。':'最初の一杯が売れたら、この頁に書きますね。'
   }
   if(f.who===0){
    if(f.task==='welcome')return 'リーヴェへようこそ。よかったら、ひと休みどうぞ。';
+   if(f.task==='fell'||f.task==='quarry')return '木を一本伐るたびに、ここが本当に僕たちの土地になっていく気がするよ。';
+   if(f.task==='pick')return 'エルナに教わったんだ。全部は摘まずに、半分は残しておくんだって。';
    if(night)return 'ここから見える星を、いつか町の旗に縫い取りたいな。';
    return day(s.time)>1?'あの橋を渡ってきた朝のこと、いつかこの街の子どもたちに話せるかな。':'いつか海から来た人と、峠を越えた人が、同じ卓でパンをちぎっていたらいいな。'
   }
   if(f.who===2){
    if(f.task==='groom')return 'おう、そこが気持ちいいのか。よしよし、今日もよく働いたな。';
    if(f.task==='finish')return 'ほら、これでぐらつかねえぞ。';
+   if(f.task==='fell')return '詰まったいい年輪だ。こいつを原木にすりゃ、腰掛けがいくつも作れるぞ。';
+   if(f.task==='quarry')return '石は焚き火の囲いにも要るからな。割っときゃ荷馬車で寝かせておける。';
+   if(f.task==='saw')return 'ふう、手挽きは骨が折れる。原木二本で、やっと木材一本だ。';
    if(night)return 'こいつはいい火だ。明日は何を作ろうか。';
    if(s.horse.loaded)return 'あいつ、荷を積むと急に足取りがしっかりするんだ。頼もしいだろう？';
    return b.find('hitch')?'横木の高さ、マロンにちょうどよかったみたいだな。':'荷馬車から歩けるところに馬つなぎ場があると、マロンも荷を運べるぞ。'
@@ -63,16 +69,22 @@ const Talk=(()=>{
   if(b.list().some(p=>Ground.seat(p.k)&&b.scenery(p).river))return '川辺のあの席、朝ごはんにぴったりだね。お皿の底に水の光が揺れるの。';
   return h<12?'荷ほどきしてたら、花の種が出てきたよ。食卓のそばに咲いたら素敵だね！':'玉ねぎはね、きつね色のもうちょっと先まで炒めるの。それがおいしいスープの秘密。'
  }
+ // 話しかけた瞬間の一言。保留中のひらめきがあれば今すぐ聞ける。なければ二度目ごとに、次の手がかりを話す。
  function speak(w,f,guide=false){
-  const s=w.s,text=line(w,f,guide);
-  const kit=f.who===2?'wood':f.who===3&&s.open?'garden':f.who===4&&f.task!=='sleep'?'goods':null;
-  const earned=kit&&Company.learn(s,kit)?kit:null;
+  const s=w.s;
+  let text=line(w,f,guide),found=null;
+  if(!guide&&f.who!==8&&f.task!=='sleep'&&(!f.visitor||f.who===4)){
+   const r=Craft.chat(w,f.who);
+   f.chatter=(f.chatter||0)+1;
+   if(r?.entry){found=r.entry;text=r.entry.text}
+   else if(r?.hint&&f.chatter%2===0&&!['eat','soup','wait','receive','carry','sit','fell','quarry','pick','saw'].includes(f.task)&&f.act!=='serve')text=r.hint
+  }
   const pet=f.who===8&&!guide;
   if(pet&&s.petted!==day(s.time)){
    s.petted=day(s.time);
    Camp.line(s,0,'マロンのたてがみを撫でた。手に草の匂いが残っている。',false,false)
   }
-  return {text,earned,pet,smile:!!earned||['welcome','eat','finish','groom'].includes(f.task)||f.act==='serve'}
+  return {text,found,pet,smile:!!found||['welcome','eat','finish','groom'].includes(f.task)||f.act==='serve'}
  }
  return {speak}
 })();

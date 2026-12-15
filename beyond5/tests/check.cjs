@@ -1,5 +1,5 @@
 // node beyond5/tests/check.cjs
-// 実際の地形、持参品、旅人を使い、設営から営業への境目も含めて調べる。
+// 実際の地形、持参品、素材、旅人を使い、設営から営業への境目も含めて調べる。
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -8,17 +8,21 @@ const path=require('node:path');
 const vm=require('node:vm');
 require('./release.cjs');
 const context=vm.createContext({});
-for(const file of ['../js/core/terrain.js','../js/core/map.js','../js/core/company.js','../js/core/camp.js','../js/ui/talk.js']){
+for(const file of ['../js/core/terrain.js','../js/core/map.js','../js/core/company.js','../js/core/craft.js','../js/core/wilds.js',
+ '../js/core/trade.js','../js/core/camp.js','../js/ui/talk.js']){
  const text=readFileSync(path.join(__dirname,file),'utf8');
  vm.runInContext(text,context,{filename:file});
 }
-const {Camp,Ground,Company,Talk}=vm.runInContext('({Camp,Ground,Company,Talk})',context);
+const {Camp,Ground,Company,Craft,Wilds,Trade,Talk}=vm.runInContext('({Camp,Ground,Company,Craft,Wilds,Trade,Talk})',context);
 const {make,key,I,J,door,chef}=Ground;
+// v0.2.1 の実コードで作った保存データ。
+const legacySave=readFileSync(path.join(__dirname,'fixtures/save-v0.2.1.json'),'utf8');
 
-// 既存の建築・経路試験は全道具を持つ街で実行。初期の入手経路は別途試験する。
+// 建築・経路の試験は、すべての作り方と十分な素材を持つ街で実行する。入手の流れは別に試験する。
 function equipped(){
  const w=Camp.fresh();
- w.s.learned=Object.keys(Company.kits);
+ w.s.recipes=Object.keys(Craft.recipes);
+ for(const g of Craft.goods)if(g!=='food')w.s.stock[g]=500;
  return w
 }
 function build(w,k,i,j,r=0,s=0,old){
@@ -41,11 +45,20 @@ function open(w){
  assert.equal(w.undo.length,0);
  audit(w);
 }
+// 銀貨の出入りは帳簿の合計と一致する。素材の売買や加工は銀貨と別に数える。
+const ledger=b=>b.food+b.stay-b.supply-b.build+b.refund-b.goods+b.sales;
 function audit(w){
- const {cash,total,roster}=w.s;
- assert.equal(cash,84+Camp.profit(total)-total.build+total.refund);
+ const {cash,total,roster,stock,stats,carried}=w.s;
+ assert.equal(cash,w.s.fund+ledger(total));
  assert.equal(total.build-total.refund,w.b.list().reduce((sum,p)=>sum+p.paid,0));
- assert.equal(total.food/8,total.supply/3);
+ assert.equal(total.food/8,stats.bowls);
+ assert.equal(stock.food+stats.bowls-stats.foodIn,Craft.start.food,'食材の出入り');
+ for(const g of Craft.goods)assert.ok(Number.isSafeInteger(stock[g])&&stock[g]>=0,g);
+ // 持参品は置いた数と残りの合計が支給数。調理鍋は鍋をかけた焚き火の数も数える。
+ for(const [k,n] of Object.entries(Craft.issued)){
+  const placed=w.b.list().filter(p=>k==='kettle'?p.use?.kettle:p.kit&&p.k===k).length;
+  assert.equal((carried[k]||0)+placed,n,'持参品 '+k);
+ }
  const reserved=new Set();
  for(const f of roster){
   assert.ok(w.b.open(f.at)&&f.path.every(a=>w.b.open(a)),'人が通れない場所を経由');
@@ -71,17 +84,25 @@ function resume(w){
  audit(restored);
  return restored;
 }
+// 仮想環境で作られた値は、JSON を通して比べる。
+const same=(a,b,m)=>assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)),m);
 function rejected(w,fn){
  const state=w.pack(),depth=w.undo.length;
  assert.ok(fn(),'不正な操作が受理された');
  assert.equal(w.pack(),state);
  assert.equal(w.undo.length,depth);
 }
+// 野営地から歩いて近い順の自然物。
+function nearest(w,k,from=key(22,21)){
+ const d=w.b.routes(from).dist;
+ const score=p=>Math.min(...Ground.area(p).flatMap(Ground.adj).map(a=>d[a]));
+ return w.b.list().filter(p=>p.k===k&&Wilds.wild(p)).sort((a,b)=>score(a)-score(b))[0]
+}
 
 test('馬車と開拓団の到着。設営中は時間も所持金も減らず、席から置いて中断できる',()=>{
  const w=equipped();
  assert.equal(w.s.open,false);
- assert.equal(w.s.cash,84);
+ assert.equal(w.s.cash,100);
  assert.equal(w.s.roster.length,4);
  assert.equal(w.b.list().filter(p=>p.k==='wagon').length,1);
  assert.ok(w.b.list().every(p=>['tree','rock','wagon'].includes(p.k)));
@@ -92,8 +113,10 @@ test('馬車と開拓団の到着。設営中は時間も所持金も減らず�
  rejected(w,()=>w.openCamp());
  const chair=build(w,'chair',13,25);
  assert.ok(w.info(chair));
+ same(chair.use,{lumber:2});
  const r=resume(w);
- assert.equal(r.s.cash,79);
+ assert.equal(r.s.cash,100);
+ assert.equal(r.s.stock.lumber,498);
  assert.equal(r.readiness().ready,false);
  assert.ok(r.readiness().reason);
  rejected(r,()=>r.openCamp());
@@ -101,7 +124,7 @@ test('馬車と開拓団の到着。設営中は時間も所持金も減らず�
 
 test('街道脇。最低限の持参品で開営し、設営のUndoや重複した開営が持ち越されない',()=>{
  const w=street();
- assert.equal(w.s.cash,84);
+ assert.equal(w.s.cash,100);
  assert.equal(w.remove(w.fire),'');
  rejected(w,()=>w.openCamp());
  assert.equal(w.back(),'');
@@ -112,9 +135,10 @@ test('街道脇。最低限の持参品で開営し、設営のUndoや重複し�
  for(const kind of ['wagon','royal','hearth'])rejected(r,()=>r.remove(r.b.find(kind)));
  assert.equal(r.s.roster.filter(f=>f.who===4).length,1);
  until(r,()=>r.s.total.food>0);
- assert.equal(r.s.cash,89);
+ assert.equal(r.s.cash,108);
  assert.equal(r.s.total.food,8);
- assert.equal(r.s.total.supply,3);
+ assert.equal(r.s.total.supply,0);
+ assert.equal(r.s.stock.food,19);
 });
 
 test('対岸の川辺。席、向きを変えた鍋、領主幕の順で設営。旅人が川の席を覚える',()=>{
@@ -183,8 +207,8 @@ test('遠い鍋と道しるべ。配置予告で盤面は変わらず、道し�
  until(w,()=>w.s.theo.meals>0,220);
 });
 
-test('貯金を宿に使い切っても無料の席で商売を始められる。小道の敷き直しも元に戻せる',()=>{
- const w=street();
+test('素材を宿に使い切っても持参の丸太で商売を始められる。足りない素材と量を示す',()=>{
+ const w=street(Camp.fresh()),s=w.s;
  assert.equal(w.remove(w.b.find('log')),'');
  const path=build(w,'path',23,22);
  const repaved=build(w,'path',23,22,0,1);
@@ -192,13 +216,18 @@ test('貯金を宿に使い切っても無料の席で商売を始められる�
  assert.equal(w.back(),'');
  assert.equal(w.b.obj(key(23,22)),path);
  assert.equal(w.back(),'');
- for(const [i,j] of [[27,18],[28,25],[31,25]])build(w,'guest',i,j);
- assert.equal(w.s.cash,0);
+ const tent=build(w,'guest',27,18);
+ same(tent.use,{lumber:4,cloth:6,iron:1});
+ const short=w.put(make('guest',28,25));
+ assert.match(short,/^素材が足りません/);
+ assert.match(short,/布4/);
+ rejected(w,()=>w.put(make('guest',28,25)));
  rejected(w,()=>w.put(make('chair',26,22)));
  build(w,'log',26,22);
+ assert.equal(s.cash,100);
  open(w);
  until(w,()=>w.s.total.food>0);
- assert.equal(w.s.cash,5);
+ assert.equal(w.s.cash,108);
 });
 
 test('運搬中の再開。着席後に席を移して戻しても売上を重ねず、予約を手放す',()=>{
@@ -315,7 +344,7 @@ function edge(p,d){
  return [key(p.i+p.w,j),key(i,p.j+p.h),key(p.i-1,j),key(i,p.j-1)][d];
 }
 
-test('11種の正面が同じ順に一周。起点、柄、購入額を保ち、占有と入口だけを更新できる',()=>{
+test('11種の正面が同じ順に一周。起点、柄、素材の記録を保ち、占有と入口だけを更新できる',()=>{
  for(const [k,start] of Object.entries(frontByKind)){
   const w=equipped(),s=Ground.colorable(k)?1:0;
   const first=build(w,k,25,16,0,s,w.b.find(k)),cash=w.s.cash;
@@ -336,12 +365,15 @@ test('11種の正面が同じ順に一周。起点、柄、購入額を保ち、
    if(n===2)assert.deepEqual(resume(w).b.find(k),p);
   }
   assert.deepEqual(p,first);
+  const stock={...w.s.stock};
   for(let n=0;n<4;n++)assert.equal(w.back(),'');
+  same(w.s.stock,stock);
   assert.equal(w.b.find(k),first);
   audit(w);
  }
- for(const k of ['table','fence','hedge'])assert.equal(Ground.turns(k),2);
- for(const k of ['tree','flower','lamp','pot','flag'])assert.equal(Ground.turns(k),1);
+ for(const k of ['table','fence','hedge','plank','folding'])assert.equal(Ground.turns(k),2);
+ for(const k of ['tree','flower','lamp','pot','flag','fire','lantern'])assert.equal(Ground.turns(k),1);
+ for(const k of ['logbench','sawmill'])assert.equal(Ground.turns(k),4);
 });
 
 test('v0.1 の正面2種と椅子の背面2種は保存値のまま復元し、範囲外の回転値は拒否する',()=>{
@@ -465,7 +497,7 @@ test('運搬の一歩の途中で椅子を回してUndo。位置と予約を保�
  until(r,()=>customer.task==='eat');
  assert.equal(customer.at,customer.approach);
  assert.equal(r.s.total.food,8);
- assert.equal(r.s.total.supply,3);
+ assert.equal(r.s.stats.bowls,1);
  until(w,()=>f.task==='eat');
  rejected(w,()=>w.back());
  until(w,()=>!f.seat);
@@ -532,55 +564,303 @@ test('調理中の鍋の回転と取り消し。新しい作業位置で再開�
 });
 
 
-// v0.2 は持参品から始める。既存の街と違い、建築条件を会話か商いで満たす。
-test('バルドに話すだけで家具を使える。移動・撤去・Undoで知識を失わない',()=>{
- const w=Camp.fresh(),s=w.s,f=s.roster[2];
- rejected(w,()=>w.put(make('bench',26,22)));
- const line=Talk.speak(w,f);
- assert.match(line.text,/ベンチ/);
- assert.equal(line.earned,'wood');
- assert.equal(Talk.speak(w,f).earned,null);
- assert.equal(s.events.length,1);
- const bench=build(w,'bench',26,22);
- assert.equal(w.remove(bench),'');
+// v0.3 は持参品と素材から始める。作り方は遊び方に応じて少しずつ増える。
+test('開拓団の持参品は数に限りがあり、撤去と取り消しで戻る。焚き火に調理鍋をかける',()=>{
+ const w=Camp.fresh(),s=w.s;
+ assert.deepEqual(s.carried,Craft.issued);
+ assert.deepEqual(s.stock,Craft.start);
+ assert.equal(s.cash,100);
+ assert.deepEqual([...s.recipes].sort(),[...Craft.basics].sort());
+ const a=build(w,'log',26,22);
+ build(w,'log',27,20);
+ assert.equal(a.kit,1);
+ assert.equal(s.carried.log,0);
+ const c=build(w,'log',28,25);
+ same(c.use,{timber:1});
+ assert.equal(s.stock.timber,5);
+ assert.equal(w.remove(a),'');
+ assert.equal(s.carried.log,1);
  assert.equal(w.back(),'');
- assert.equal(w.back(),'');
- assert.ok(Company.available(resume(w).s,'bench'));
- assert.equal(s.cash,84);
- assert.equal(s.time,8)
-});
-
-test('会話・馬つなぎ場・宿泊なしでも、開営から翌朝までに従来の全設置物が揃う',()=>{
- const w=street(Camp.fresh());
+ assert.equal(s.carried.log,0);
+ const fire=build(w,'fire',24,19);
+ same(fire.use,{stone:4,timber:2});
+ assert.equal(w.cook(fire),'');
+ const pot=w.fire;
+ assert.equal(pot.id,fire.id);
+ assert.equal(s.carried.kettle,0);
+ assert.match(w.put(make('fire',31,25)),/^素材が足りません　石2$/);
+ rejected(w,()=>w.put(make('fire',31,25)));
+ assert.equal(w.uncook(pot),'');
+ assert.equal(s.carried.kettle,1);
+ for(let n=0;n<3;n++)assert.equal(w.back(),'');
+ assert.deepEqual([s.stock.stone,s.stock.timber],[6,5]);
+ assert.ok(!w.b.list().some(p=>p.k==='fire'||p.k==='hearth'));
+ build(w,'royal',19,15);
+ build(w,'hearth',24,19);
+ assert.equal(s.carried.kettle,0);
+ rejected(w,()=>w.put(make('hearth',28,17)));
  open(w);
- assert.ok(Company.available(w.s,'guide'));
- assert.ok(!Company.available(w.s,'lamp'));
- until(w,()=>w.s.total.food>0);
- assert.ok(Company.available(w.s,'flower'));
- assert.match(w.s.news.text,/最初の一杯/);
- until(w,()=>Camp.day(w.s.time)===2);
- const r=resume(w);
- for(const k of Object.keys(Ground.specs))assert.ok(Company.available(r.s,k),k);
- assert.equal(r.s.learned.length,4)
+ assert.match(w.uncook(w.fire),/営業中/);
+ resume(w);
 });
 
-test('初客と料理人に相談して街灯や花壇を先に置ける。撫でた記録は一日一回',()=>{
+test('最初の一日では作り方が少しずつしか増えない。設営前から全部は並ばない',()=>{
+ const w=street(Camp.fresh()),s=w.s;
+ for(const k of ['chair','bench','table','lamp','sign','guide','sawmill'])assert.equal(w.put(make(k,30,20)),'まだ作り方を知りません');
+ open(w);
+ until(w,()=>Camp.day(s.time)===2,200);
+ assert.ok(s.recipes.length<=Craft.basics.length+2,s.recipes.join());
+ assert.ok(s.finds.length<=2);
+});
+
+test('丸太の席での食事が続くと、バルドが背もたれのある椅子を思いつく。記録と未確認の印が残る',()=>{
+ const w=street(Camp.fresh()),s=w.s,found=[];
+ open(w);
+ w.fx=(type,e)=>{if(type==='discover')found.push(e)};
+ assert.ok(!Craft.known(s,'chair'));
+ until(w,()=>Craft.known(s,'chair'),400);
+ const entry=s.finds.find(e=>e.id==='seats');
+ assert.equal(entry.who,2);
+ same(entry.items,['chair','bench']);
+ assert.equal(entry.seen,false);
+ assert.ok(s.stats.logMeals>=3||s.stats.missFull>=1);
+ assert.ok(found.includes(entry));
+ assert.ok(s.fresh.includes('chair')&&s.fresh.includes('bench'));
+ assert.ok(s.events.some(e=>e.who===2&&e.text.includes('木の椅子')));
+ const r=resume(w);
+ assert.deepEqual(r.s.finds,s.finds);
+ assert.ok(r.s.fresh.includes('bench'));
+ build(r,'chair',28,19);
+ audit(r);
+});
+
+test('話しかければ温めていた思いつきをその場で聞ける。二度目には次の手がかりを話す',()=>{
+ const w=street(Camp.fresh()),s=w.s;
+ assert.equal(Craft.chat(w,2),null);
+ open(w);
+ const bardo=s.roster[2];
+ assert.equal(Talk.speak(w,bardo).found,null);
+ assert.equal(Talk.speak(w,bardo).text,Craft.ideas.find(q=>q.id==='seats').hint);
+ s.stats.logMeals=3;
+ const told=Talk.speak(w,bardo);
+ assert.equal(told.found.id,'seats');
+ assert.match(told.text,/背もたれ/);
+ assert.ok(Craft.known(s,'bench'));
+ assert.equal(Talk.speak(w,bardo).found,null);
+ assert.equal(s.finds.length,1);
+});
+
+test('開拓の印を付けた木・岩・野花を仲間が採り、素材が増える。自然物は撤去も移動もできない',()=>{
+ const w=street(Camp.fresh()),s=w.s;
+ const tree=nearest(w,'tree'),rock=nearest(w,'rock');
+ rejected(w,()=>w.remove(tree));
+ rejected(w,()=>w.put(make('tree',tree.i+1,tree.j),tree));
+ assert.match(w.info(tree),/原木3/);
+ open(w);
+ const before={...s.stock};
+ assert.equal(Wilds.mark(w,tree),'');
+ assert.equal(Wilds.mark(w,rock),'');
+ assert.equal(s.marks.length,2);
+ until(w,()=>!w.b.objects.has(tree.id)&&!w.b.objects.has(rock.id),200);
+ assert.equal(s.stock.timber,before.timber+3);
+ assert.equal(s.stock.sapling,1);
+ assert.equal(s.stock.stone,before.stone+3);
+ assert.deepEqual([s.stats.felled,s.stats.quarried],[1,1]);
+ assert.equal(s.marks.length,0);
+ assert.ok(s.stumps.some(z=>z.i===tree.i&&z.j===tree.j));
+ const d=w.b.routes(key(22,21)).dist;
+ const patch=Ground.wildflowers.filter(p=>Wilds.blooming(s,w.b,p)).sort((a,b)=>d[key(a.i,a.j)]-d[key(b.i,b.j)])[0];
+ assert.equal(Wilds.mark(w,patch),'');
+ const r=resume(w);
+ until(r,()=>r.s.stats.picked===1,200);
+ assert.equal(r.s.stock.bloom,before.bloom+2);
+ assert.equal(Wilds.mark(r,patch),'まだ咲いていません');
+ until(r,()=>Wilds.blooming(r.s,r.b,patch),Wilds.regrow+10);
+});
+
+test('範囲で開拓の印をまとめて付け外しでき、種類で絞り込める',()=>{
+ const w=Camp.fresh(),s=w.s;
+ const n=Wilds.region(w,0,0,20,20,['tree']);
+ assert.ok(n>0);
+ assert.equal(s.marks.length,n);
+ assert.ok(s.marks.every(m=>m.kind==='tree'));
+ const rocks=Wilds.region(w,0,0,47,47,['rock']);
+ assert.ok(rocks>0);
+ assert.equal(Wilds.region(w,0,0,20,20,['tree'],false),n);
+ assert.equal(s.marks.length,rocks);
+ assert.equal(resume(w).s.marks.length,rocks);
+});
+
+test('荷駄隊は前払いで注文し、出発前なら取り消せる。エルナとマロンが峠の宿駅から荷を運ぶ',()=>{
  const w=street(Camp.fresh()),s=w.s;
  open(w);
- for(const [who,id,k] of [[3,'garden','flower'],[4,'goods','lamp'],[8,'pet',null]]){
-  const f=who===8?s.horse:s.roster.find(v=>v.who===who);
-  const result=Talk.speak(w,f);
-  assert.equal(result.pet?'pet':result.earned,id);
-  Talk.speak(w,f);
-  if(k)assert.ok(Company.available(s,k))
- }
- assert.equal(s.events.filter(a=>a.text.includes('たてがみ')).length,1);
- assert.equal(s.total.food,0);
- assert.equal(s.cash,84);
- assert.equal(resume(w).s.petted,1)
+ const cash=s.cash,stock={...s.stock};
+ assert.match(Trade.order(w,{timber:31}),/30/);
+ assert.match(Trade.order(w,{bloom:2}),/扱っていません/);
+ assert.match(Trade.order(w,{},{iron:9}),/足りません/);
+ assert.equal(Trade.order(w,{lumber:5,iron:2}),'');
+ assert.equal(s.cash,cash-25);
+ assert.equal(s.total.goods,25);
+ assert.match(Trade.order(w,{lumber:1}),/もう出ています/);
+ assert.equal(Trade.cancel(w),'');
+ assert.equal(s.cash,cash);
+ assert.equal(s.trip,null);
+ assert.equal(Trade.order(w,{lumber:5,food:4},{stone:2}),'');
+ assert.equal(s.cash,cash-23);
+ assert.equal(s.stock.stone,stock.stone-2);
+ until(w,()=>s.trip?.phase==='away',90);
+ assert.match(Trade.cancel(w),/取り消せません/);
+ assert.ok(s.roster[1].away&&s.horse.away);
+ assert.equal(Camp.status(s.roster[1],s),'峠の宿駅へ買い付けに');
+ const r=resume(w);
+ until(r,()=>!r.s.trip,120);
+ assert.equal(r.s.stock.lumber,stock.lumber+5);
+ assert.equal(r.s.stats.deliveries,1);
+ assert.equal(r.s.total.sales,2);
+ assert.ok(!r.s.roster[1].away&&!r.s.horse.away);
+ assert.ok(r.s.events.some(e=>e.who===1&&e.text.startsWith('ただいま')));
 });
 
-test('馬つなぎ場の回転と運搬中の保存・撤去・Undo。到着後の木箱と樽は一度だけ入手',()=>{
+test('テオが野営地にいる間だけ素材を売り買いでき、二度目の来訪では日傘の型紙を扱う',()=>{
+ const w=street(Camp.fresh()),s=w.s;
+ assert.match(Trade.buy(w,'lumber',1),/いません/);
+ open(w);
+ assert.ok(Trade.theo(w)&&s.shop);
+ const cash=s.cash;
+ assert.equal(Trade.buy(w,'cloth',2),'');
+ assert.equal(s.cash,cash-8);
+ assert.equal(s.stock.cloth,Craft.start.cloth+2);
+ assert.match(Trade.buy(w,'timber',1),/在庫/);
+ assert.equal(Trade.sell(w,'stone',2),'');
+ assert.equal(s.total.sales,2);
+ assert.match(Trade.learnPattern(w,'parasol'),/扱っていません/);
+ until(w,()=>s.theo.visits>=2&&!!Trade.theo(w),450);
+ assert.ok(s.shop.patterns.includes('parasol'));
+ assert.equal(Trade.learnPattern(w,'parasol'),'');
+ assert.ok(Craft.known(s,'parasol'));
+ assert.equal(s.finds[0].who,4);
+ audit(w);
+});
+
+test('バルドが原木を木材に加工する。荷馬車では原木2から1、製材所なら原木1から2',()=>{
+ const w=street(Camp.fresh()),s=w.s;
+ open(w);
+ s.make=1;
+ const timber=s.stock.timber,lumber=s.stock.lumber;
+ until(w,()=>s.make===0,120);
+ assert.deepEqual([s.stock.timber,s.stock.lumber],[timber-2,lumber+1]);
+ const v=street();
+ const mill=build(v,'sawmill',28,25);
+ assert.equal(mill.paid,20);
+ assert.equal(v.s.cash,80);
+ open(v);
+ v.s.make=2;
+ const t2=v.s.stock.timber,l2=v.s.stock.lumber;
+ until(v,()=>v.s.make===0,120);
+ assert.deepEqual([v.s.stock.timber,v.s.stock.lumber],[t2-2,l2+4]);
+ assert.equal(v.s.stats.made,2);
+ const cash=v.s.cash;
+ assert.equal(v.remove(mill),'');
+ assert.equal(v.s.cash,cash+20);
+ audit(resume(v));
+});
+
+test('朝は川上の村から食材を補い、銀貨も食材も尽きたら王国の支援が届く',()=>{
+ const w=street(Camp.fresh()),s=w.s;
+ open(w);
+ s.stock.food=5;
+ let notes=Trade.morning(w);
+ assert.equal(s.stock.food,16);
+ assert.equal(s.total.supply,33);
+ assert.match(notes[0],/11食分/);
+ s.farm=false;s.stock.food=1;s.cash=4;
+ notes=Trade.morning(w);
+ assert.equal(s.stock.food,11);
+ assert.match(notes.join(''),/開拓支援/);
+ s.stock.food=0;
+ Trade.morning(w);
+ assert.equal(s.stock.food,0);
+});
+
+test('朝の仕入れ量は変えられる。食材切れで断った翌朝は見直しを勧め、記録のない仕入れ量は既定値で読む',()=>{
+ const w=street(Camp.fresh()),s=w.s;
+ open(w);
+ s.farmTarget=28;s.stock.food=4;s.previous={...s.tracks,why:{food:3}};s.yesterday={...s.today};
+ const notes=Trade.morning(w);
+ assert.equal(s.stock.food,28);
+ assert.match(notes.join(''),/食材切れで3人/);
+ assert.equal(s.total.supply,72);
+ delete s.farmTarget;
+ assert.equal(Camp.World.unpack(w.pack()).s.farmTarget,16);
+ const broken=JSON.parse(w.pack());broken.farmTarget=99;
+ assert.throws(()=>Camp.World.unpack(JSON.stringify(broken)));
+});
+
+test('自動のひらめきは9時間以上あけて一つずつ。同じ作り方に別の道筋があり、先に満たしたほうで見つかる',()=>{
+ const w=street(Camp.fresh()),s=w.s,found=[];
+ open(w);
+ w.fx=(type,e)=>{if(type==='discover')found.push(s.time)};
+ until(w,()=>Camp.day(s.time)===4,500);
+ for(let i=1;i<found.length;i++)assert.ok(found[i]-found[i-1]>=36,found.join());
+ // 道しるべ：旅人の見落としがなくても、テオの三度目の来訪で思いつく。
+ assert.ok(s.theo.visits>=3);
+ assert.equal(s.stats.missFar,0);
+ until(w,()=>Craft.known(s,'guide'),200);
+ assert.equal(s.finds.find(e=>e.items.includes('guide')).id,'guide2');
+});
+
+test('v0.2.1 の保存データを読み込むと、作り方・持参品・素材を補い、所持金と建物を保つ',()=>{
+ const old=JSON.parse(legacySave);
+ assert.equal(old.v,1);
+ const w=Camp.World.unpack(legacySave),s=w.s;
+ assert.equal(s.v,2);
+ assert.equal(s.cash,old.cash);
+ assert.equal(s.fund,84);
+ for(const k of ['chair','bench','table','fence','sign','guide','desk','flower','tree','hedge'])assert.ok(Craft.known(s,k),k);
+ for(const id of old.learned)assert.ok(Craft.known(s,{wood:'chair',garden:'flower',goods:'lamp',cargo:'crate'}[id]),id);
+ assert.ok(!Craft.known(s,'sawmill')&&Craft.known(s,'logbench'));
+ assert.equal(w.b.find('royal').kit,1);
+ assert.equal(w.fire.use.kettle,1);
+ assert.equal(s.carried.kettle,0);
+ for(const p of old.map){
+  const q=w.b.objects.get(p.id);
+  assert.ok(q,p.k+p.id);
+  assert.deepEqual([q.k,q.i,q.j,q.r,q.paid],[p.k,p.i,p.j,p.r,p.paid]);
+ }
+ assert.equal(s.roster.length,old.roster.length);
+ assert.ok(w.b.list().filter(p=>p.k==='rock').length>old.map.filter(p=>p.k==='rock').length);
+ audit(w);
+ const r=resume(w),sold=r.s.total.food;
+ until(r,()=>r.s.total.food>sold,200);
+ const chair=r.b.find('chair'),cash=r.s.cash;
+ assert.equal(r.remove(chair),'');
+ assert.equal(r.s.cash,cash+chair.paid);
+ audit(r);
+});
+
+test('v0.1 の記録（馬と道具の記録なし）も読み込む。壊れた素材や馬の記録は拒否する',()=>{
+ const old=JSON.parse(legacySave);
+ delete old.horse;delete old.learned;
+ const w=Camp.World.unpack(JSON.stringify(old));
+ for(const k of ['chair','lamp','crate','barrel','pot','parasol'])assert.ok(Craft.known(w.s,k),k);
+ assert.ok(w.b.reach(w.s.horse.at));
+ const r=resume(w),data=r.pack();
+ for(const edit of [
+  s=>{s.horse.path=[-1]},
+  s=>{s.stock.timber=-1},
+  s=>{s.carried.wagon=1},
+  s=>{s.recipes.push('castle')},
+  s=>{s.carried.kettle=1},
+  s=>{s.trip={phase:'lost'}},
+  s=>{delete s.stats}
+ ]){
+  const broken=JSON.parse(data);
+  edit(broken);
+  assert.throws(()=>Camp.World.unpack(JSON.stringify(broken)));
+ }
+});
+
+test('馬つなぎ場の回転と運搬中の保存・撤去・Undo。荷馬車の荷を運ぶとバルドが樽を思いつく',()=>{
  const w=street(Camp.fresh());
  const p=build(w,'hitch',19,26);
  assert.equal(rotate(w,p).h,2);
@@ -594,9 +874,11 @@ test('馬つなぎ場の回転と運搬中の保存・撤去・Undo。到着後�
  assert.equal(r.back(),'');
  until(r,()=>r.s.horse.delivered);
  assert.ok(r.s.time<48);
- assert.ok(Company.available(r.s,'crate')&&Company.available(r.s,'barrel'));
+ assert.equal(r.s.stats.cargo,1);
+ Craft.watch(r);
+ assert.ok(r.s.ideas.barrel!==undefined||Craft.known(r.s,'barrel'));
  until(r,()=>r.s.time>60);
- assert.equal(r.s.events.filter(e=>e.text.includes('旅の積み荷')).length,1);
+ assert.equal(r.s.stats.cargo,1);
  assert.ok(r.b.reach(r.s.horse.at));
  audit(resume(r))
 });
@@ -615,29 +897,23 @@ test('馬は草地と川岸を歩き、夜は横木へ戻る。足元に建て�
  resume(w)
 });
 
-test('旧版記録にマロンと全道具を追加。人と所持品は維持し、壊れた馬の経路は拒否',()=>{
- const w=street();
- build(w,'chair',28,19,2);
- const prior=JSON.parse(w.pack());
- delete prior.horse;delete prior.learned;
- const r=Camp.World.unpack(JSON.stringify(prior));
- assert.equal(r.s.learned.length,4);
- assert.ok(r.b.reach(r.s.horse.at));
- const upgraded=JSON.parse(r.pack());
- delete upgraded.horse;delete upgraded.learned;
- assert.deepEqual(prior,upgraded);
- r.s.horse.path=[-1];
- assert.throws(()=>Camp.World.unpack(r.pack()))
+test('マロンを撫でた記録は一日一回。撫でても会計や作り方は変わらない',()=>{
+ const w=street(Camp.fresh()),s=w.s;
+ open(w);
+ const recipes=[...s.recipes];
+ for(let n=0;n<3;n++)assert.ok(Talk.speak(w,s.horse).pet);
+ assert.equal(s.events.filter(a=>a.text.includes('たてがみ')).length,1);
+ assert.equal(s.cash,100);
+ same(s.recipes,recipes);
+ assert.equal(resume(w).s.petted,1)
 });
 
 test('川沿いで配膳を妨げた花壇をエルナと相談し、別の場所に移すと商いが戻る',()=>{
- const w=Camp.fresh(),s=w.s;
- Talk.speak(w,s.roster[2]);
+ const w=equipped(),s=w.s;
  build(w,'chair',13,25);
  build(w,'hearth',9,25,1);
  build(w,'royal',6,27);
  open(w);
- Talk.speak(w,s.roster[3]);
  const p=build(w,'flower',12,25);
  assert.equal(w.readiness().ready,false);
  assert.match(Talk.speak(w,s.roster[1]).text,/前か横/);

@@ -1,39 +1,31 @@
 // 正式開発版。到着前、設営中、営業中を区別し、試作のセーブには触れない。
+// 画面は「いま触っているもの」に合わせて下段を切り替える。地図をふさぐ常設の一覧は置かない。
 const Play=(()=>{
  'use strict';
  const $=id=>document.getElementById(id),canvas=$('land'),g=canvas.getContext('2d',{alpha:false});
- const {make,key,point,pos,area,I,J,name,cost,specs,seat,tent,turnable,permanent,colorable}=Ground;
- const {day,hour,hh,names,roles,profit,label}=Camp;
- const storageKey='opw.beyond5.frontier.v1',book=$('book');
- const cam={x:55,y:-25},e={cam,quiet:false,grid:false,auto:true,effects:[],hits:[]};
- const tabs=[
-  ['royal','hearth','log','path','crew','desk','flag','hitch','guest'],
-  ['chair','bench','table','guest','path','guide','log','lamp','parasol'],
-  ['flower','pot','tree','hedge','fence','crate','barrel','flag','sign']
- ];
- const itemName={hitch:'馬つなぎ場',royal:'領主の幕',hearth:'焚き火',log:'丸太の席',crew:'仲間の幕',desk:'帳簿机',guest:'客用テント'};
+ const {make,key,point,pos,I,J,name,specs,seat,tent,turnable,permanent,colorable}=Ground;
+ const {day,hour,hh,names,roles,label}=Camp;
+ const {esc,act:action,face}=Panels;
+ const storageKey='opw.beyond5.frontier.v1',backupKey=storageKey+'.backup-v0.2',book=$('book');
+ const cam={x:55,y:-25};
+ const e={cam,quiet:false,grid:false,auto:true,effects:[],hits:[],mode:'menu',shelf:'camp',
+  filter:{tree:true,rock:true,bloom:true},unmark:false};
  let saved=false,lastRecord=null;
- let w,s,b,speed=1,tab=0,pointer,drag,scale,wide=false,notice,wakeTimer,safe=true;
- let lastNews,kitCount;
+ let w,s,b,speed=1,pointer,drag,scale,wide=false,notice,wakeTimer,safe=true,lastNews,tab=null;
+ const draft={buy:{},sell:{}};
  const member=id=>id===-1?s.horse:s.roster.find(f=>f.id===id);
- const tools=()=>tabs[tab].filter(k=>Company.available(s,k));
  const pressed=new Set();
  const icons={
   steps:'M4 8Q3 3 6 2T11 9L10 13L5 12ZM6 15L10 16L9 19L6 18ZM14 14Q12 6 17 5T19 16L14 17ZM14 20L18 19L18 22H15Z',
   pause:'M7 5h3v14H7z M15 5h3v14h-3z',play:'M6 4l13 8-13 8Z',
   home:'M2 20L12 4l10 16ZM8 20l4-7 4 7M12 4V1h6v3h-6',
-  book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15M6 9h2M6 13h2M16 9h2M16 13h2',
   mail:'M2 5h20v14H2ZM2 6l10 8L22 6M3 19l6-7M21 19l-6-7',
   audio:'M2 9h4l6-5v16l-6-5H2ZM16 8q4 4 0 8M19 5q7 7 0 14',
   mute:'M2 9h4l6-5v16l-6-5H2ZM16 9l6 6m0-6-6 6',
-  reset:'M4 10a8 8 0 1 1 1 7 M4 4v6h6',
   grid:'M3 3H21V21H3Z M9 3V21 M15 3V21 M3 9H21 M3 15H21',
-  floor:'M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5',
   eye:'M1 12Q12 -3 23 12Q12 27 1 12Z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   cut:'M3 13V9l9-7 9 7v12h-7V14h-4v7H3Z M1 13h22',
   help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2l-2 2v1 M12 17v.5',
-  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
-  moon:'M21 15A9 9 0 0 1 9 3 9.5 9.5 0 1 0 21 15Z M17 3v6m-3-3h6',
   plus:'M4 12H20M12 4V20',minus:'M4 12H20',
   fit:'M8 3H3v5M16 3h5v5M8 21H3v-5M21 16v5h-5M5 12l7-4 7 4-7 4Z',
   pick:'M4 2l16 11h-7l4 7-3 2-4-7-5 5z',
@@ -41,23 +33,28 @@ const Play=(()=>{
   undo:'M9 5l-6 6 6 6 M4 11h10q7 0 7 8',
   turn:'M6 19A9 8 0 1 1 21 12M21 7v6h-6 M7 12l5-3 5 3-5 3Z',
   style:'M3 20q4-1 3-5c3-5 9-1 6 3-2 3-7 3-9 2Z M9 12 19 2l3 3-10 10',
-  people:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21q0-8 8-8t8 8Z'
+  close:'M5 5L19 19M19 5L5 19'
  };
  const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>';
-
  for(const el of document.querySelectorAll('[data-i]'))el.insertAdjacentHTML('afterbegin',icon(el.dataset.i));
+ Glyphs.fill(document);
  function on(id,yes){
-  $(id).classList.toggle('on',!!yes);$(id).setAttribute('aria-pressed',!!yes)
+  const el=typeof id==='string'?$(id):id;if(!el)return;
+  el.classList.toggle('on',!!yes);el.setAttribute('aria-pressed',!!yes)
  }
- const face=(i,smile=false)=>'<canvas class="face" data-face="'+i+'" data-smile="'+(+smile)+'" width="64" height="64"></canvas>';
+ // 顔・建物の絵・素材のドット絵を、差し替えた HTML の中だけ描く。
  function portraits(parent){
   for(const el of parent.querySelectorAll('[data-face]')){
    const ctx=el.getContext('2d'),n=+el.dataset.face;
    if(n===8)Caravan.portrait(ctx);else People.portrait(ctx,n,0,!!+el.dataset.smile)
   }
+  for(const el of parent.querySelectorAll('[data-art]'))Scene.icon(el,el.dataset.art,0,0);
+  Glyphs.fill(parent)
  }
- const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
- const action=(id,label)=>'<button data-act="'+id+'">'+label+'</button>';
+ function render(el,html){
+  if(el.dataset.view===html)return false;
+  el.dataset.view=html;el.innerHTML=html;portraits(el);return true
+ }
  function save(){
   if(stage!=='play'||!safe)return;
   try{
@@ -83,19 +80,36 @@ const Play=(()=>{
    w=Camp.fresh();safe=false;$('save').hidden=false;
    $('save').textContent='保存を読み込めません。上書きせず一時プレイ中'
   }
+  // v0.2 までの記録は、初めて新しい形式で上書きする前に別の鍵へ控えておく。
+  if(safe&&data){
+   try{
+    if(JSON.parse(data).v===1&&localStorage.getItem(backupKey)===null)localStorage.setItem(backupKey,data)
+   }catch{
+    safe=false;$('save').hidden=false;
+    $('save').textContent='旧版の記録を控えられません。上書きせず一時プレイ中'
+   }
+  }
   saved=!!data;s=w.s;b=w.b;e.world=w;e.effects=[];e.pat=0;lastNews=null;
   w.fx=(type,f)=>{
-   const loc=type==='stay'?b.objects.get(f.bed):w.position(f);
+   const now=performance.now();
    if(type==='food'||type==='stay'){
-    e.effects.push({x:loc.x,y:loc.y,time:performance.now(),value:type==='food'?8:16});
+    const loc=type==='stay'?b.objects.get(f.bed):w.position(f);
+    e.effects.push({x:loc.x,y:loc.y,time:now,value:type==='food'?8:16});
     Music.fx('ready')
+   }else if(type==='gain')e.effects.push({x:f.x,y:f.y,time:now,gain:f.gain});
+   else if(type==='discover')Music.fx('wish');
+   else if(type==='delivery'){
+    const q=w.position(s.horse);
+    e.effects.push({x:q.x,y:q.y,time:now,gain:f.gain});
+    if(f.income)e.effects.push({x:q.x,y:q.y-14,time:now+300,value:f.income});
+    Music.fx('arrival')
    }else Music.fx(type)
   };
   Music.mute(s.muted)
  }
  function say(text){
   $('toast').textContent=text;$('toast').hidden=e.quiet;
-  clearTimeout(notice);notice=setTimeout(()=>$('toast').hidden=true,2200)
+  clearTimeout(notice);notice=setTimeout(()=>$('toast').hidden=true,2600)
  }
  const base=()=>Math.min(innerWidth/535,innerHeight/289);
  function position(x,y){
@@ -119,41 +133,17 @@ const Play=(()=>{
   position(0,e.quiet?0:36/scale);wide=true
  }
  function clear(){
-  e.sel=e.person=e.moving=e.ghost=e.target=e.hover=null;e.tool='select';e.r=0;e.s=0;e.error=''
+  e.sel=e.person=e.moving=e.ghost=e.target=e.hover=e.bloom=e.harvest=null;
+  e.tool=e.mode==='wilds'?'wilds':'select';e.r=0;e.s=0;e.error=''
  }
- function choose(k){clear();e.tool=k;ui()}
- function palette(){
-  const out=$('items');out.replaceChildren();kitCount=s.learned.length;
-  for(const k of tools()){
-   const btn=document.createElement('button');btn.id='item-'+k;
-   btn.classList.toggle('issued',!cost(k));
-   btn.innerHTML='<canvas width="140" height="102"></canvas>'+(itemName[k]||name(k))+'<small>'+(cost(k)||(permanent(k)?'持参品':'無料'))+'</small>';
-   btn.title=specs[k][4];btn.onclick=()=>{tool(k);Music.fx('select')};
-   out.append(btn)
-  }
-  // 未入手の品を並べず、相談できる仲間と別の入手経路だけを示す。
-  if(!tab)return;
-  for(const [id,q] of Object.entries(Company.kits)){
-   if(s.learned.includes(id)||!tabs[tab].some(k=>q.items.includes(k)))continue;
-   const who=id==='cargo'?8:q.who,btn=document.createElement('button');
-   const tip={wood:'開営でも入手',garden:'初売上でも入手',goods:'宿泊か翌朝',cargo:'荷運びか夕方'}[id];
-   btn.className='hint';btn.title=q.items.map(name).join('・')+'　／　'+tip;
-   btn.innerHTML=face(who)+q.title+'<small>'+tip+'</small>';
-   btn.onclick=()=>{
-    const f=who===8?s.horse:s.roster.find(a=>a.who===who);
-    if(f&&f.task!=='sleep')talk(f,id==='cargo');
-    else say('テオが立ち寄った時に相談できます。宿泊か翌朝にも届きます。')
-   };
-   out.append(btn)
-  }
-  portraits(out)
- }
+ function choose(k){clear();if(k!=='select')e.tool=k;ui()}
+ function clearSel(){e.sel=e.person=e.bloom=null;ui()}
  // タイトルの背景には初期地形を使う。保存した街は「つづきから」まで進めない。
  let stage='title',continued=null,ride=0;
  const arrivalTime=6.6;
  const smooth=u=>u*u*(3-2*u);
  function title(){
-  pressed.clear();clear();pointer=null;drag=null;e.quiet=true;
+  pressed.clear();clear();pointer=null;drag=null;e.quiet=true;tab=null;
   $('ui').hidden=$('back').hidden=$('arrival').hidden=$('toast').hidden=true;
   $('title').hidden=false;stage='title';wide=false;
   load();continued=safe&&saved?w:null;
@@ -162,6 +152,9 @@ const Play=(()=>{
    $('record').textContent=day(q.time)+'日目　'+(q.open?hh(q.time):'設営中')+'　／　銀貨 '+q.cash+'枚'
   }
   $('record').hidden=$('resume').hidden=!continued;
+  // 読めない記録は消さずに残す。表紙でもそのことを伝え、遊ぶなら一時プレイになる。
+  $('record').classList.toggle('warn',!safe);
+  if(!safe){$('record').hidden=false;$('record').textContent=$('save').textContent+'（記録は消さずに残しています）'}
   $('newGame').textContent=continued?'新しい領地で始める':'開拓を始める';
   $('resume').classList.toggle('primary',!!continued);
   $('newGame').classList.toggle('primary',!continued);
@@ -206,8 +199,10 @@ const Play=(()=>{
   void $('veil').offsetWidth;$('veil').classList.add('light');
   stage='play';e.world=w;e.journey=null;e.quiet=false;
   $('title').hidden=$('arrival').hidden=true;$('ui').hidden=false;
-  pointer=null;drag=null;pressed.clear();speed=1;
-  clear();tab=s.open?1:0;palette();home();ui();save()
+  pointer=null;drag=null;pressed.clear();speed=1;tab=null;
+  // 設営の朝は建築から。営業中の街に戻ったときは地図を広く見せる。
+  e.mode=s.open?'menu':'build';e.shelf='camp';
+  clear();home();ui();save()
  }
  $('resume').onclick=()=>{if(continued)enter()};
  $('skip').onclick=enter;
@@ -218,81 +213,167 @@ const Play=(()=>{
   if(!s.muted)Music.fx('select')
  };
  function welcome(){
-  const learned=s.learned.includes('wood');
   const error=w.openCamp();if(error){say(error);return}
-  speed=1;clear();tab=1;palette();home();ui();save();Music.fx('ready');
-  if(!learned)say('バルドの椅子や長卓が「宿と食事」に並びました')
+  speed=1;e.mode='menu';clear();home();ui();save();Music.fx('ready');
+  say('旅人を迎えました。下のメニューから建築・開拓・資材を開けます')
  }
+ // 建築の品を選ぶ。置いた持参品や一つしかない物は、置いてあるものの移動になる。
  function tool(k){
-  clear();
   const item=permanent(k)&&b.find(k);
-  if(item){
-   e.moving=item;e.r=item.r;e.s=item.s
+  if(!item&&!Craft.price(s,k)){
+   const p=b.list().find(q=>q.k===k);
+   if(p){focus(p);say('持参品はすべて置きました。選んだものは移動できます');return}
+   say('まだ作り方を知りません');return
   }
-  e.tool=k;ui()
+  e.mode='build';clear();
+  if(item){e.moving=item;e.r=item.r;e.s=item.s}
+  e.tool=k;e.shelf=Craft.shelf(k)||e.shelf;
+  seen(k);ui()
  }
+ function seen(k){
+  const i=s.fresh.indexOf(k);
+  if(i<0)return;
+  s.fresh.splice(i,1);
+  for(const f of s.finds)if(!f.seen&&f.items.every(q=>!s.fresh.includes(q)))f.seen=true;
+  save()
+ }
+ function focus(p){zoom(Math.max(scale,base()));position(p.x,p.y+25);select(p)}
  for(const el of document.querySelectorAll('[data-kit]'))el.onclick=()=>{
-  const k=el.dataset.kit,item=k==='log'?b.list().find(p=>seat(p.k)):b.find(k);
-  if(item){zoom(base());position(item.x,item.y+25);select(item)}
-  else{tab=0;palette();tool(k)}
+  const k=el.dataset.kit;
+  const item=k==='log'?b.list().find(p=>seat(p.k)):k==='hearth'?w.fire||b.list().find(p=>p.k==='fire'):b.find(k);
+  if(item)focus(item);
+  else tool(k==='hearth'&&!Craft.price(s,'hearth')?'fire':k)
  };
  const facing=p=>Ground.turns(p.k)===4?'・'+Ground.directions[Ground.front(p)]:'';
- function status(){
-  const bar=$('status'),p=e.sel,f=e.person&&member(e.person);
+
+ // 下段の案内。設営の手順、撤去、選んだ品の置き方だけを一行で出す。
+ function hint(){
+  const bar=$('status');
   let msg='';
-  if(f){
-   msg=face(f.who,f.task==='eat'||f.task==='welcome')+'<div><strong>'+label(f)+'</strong>　<small>'+roles[f.who]+'　／　'+Camp.status(f)+'</small></div>';
-   if(f.task!=='sleep')msg+='<button class="gold" data-act="talk">'+(f.who===8?'ふれあう':'話す')+'</button>';
-   if(f.seat||f.bed)msg+=action('use','利用先');
-   msg+=action('follow','居場所')+action('cancel','閉じる')
-  }else if(e.person){e.person=null;say('街道の先へ旅立ちました')}
-  else if(p){
-   const user=w.reserved(p.id),busy=user?.task==='sleep'&&user.checkDay===day(s.time);
-   msg='<div><strong>'+name(p.k)+'</strong>　'+p.w+'×'+p.h+facing(p)+'　'+w.info(p);
-   if(busy)msg+='<p>朝より前に移動・撤去すると、宿代16枚を返金します。</p>';
-   msg+='</div>';
-   if(user)msg+=action('guest',label(user)+'を見る');
-   if(p.k!=='path')msg+=action('move','移動');
-   if(w.canRemove(p))msg+=action('remove','撤去'+(p.paid?' ＋'+p.paid:''));
-   msg+=action('cancel','閉じる')
-  }else if(e.tool==='erase')msg='撤去するものをクリック　・　購入額をお返しします　／　Esc で終了';
+  if(e.tool==='erase')msg='<strong>撤去</strong>　クリックしたものを片付けます。使った素材と持参品は荷馬車に戻ります　<small>Esc 終了</small>';
   else if(specs[e.tool]){
-   const k=e.tool,q=make(k,0,0,e.r);
-   msg='<strong>'+(e.moving?'移動　':'')+name(k)+'　'+q.w+'×'+q.h+facing(q)+'</strong>　'+
-    (k==='path'?'なぞって敷く　・　草地より早く歩けます':
-     k==='hearth'?'緑は受け渡し口、金は料理人の場所。両方を空けましょう。':
-     k==='royal'?'緑の印が入口です。外観も変えられます。':
-     seat(k)?'前か横を一歩空けると座れます。鍋からの道を確かめましょう。':specs[k][4])+'　<small>'+(turnable(k)?'R 向き　':'')+(colorable(k)?'C 外観　':'')+'Esc 終了</small>'
-  }
-  if(!msg&&!s.open){
+   const k=e.tool;
+   msg='<strong>'+(e.moving?'移動　':'')+esc(Craft.title(k))+'</strong>　'+(
+    k==='path'?'なぞって敷く。草地より早く歩けます':
+    k==='hearth'?'緑は受け渡し口、金は料理人の場所。両方を空けましょう':
+    k==='royal'?'緑の印が入口です':seat(k)?'前か横を一歩空けると座れます':e.moving?'置き場所をクリック':'クリックで置く。続けて置けます')+
+    '　<small>'+(turnable(k)?'R 向き　':'')+(colorable(k)?'C 外観　':'')+'右クリック・Esc 選び直し</small>'
+  }else if(e.mode==='wilds')msg='';
+  else if(!s.open&&!e.sel&&!e.person&&!e.bloom){
    const r=w.readiness();
    msg=r.ready?'<strong>準備が整いました</strong>　上の「旅人を迎える」で商いが始まります。':!r.tent&&!r.fire&&!r.seat?
-    '<strong>最初の野営地</strong>　好きな草地に幕・焚き火・席を。右下の「仲間」から話せます。':
+    '<strong>最初の野営地</strong>　好きな草地に領主のテント・調理用焚き火・席を。持参品と荷馬車の素材で作れます。':
     '<strong>設営中</strong>　'+esc(r.reason)
   }
-  if(bar.dataset.view!==msg){bar.dataset.view=msg;bar.innerHTML=msg;portraits(bar)}
-  bar.hidden=!msg
+  render(bar,msg);bar.hidden=!msg
  }
+ // 選んだ人・物・自然の札。下段のバーの上に重ね、地図の中央を空ける。
+ function card(){
+  // 伐採や撤去で消えたもの、回転で置き換わったものを選び直す。
+  if(e.sel&&b.objects.get(e.sel.id)!==e.sel)e.sel=b.objects.get(e.sel.id)||null;
+  const el=$('card'),p=e.sel,f=e.person&&member(e.person),bl=e.bloom;
+  let html='',cls='';
+  if(f){
+   cls='person';
+   const t=s.theo,last=s.events.find(a=>a.who===f.who);
+   const memo=f.who===4?'立ち寄り '+t.visits+'回・食事 '+t.meals+'杯・泊まり '+t.stays+'回'+(t.memories[0]?'<br>'+esc(t.memories[0].text):''):
+    f.visitor?(f.paid?'スープを味わった旅人'+(f.place?'。'+f.place+'の席で':''):'街道を旅する人'):
+    f.who===8?'荷を運び、草をはむ開拓団の栗毛':last?'最近のひとこと「'+esc(last.text)+'」':'';
+   html=face(f.who,f.task==='eat'||f.task==='welcome',96)+'<div class="who"><strong>'+esc(label(f))+'</strong><small>'+roles[f.who]+'</small>'+
+    '<p>'+esc(Camp.status(f,s))+'</p>'+(memo?'<p class="memo">'+memo+'</p>':'')+'</div><div class="acts">'+
+    (f.task!=='sleep'&&!f.away?action('talk',f.who===8?'ふれあう':'話す','','gold'):'')+
+    (f.who===4&&Trade.theo(w)&&s.shop?action('shop','取引'):'')+
+    (f.seat||f.bed?action('use','利用先'):'')+action('follow','居場所')+action('cancel','閉じる')+'</div>'
+  }else if(e.person){e.person=null;say('街道の先へ旅立ちました')}
+  else if(p&&Wilds.wild(p)){
+   cls='nature';
+   const m=Wilds.marked(s,p);
+   html='<div class="what">'+Panels.art(p.k,96,72)+'</div><div class="who"><strong>'+(p.k==='tree'?'森の木':'岩')+'</strong><small>自然</small>'+
+    '<p>'+(p.k==='tree'?'伐ると':'割ると')+Wilds.yieldText(p.k)+'。'+(m?'開拓の印がついています。':'')+'</p>'+
+    '<p class="memo">印を付けると、バルドとシオンが日中の手の空いたときに作業します。</p></div><div class="acts">'+
+    action('mark',m?'印を外す':'開拓の印を付ける','',m?'':'gold')+action('menu','範囲で開拓','wilds')+action('cancel','閉じる')+'</div>'
+  }else if(p){
+   cls='thing';
+   const user=w.reserved(p.id),busy=user?.task==='sleep'&&user.checkDay===day(s.time);
+   const back=[p.kit?'持参品':'',Craft.text(p.use||{}),p.paid?'銀貨'+p.paid:''].filter(Boolean).join('・');
+   html='<div class="what">'+Panels.art(p.k,96,72)+'</div><div class="who"><strong>'+esc(name(p.k))+'</strong><small>'+p.w+'×'+p.h+facing(p)+'</small>'+
+    '<p>'+esc(w.info(p))+'</p>'+(busy?'<p class="memo">朝より前に移動・撤去すると、宿代16枚を返金します。</p>':'')+
+    (back&&w.canRemove(p)?'<p class="memo">撤去すると '+esc(back)+' が戻ります</p>':'')+'</div><div class="acts">'+
+    (user?action('guest',esc(label(user))+'を見る'):'')+
+    (p.k==='wagon'?action('tab','資材を見る','stock','gold'):'')+
+    (p.k==='fire'&&!w.fire&&s.carried.kettle?action('cook','調理鍋をかける','','gold'):'')+
+    (p.k==='hearth'&&!s.open&&p.use?.kettle?action('uncook','鍋を下ろす'):'')+
+    (p.k==='sawmill'?action('tab','加工を頼む','stock','gold'):'')+
+    (p.k!=='path'?action('move','移動'):'')+(turnable(p.k)?action('rotate','向き'):'')+(colorable(p.k)?action('color','外観'):'')+
+    (w.canRemove(p)?action('remove','撤去'):'')+action('cancel','閉じる')+'</div>'
+  }else if(bl){
+   cls='nature';
+   const m=Wilds.marked(s,bl),open=Wilds.blooming(s,b,bl);
+   html='<div class="what">'+Glyphs.html('bloom',64)+'</div><div class="who"><strong>野花の群れ</strong><small>自然</small>'+
+    '<p>'+(open?'摘むと'+Wilds.yieldText('bloom')+'。二日ほどで咲き戻ります。':'摘んだばかり。しばらくすると咲き戻ります。')+'</p>'+
+    '<p class="memo">印を付けると、エルナとシオンが日中に摘みに行きます。</p></div><div class="acts">'+
+    (open?action('mark',m?'印を外す':'摘む印を付ける','',m?'':'gold'):'')+action('menu','範囲で開拓','wilds')+action('cancel','閉じる')+'</div>'
+  }
+  el.className='bar '+cls;render(el,html);el.hidden=!html
+ }
+ // 建築の棚。品の絵と、素材の足りなさだけを一覧に出し、詳しい説明は右の欄へ。
+ function buildPanel(){
+  if(e.mode!=='build')return;
+  render($('shelves'),Panels.shelves(w,e.shelf));
+  const k=e.peek||(specs[e.tool]?e.tool:null);
+  if(render($('items'),Panels.items(w,e.shelf,e.tool)))paintActive();
+  render($('detail'),Panels.detail(w,k,e.moving&&k===e.tool));
+  $('undo').disabled=!w.undo.length
+ }
+ function paintActive(){
+  const el=document.querySelector('#items .item.on canvas');
+  if(el)Scene.icon(el,e.tool,e.s,e.r)
+ }
+ function wildsBar(){
+  if(e.mode!=='wilds')return;
+  const n={tree:0,rock:0,bloom:0};for(const m of s.marks)n[m.kind]++;
+  const filter=(k,t)=>'<button data-act="filter" data-arg="'+k+'" class="'+(e.filter[k]?'on':'')+'">'+Glyphs.html(k==='tree'?'timber':k==='rock'?'stone':'bloom',24)+t+'</button>';
+  const html='<strong>'+Glyphs.html('wilds',32)+'開拓</strong><div class="group">'+filter('tree','木')+filter('rock','岩')+filter('bloom','野花')+'</div>'+
+   '<div class="group">'+action('unmark','印を付ける','on',e.unmark?'':'on')+action('unmark','印を外す','off',e.unmark?'on':'')+'</div>'+
+   '<p>クリックで一つ、ドラッグで範囲に印を付けます。<small>印　木 '+n.tree+'・岩 '+n.rock+'・野花 '+n.bloom+'　｜　木と岩はバルドとシオン、野花はエルナとシオンが日中に</small></p>'+
+   (s.marks.length?action('clearMarks','印をすべて外す'):'')+action('menu','閉じる','wilds');
+  render($('wildsbar'),html)
+ }
+ function ledger(){
+  const el=$('ledger');
+  el.hidden=!tab||e.quiet;
+  $('ui').classList.toggle('side',!!tab);
+  if(!tab){shown=null;return}
+  for(const btn of document.querySelectorAll('#ledgertabs [data-arg]'))on(btn,btn.dataset.arg===tab);
+  // 旅日誌を開いたら、ひらめきは読んだものとして左上の札を下げる。
+  if(tab==='journal'&&s.finds.some(f=>!f.seen)){for(const f of s.finds)f.seen=true;save()}
+  const html=tab==='stock'?Panels.stock(w,draft):tab==='people'?Panels.people(w):tab==='money'?Panels.money(w):Panels.journal(w);
+  const sheet=$('sheet'),top=shown===tab?sheet.scrollTop:0;
+  if(render(sheet,html)||shown!==tab)sheet.scrollTop=top;
+  shown=tab
+ }
+ let shown=null;
  function trafficPanel(){
   const visible=s.open&&!!e.flow;
-  $('flowbar').hidden=!s.open;
-  $('flowinfo').hidden=$('current').hidden=$('before').hidden=!visible;
-  on('flow',visible);
+  $('flowbar').hidden=!visible;
+  $('flowinfo').hidden=!visible;
   if(!visible)return;
   $('before').disabled=!s.previous;on('before',e.flow===2);on('current',e.flow===1);
-  const rec=e.flow===2?s.previous:s.tracks,book=e.flow===2?s.yesterday:s.today;
-  const summary='食事 '+(book.food/8)+'杯　見送り '+rec.missed+'人';
-  if($('flowinfo').dataset.stats!==summary){
-   $('flowinfo').dataset.stats=summary;
-   $('flowinfo').innerHTML='<b>'+summary+'</b><br><i>◆</i> 歩いた回数　<em>1</em> 席の場所ごとの杯数<br><small>よく通るほど印が大きくなります</small>'
+  const rec=e.flow===2?s.previous:s.tracks,daily=e.flow===2?s.yesterday:s.today;
+  const reasons=Object.entries(rec.why||{}).filter(([,n])=>n).map(([k,n])=>Panels.why[k]+' '+n).join('・');
+  render($('flowinfo'),'<b>食事 '+(daily.food/8)+'杯　見送り '+rec.missed+'人</b>'+(reasons?'<br><small>'+reasons+'</small>':'')+
+   '<br><i>◆</i> 歩いた回数　<em>1</em> 席の場所ごとの杯数<br><small>よく通るほど印が大きくなります</small>')
+ }
+ function badges(){
+  const fresh=s.fresh.some(k=>Craft.listed(s,k)),unseen=s.finds.some(f=>!f.seen);
+  const list={build:fresh,journal:unseen||(s.advice&&!s.advice.read),stock:s.trip?.phase==='unload'};
+  for(const el of document.querySelectorAll('#mainmenu [data-arg]')){
+   const id=el.dataset.arg;
+   el.classList.toggle('dot',!!list[id]);
+   on(el,id===e.mode||id===tab||id==='steps'&&!!e.flow)
   }
  }
  function hud(){
-  if(kitCount!==s.learned.length){
-   const additions=s.learned.slice(kitCount).map(id=>Company.kits[id].title);
-   palette();paintItems();
-   if(additions.length&&!book.open)say('使える道具が増えました　'+additions.join('・'))
-  }
   trafficPanel();
   const h=hour(s.time),phase=h<5||h>=19?'☽':h<8||h>=16?'◒':'☀';
   for(const [id,str] of Object.entries({today:day(s.time)+'日目',hour:hh(s.time),cash:String(s.cash),phase})){
@@ -304,22 +385,16 @@ const Play=(()=>{
   }
   $('orb').style.background=phase==='☽'?'#3e3e6c':phase==='◒'?'#ac5635':'#397975';
   $('letter').hidden=!(s.advice&&!s.advice.read);
+  $('theo').hidden=!(s.open&&Trade.theo(w)&&s.shop);
   const a=s.news;
   if(a&&a!==lastNews){
-   lastNews=a;$('news').innerHTML=face(a.who,a.important)+'<div><strong>'+names[a.who]+'</strong>'+esc(a.text)+'</div>';portraits($('news'))
+   lastNews=a;$('news').innerHTML=face(a.who,a.important,64)+'<div><strong>'+names[a.who]+'</strong>'+esc(a.text)+'</div>';portraits($('news'))
   }
   $('news').hidden=!!e.flow||!a||a.until<s.time;
-  for(const k of tools()){
-   const el=$('item-'+k);
-   el.classList.toggle('poor',s.cash<cost(k));
-   if(permanent(k)){
-    const placed=!!b.find(k),small=el.querySelector('small');
-    el.classList.toggle('placed',placed);
-    const txt=placed?'配置済・移動':'持参品';
-    if(small.textContent!==txt)small.textContent=txt
-   }
-  }
-  status()
+  const finds=s.finds.filter(f=>!f.seen);
+  render($('finds'),Panels.finding(finds));
+  $('finds').hidden=!finds.length||!!e.flow;
+  badges();buildPanel();wildsBar();card();hint();ledger()
  }
  function ui(){
   const k=e.sel?.k||e.tool;
@@ -337,16 +412,11 @@ const Play=(()=>{
   $('pause').innerHTML=icon(speed?'pause':'play');
   $('pause').setAttribute('aria-label',speed?'一時停止':'再開');
   for(const [id,v] of Object.entries({pause:!speed,normal:speed===1,fast:speed===2,rush:speed===4,
-   grid:e.grid,fade:e.auto,select:e.tool==='select',erase:e.tool==='erase',tab0:!tab,tab1:tab===1,tab2:tab===2}))on(id,v);
-  paintItems();
-  canvas.style.cursor=e.tool==='select'||e.quiet?'grab':'crosshair';
+   grid:e.grid,fade:e.auto,select:e.tool==='select',erase:e.tool==='erase'}))on(id,v);
+  $('mainmenu').hidden=e.mode!=='menu';$('build').hidden=e.mode!=='build';$('wildsbar').hidden=e.mode!=='wilds';
+  $('items').dataset.view='';
+  canvas.style.cursor=e.quiet||e.tool==='select'?'grab':'crosshair';
   hud();preview()
- }
- function paintItems(){
-  for(const kind of tools()){
-   const active=kind===e.tool;on('item-'+kind,active);
-   Scene.icon($('item-'+kind).firstChild,kind,active?e.s:0,active?e.r:0)
-  }
  }
  function wake(){
   clearTimeout(wakeTimer);document.body.classList.add('awake');
@@ -363,6 +433,14 @@ const Play=(()=>{
   if(a<0)return;
   return {a,...pos(a),wx:x,wy:y}
  }
+ // 開拓の対象。絵の上を優先し、なければ足元のマス。野花は地表の群れ。
+ function wildAt(q){
+  const hit=Scene.pick(e,q.wx,q.wy),p=hit.p&&Wilds.wild(hit.p)?hit.p:b.obj(q.a);
+  if(p&&Wilds.wild(p)&&e.filter[p.k])return {p};
+  const bl=Wilds.bloomAt(w,q.a);
+  if(bl&&e.filter.bloom)return {bloom:bl};
+  return {}
+ }
  function preview(){
   const label=$('hover');
   e.target=e.hover=e.ghost=e.previewPath=null;e.error='';label.hidden=true;
@@ -374,7 +452,17 @@ const Play=(()=>{
    const p=e.ghost=make(k,I(a),J(a),e.r,e.s,e.moving?.id||0);
    e.error=w.check(p,e.moving);
    text=e.error||w.survey(p,e.moving);
-   if(!e.error&&(seat(k)||tent(k)||['hearth','desk','wagon'].includes(k)))e.previewPath=w.sample?.path;
+   if(e.error.startsWith('素材が足りません')){
+    const short=Craft.lacking(s,Craft.price(s,k)),first=Object.keys(short)[0];
+    if(first)text+='　→ '+Craft.sources[first]
+   }
+   if(!e.error&&(seat(k)||tent(k)||['hearth','desk','wagon','sawmill'].includes(k)))e.previewPath=w.sample?.path;
+  }else if(k==='wilds'){
+   const z=e.target=wildAt(q),x=z.p||z.bloom;
+   if(x){
+    const kind=Wilds.kindOf(x);
+    text=(kind==='tree'?'木　伐ると':kind==='rock'?'岩　割ると':'野花　摘むと')+Wilds.yieldText(kind)+(Wilds.marked(s,x)?'　印あり・クリックで外す':'　クリックで印')
+   }
   }else{
    const hit=Scene.pick(e,wx,wy),p=b.obj(a);
    if(pointer.altKey)e.target={p};
@@ -382,8 +470,9 @@ const Play=(()=>{
    else if(e.auto&&p)e.target={p};
    else e.target=hit.p?hit:{p};
    const z=e.target;
-   if(z.f)text=Camp.label(z.f)+'　'+Camp.status(z.f);
-   else if(z.p)text=name(z.p.k)+(k==='erase'&&w.canRemove(z.p)?'　＋'+z.p.paid:'')
+   if(z.f)text=Camp.label(z.f)+'　'+Camp.status(z.f,s);
+   else if(z.p)text=(Wilds.wild(z.p)?(z.p.k==='tree'?'森の木':'岩'):name(z.p.k))+(k==='erase'&&w.canRemove(z.p)?'　撤去':'');
+   else if(k==='select'&&Wilds.bloomAt(w,a))text='野花の群れ'
   }
   if(text){
    label.hidden=false;label.classList.toggle('warn',!!e.error);label.textContent=text;
@@ -399,7 +488,12 @@ const Play=(()=>{
    label.style.top=y+'px'
   }
  }
- function select(p){clear();e.sel=p;ui()}
+ function select(p){
+  clear();e.sel=p;
+  // 荷馬車は倉庫。選ぶと資材の欄を開く。
+  if(p?.k==='wagon')tab='stock';
+  ui()
+ }
  function person(f,center=false){
   clear();e.person=f.id;
   if(center){const q=w.position(f);zoom(Math.max(scale,base()));position(q.x,q.y)}
@@ -415,22 +509,33 @@ const Play=(()=>{
  function erase(p){if(p)edited(w.remove(p))}
  function change(rotation){
   const p=e.sel,k=p?.k||e.tool;
-  if(!(rotation?turnable(k):colorable(k)))return;
+  if(!specs[k]||!(rotation?turnable(k):colorable(k)))return;
   const current=p?.r??e.r;
   const r=rotation?Ground.rotate(k,current):current;
   const s0=((p?.s??e.s)+Number(!rotation))%3;
   if(p){
    const q=make(k,p.i,p.j,r,s0,p.id);
    edited(w.put(q,p),q)
-  }else{e.s=s0;e.r=r;ui()}
+  }else{e.s=s0;e.r=r;ui();paintActive()}
+ }
+ function markAt(){
+  const x=e.target?.p||e.target?.bloom;if(!x)return;
+  const on=!Wilds.marked(s,x),error=Wilds.mark(w,x,on);
+  if(error){say(error);return}
+  Music.fx(on?'select':'undo');save();ui()
  }
  function click(){
   preview();if(!e.hover)return;
   if(e.tool==='erase')erase(e.target.p);
+  else if(e.tool==='wilds')markAt();
   else if(e.ghost){
    const p=e.ghost;edited(w.put(p,e.moving),p)
   }else if(e.target.f){person(e.target.f);Music.fx('talk')}
-  else select(e.target.p)
+  else if(e.target.p)select(e.target.p);
+  else{
+   const bl=Wilds.bloomAt(w,e.hover.a);
+   if(bl){clear();e.bloom=bl;ui()}else clearSel()
+  }
  }
  function pathTool(a){
   let i=I(drag.last??a),j=J(drag.last??a);
@@ -449,6 +554,12 @@ const Play=(()=>{
   }while(i!==I(a)||j!==J(a));
   drag.last=a
  }
+ function region(h){
+  const kinds=Object.keys(e.filter).filter(k=>e.filter[k]);
+  const n=Wilds.region(w,I(h.a),J(h.a),I(h.b),J(h.b),kinds,!e.unmark);
+  say(n?(e.unmark?n+'か所の印を外しました':n+'か所に開拓の印を付けました'):'範囲に'+(e.unmark?'印のついた':'選んだ種類の')+'自然がありません');
+  if(n){save();Music.fx(e.unmark?'undo':'select')}
+ }
  function finish(ev){
   if(!drag)return;
   const d=drag;drag=null;
@@ -456,8 +567,12 @@ const Play=(()=>{
    if(d.after.length){
     w.undo.push({before:d.before,after:d.after,delta:d.delta});edited('',d.after.at(-1))
    }else if(d.error)say(d.error)
+  }else if(d.region&&e.harvest){
+   const h=e.harvest;e.harvest=null;region(h);ui()
   }else if(!ev||d.pan||e.quiet)ui();
-  else if(ev.button===0)click();else choose('select')
+  else if(ev.button===0)click();
+  else if(specs[e.tool]||e.tool==='erase')choose('select');
+  else clearSel()
  }
  canvas.oncontextmenu=ev=>ev.preventDefault();
  canvas.onpointerleave=()=>{if(!drag){pointer=null;preview()}};
@@ -465,18 +580,25 @@ const Play=(()=>{
   if(drag)return;
   pointer=ev;canvas.setPointerCapture(ev.pointerId);
   const road=e.tool==='path'&&ev.button===0&&!e.quiet;
-  drag={road,x:ev.clientX,y:ev.clientY,cx:cam.x,cy:cam.y,touched:new Set(),delta:0,before:[],after:[]};
-  preview();if(road&&e.hover)pathTool(e.hover.a)
+  const area=e.tool==='wilds'&&ev.button===0&&!e.quiet;
+  drag={road,region:area,x:ev.clientX,y:ev.clientY,cx:cam.x,cy:cam.y,touched:new Set(),delta:0,before:[],after:[]};
+  preview();
+  if(road&&e.hover)pathTool(e.hover.a);
+  if(area&&e.hover)drag.start=e.hover.a
  };
  canvas.onpointermove=ev=>{
   pointer=ev;
-  if(drag&&!drag.road){
+  if(drag&&!drag.road&&!drag.region){
    const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;
    if(Math.hypot(dx,dy)>4||drag.pan){
     drag.pan=true;wide=false;position(drag.cx-dx/scale,drag.cy-dy/scale);canvas.style.cursor='grabbing'
    }
   }
-  preview();if(drag?.road&&e.hover)pathTool(e.hover.a);if(e.quiet)wake()
+  preview();
+  if(drag?.road&&e.hover)pathTool(e.hover.a);
+  if(drag?.region&&e.hover&&drag.start!==undefined&&(e.harvest||Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)>8))
+   e.harvest={a:drag.start,b:e.hover.a};
+  if(e.quiet)wake()
  };
  canvas.onpointerup=ev=>{pointer=ev;finish(ev)};
  canvas.onpointercancel=()=>finish();
@@ -485,115 +607,163 @@ const Play=(()=>{
   zoom(scale*Math.pow(1.18,-Math.sign(ev.deltaY)),ev.clientX,ev.clientY);
   pointer=ev;preview()
  };
+ // 建築の棚の上では、指した品の説明を右の欄に出す。
+ $('items').addEventListener('pointerover',ev=>{
+  const k=ev.target.closest('[data-item]')?.dataset.item;
+  if(k&&e.peek!==k){e.peek=k;buildPanel()}
+ });
+ $('items').addEventListener('pointerleave',()=>{if(e.peek){e.peek=null;buildPanel()}});
+ $('items').addEventListener('wheel',ev=>{
+  if(Math.abs(ev.deltaY)>Math.abs(ev.deltaX)){$('items').scrollLeft+=ev.deltaY;ev.preventDefault()}
+ },{passive:false});
  function talk(f,guide=false){
-  if(!f||f.task==='sleep')return;
+  if(!f||f.task==='sleep'||f.away)return;
   pressed.clear();pointer=null;preview();
-  const {text,earned,smile,pet}=Talk.speak(w,f,guide),body=$('pages');
+  const {text,found,smile,pet}=Talk.speak(w,f,guide),body=$('pages');
   if(pet)e.pat=performance.now()+2500;
   book.classList.add('conversation');
   body.innerHTML='<article class="speech">'+face(f.who,smile)+
    '<div><h2>'+esc(label(f))+' <small>'+roles[f.who]+'</small>'+
-   (earned?'<span class="earned">✦ '+Company.kits[earned].title+' が増えました</span>':'')+
+   (found?'<span class="earned">✦ 新しい作り方　'+esc(found.items.map(Craft.title).join('・'))+'</span>':'')+
    '</h2><p aria-live="polite">'+esc(text)+'</p></div></article>';
   portraits(body);
   if(!book.open)book.showModal();
   $('close').focus({preventScroll:true});book.scrollTop=0;
-  if(earned||pet){save();hud()}
-  Music.fx(earned?'ready':'talk')
+  if(found||pet){save();hud()}
+  Music.fx(found?'wish':'talk')
  }
  book.addEventListener('click',ev=>{
-  if(ev.target.closest('.speech'))book.close()
+  if(ev.target.closest('.speech')&&book.classList.contains('conversation'))book.close()
  });
  book.addEventListener('keydown',ev=>{
   if(!book.classList.contains('conversation')||!['Enter',' '].includes(ev.key))return;
   ev.preventDefault();ev.stopPropagation();
   if(!ev.repeat)book.close()
  });
+ book.addEventListener('close',()=>{if(stage==='play')ui()});
  function modal(mode){
   book.classList.remove('conversation');
+  book.classList.toggle('market',mode==='shop');
   if(e.quiet&&mode!=='reset')return;
   pressed.clear();
-  const body=$('pages'),t=s.theo;
+  const body=$('pages');
   let title='',html='';
-  if(mode==='money'){
-   title='開拓団の帳簿';
-   const values=[s.today,s.yesterday,s.total];
-   const row=(label,fn,cls='')=>'<tr class="'+cls+'"><th>'+label+'</th>'+values.map(v=>'<td>'+(v?fn(v):'—')+'</td>').join('')+'</tr>';
-   html='<table><tr><th>銀貨</th><th>今日</th><th>昨日</th><th>累計</th></tr>'+
-    row('スープ',q=>q.food)+row('宿泊',q=>q.stay)+row('食材の仕入れ',q=>'−'+q.supply)+row('商いの利益',profit,'total')+
-    row('建築費',q=>'−'+q.build)+row('撤去・取り消し',q=>q.refund)+'</table>'+
-    '<p>本日の食事 '+s.today.food/8+' 杯　／　宿泊 '+s.today.stay/16+' 人<br>開拓資金 84枚　　現在の所持金 <b>'+s.cash+'枚</b></p>'+
-    (s.firstRest?'<p>初めての宿泊客を見送った記念に、領主の幕に祝いの旗を飾りました。</p>':'')+
-   '<p class="note">一杯8枚、仕入れ3枚は自動精算。一泊16枚。日付は朝6時に変わります。移動は無料、撤去時に購入額が戻ります。</p>'
-  }else if(mode==='journal'){
-   title='街道の旅日誌';
-   if(s.advice)html+=action('letter','テオからの相談を読む');
-   if(!s.open)html+='<p>開拓団は王国から授かった領地に到着しました。いまは朝の設営中。幕を張る場所を探しましょう。</p>';
-   if(t.visits)html+='<h3>行商人 テオ</h3><p>立ち寄り '+t.visits+'回　／　食事 '+t.meals+'杯　／　泊まった夜 '+t.stays+'回</p>';
-   html+=t.memories.map(a=>'<div class="date">'+a.day+'日目　'+esc(a.text)+'</div>').join('');
-   if(s.events.length)html+='<h3>キャンプの便り</h3>'+s.events.map(a=>'<article class="record">'+face(a.who,a.important)+'<div><div class="date">'+a.day+'日目　'+a.at+'　'+names[a.who]+'</div>'+esc(a.text)+'</div></article>').join('')
-  }else if(mode==='letter'&&s.advice){
+  if(mode==='letter'&&s.advice){
    const a=s.advice;a.read=true;save();hud();title='テオからの相談';
    html='<article class="paper">'+face(4,true)+'<b>'+a.day+'日目　'+a.at+'　リーヴェにて</b><p>'+esc(a.first)+'</p><p>'+esc(a.text)+'</p>行商人　テオ</article><p class="note">この話は旅日誌に残ります。今はこのまま宿場づくりを続けられます。</p>'
-  }else if(mode==='group'){
-   title='開拓団と旅人';
-   for(const f of [...s.roster.slice(0,4),s.horse,...s.roster.slice(4)]){
-    html+='<div class="people">'+face(f.who,f.task==='eat')+'<span>'+esc(label(f))+'　'+roles[f.who]+'<small>'+Camp.status(f)+'</small></span>'+
-     '<button data-person="'+f.id+'">居場所</button>'+
-     (f.task==='sleep'?'':'<button class="gold" data-talk="'+f.id+'">'+(f.who===8?'ふれあう':'話す')+'</button>')+'</div>'
-   }
+  }else if(mode==='shop'){
+   if(!Trade.theo(w)||!s.shop){if(book.open)book.close();say('テオは旅立ちました');return}
+   title='テオの店';html=Panels.market(w)
   }else if(mode==='reset'){
    title='新しい領地で始めますか？';
    html='<p>この開発版の旅の記録を置き換えます。今の旅には戻れません。</p>'+action('begin','新しい旅を始める')
   }else{
    title='LITTLE LIEVE';
-   html='<h3>リーヴェの街角　旅のはじまり</h3><p>王国から領地を授かったシオンたちが、森を抜けて街道へ。通りかかる旅人に、ミルカのスープをどうぞ。</p>'+
-   '<p>設営の朝は時が止まっています。領主の幕・焚き火・席を好きな順で置き「旅人を迎える」で出発。幕と焚き火は移動できます。道しるべがあれば街道から遠い鍋にも気づきます。</p>'+
-   '<p>「仲間」や人物を選んで「話す」。その時の一言が聞けます。会話中は時間が止まります。台詞をクリックするか Enter・Space・Esc で閉じます。道具は会話のほか営業でも増えます。馬つなぎ場を置くと、開営後にマロンが荷を運びます。</p>'+
-   '<p>草地を歩き、小道で足取りが軽くなります。席を選ぶと鍋からの道筋が見えます。鍋の緑の印は受け渡し口、金は料理人の場所。赤は通れない場所です。席の前か横に一歩分の空きを。夕方には寝床を探す人もいます。</p>'+
-   '<p>開営後の「足あと」では旅人が歩いたマスと、どの位置で何杯食べたかを今日・昨日で比べられます。見送りは、食事を希望しても席に案内できなかった人数です。</p>'+
-   '<p>下の絵で建築。小道はなぞって敷けます。「見る」で人や物をクリック。移動・撤去は物件を選んで操作。Alt で足元を優先します。矢印は正面、緑は入口や利用位置、金は料理人、赤は通行不可です。</p>'+
-   '<p class="note">R 向き　C 外観　G 格子　T 自動透過　H 鑑賞　J 旅日誌<br>ドラッグ・WASDで移動　ホイールで拡縮　M 全景　Home 帰還<br>Space 停止・再開　1／2／4 倍速　Ctrl＋Z 戻す　右クリック・Esc 解除</p>'+
+   html='<h3>リーヴェの街角　開拓のはじまり</h3><p>王国から領地を授かったシオンたちが、森を抜けて街道へ。通りかかる旅人に、ミルカのスープをどうぞ。</p>'+
+   '<p>設営の朝は時が止まっています。持参品と荷馬車の素材で、領主のテント・調理用焚き火・席を好きな順で置き「旅人を迎える」で出発します。</p>'+
+   '<p><b>建築</b>　棚から品を選んで置きます。足りない素材と入手先は右の欄に出ます。置いたものは「見る」で選んで移動・撤去でき、撤去すると使った素材と持参品が戻ります。</p>'+
+   '<p><b>開拓</b>　木・岩・野花に印を付けると、仲間が日中の手の空いたときに伐ったり摘んだりします。ドラッグで範囲をまとめて指示できます。</p>'+
+   '<p><b>資材</b>　荷馬車の倉庫です。原木の加工、峠の宿駅への荷駄隊、立ち寄ったテオとの取引、朝の食材の仕入れもここから。</p>'+
+   '<p><b>仲間・経営・足あと・旅日誌</b>　仲間と話すと、その時の一言や、温めていた思いつきが聞けます。経営では売上と仕入れ、建築への投資を分けて見られます。足あとは旅人が歩いたマスと、見送った理由を残します。</p>'+
+   '<p>鍋の緑の印は受け渡し口、金は料理人の場所。赤は通れない場所です。席の前か横に一歩分の空きを。夕方には寝床を探す人もいます。</p>'+
+   '<p class="note">B 建築　X 開拓　I 資材　P 仲間　E 経営　F 足あと　J 旅日誌<br>R 向き　C 外観　Del 撤去　G 格子　T 自動透過　H 鑑賞<br>ドラッグ・WASDで移動　ホイールで拡縮　M 全景　Home 帰還<br>Space 停止・再開　1／2／4 倍速　Ctrl＋Z 戻す　右クリック・Esc 解除</p>'+
    '<p class="note">正式開発版 v'+document.documentElement.dataset.version+' の自動保存。設営の完了時と再開時に、取り消し履歴はリセットされます。</p><div class="actions">'+action('toTitle','タイトルへ')+action('save','今すぐ保存')+'</div>'
   }
   body.innerHTML='<h2>'+title+'</h2>'+html+'<div class="actions">'+action('close',stage==='title'?'戻る':'地図に戻る')+'</div>';
-  portraits(body);if(!book.open)book.showModal();book.scrollTop=0
+  portraits(body);if(!book.open)book.showModal();
+  if(mode!=='shop')book.scrollTop=0
  }
-
+ function trade(fn,arg){
+  const [g,n]=arg.split(':');
+  let error='';
+  for(let i=0;i<+n&&!error;i++)error=fn(w,g,1);
+  if(error)say(error);
+  save();modal('shop')
+ }
+ function menu(id){
+  if(id==='build'||id==='wilds'){
+   e.mode=e.mode===id?'menu':id;clear();ui();return
+  }
+  if(id==='steps'){actions.flow();return}
+  tab=tab===id?null:id;ui()
+ }
  function tempo(n){if(s.open){speed=n;ui()}else say('設営中です。「旅人を迎える」で時が動きます')}
  const actions={
-  flow:()=>{if(s.open){e.flow=e.flow?0:1;ui()}},
+  flow:()=>{if(s.open){e.flow=e.flow?0:1;ui()}else say('足あとは旅人を迎えたあとに残ります')},
   current:()=>{e.flow=1;ui()},before:()=>{if(s.previous){e.flow=2;ui()}},
   pause:()=>tempo(speed?0:1),normal:()=>tempo(1),fast:()=>tempo(2),rush:()=>tempo(4),
   quiet:hide,back:hide,fit,home,plus:()=>zoom(scale*1.25),minus:()=>zoom(scale/1.25),
   grid:()=>{e.grid=!e.grid;ui()},fade:()=>{e.auto=!e.auto;ui()},
-  money:()=>modal('money'),journal:()=>modal('journal'),news:()=>modal('journal'),letter:()=>modal('letter'),
-  help:()=>modal('help'),group:()=>modal('group'),close:()=>book.close(),
+  money:()=>menu('money'),letter:()=>modal('letter'),help:()=>modal('help'),close:()=>book.close(),
+  theo:()=>modal('shop'),
   begin,welcome,toTitle:()=>{
    save();if($('save').hidden){book.close();title()}else say('保存できませんでした。')
   },
   sound:()=>{s.muted=!s.muted;Music.mute(s.muted);ui();save()},
   save:()=>{save();book.close();if($('save').hidden)say('旅の続きを保存しました')},
-  tab0:()=>{tab=0;palette();choose('select')},tab1:()=>{tab=1;palette();choose('select')},tab2:()=>{tab=2;palette();choose('select')},
-  select:()=>choose('select'),cancel:()=>choose('select'),erase:()=>choose('erase'),
-  move:()=>{const p=e.sel;clear();e.moving=p;e.tool=p.k;e.r=p.r;e.s=p.s;ui()},
-  remove:()=>erase(e.sel),rotate:()=>change(true),color:()=>change(false),
+  select:()=>choose('select'),cancel:()=>clearSel(),erase:()=>choose(e.tool==='erase'?'select':'erase'),
+  buildclose:()=>menu('build'),
+  move:()=>{const p=e.sel;if(!p)return;e.mode='build';clear();e.moving=p;e.tool=p.k;e.r=p.r;e.s=p.s;e.shelf=Craft.shelf(p.k)||e.shelf;ui()},
+  remove:()=>{if(e.sel)erase(e.sel)},rotate:()=>change(true),color:()=>change(false),
   talk:()=>talk(member(e.person)),
   follow:()=>{const f=member(e.person);if(f)person(f,true)},
   guest:()=>{const f=w.reserved(e.sel.id);if(f)person(f)},
   use:()=>{const f=member(e.person);if(f)select(b.objects.get(f.seat||f.bed))},
-  undo:()=>{const error=w.back();if(!error)clear();edited(error)}
+  undo:()=>{const error=w.back();if(!error)clear();edited(error)},
+  menu,shelf:id=>{e.shelf=id;e.peek=null;ui()},
+  tab:id=>{tab=id;ui()},ledgerclose:()=>{tab=null;ui()},
+  locate:id=>{const f=member(+id);if(f)person(f,true)},
+  talkTo:id=>talk(member(+id)),
+  make:n=>{s.make=Math.max(0,Math.min(12,s.make+Number(n)));save();ui()},
+  buyDraft:arg=>{const [g,n]=arg.split(':');draft.buy[g]=Math.max(0,Math.min(Trade.capacity,(draft.buy[g]||0)+Number(n)));ui()},
+  sellDraft:arg=>{const [g,n]=arg.split(':');draft.sell[g]=Math.max(0,Math.min(s.stock[g],(draft.sell[g]||0)+Number(n)));ui()},
+  order:()=>{
+   const error=Trade.order(w,draft.buy,draft.sell);
+   if(error)say(error);else{draft.buy={};draft.sell={};save();say('荷駄隊の注文を受けました。代金は前払いです');Music.fx('ready')}
+   ui()
+  },
+  clearOrder:()=>{draft.buy={};draft.sell={};ui()},
+  cancelTrip:()=>{const error=Trade.cancel(w);say(error||'注文を取り消し、代金と売り荷を戻しました');save();ui()},
+  shop:()=>modal('shop'),
+  buy:arg=>trade(Trade.buy,arg),sell:arg=>trade(Trade.sell,arg),
+  pattern:k=>{const error=Trade.learnPattern(w,k);if(error)say(error);save();modal('shop')},
+  farm:()=>{s.farm=!s.farm;save();ui()},
+  farmTarget:v=>{s.farmTarget=Math.max(0,Math.min(48,(s.farmTarget??16)+Number(v)));save();ui()},
+  recipe:k=>{
+   for(const f of s.finds)if(!f.seen&&f.items.includes(k))f.seen=true;
+   if(book.open)book.close();tool(k);save()
+  },
+  seen:id=>{const f=s.finds.find(q=>q.id===id);if(f)f.seen=true;save();ui()},
+  cook:()=>{const p=e.sel;if(p&&edited(w.cook(p)))select(w.fire)},
+  uncook:()=>{const p=e.sel;if(p&&edited(w.uncook(p)))select(b.objects.get(p.id))},
+  mark:()=>{
+   const x=e.sel&&Wilds.wild(e.sel)?e.sel:e.bloom;if(!x)return;
+   const on=!Wilds.marked(s,x),error=Wilds.mark(w,x,on);
+   if(error)say(error);else{say(on?'開拓の印を付けました。手の空いた仲間が向かいます':'印を外しました');save()}
+   ui()
+  },
+  filter:k=>{e.filter[k]=!e.filter[k];ui()},
+  unmark:v=>{e.unmark=v==='off';ui()},
+  clearMarks:()=>{for(const m of [...s.marks])Wilds.drop(w,m);save();say('開拓の印をすべて外しました');ui()}
  };
- for(const [id,fn] of Object.entries(actions))if($(id))$(id).onclick=fn;
+ for(const [id,fn] of Object.entries(actions))if($(id)&&!$(id).dataset.act)$(id).onclick=()=>fn();
  document.addEventListener('click',ev=>{
   const btn=ev.target.closest('button');if(!btn)return;
-  if(btn.dataset.act)actions[btn.dataset.act]();
-  if(btn.dataset.talk)talk(member(+btn.dataset.talk));
-  if(btn.dataset.person){
-   const f=member(+btn.dataset.person);book.close();if(f)person(f,true)
-  }
+  if(btn.dataset.act&&actions[btn.dataset.act])actions[btn.dataset.act](btn.dataset.arg);
+  if(btn.dataset.item){tool(btn.dataset.item);Music.fx('select')}
  });
+ function escape(){
+  if(e.quiet){hide();return}
+  if(e.harvest){e.harvest=null;drag=null;return}
+  if(e.sel||e.person||e.bloom){clearSel();return}
+  if(specs[e.tool]||e.tool==='erase'){choose('select');return}
+  if(e.mode!=='menu'){menu(e.mode);return}
+  if(tab){tab=null;ui();return}
+  if(e.flow){e.flow=0;ui()}
+ }
  const arrows={arrowleft:'a',arrowup:'w',arrowdown:'s',arrowright:'d'};
+ const keys={h:'quiet',f:'flow',g:'grid',t:'fade',r:'rotate',c:'color',m:'fit',home:'home',' ':'pause',1:'normal',2:'fast',4:'rush',delete:'remove'};
+ const menus={b:'build',x:'wilds',i:'stock',p:'people',e:'money',j:'journal'};
  addEventListener('keydown',ev=>{
   if(book.open||drag)return;
   const k=ev.key.toLowerCase();
@@ -607,11 +777,9 @@ const Play=(()=>{
   if('wasd'.includes(k)||arrows[k]){pressed.add(arrows[k]||k);ev.preventDefault();return}
   if(k===' ')ev.preventDefault();
   if(ev.repeat)return;
-  if(k==='escape'){
-   if(e.quiet)hide();else if(e.flow&&!e.sel&&!e.person&&e.tool==='select'){e.flow=0;ui()}
-   else choose('select');return
-  }
-  const id={h:'quiet',f:'flow',g:'grid',t:'fade',r:'rotate',c:'color',m:'fit',home:'home',j:'journal',' ':'pause',1:'normal',2:'fast',4:'rush'}[k];
+  if(k==='escape'){escape();return}
+  if(menus[k]&&!e.quiet){menu(menus[k]);return}
+  const id=keys[k];
   if(id&&(!e.quiet||['quiet','pause','normal','fast','rush','home','fit'].includes(id)))actions[id]()
  });
  addEventListener('keyup',ev=>{const k=ev.key.toLowerCase();pressed.delete(arrows[k]||k)});
@@ -647,12 +815,13 @@ const Play=(()=>{
    while(step>0){const slice=Math.min(.05,step);w.tick(slice);step-=slice}
   }
   const h=hour(s.time);Music.scene(h>=18||h<6?'night':'day');
-  e.effects=e.effects.filter(z=>ms-z.time<1310);
+  // 早送りで同じ瞬間に重なった表示は、新しいものから数件だけ残す。
+  e.effects=e.effects.filter(z=>ms-z.time<1600).slice(-10);
   Scene.draw(g,e,s.open?s.time:ms/1000);
   if(ms-lastHud>=105){lastHud=ms;hud();if(pointer&&!drag)preview()}
   if(ms-lastSave>2400&&!drag){save();lastSave=ms}
   requestAnimationFrame(frame)
  }
  requestAnimationFrame(frame);
- return {e,get speed(){return speed}}
+ return {e,get speed(){return speed},get world(){return w}}
 })();

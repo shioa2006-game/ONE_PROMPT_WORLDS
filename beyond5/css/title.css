@@ -32,6 +32,7 @@ h1 b{font-weight:400;color:#ffd880}
 .startButtons button:hover{filter:brightness(1.13);color:#ffffd9}
 .startButtons button.primary:hover{color:#492913}
 #record{letter-spacing:.1em;margin:1px auto .8em;color:#ffeab7}
+#record.warn{max-width:30em;letter-spacing:.04em;line-height:1.6;color:#ffd0b8;font-size:14px}
 .edition{position:absolute;left:4vw;bottom:5vh;color:#ffebb8db;font:13px Georgia;letter-spacing:.2em}
 #titleSound,#skip{position:absolute;right:38px;bottom:36px;border:1px solid #efc87b;background:#103d38dc;box-shadow:0 2px 2px #183131ab}
 #titleSound{border-radius:50%;height:42px;width:42px}

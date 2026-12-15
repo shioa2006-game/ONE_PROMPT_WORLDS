@@ -385,6 +385,24 @@ const People = (() => {
       arm(1,x-1,y+2);o(ink,x,y,4,2);b(white[2],x-2,y,5,2);
       b(snow,x-3,y-1,7);b(orange[3],x-2,y-1,5);b(green[1],x+1,y-1);
       b(snow,x+1,y-3-(n%3));b(snow,x-1,y-4-((n+1)%3));
+    }else if(act==='chop'||act==='mine'){
+      // 斧とつるはし。振りかぶって、振り下ろす。刃が当たる瞬間に木屑や石片が飛ぶ。
+      const lift=[3,3,2,0,-2,-3,0,2][n],hx=6,hy=-10+(lift>0?-1:1);
+      const tx=hx+4+(lift<0?3:0),ty=hy-3-lift*2;
+      arm(1,hx,hy);
+      l(ink,hx,hy+1,tx,ty);l(leather[3],hx,hy,tx,ty-1);
+      if(act==='chop'){b(ink,tx-1,ty-3,4,5);b(snow,tx,ty-2,2,3);b(white[3],tx+1,ty-2)}
+      else{l(ink,tx-3,ty,tx+3,ty-2);l(snow,tx-2,ty-1,tx+2,ty-2)}
+      if(n===4||n===5){
+        const c=act==='chop'?gold[3]:snow;
+        b(c,tx+3,ty+2);b(c,tx+5,ty);b(leather[4],tx+2,ty-2)
+      }
+    }else if(act==='gather'){
+      // 片手に籠、もう片手で足元の野花を摘む。
+      const y=-5+(n%4<2?0:1);
+      arm(1,7,y);b(s[4],6,y+1,2,2);
+      o(ink,-7,-7,4,3);b(leather[3],-10,-8,7,3);b(leather[4],-10,-8,7,1);
+      b(orange[3],-9,-10,2,2);b(gold[3],-7,-11,2,2);b(green[2],-5,-10,2,1);
     }else if(work){
       // シオンの地図、エルナの羽根ペン、バルドの木槌、ミルカのお玉。
       const x=side?5:1;

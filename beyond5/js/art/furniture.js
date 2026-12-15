@@ -198,6 +198,32 @@
       if(night){box(-3,-14,2,5,cream);box(-3,-16,2,3,honey);dot(-3,-15,white);}
     }
 
+    // 板を渡しただけの卓。木の器とパンを一つ。
+    function plank(){
+      for(const i of [-10,10])for(const j of [-3,3])post(i-j,(i+j)/2,8);
+      board(0,-8,12,5,2);
+      for(const u of [-6,1,7])strip(0,-9,u,u,0,bark);
+      oval(-4,-11,3,1,ink);oval(-4,-12,3,1,oak);box(-6,-13,4,1,honey);
+      oval(6,-9,3,1,ink);box(4,-11,4,2,sun);dot(5,-11,white);dot(7,-10,oak);
+    }
+    // 旅の荷に積んできた折りたたみの小卓。X 字の脚と小さな杯。
+    function folding(){
+      for(const d of [-1,1]){
+        line(-5*d,0,5*d,-8,ink,2,2);line(-5*d,-1,5*d,-8,d>0?oak:wood);
+      }
+      board(0,-9,6,4,2);
+      box(-1,-15,3,4,ink);box(0,-14,1,3,cream);dot(1,-14,teal[3]);
+      box(3,-12,3,1,honey);
+    }
+    // 王国から持ってきたランタン。鉄の鉤に吊るし、夜は手元を照らす。
+    function lantern(){
+      oval(0,1,5,2,'#53302f55');
+      box(-1,-18,2,19,ink);box(0,-18,1,18,slate);dot(0,-18,iron);
+      line(0,-18,5,-19,ink,2);line(1,-19,5,-19,iron);
+      box(4,-18,1,3,ink);
+      lamp(5,-11);
+      if(night)for(const [x,y] of [[2,-13],[8,-12],[5,-16]])dot(x,y,'#fff7b3');
+    }
     // 空席の原画。人物を含む座り姿の合成は Seats.draw に集約する。
     function seat(bench){
       const half=bench?11:4, rear=back?4:-4;
@@ -347,6 +373,9 @@
       case 'chair': seat(false);break;
       case 'bench': seat(true);break;
       case 'table': table();break;
+      case 'plank': plank();break;
+      case 'folding': folding();break;
+      case 'lantern': lantern();break;
       case 'flower': garden();break;
       case 'pot': vase();break;
       case 'sign': sign();break;

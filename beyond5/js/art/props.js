@@ -475,8 +475,8 @@ const Props=(()=>{
       box(x-2,y-15,5,1,ivory);box(x-1,y-14,3,1,brass);
       for(const d of [-5,5])dot(x+d+1,y-6-R(d/2),gold);
     }
-    function hearth(){
-      if(back)counter(-15,-7);
+    function hearth(pot=true){
+      if(back&&pot)counter(-15,-7);
       oval(0,0,20,10,'#53302f88');
       oval(0,0,17,8,ink);oval(0,0,15,7,red[2]);
       for(let n=0;n<16;n++){
@@ -497,6 +497,7 @@ const Props=(()=>{
         box(i,a-h,1,h,fire[3]);box(i,a-F(h*.6),1,F(h*.6),fire[4]);
         if(i%4)box(i,a-F(h*.43),1,F(h*.4),fire[5]);
       }
+      if(!pot){embers();return}
       // 組み木に掛けた鉄鍋。赤い反射は炉に向いた下端だけ。
       for(const x of [-1,1]){
         const a=16*x;
@@ -541,6 +542,79 @@ const Props=(()=>{
         const f=(t+i*.19)%1,x=(i%2?1:-1)*R(9+sin(phase*2+i)*3+f*5);
         box(x,1-F(f*23),1,f<.65?2:1,f<.5?glint:f<.8?gold:brass);
       }
+    }
+    // 鍋を掛けない焚き火。舞い上がる火の粉だけを足す。
+    function embers(){
+      for(let i=0;i<10;i++){
+        const f=(t+i*.19)%1,x=(i%2?1:-1)*R(7+sin(phase*2+i)*3+f*5);
+        box(x,-4-F(f*26),1,f<.65?2:1,f<.5?glint:f<.8?gold:brass);
+      }
+      for(let n=0;n<2;n++){
+        const f=(n/2+t*.5)%1;
+        for(let j=0;j<5;j++)box(R(sin(f*7+n*2+j*.4)*2)+n*5-3,-14-j-F(f*16),2,2,f<.55?'#e9e2d466':'#e9e2d433');
+      }
+    }
+    // 製材所。手前の土間に馬と丸太、縦挽きの枠鋸。奥の差し掛け屋根の下に挽いた板を積む。
+    // 敷地 3×2 の投影：u は長辺（右下）、v は短辺（左下）。1 マスは 16。
+    function sawmill(){
+      const P=(u,v,h=0)=>[u-v,(u+v)/2-h];
+      function plane(u0,u1,v0,v1,a,b,color){
+        for(let x=-46;x<=46;x++)for(let y=-62;y<=24;y++){
+          const v=(y-x/2+a)/(1-b),u=x+v;
+          if(u>=u0&&u<=u1&&v>=v0&&v<=v1)box(x,y,1,1,color(u,v));
+        }
+      }
+      oval(0,3,40,17,'#53302f44');
+      plane(-24,24,-16,16,0,0,(u,v)=>{
+        const n=sin(u*1.7+v*2.3)+cos(u*.9-v*1.3);
+        return n>1.35?sand:n>.9?tan:n<-1.3?'#a4744d':'#c29061'
+      });
+      const pole=(u,v,h)=>{const [x,y]=P(u,v);post(x,y,h)};
+      pole(-22,-15,30);pole(22,-15,30);
+      // 挽いた板の山。上面は木口の明るい色、手前は板の層。
+      plane(-17,9,-12,-6,8,0,(u,v)=>v>-7||u>8?pine:(F(u/4)%2?sand:tan));
+      for(let u=-17;u<=9;u++){
+        const [x,y]=P(u,-6,0);
+        for(let h=0;h<8;h++)box(x,y-h,1,1,h===7?sand:h%2?oak:pine);
+        if(u%6===0)box(x,y-8,1,8,wood);
+      }
+      for(let v=-12;v<=-6;v++){
+        const [x,y]=P(9,v,0);
+        for(let h=0;h<8;h++)box(x,y-h,1,1,h%2?'#d39552':sand);
+      }
+      // 差し掛け屋根。奥が高く、手前に雨を落とす。
+      plane(-26,26,-17,5,23.6,-.4,(u,v)=>v>3.5?sand:u<-25||u>25?bark:(F((u+26)/5)%2?wood:oak));
+      for(let u=-26;u<=26;u++){const [x,y]=P(u,5,21.6);box(x,y,1,2,ink);dot(x,y,pine)}
+      pole(-22,4,22);pole(22,4,22);
+      // 二つの馬に渡した丸太。
+      for(const c of [-12,12]){
+        for(const d of [-1,1]){
+          const [x0,y0]=P(c+3*d,6,0),[x1,y1]=P(c-3*d,12,0),[xt,yt]=P(c,9,9);
+          line(x0,y0,xt,yt,ink,2);line(x0,y0-1,xt,yt-1,wood);
+          line(x1,y1,xt,yt,ink,2);line(x1,y1-1,xt,yt-1,oak);
+        }
+      }
+      for(let u=-19;u<=18;u++){
+        const [x,y]=P(u,9,10);
+        box(x,y-3,1,7,ink);box(x,y-2,1,5,bark);box(x,y-2,1,2,wood);if(u%5===0)dot(x,y,oak);
+      }
+      {
+        const [x,y]=P(19,9,10);
+        oval(x,y,3,3,ink);oval(x,y,2,2,pine);dot(x,y,oak);dot(x-1,y-1,sand);
+      }
+      // 枠鋸。二本の柱と梁、銀の刃は丸太の上で上下する。
+      pole(0,3,24);pole(0,15,24);
+      {
+        const [ax,ay]=P(0,3,24),[bx,by]=P(0,15,24);
+        line(ax,ay,bx,by,ink,3);line(ax,ay+1,bx,by+1,oak);
+        const [cx,cy]=P(0,9,0),lift=R(sin(phase*4)*2);
+        line(cx,cy-30,cx,cy-12+lift,ink,1,3);line(cx,cy-30,cx,cy-12+lift,stone);
+        for(let j=0;j<5;j++)dot(cx+1,cy-14-j*3+lift,white);
+        box(cx-3,cy-33,7,3,ink);box(cx-2,cy-32,5,1,brass);
+      }
+      // おがくずの山と、立てかけた大鋸。
+      oval(-26,14,6,3,ink);oval(-26,13,5,2,sand);dot(-27,12,white);
+      line(26,-6,30,-24,ink,2);line(26,-7,30,-24,stone);line(30,-24,33,-25,bark,2);
     }
     function desk(){
       for(const x of [-11,11])for(const z of [-4,4])post(x-z,R((x+z)/2),11);
@@ -667,11 +741,13 @@ const Props=(()=>{
       case 'crew':crew();break;
       case 'wagon':wagon();break;
       case 'hearth':hearth();break;
+      case 'fire':hearth(false);break;
+      case 'sawmill':sawmill();break;
       case 'flag':flag();break;
       case 'desk':desk();break;
       case 'guide':guide();break;
     }
   }
-  const has=k=>['royal','crew','guest','wagon','hearth','flag','desk','guide'].includes(k);
+  const has=k=>['royal','crew','guest','wagon','hearth','flag','desk','guide','fire','sawmill'].includes(k);
   return {has,draw};
 })();

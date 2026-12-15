@@ -67,6 +67,29 @@ const Seats=(()=>{
     }
   }
 
+  // 割った丸太を平らに削り、短い丸太の脚に載せた長椅子。
+  function logbench({box,dot,line},back){
+    const wood=['#65302b','#9c482b','#b85b27','#e5873f','#ffa853','#ffd376'];
+    for(const u of [-9,8]){
+      const y=R(u/2);
+      box(u-3,y-6,7,8,ink);box(u-2,y-5,5,7,wood[1]);box(u-2,y-5,5,1,wood[4]);
+      box(u-2,y-1,5,1,wood[0]);dot(u,y-3,wood[3]);
+    }
+    for(let i=-14;i<=13;i++){
+      const y=R(i/2)-8;
+      box(i,y-2,1,7,ink);
+      box(i,y-1,1,2,wood[i%3?4:5]);box(i,y+1,1,2,wood[2]);box(i,y+3,1,1,wood[1]);
+      if(i%6===0)dot(i,y,wood[3]);
+    }
+    for(let j=-2;j<=3;j++)box(12,R(13/2)-8+j,3,1,j===-2||j===3?ink:wood[5]);
+    dot(13,-2,wood[2]);
+    for(const x of [-13,5]){
+      const y=R(x/2)+2;
+      box(x-1,y-2,3,3,'#235043');box(x-1,y-3,3,2,'#579c31');dot(x-1,y-4,'#ebf35e');
+    }
+    const d=back?-1:1;
+    for(const i of [-6,4])box(i-d*2,R(i/2)-10,3,1,cream);
+  }
   function seated(g,brush,who,t,flip,back,posture,hasBowl){
     const {box,dot,line}=brush,front=back?1:-1;
     const cloth=hems[who],fold=folds[who],skin=hands[who];
@@ -125,9 +148,10 @@ const Seats=(()=>{
       image.width=48;image.height=40;
       const ctx=image.getContext('2d');ctx.translate(24,28);
       if(k==='log')log(brush(ctx,flip),back);
+      else if(k==='logbench')logbench(brush(ctx,flip),back);
       else Furnish.draw(ctx,k,s,flip,0,back);
       let rail;
-      if(back&&k!=='log'){
+      if(back&&k!=='log'&&k!=='logbench'){
         rail=image.cloneNode();
         const layer=rail.getContext('2d');layer.translate(24,28);
         Furnish.draw(layer,k,s,flip,0,back,true);

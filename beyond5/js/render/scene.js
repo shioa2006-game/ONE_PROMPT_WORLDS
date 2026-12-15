@@ -4,12 +4,13 @@ const Scene=(()=>{
  const {seat,tent,area,pos,key,door,chef,I,J,point}=Ground;
  const memo=new Map(),alpha=new WeakMap();
  const height={royal:80,crew:52,wagon:50,hitch:29,desk:30,hearth:44,guest:46,guide:34,flag:60,log:16,
-  chair:21,bench:25,table:22,crate:15,barrel:16,tree:56,hedge:20,parasol:41,sign:27,flower:16,pot:18,lamp:32,rock:10,fence:16,path:10};
+  chair:21,bench:25,table:22,crate:15,barrel:16,tree:56,hedge:20,parasol:41,sign:27,flower:16,pot:18,lamp:32,rock:10,fence:16,path:10,
+  fire:24,lantern:22,folding:16,plank:18,logbench:16,sawmill:52};
  // 野草は地表にだけ咲く。花壇のように土地を占有したり、代金がついたりしない。
  const wilds=Ground.wildflowers;
- function wildflowers(g,b,visible){
+ function wildflowers(g,s,b,visible){
   for(const p of wilds){
-   if(!visible(p.x,p.y)||b.obj(key(p.i,p.j)))continue;
+   if(!visible(p.x,p.y)||!Wilds.blooming(s,b,p))continue;
    const variant=p.id%7,tag='wild'+variant;
    if(!memo.has(tag))memo.set(tag,sheet(26,20,13,12,()=>{
     set(745+variant);oval(0,1,9,4,'#3f762c44');
@@ -18,6 +19,57 @@ const Scene=(()=>{
    }));
    g.drawImage(memo.get(tag),p.x-13,p.y-12)
   }
+ }
+ // 伐った跡。年輪の見える切り株と木屑。数日で草に戻る。
+ function stumps(g,s,visible){
+  if(!memo.has('stump'))memo.set('stump',sheet(26,20,13,13,()=>{
+   set(77);oval(0,1,8,4,'#3f2b2a44');
+   oval(0,0,6,3,'#422b3c');rect(-6,-4,13,4,'#422b3c');rect(-5,-4,11,4,'#7d4430');rect(-5,-4,4,4,'#a65d38');
+   oval(0,-4,5,2,'#422b3c');oval(0,-4,4,2,'#e9b277');oval(0,-4,2,1,'#c98a52');dot(0,-4,'#8b5233');
+   for(const [x,y] of [[-9,2],[8,1],[6,4],[-4,4]])rect(x,y,2,1,'#e8b06e')
+  }));
+  for(const z of s.stumps||[]){
+   const {x,y}=point(z.i,z.j);
+   if(visible(x,y))g.drawImage(memo.get('stump'),x-13,y-13)
+  }
+ }
+ // 開拓の印。木と岩には赤い紐、野花には小さな籠の目印。作業中は手の動きに合わせて揺れる。
+ function flags(g,s,b,t,visible){
+  for(const m of s.marks){
+   const x=Wilds.target({s,b},m);if(!x)continue;
+   const at=m.kind==='bloom'?point(x.i,x.j):{x:x.x,y:x.y};
+   if(!visible(at.x,at.y))continue;
+   const busy=s.roster.some(f=>f.mark===m.id&&f.markKind===m.kind&&Wilds.tasks.includes(f.task));
+   const top=m.kind==='tree'?-30:m.kind==='rock'?-16:-12,bob=R(sin(t*6+m.id)*(busy?2:1));
+   const px=R(at.x),py=R(at.y+top+bob);
+   rect(px-1,py,3,9,'#422b3c');rect(px,py+1,1,8,'#e8b06e');
+   rect(px+1,py,7,5,'#422b3c');rect(px+1,py+1,6,3,m.kind==='bloom'?'#e05f8b':'#e24a3a');
+   rect(px+2,py+1,4,1,m.kind==='bloom'?'#ffb4c6':'#ff9f62');
+   if(busy)star(px+9,py-2,1+((t*6|0)%2),'#fff1a2')
+  }
+ }
+ // 範囲指定の矩形。格子に沿って菱形の帯で描く。
+ function region(g,h,c){
+  const i0=min(I(h.a),I(h.b)),i1=max(I(h.a),I(h.b)),j0=min(J(h.a),J(h.b)),j1=max(J(h.a),J(h.b));
+  const a=point(i0-.5,j0-.5),b=point(i1+.5,j0-.5),d=point(i1+.5,j1+.5),e=point(i0-.5,j1+.5);
+  g.save();g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.lineTo(d.x,d.y);g.lineTo(e.x,e.y);g.closePath();
+  g.fillStyle=h.off?'#ff8a6a33':'#ffe08a2e';g.fill();
+  g.setLineDash([4,3]);g.lineWidth=1.5;g.strokeStyle=h.off?'#ffc2a6':'#fff2ac';g.stroke();g.restore()
+ }
+ // 採れた素材。小さな絵に数を添えて浮かせる。
+ function gains(g,a,u){
+  const list=Object.entries(a.gain).filter(([,n])=>n),x0=R(a.x-list.length*13),y=R(a.y-38-u*22);
+  g.globalAlpha=clamp((1-u)*3.5);
+  list.forEach(([k,n],i)=>{
+   const x=x0+i*26;
+   if(!memo.has('g:'+k)){
+    const img=Ink.canvas(16,16);Glyphs.paint(img,k);memo.set('g:'+k,img)
+   }
+   g.drawImage(memo.get('g:'+k),x-8,y-12);
+   g.font='bold 11px Georgia';g.lineWidth=2;g.strokeStyle='#472c28';g.fillStyle='#e9ffd2';
+   g.strokeText('+'+n,x+8,y);g.fillText('+'+n,x+8,y)
+  });
+  g.globalAlpha=1
  }
  function paving(s,n){
   set(711+n*37);const pal=[['#a47347','#cf9253','#e4ac66','#ffd38a'],['#7c6253','#998c78','#bdb59b','#ede2b5'],['#9b5b40','#ad6b45','#c47d4e','#eeae67']][s];
@@ -94,7 +146,7 @@ const Scene=(()=>{
  function icon(canvas,k,s=0,r=0){
   const g=canvas.getContext('2d');use(g);const w=canvas.width,h=canvas.height;
   g.clearRect(0,0,w,h);
-  const low=tent(k)?19:13,scale=min(3,(h-3)/(height[k]+low),(w-2)/(k==='royal'?88:tent(k)||k==='wagon'?74:k==='tree'?60:k==='desk'?58:44));
+  const low=tent(k)?19:k==='sawmill'?24:13,scale=min(3,(h-3)/(height[k]+low),(w-2)/(k==='royal'||k==='sawmill'?88:tent(k)||k==='wagon'?74:k==='tree'?60:k==='desk'?58:44));
   g.save();g.translate(R(w/2),R((h+scale*(height[k]-low))/2));g.scale(scale,scale);
   g.drawImage(sprite({k,s,r,i:0,j:0},false,0),-56,-90);g.restore()
  }
@@ -269,7 +321,7 @@ const Scene=(()=>{
    else if(p){
     layer.globalAlpha=hit.opacity;layer.drawImage(img,-56,-90);
     // 炎と鍋は灯りを発する側。火の芯と鍋の縁の明暗も、人物と同じ奥行きで残す。
-    if(p.k==='hearth'){
+    if(p.k==='hearth'||p.k==='fire'){
      layer.globalCompositeOperation='source-over';layer.drawImage(img,-56,-90)
     }
     layer.globalAlpha=1
@@ -321,13 +373,14 @@ const Scene=(()=>{
   const focus=quiet?null:e.ghost||e.hover;
   const visible=(x,y)=>abs(x-c.x)<c.w/2+60&&abs(y-c.y)<c.h/2+94;
   use(g);g.save();g.translate(-c.l,-c.top);
-  Land.draw(g,c,t);wildflowers(g,b,visible);
+  Land.draw(g,c,t);wildflowers(g,s,b,visible);stumps(g,s,visible);
   const rows=[],lights=[],hits=e.hits=[],seated=new Map(),beds=new Set();
   const company=[...s.roster,s.horse];
   const watch=company.find(f=>!quiet&&f.id===e.person);
   const watched=watch?.task==='sleep'?b.objects.get(watch.bed):watch?w.position(watch):null;
   if(e.journey)rows.push({...e.journey,z:0,carriage:true});
   else for(const f of company){
+   if(f.away)continue;
    if(f.task==='sleep'){beds.add(f.bed);continue}
    if(['sit','eat','rise'].includes(f.task)){seated.set(f.seat,f);continue}
    const {x,y}=w.position(f);
@@ -346,6 +399,7 @@ const Scene=(()=>{
   for(const p of b.paths.values())if(visible(p.x,p.y))g.drawImage(sprite(p,false,0),p.x-56,p.y-90);
   const counts=!quiet&&e.flow&&(e.flow===2?s.previous:s.tracks);
   if(counts)visitMap(g,counts,c);
+  if(!quiet&&e.harvest)region(g,{...e.harvest,off:e.unmark},c);
   if(!quiet&&(e.grid||e.ghost||e.moving||e.tool==='erase')){
    for(let j=0;j<48;j++)for(let i=0;i<48;i++){
     const {x,y}=point(i,j);
@@ -410,7 +464,7 @@ const Scene=(()=>{
     }
    }
    if(k==='royal'&&s.firstRest)welcome(g,x,y,t);
-   if(k==='hearth'||k==='lamp'||lit&&tent(k))lights.push({p,alpha:g.globalAlpha});
+   if(k==='hearth'||k==='fire'||k==='lamp'||k==='lantern'||lit&&tent(k))lights.push({p,alpha:g.globalAlpha});
    g.globalAlpha=1
   }
   if(dusk>0){g.globalAlpha=dusk;rect(c.l,c.top,c.w,c.h,'#ff802840');g.globalAlpha=1}
@@ -422,10 +476,13 @@ const Scene=(()=>{
    for(const {p,alpha} of lights){
     const {x,y,k}=p;
     layer.globalAlpha=night*alpha;
-    if(k==='hearth'){
-     glow(layer,x,y-6,75,'#ff8a266c');glow(layer,x,y-6,20,'#ff7613a6')
+    if(k==='hearth'||k==='fire'){
+     glow(layer,x,y-6,k==='fire'?64:75,'#ff8a266c');glow(layer,x,y-6,20,'#ff7613a6')
     }else if(k==='lamp'){
      glow(layer,x,y-21,45,'#ff9e3cd0');star(x,y-21,4,'#fff5b5')
+    }else if(k==='lantern'){
+     const dx=p.r%2?-5:5;
+     glow(layer,x+dx,y-11,32,'#ff9e3cb8');star(x+dx,y-11,3,'#fff5b5')
     }else{
      const rear=p.r>=2;
      const wx=rear?(k==='royal'?-12:k==='guest'?11:18):13;
@@ -449,12 +506,13 @@ const Scene=(()=>{
   g.globalCompositeOperation='lighter';
   for(const {p,alpha} of lights){
    g.globalAlpha=alpha;
-   if(p.k==='hearth')glow(g,p.x,p.y-6,44+R(sin(t*8)*3),'#ff761927');
+   if(p.k==='hearth'||p.k==='fire')glow(g,p.x,p.y-6,44+R(sin(t*8)*3),'#ff761927');
    if(p.k==='lamp'){g.globalAlpha=night*alpha;star(p.x,p.y-21,3,'#fff5b5')}
   }
   g.globalAlpha=1;g.globalCompositeOperation='source-over';
   lamplight(g,hits,c,t,night);
   if(counts)labels(g,counts);
+  if(!quiet&&s.marks.length)flags(g,s,b,t,visible);
   if(!quiet){
    const selected=e.sel,ghost=e.ghost;
    const heart=!e.journey&&(s.horse.loved>s.time||e.pat>now);
@@ -478,8 +536,11 @@ const Scene=(()=>{
      mark(b,ghost,usable?b.preview(ghost,e.moving):()=>false)
     }else if(e.target?.p){
      highlight(e.target.p,e.tool==='erase'?'#eb434188':'#ffdd6633',e.tool==='erase'?'#ffe4c2':'#fff2ad')
+    }else if(e.target?.bloom){
+     const q=point(e.target.bloom.i,e.target.bloom.j);diamond(q.x,q.y,16,8,'#ffdd6633');edge(q.x,q.y,16,8,'#fff2ad')
     }else if(e.grid)edge(focus.x,focus.y,16,8,'#fff2ac')
    }
+   if(e.bloom){const q=point(e.bloom.i,e.bloom.j);edge(q.x,q.y,16,8,'#fff5aa');diamond(q.x,q.y,16,8,'#ffda5926')}
    if(watched&&!(watch===s.horse&&heart)){
     const x=R(watched.x),y=R(watched.y-(watch.task==='sleep'?50:watch.who===8?51:watch.who===3&&watch.task==='work'?48:33)+sin(t*4)*2);
     diamond(x,y,6,5,'#442e2c');diamond(x,y,5,4,'#ffdf59');star(x,y,2,'#fff6cb')
@@ -488,7 +549,9 @@ const Scene=(()=>{
   const popups=[];
   if(!quiet)for(const a of e.effects){
    const u=(performance.now()-a.time)/1300;if(u>1)continue;
+   if(u<0)continue;
    if(a.value)proceeds(g,a,u,hits,popups,c);
+   else if(a.gain)gains(g,a,u);
    else{
     const x=a.x,y=a.y-R(32+u*21);
     g.globalAlpha=clamp((1-u)*4);

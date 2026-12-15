@@ -8,39 +8,48 @@ const Ground=(()=>{
  const near=(a,b)=>Math.abs(I(a)-I(b))+Math.abs(J(a)-J(b));
  const adj=a=>[key(I(a)+1,J(a)),key(I(a),J(a)+1),key(I(a)-1,J(a)),key(I(a),J(a)-1)].filter(v=>v>=0);
  const road=a=>a>=0&&(J(a)===23||J(a)===24);
+ // 名称・幅・高さ・v0.2 までの銀貨の価格・用途。v0.3 からの素材は Craft が持つ。
  const specs={
-  path:['小道',1,1,1,'土を踏み固めると、草地よりも早く歩けます。'],
-  chair:['椅子',1,1,5,'一人分の席。長卓のそばでゆっくり。'],
-  bench:['ベンチ',2,1,9,'荷物を隣に置ける、旅人一人分の席。'],
-  table:['長卓',2,1,8,'近くに座れると、食器を並べてひと息つけます。'],
+  path:['土の小道',1,1,1,'土を踏み固めると、草地よりも早く歩けます。'],
+  chair:['木の椅子',1,1,5,'背もたれのある一人分の席。卓のそばでゆっくり。'],
+  bench:['木のベンチ',2,1,9,'背もたれと肘掛けのある、旅人一人分の席。'],
+  table:['長卓',2,1,8,'布を掛けた長い卓。向かい合って食事ができます。'],
   guest:['客用テント',2,2,28,'夕方から一人一泊、銀貨16枚。入口を空けておきましょう。'],
   guide:['道しるべ',1,1,7,'街道沿いに立てると、急ぐ人も遠くの鍋に気づきます。'],
   lamp:['街灯',1,1,6,'夜道と、近くの席を照らします。'],
-  flower:['花壇',1,1,3,'花のそばで憩うのが好きな人もいます。'],
+  flower:['野花の花壇',1,1,3,'摘んだ野花を植えた花壇。花のそばで憩うのが好きな人もいます。'],
   tree:['樹木',2,2,8,'緑の木陰。通り抜けはできません。'],
-  log:['丸太の席',2,1,0,'森の倒木で作る素朴な一人席。'],
-  pot:['植木鉢',1,1,3,'小さな花をひと鉢。'],
+  log:['丸太の腰掛け',2,1,0,'森の倒木で作る素朴な一人席。'],
+  pot:['植木鉢',1,1,3,'小さな花をひと鉢。卓や道の脇に。'],
   parasol:['日傘',1,1,9,'風になびく縁飾りの下で日差しを避けます。'],
   hedge:['生け垣',1,1,2,'席と道のあいだを彩る低木。'],
-  fence:['木柵',1,1,2,'柵をつなげて、道の縁取りに。'],
+  fence:['簡易柵',1,1,2,'柵をつなげて、道の縁取りに。'],
   crate:['木箱',1,1,2,'旅の荷物をまとめた木箱。'],
-  barrel:['樽',1,1,3,'馬車から降ろした水の樽。'],
-  flag:['王国旗',1,1,5,'遠くからでも見える開拓団の印。'],
+  barrel:['樽',1,1,3,'水や酒を蓄える樽。'],
+  flag:['王国の旗',1,1,5,'遠くからでも見える開拓団の印。'],
   sign:['木の看板',1,1,3,'店先の小さな目印。'],
-  hearth:['焚き火と鍋',2,2,0,'豆と野菜のスープ。銀貨8枚で提供、仕入れは一杯3枚。'],
+  hearth:['調理用焚き火',2,2,0,'鍋をかけた焚き火。豆のスープを一杯銀貨8枚で提供します。'],
   royal:['領主のテント',3,3,0,'若い領主シオンが、ここで明日の地図を広げます。'],
-  crew:['仲間のテント',3,2,0,'開拓団の寝床。みんなの着替えと毛布もここに。'],
-  wagon:['荷馬車',3,2,0,'バルドの仕事場。マロンがここから荷を運びます。'],
+  crew:['開拓団のテント',3,2,0,'開拓団の寝床。みんなの着替えと毛布もここに。'],
+  wagon:['荷馬車',3,2,0,'開拓団の荷物と素材の置き場。バルドの仕事場でもあります。'],
   hitch:['馬つなぎ場',2,1,0,'マロンの帰る場所。荷馬車から通える草地に。'],
   desk:['帳簿机',2,1,0,'旅人の数と今日の売上をエルナが書き留めます。'],
-  rock:['岩',1,1,0,'河岸や森に転がる岩。']
+  rock:['岩',1,1,0,'河岸や森に転がる岩。割ると石が取れます。'],
+  fire:['焚き火',2,2,0,'石を組んだ焚き火。近くの席が温まり、夜を照らします。'],
+  lantern:['ランタン',1,1,0,'王国から持ってきた灯り。夜の席を照らします。'],
+  folding:['折りたたみテーブル',1,1,0,'旅の荷に積んできた小さな卓。'],
+  plank:['簡易テーブル',2,1,0,'板を渡しただけの素朴な卓。'],
+  logbench:['丸太の長椅子',2,1,0,'割った丸太に脚をつけた長椅子。足を伸ばして座れます。'],
+  sawmill:['製材所',3,2,0,'大鋸で原木を挽き、木材を効率よく作ります。']
  };
- const permanent=k=>['royal','crew','wagon','hearth','desk','hitch'].includes(k);
- const seat=k=>['chair','bench','log'].includes(k);
+ const permanent=k=>['royal','crew','wagon','hearth','desk','hitch','sawmill'].includes(k);
+ const seat=k=>['chair','bench','log','logbench'].includes(k);
  const tent=k=>['royal','crew','guest'].includes(k);
+ // 卓の種類ごとの居心地。scenery は近くの最も良い卓を使う。
+ const tables={folding:20,plank:22,table:30};
  // 正面は画面の時計回りに +i, +j, -i, -j。保存値 r は v0.1 の絵の向きを守る。
- const turns=k=>tent(k)||seat(k)||['wagon','hearth','desk','sign','guide'].includes(k)?4:
-  ['table','fence','hedge','hitch'].includes(k)?2:1;
+ const turns=k=>tent(k)||seat(k)||['wagon','hearth','desk','sign','guide','sawmill'].includes(k)?4:
+  ['table','fence','hedge','hitch','plank','folding'].includes(k)?2:1;
  const turnable=k=>turns(k)>1;
  const across=k=>seat(k)||k==='desk'||k==='sign';
  const front=p=>across(p.k)?p.r^1:p.r;
@@ -155,7 +164,8 @@ const Ground=(()=>{
   scenery(p){
    const a=key(p.i,p.j),close=this.list().filter(q=>q!==p&&Math.abs(q.x-p.x)<=48&&Math.abs(q.y-p.y)<=24&&near(key(q.i,q.j),a)<=3);
    const has=(...ks)=>close.some(q=>ks.includes(q.k));
-   return {river:area(p).some(bank)||area(p).some(v=>all[v].some(bank)),table:has('table'),flowers:has('flower','pot','tree','parasol'),lamp:has('lamp'),fire:has('hearth')}
+   const table=Math.max(0,...close.map(q=>tables[q.k]||0));
+   return {river:area(p).some(bank)||area(p).some(v=>all[v].some(bank)),table,flowers:has('flower','pot','tree','parasol','hedge'),lamp:has('lamp','lantern'),fire:has('hearth','fire')}
   }
  }
  function vegetation(){
@@ -174,12 +184,19 @@ const Ground=(()=>{
    const k=rnd()<.13?'rock':rnd()<.85?'tree':'flower';
    add(k,i,j,0,rnd()<.17?1:rnd()<.5?2:0)
   }
+  // v0.3 で足した河原の岩場と草原の野花。既存の物件番号と野花の柄は変えない。
+  for(const [i,j,s] of quarry)add('rock',i,j,0,s);
+  for(const [i,j] of meadow)add('flower',i,j,0,0);
   return b.list()
  }
+ const quarry=[[18,8,2],[19,9,1],[18,11,2],[20,10,1],[17,12,1],[33,26,2],[34,28,1],[32,28,2]];
+ const meadow=[[24,13],[26,15],[27,17],[29,19],[25,27],[27,29],[22,28],[31,21],[30,26],[23,16],[18,18],[20,27],[26,19],[29,14],[24,30],[19,13]];
  // 野花も配置時には間隔を取るが、ゲーム中は地表の絵としてだけ扱う。
  const nature=vegetation();
  const wildflowers=nature.filter(p=>p.k==='flower');
  const obstacles=nature.filter(p=>p.k!=='flower');
+ // 旧版の街に足すのは v0.3 の岩場だけ。空いているマスに限る。
+ const outcrop=obstacles.filter(p=>p.k==='rock'&&quarry.some(([i,j])=>p.i===i&&p.j===j));
  function initial(){return new Board(obstacles.map(p=>({...p})))}
- return {Board,initial,wildflowers,key,I,J,point,pos,tile,near,adj,road,side,outside,door,chef,make,area,specs,tent,seat,permanent,turnable,turns,rotate,front,directions,colorable,cost,name}
+ return {Board,initial,wildflowers,outcrop,tables,key,I,J,point,pos,tile,near,adj,road,side,outside,door,chef,make,area,specs,tent,seat,permanent,turnable,turns,rotate,front,directions,colorable,cost,name}
 })();

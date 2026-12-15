@@ -26,19 +26,8 @@ button:active:enabled{transform:translateY(1px)}
 button:disabled{opacity:.45;cursor:default}
 button svg{width:18px;height:18px;flex:none;color:var(--gold)}
 button.on svg{color:#5d4124}
-#tabs{display:flex;align-items:center;gap:6px}
-#tabs:before,#tabs:after{content:"";width:85px;height:1px;margin-inline:8px;background:linear-gradient(90deg,transparent,#ffde88)}
-#tabs:after{transform:rotate(180deg)}
-#tabs button{min-height:25px;padding:1px 19px;font-size:13px;letter-spacing:.1em}
-#items{display:flex;gap:5px;justify-content:center;min-width:680px}
-#items button{position:relative;flex-direction:column;gap:1px;padding:2px 0 3px;width:76px;
- background:radial-gradient(ellipse at 50% 30%,#fffbe2,#f5d79e);border:1px solid #ce995d;
- box-shadow:inset 0 0 0 2px #fff3cf,0 2px 0 #9f673e;color:#44382b;font-size:13px}
-#items button:hover,#items button:focus-visible{transform:translateY(-3px);background:#fff5ce;box-shadow:0 0 0 2px #f2b951}
-#items button.on{background:#ffe490;box-shadow:inset 0 0 0 2px #fff2ac,0 0 0 2px #f4a433;transform:translateY(-4px)}
-#items canvas{width:70px;height:51px}
 
-header{position:absolute;display:flex;gap:12px;left:16px;right:16px;top:14px}
+#ui>header{position:absolute;display:flex;gap:12px;left:16px;right:16px;top:14px}
 #nav{margin-left:auto}
 #nav button{padding:5px 8px}
 #clock{padding:4px 8px}
@@ -55,24 +44,18 @@ header{position:absolute;display:flex;gap:12px;left:16px;right:16px;top:14px}
 #money span{font-size:12px;border-left:var(--line);padding-left:10px}
 .coin{display:inline-block;height:16px;width:16px;border-radius:50%;background:#d48730;border:2px solid #ffe78a;box-shadow:0 2px #b65f22,inset 1px 1px #7c4c1c}
 .coin:before{content:"";display:block;transform:rotate(45deg);width:6px;height:6px;background:#fff0a9;margin:3px}
-#news,#letter{position:absolute;top:78px;left:17px;pointer-events:auto;cursor:pointer}
+#news{position:absolute;top:78px;left:17px;pointer-events:auto;cursor:pointer}
 #news{display:flex;align-items:center;gap:9px;width:327px;background:linear-gradient(110deg,#f7dfae,#fff2d4);color:#44291e;padding:7px 12px 8px 8px;border:2px solid #be8345;border-radius:9px;box-shadow:var(--shadow);font-size:13px}
 #news strong{display:block;color:#894423;letter-spacing:.12em;margin-bottom:2px}
 .face{image-rendering:pixelated;background:radial-gradient(ellipse,#f7d783 30%,#b26636);border:1px solid #ffda8d;box-shadow:0 0 0 1px #714626;border-radius:7px;flex:none;width:62px;height:62px}
-#letter{left:auto;right:16px;background:#fff2c9;color:#723d24;border:1px solid #eaa64e;box-shadow:var(--shadow)}
+#corner{position:absolute;top:78px;right:16px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:auto}
+#letter,#theo{background:#fff2c9;color:#723d24;border:1px solid #eaa64e;box-shadow:var(--shadow)}
+#theo canvas{width:24px;height:24px;image-rendering:pixelated}
 #letter svg{color:#9f4231}
 #zoom{position:absolute;right:16px;top:46%;transform:translateY(-50%);flex-direction:column;padding:5px}
 #zoom button{min-height:36px;padding:5px 8px}
 #zoom svg{width:20px;height:20px}
 #dock{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;flex-direction:column;gap:10px}
-#palette{padding:6px 8px 10px;gap:9px;align-items:flex-end}
-#toolbar,#rotatebox,#material{display:flex;flex-direction:column;gap:4px}
-#material{align-items:center;gap:6px}
-#toolbar button,#rotatebox button{width:76px;min-height:36px}
-#items small{font:700 12px/1.1 Georgia,"Yu Gothic UI",serif;color:#75412a}
-#items small:before{content:"◆";font-size:9px;margin-right:3px;color:#b86c13}
-#items .poor{filter:grayscale(.78)}
-#tabs button{min-width:120px}
 #status{padding:6px 10px;gap:10px;white-space:nowrap;min-height:38px;max-width:95vw}
 #status strong{color:var(--gold)}
 #status small{font-size:12px;color:#f3daab}
@@ -116,12 +99,6 @@ tr.total{color:#ffe28b}
 #found button.done[data-kit]:before{content:"✓";color:inherit}
 #welcome{margin-inline:7px 2px;letter-spacing:.07em}
 #welcome:not(:disabled):after{content:"▸"}
-#items .issued small:before{display:none}
-#items .issued small{color:#735023;font:700 11px/1.2 "Yu Gothic UI",sans-serif}
-#items .issued.placed{background:linear-gradient(#eaf9d2,#bee4c0);border-color:#bbf39a}
-#items .issued.placed small{color:#21573f}
-#flowbar{margin-left:auto}
-#flowbar button{padding:3px 8px;font-size:13px}
 #flowinfo{position:absolute;left:16px;top:78px;padding:10px 15px;
  background:#103733f5;border:1px solid #f0c777;border-radius:8px;box-shadow:var(--shadow);line-height:1.9;font-size:13px}
 #flowinfo b{font-size:15px;color:#ffe7a7}
@@ -136,17 +113,13 @@ tr.total{color:#ffe28b}
 #book .gold{padding:6px 16px}
 
 @media(max-height:780px){
- header{top:10px}#dock{bottom:10px;gap:8px}
- #items canvas{height:43px;width:59px}
- #toolbar button,#rotatebox button{min-height:32px}
- #palette{padding-top:4px}
+ #ui>header{top:10px}#dock{bottom:10px;gap:8px}
 }
 @media(max-width:980px){
- #items{min-width:0}#items button{width:7.4vw}#items canvas{max-width:100%}
- #nav button{padding-inline:3px}#toolbar button,#rotatebox button{width:66px}
+ #nav button{padding-inline:3px}
 }
 @media(max-width:1190px){
- header{gap:5px;left:8px;right:8px}
+ #ui>header{gap:5px;left:8px;right:8px}
  #found button[data-kit]{padding-inline:3px}
  #nav button{padding-inline:4px}
  #planning{font-size:12px;padding:0 1px 0 5px}
@@ -164,18 +137,10 @@ tr.total{color:#ffe28b}
 @media(max-height:680px){
  #dock{bottom:5px}
  #status{padding:4px 7px}
- #toolbar button,#rotatebox button{min-height:27px;padding:2px}
- #items canvas{height:36px;width:50px}
  #status .face{width:42px;height:42px}
- #tabs:before,#tabs:after{width:45px}
 }
 
 /* 仲間の肖像と、野営地を眺めながら読める一言。 */
-#items .hint{background:linear-gradient(#32665c,#163d3c);color:#ffe7a5;border:1px dashed #debe7c;box-shadow:none;font-size:12px}
-#items .hint:hover,#items .hint:focus-visible{background:#346e60}
-#items .hint .face{width:41px;height:41px;margin:3px}
-#items .hint small{color:#d7efe0;font:500 10px "Yu Gothic UI",sans-serif}
-#items .hint small:before{display:none}
 #pages .people{gap:10px;border-top:1px solid #f8da903b}
 #pages .people span{flex:1}
 #pages .people .face{width:52px;height:52px}
@@ -199,4 +164,193 @@ body:has(#book.conversation[open]) #dock{visibility:hidden}
  .speech .face{width:76px;height:76px}
  .speech p{font-size:15px}
  .speech .earned{float:none;display:block}
+}
+
+/* v0.3　メインメニュー、建築の棚、選んだものの札、開拓、右側の帳面、ひらめきの知らせ。 */
+canvas.glyph,canvas[data-glyph]{image-rendering:pixelated;flex:none}
+#dock{gap:8px;max-width:calc(100vw - 24px)}
+#ui.side #dock{left:calc((100vw - 392px)/2);max-width:calc(100vw - 420px)}
+#ui.side #zoom{right:394px}
+#ui.side #corner{right:394px}
+#mainmenu{padding:5px 6px;gap:2px}
+#mainmenu button{position:relative;flex-direction:column;gap:1px;min-width:74px;padding:4px 6px 3px;font-size:13px;letter-spacing:.08em}
+#mainmenu canvas{width:32px;height:32px}
+#mainmenu kbd{font:600 10px/1 Georgia,serif;color:#c9b27f;letter-spacing:0}
+#mainmenu button.on kbd{color:#6b4a2b}
+#mainmenu button.dot:after,#shelves button.fresh:after{content:"";position:absolute;top:4px;right:9px;width:9px;height:9px;border-radius:50%;
+ background:#ff7a59;box-shadow:0 0 0 2px #143639,0 0 8px #ffb36a}
+/* 建築：上に棚、下に品の列と詳細と操作。品の列だけを横に送る。 */
+#build{flex-direction:column;align-items:stretch;padding:6px 8px 8px;gap:5px;width:min(1180px,calc(100vw - 24px))}
+#ui.side #build{width:100%}
+#shelves{display:flex;gap:4px;justify-content:center}
+#shelves button{position:relative;min-height:27px;padding:1px 16px;font-size:13px;letter-spacing:.1em;border:var(--line)}
+#buildmain{display:flex;gap:8px;align-items:stretch;min-width:0}
+#items{display:flex;gap:5px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;padding:5px 2px 6px;scrollbar-width:thin;scrollbar-color:#c59552 transparent}
+#items .item{position:relative;flex:none;flex-direction:column;gap:0;padding:2px 2px 4px;width:84px;min-height:0;
+ background:radial-gradient(ellipse at 50% 30%,#fffbe2,#f5d79e);border:1px solid #ce995d;
+ box-shadow:inset 0 0 0 2px #fff3cf,0 2px 0 #9f673e;color:#44382b;font-size:13px;white-space:normal;line-height:1.25}
+#items .item:hover,#items .item:focus-visible{transform:translateY(-2px);background:#fff5ce;box-shadow:0 0 0 2px #f2b951}
+#items .item.on{background:#ffe490;box-shadow:inset 0 0 0 2px #fff2ac,0 0 0 2px #f4a433;transform:translateY(-3px)}
+#items .item canvas{width:70px;height:46px}
+#items .item span{font-weight:700;letter-spacing:.02em}
+#items .item small{font:600 12px/1.2 "Yu Gothic UI",sans-serif;color:#7a4527;min-height:15px}
+#items .item.short small{color:#b7392d}
+#items .item.short canvas{filter:saturate(.45) brightness(.92)}
+#items .item.kit small{color:#28624a}
+#items .item.placed{background:linear-gradient(#eaf9d2,#bee4c0);border-color:#9fd07f}
+#items .item.placed small{color:#21573f}
+#items .item.fresh:before{content:"NEW";position:absolute;top:-6px;left:-5px;font:700 10px/1 Georgia,serif;letter-spacing:.06em;
+ background:#ff7a59;color:#fff7dc;padding:3px 5px;border-radius:7px;box-shadow:0 0 0 2px #143639}
+#items .unknown{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:120px;padding:4px 6px;
+ border:1px dashed #d6b77a;border-radius:6px;color:#f3dca3;text-align:center;font-size:12px;line-height:1.35}
+#items .unknown b{display:block;font:700 18px Georgia,serif;color:#ffe08f}
+#items .unknown small{color:#bcd5cf;font-size:11px;line-height:1.35}
+#items .unknown>span{font-size:12px;white-space:nowrap;letter-spacing:-.02em}
+#items .unknown canvas{width:24px;height:24px;opacity:.85}
+#detail{flex:0 0 268px;padding:2px 10px 2px 12px;border-left:var(--line);border-right:var(--line);font-size:13px;line-height:1.5;min-height:118px}
+#detail h3{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 2px;font-size:16px;letter-spacing:.08em}
+#detail h3 small{font:500 12px "Yu Gothic UI",sans-serif;color:#d4c49d;letter-spacing:0}
+#detail .use{margin:0 0 4px;color:#e9f3df;font-weight:500}
+#detail .need{display:flex;flex-wrap:wrap;gap:2px 12px;list-style:none;margin:0;padding:0}
+#detail .need li{display:flex;align-items:center;gap:4px}
+#detail .need canvas{width:24px;height:24px}
+#detail .need b{font:700 15px Georgia,serif;color:#ffe9a6}
+#detail .need small{color:#b9d3c9;font-size:12px}
+#detail .need li.lack b,#detail .need li.lack small{color:#ff9c84}
+#detail .lack{color:#ffb19c;margin:3px 0 0;font-size:12px}
+#detail .ok{color:#9ff0c9;margin:3px 0 0;font-size:12px}
+#ops{display:grid;grid-template-columns:1fr 1fr;gap:3px;align-content:center}
+#ops button{min-height:32px;padding:3px 8px;font-size:13px;border:var(--line)}
+#ops button svg{width:16px;height:16px}
+/* 札：人・物・自然。顔や絵を大きく、操作は右にまとめる。 */
+#card{gap:12px;padding:8px 12px;max-width:min(860px,calc(100vw - 24px));align-items:center}
+#card .face.s96{width:96px;height:96px}
+#card .what canvas{width:96px;height:72px;border-radius:6px;background:radial-gradient(ellipse at 50% 35%,#fffbe2,#ecd09a);border:1px solid #ce995d}
+#card .who{flex:1;min-width:220px;font-size:13px}
+#card .who strong{font-size:17px;color:var(--gold);letter-spacing:.08em;margin-right:10px}
+#card .who small{color:#d4c49d}
+#card .who p{margin:3px 0 0}
+#card .memo{color:#cfe6dc;font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#card .acts{display:grid;grid-template-columns:repeat(2,auto);gap:4px}
+#card .acts button{border:var(--line);font-size:13px;min-height:30px;padding:3px 10px}
+#card .acts .gold{grid-column:1/-1}
+#status{font-size:13px}
+/* 開拓 */
+#wildsbar{gap:12px;padding:7px 12px}
+#wildsbar strong{display:flex;align-items:center;gap:6px;color:var(--gold);font-size:16px;letter-spacing:.12em;white-space:nowrap}
+#wildsbar .group{display:flex;gap:2px;border:var(--line);border-radius:8px;padding:2px}
+#wildsbar .group button{min-height:30px;padding:2px 9px;font-size:13px;gap:4px}
+#wildsbar .group canvas{width:24px;height:24px}
+#wildsbar p{margin:0;font-size:13px;line-height:1.45;width:min(380px,30vw)}
+#wildsbar small{display:block;color:#c9e3d8;font-size:12px}
+#wildsbar>button{border:var(--line);font-size:13px}
+/* 右側の帳面 */
+#ledger{position:absolute;top:74px;right:12px;bottom:12px;width:372px;flex-direction:column;align-items:stretch;padding:8px 6px 6px 10px;gap:6px}
+#ledgertabs{display:flex;gap:2px;align-items:stretch}
+#ledgertabs button{flex:1;flex-direction:column;gap:0;padding:3px 2px;font-size:13px;letter-spacing:.06em}
+#ledgertabs canvas{width:24px;height:24px}
+#ledgerclose{flex:0 0 36px!important}
+#sheet{flex:1;overflow-y:auto;padding:2px 6px 8px 2px;font-size:13px;line-height:1.6;scrollbar-width:thin;scrollbar-color:#c59552 transparent;user-select:text}
+#sheet section{border-top:var(--line);padding:8px 0 4px}
+#sheet section:first-child{border-top:0;padding-top:2px}
+#sheet h3{display:flex;align-items:center;gap:6px;font-size:15px;margin:2px 0 6px}
+#sheet h3 canvas{width:24px;height:24px}
+#sheet h3 small{font:500 12px "Yu Gothic UI",sans-serif;color:#cfe0d6;letter-spacing:0}
+#sheet p{margin:4px 0}
+#sheet .note{font-size:12px;color:#c4e9d7;font-weight:500}
+#sheet button{border:var(--line);min-height:28px;padding:2px 10px;font-size:13px}
+#sheet .goods{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#sheet .good{display:flex;flex-direction:column;align-items:center;padding:4px 2px 3px;border-radius:7px;background:#0d2e2f9c;border:1px solid #ffd8873d}
+#sheet .good canvas{width:32px;height:32px}
+#sheet .good span{font-size:12px;color:#e9dfc0}
+#sheet .good b{font:700 17px/1.1 Georgia,serif;color:#ffe9a6}
+#sheet .good b small{font:500 10px "Yu Gothic UI",sans-serif;margin-left:1px}
+#sheet .good.none{opacity:.55}
+#sheet .kits{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#sheet .kits figure{margin:0;display:flex;flex-direction:column;align-items:center;text-align:center;font-size:11px;line-height:1.3;color:#e9dfc0}
+#sheet .kits canvas{width:60px;height:44px}
+#sheet .kits canvas[data-glyph]{width:32px;height:32px;margin:6px 0}
+#sheet .kits b{display:block;font:700 13px Georgia,serif;color:#ffe9a6}
+#sheet .kits .none{opacity:.45}
+#sheet .stepper{display:inline-flex;align-items:center;gap:3px}
+#sheet .stepper b{min-width:26px;text-align:center;font:700 15px Georgia,serif;color:#ffe9a6}
+#sheet .stepper button{min-height:24px;padding:0 8px}
+#sheet .stepper .small{font-size:11px;padding:0 5px}
+#sheet div.stepper span{margin-left:6px}
+#sheet table.order{width:100%;margin:4px 0}
+#sheet table.order th,#sheet table.order td{padding:2px 3px;border-bottom:1px solid #ffeeac20;font-weight:500}
+#sheet table.order tr:not(.head) th{text-align:left;white-space:nowrap}
+#sheet table.order th canvas,#book table.order th canvas{vertical-align:middle;margin-right:5px}
+#sheet table.order tr.head th{text-align:left;color:var(--gold);font-weight:700;padding-top:4px}
+#sheet table.order th canvas{width:24px;height:24px}
+#sheet table.order th small{color:#b9d3c9;margin-left:4px}
+#sheet .sum b{color:#ffe9a6}
+#sheet .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+#sheet table.ledger td,#sheet table.ledger th{padding:4px 5px;font-variant-numeric:tabular-nums}
+#sheet table.ledger tr.sub{color:#cfe0d6;font-weight:500}
+#sheet table.ledger tr.sum{color:#fff3ce}
+#sheet .fame{display:flex;align-items:center;gap:8px;margin:8px 0 2px}
+#sheet .fame .meter{flex:1;height:9px;border-radius:5px;background:#0d2e2f;border:1px solid #c59552;overflow:hidden}
+#sheet .fame .meter i{display:block;height:100%;background:linear-gradient(90deg,#f0a341,#ffe9a6)}
+#sheet .fame b{font:700 15px Georgia,serif;color:#ffe9a6;width:28px;text-align:right}
+#sheet .why{margin:0;padding-left:1.2em}
+#sheet .why b{margin-left:8px;color:#ffe9a6}
+#sheet .people{display:flex;align-items:center;gap:8px;border-top:1px solid #f8da903b;padding:6px 0}
+#sheet .people span{flex:1;line-height:1.35}
+#sheet .people small{display:block;font-size:12px;color:#bcd5cf}
+#sheet .face.s64{width:52px;height:52px}
+#sheet .face.s48{width:40px;height:40px}
+#sheet .record.unseen{background:#ffd8870f}
+#sheet .record em{font:700 10px Georgia,serif;background:#ff7a59;color:#fff7dc;padding:1px 5px;border-radius:6px;margin-left:6px;font-style:normal}
+#sheet .record p{margin:2px 0}
+#sheet .arts{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0}
+#sheet .arts button{flex-direction:column;gap:0;font-size:12px;padding:2px 6px}
+#sheet .arts canvas{width:56px;height:40px}
+/* ひらめきの知らせ。左上、仲間の一言の下に重ねて残す。 */
+#finds{position:absolute;top:166px;left:17px;width:338px;display:flex;flex-direction:column;gap:5px;pointer-events:auto}
+#finds .find{background:linear-gradient(160deg,#fff6d8,#f5dca7);color:#3f2a1e;border:2px solid #d19a4d;border-radius:10px;box-shadow:var(--shadow);padding:8px 10px 9px;animation:rise .5s ease-out}
+#finds header{display:flex;align-items:center;gap:8px}
+#finds header div{flex:1;line-height:1.3}
+#finds header b{display:flex;align-items:center;gap:4px;color:#a34a24;letter-spacing:.14em;font-size:14px}
+#finds header small{display:block;color:#7e5a3c;font-size:12px}
+#finds .face.s48{width:44px;height:44px}
+#finds .close{min-height:26px;padding:0 8px;font-size:16px;color:#7e5a3c}
+#finds .quote{margin:6px 0 4px;font:600 13px/1.65 "Yu Mincho",serif}
+#finds .arts{display:flex;gap:6px;justify-content:center;margin:2px 0}
+#finds figure{margin:0;text-align:center;font-size:12px;font-weight:700;color:#5b3b26}
+#finds figure canvas{width:72px;height:54px;background:radial-gradient(ellipse,#fffdf0,#f3d9a1 70%);border-radius:8px;border:1px solid #dcae6b}
+#finds footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px;font-size:12px;font-weight:700;color:#7c3a20}
+#finds footer small{display:block;font-weight:500;color:#7e5a3c}
+#finds footer .gold{min-height:30px;padding:3px 12px;font-size:13px}
+#finds .more{justify-content:flex-start;background:#123b38ee;border:1px solid var(--rim);font-size:12px;min-height:28px;box-shadow:var(--shadow);white-space:normal;text-align:left}
+#finds canvas.mini{width:16px;height:16px}
+@keyframes rise{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+#flowbar{gap:2px}
+#flowbar>span{display:flex;align-items:center;gap:4px;padding:0 6px;color:var(--gold);font-size:13px}
+#flowbar>span svg{width:18px;height:18px}
+#flowbar button{padding:3px 8px;font-size:13px}
+#book.market{width:min(560px,95vw)}
+#book .speech.small{min-height:0;gap:14px;padding-right:20px;cursor:default}
+#book .speech.small .face{width:64px;height:64px}
+#book .speech.small p{font-size:14px}
+#book table.order th{text-align:left;font-weight:600;white-space:nowrap}
+#book table.order canvas{width:24px;height:24px}
+#book table.order canvas.art{width:48px;height:36px}
+#book table.order td{white-space:nowrap}
+#book table.order button{display:inline-flex;min-height:26px;padding:1px 8px;margin-left:3px;font-size:12px}
+@media(max-height:820px){
+ #finds{top:160px}
+ #finds .quote{font-size:12px;line-height:1.55}
+ #finds figure canvas{width:60px;height:45px}
+ #items .item canvas{width:62px;height:40px}
+ #detail{min-height:104px}
+ #mainmenu button{min-width:66px}
+}
+@media(max-width:1280px){
+ #detail{flex-basis:230px}
+ #ledger{width:340px}
+ #ui.side #dock{left:calc((100vw - 360px)/2);max-width:calc(100vw - 380px)}
+ #ui.side #zoom,#ui.side #corner{right:360px}
+ #ui.side #ops{grid-template-columns:1fr}
+ #ui.side #detail{flex-basis:200px}
 }

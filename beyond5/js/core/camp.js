@@ -5,7 +5,8 @@ const Camp=(()=>{
  const roles=['若き開拓領主','開拓団の補佐官','ドワーフの大工','猫の料理人','旅の行商人','巡礼の薬草師','旅の楽師','旅の語り部','開拓団の栗毛'];
  const bynames=[['リナ','ニナ','メイ','セラ','ロゼ','リズ'],['ユール','モーリ','イオ','ライ','カイ','ジン'],['オルド','グレン','マルコ','サム','ウィル','ニコ']];
  const label=f=>f.nickname||names[f.who];
- const tasks={unload:'荷をほどいている',arrive:'街道を歩いている',leave:'旅を続ける',soup:'スープを受け取りに',wait:'鍋の前で待っている',carry:'スープを運んでいる',sit:'腰を下ろす',eat:'スープを味わっている',rise:'席を立つ',bed:'テントに向かう',sleep:'テントで眠っている',seek:'空きを探している',idle:'ひと休み',work:'仕事中',night:'焚き火を囲む',welcome:'旅人にご挨拶',finish:'仕上げの手入れ',blocked:'通り道を探している'};
+ const tasks={unload:'荷をほどいている',arrive:'街道を歩いている',leave:'旅を続ける',soup:'スープを受け取りに',wait:'鍋の前で待っている',carry:'スープを運んでいる',sit:'腰を下ろす',eat:'スープを味わっている',rise:'席を立つ',bed:'テントに向かう',sleep:'テントで眠っている',seek:'空きを探している',idle:'ひと休み',work:'仕事中',night:'焚き火を囲む',welcome:'旅人にご挨拶',finish:'仕上げの手入れ',blocked:'通り道を探している',
+  fell:'木を伐っている',quarry:'岩を割っている',pick:'野花を摘んでいる',saw:'原木を挽いている'};
  const hour=t=>(6+t/4)%24,day=t=>1+Math.floor(t/96);
  const hh=t=>[Math.floor(hour(t)),Math.floor(t*15)%60].map(x=>String(x).padStart(2,'0')).join(':');
  const line=(s,who,text,important=false,announce=true)=>{
@@ -13,18 +14,21 @@ const Camp=(()=>{
   s.events.length=Math.min(48,s.events.length);
   if(announce)s.news={who,text,important,until:s.time+(important?8:5)};
  };
- // 近さと居心地の両方を評価。表示も同じ距離の上限を使う。
- const comfort=(q,taste,h)=>(q.table?25:0)+(q.river?(taste==='river'?105:18):0)+
-  (q.flowers?14:0)+(q.fire?18:0)+(q.lamp&&h>=17?25:0);
+ // 近さと居心地の両方を評価。表示も同じ距離の上限を使う。席の種類で座り心地が変わる。
+ const cushion={log:0,logbench:6,chair:10,bench:12};
+ const comfort=(q,taste,h,k)=>(q.table||0)+(q.river?(taste==='river'?105:18):0)+
+  (q.flowers?14:0)+(q.fire?18:0)+(q.lamp&&h>=17?25:0)+(cushion[k]||0);
  const carryLimit=value=>160+value*.5;
  const faceObject=d=>d===0||d===3?'left':'right';
- // 足あとは二日分。席を動かしても記録は食べた時点の地面に残す。
- const footprints=()=>({steps:{},bowls:{},missed:0});
+ // 足あとは二日分。席を動かしても記録は食べた時点の地面に残す。見送りは理由ごとにも数える。
+ const footprints=()=>({steps:{},bowls:{},missed:0,why:{}});
  function tally(counts,a){counts[a]=(counts[a]||0)+1}
- const freshBook=()=>({food:0,stay:0,supply:0,build:0,refund:0});
+ // 銀貨の出入りだけを記録する。素材の消費は stats.used に数量で残し、ここには載せない。
+ const freshBook=()=>({food:0,stay:0,supply:0,build:0,refund:0,goods:0,sales:0});
+ const outgo=['supply','build','goods'];
  function money(s,what,value){
-  s.cash+=['supply','build'].includes(what)?-value:value;
-  s.today[what]+=value;s.total[what]+=value
+  s.cash+=outgo.includes(what)?-value:value;
+  s.today[what]=(s.today[what]||0)+value;s.total[what]=(s.total[what]||0)+value
  }
  const profit=b=>b.food+b.stay-b.supply;
  function actor(who,id,at){
@@ -35,11 +39,12 @@ const Camp=(()=>{
   const b=Ground.initial();
   b.put(make('wagon',20,21));
   const camp=[key(23,24),key(21,24),key(22,24),key(24,23)];
-  const s={v:1,open:false,firstRest:false,tracks:footprints(),previous:null,time:8,cash:84,total:freshBook(),today:freshBook(),yesterday:null,
+  const s={v:2,open:false,firstRest:false,tracks:footprints(),previous:null,time:8,cash:Craft.fund,total:freshBook(),today:freshBook(),yesterday:null,
    roster:camp.map((a,i)=>actor(i,i+1,a)),serial:10,
    next:12,wave:0,theo:{visits:0,meals:0,stays:0,memories:[]},events:[],advice:null,
-   muted:false,latest:0,lastHint:-100,learned:[]};
-  Company.prepare(s,b,false);
+   muted:false,latest:0,lastHint:-100};
+  Craft.setup(s);
+  Company.prepare(s,b);
   for(const f of s.roster)f.task='unload';
   return new World(s,b)
  }
@@ -70,7 +75,7 @@ const Camp=(()=>{
  function serving(b,p,from,taste,h){
   const a=b.seatPoint(p,from);
   if(a===undefined)return null;
-  const dist=b.routes(from).dist[a],value=comfort(b.scenery(p),taste,h);
+  const dist=b.routes(from).dist[a],value=comfort(b.scenery(p),taste,h,p.k);
   return {a,dist,value,ok:dist<=carryLimit(value)}
  }
  function outlook(b,p,h){
@@ -82,7 +87,7 @@ const Camp=(()=>{
    if(!fire)return (place?place+'　':'')+'鍋を置くと配膳の道が分かります';
    const d=door(fire),o=serving(b,p,d,'river',h);
    if(!o?.ok)return '鍋から遠すぎます。小道で近づけましょう';
-   const few=o.dist>carryLimit(comfort(q,'near',h));
+   const few=o.dist>carryLimit(comfort(q,'near',h,k));
    return '鍋から'+b.routes(d).path(o.a).length+'歩'+(few?'　川好きの人なら届きます':place?'　'+place:'')
   }
   if(k==='hearth'){
@@ -98,7 +103,7 @@ const Camp=(()=>{
    const spot=b.scenery(p);
    return '入口まで街道から'+b.routes(gate).path(door(p)).length+'歩'+(spot.river?'　川沿い':spot.flowers?'　緑のそば':'')
   }
-  if(k==='desk'||k==='wagon')return b.reach(door(p))?'作業場所まで通れます':'作業場所を空けてください';
+  if(k==='desk'||k==='wagon'||k==='sawmill')return b.reach(door(p))?'作業場所まで通れます':'作業場所を空けてください';
   if(k==='guide')return marked(p)?'街道を行く旅人に鍋を案内できます':'街道から遠く、道しるべが見えません';
   return ''
  }
@@ -120,7 +125,7 @@ const Camp=(()=>{
   static unpack(str){
    const {map,seq,...s}=JSON.parse(str);
    const bad=()=>{throw Error('保存形式を確認してください')};
-   if(s.v!==1||typeof s.open!=='boolean'||!Array.isArray(map)||!Array.isArray(s.roster)||s.roster.length<4||
+   if(s.v!==1&&s.v!==2||typeof s.open!=='boolean'||!Array.isArray(map)||!Array.isArray(s.roster)||s.roster.length<4||
     !Number.isFinite(s.time)||!Number.isFinite(s.cash)||!Number.isSafeInteger(seq)||!Number.isSafeInteger(s.serial)||
     !s.today||!s.total||!s.theo||!Array.isArray(s.theo.memories)||!Array.isArray(s.events))bad();
    for(const row of [s.tracks,s.previous]){
@@ -157,11 +162,33 @@ const Camp=(()=>{
      claims.add(id)
     }
    }
-   Company.prepare(s,b,true);
-   return new World(s,b)
+   // v0.2 までの街には素材・持参品・レシピを補い、新しい岩場を空き地にだけ足す。
+   if(s.v===1){
+    Craft.migrate(s,b);
+    for(const p of Ground.outcrop){
+     const cell=key(p.i,p.j);
+     if(b.check(p)||[...s.roster,...(s.horse?[s.horse]:[])].some(f=>f.at===cell||f.path?.includes(cell)))continue;
+     const q=b.put({...p,id:0});
+     if(blocked(b.find('royal'),a=>b.reach(a))||blocked(b.find('hearth'),a=>b.reach(a))||s.roster.some(f=>!b.reach(f.at)))b.take(q)
+    }
+   }
+   Craft.check(s,b);
+   Company.prepare(s,b);
+   const w=new World(s,b);
+   if(s.trip&&!['wait','out','away','back','unload'].includes(s.trip.phase))bad();
+   Wilds.sanitize(w);
+   return w
   }
   get fire(){return this.b.find('hearth')}
-  canRemove(p){return p.k!=='wagon'&&(!this.s.open||!['royal','hearth'].includes(p.k))}
+  canRemove(p){return p.k!=='wagon'&&!Wilds.wild(p)&&(!this.s.open||!['royal','hearth'].includes(p.k))}
+  // 自然の木や岩は撤去・移動せず、開拓で伐採・採石する。荷馬車は移動だけできる。
+  fixed(p){return Wilds.wild(p)}
+  // 食材の残りから、席を予約した客の分を除いて一杯分あるか。
+  pantry(){
+   const s=this.s;
+   return s.stock.food-s.roster.filter(f=>f.visitor&&f.seat&&!f.paid).length>0
+  }
+  away(who){const f=this.s.roster[who];return !!f&&(f.away||f.task==='trip')}
   readiness(){
    const b=this.b;
    const evening=hour(this.s.time)>=17;
@@ -203,14 +230,13 @@ const Camp=(()=>{
    for(const f of s.roster)this.staff(f);
    const i=I(access(this.b,this.fire).gate),east=i>=5;
    this.spawn(4,east,i+(east?-5:5),true,true);
-   Company.learn(s,'wood');
    line(s,3,'さあ、火を入れるよ。最初のお客さんは誰かな？',true);
    return ''
   }
   reserved(id){return this.s.roster.find(f=>f.seat===id||f.bed===id)}
   hint(who,msg){
    const s=this.s;
-   if(s.news?.until>s.time||s.time-s.lastHint<7)return;
+   if(this.away(who)||s.news?.until>s.time||s.time-s.lastHint<7)return;
    if(s.events.some(e=>e.day===day(s.time)&&e.text===msg))return;
    s.lastHint=s.time;line(s,who,msg)
   }
@@ -227,8 +253,11 @@ const Camp=(()=>{
     taste:who===4?'river':['near','river','table','near','table','river','near'][n%7],visitor:true});
    s.roster.push(f);
    this.go(f,f.gate,'arrive');
+   const h=hour(s.time);
+   if(s.open&&(h>=19||h<5))s.stats.nightGuests++;
    if(who===4){
     const t=s.theo;f.visit=++t.visits;t.lastDay=day(s.time);
+    Trade.stockTheo(s,f.visit);
     if(t.visits>1){
      const message=t.stays?'あの晩はぐっすり眠れた。また寄らせてもらうよ。':
        t.meals?(t.favorite==='川辺'?'あの川音を聞きながら、また一杯いいかい？':'ミルカの豆のスープ、峠でも思い出してね。'):'またこの街道を通ることになったよ。';
@@ -241,7 +270,8 @@ const Camp=(()=>{
    const s=this.s;
    if(s.time<s.next)return;
    const wave=s.wave++,clock=hour(s.time);
-   s.next+=clock>=22||clock<4?7:wave%4===0?3.5:5.5;
+   // 評判が高いほど、街道から立ち寄る旅人が増える（最大で2倍）。
+   s.next+=(clock>=22||clock<4?7:wave%4===0?3.5:5.5)*(1-Math.min(100,s.fame)/200);
    const theo=clock>=13&&day(s.time)>s.theo.lastDay&&!s.roster.some(f=>f.who===4);
    const east=theo||wave%2===0,late=clock>=13&&clock<21;
    this.spawn(theo?4:5+(wave*5+day(s.time))%3,east,east?0:47,theo||wave%4!==1,late&&(wave%3!==0||theo))
@@ -295,6 +325,7 @@ const Camp=(()=>{
   }
   meal(f){
    const fire=this.fire,b=this.b,d=door(fire);
+   if(!f.bowl&&!this.pantry())return false;
    if(!f.bowl&&!(b.routes(f.at).dist[d]<=detour(b)))return false;
    const opt=this.seatOptions(f)[0];if(!opt)return false;
    f.seat=opt.p.id;f.approach=opt.a;
@@ -318,11 +349,18 @@ const Camp=(()=>{
    const s=this.s,p=this.b.objects.get(f.seat);
    f.paid=true;f.bowl=false;
    tally(s.tracks.bowls,key(p.i,p.j));
-   money(s,'food',8);money(s,'supply',3);
-   const q=this.b.scenery(p);
+   // 食材は倉庫から一食分。仕入れの銀貨は買ったときに計上済み。
+   money(s,'food',8);s.stock.food=Math.max(0,s.stock.food-1);
+   const q=this.b.scenery(p),h=hour(s.time),st=s.stats;
+   st.bowls++;
+   if(p.k==='log'||p.k==='logbench')st.logMeals++;
+   if(q.table)st.tableMeals++;
+   if(q.river&&h>=11&&h<15)st.noonRiver++;
+   if(h>=19||h<5)st.nightMeals++;
+   s.fame=Math.min(100,s.fame+(comfort(q,f.taste,h,p.k)>=40?2:1));
    f.place=q.river?'川辺':q.table?'食卓':q.fire?'焚き火のそば':q.flowers?'花のそば':'街道沿い';
    this.stop(f,'eat',6.4,'eat');this.fx('food',f);
-   if(s.total.food===8)line(s,1,'最初の一杯！　銀貨8枚、豆と野菜の分を引いて5枚の黒字よ。');
+   if(s.total.food===8)line(s,this.away(1)?0:1,this.away(1)?'最初の一杯が売れた！　エルナが戻ったら帳簿に書いてもらおう。':'最初の一杯！　銀貨8枚。この食材は王国から持ってきた分だから、まるごと黒字よ。');
    if(f.who===4){
     const t=s.theo;t.meals++;t.lastSeat=p.id;
     if(!t.favorite||f.place==='川辺')t.favorite=f.place;
@@ -388,13 +426,17 @@ const Camp=(()=>{
     return
    }
    if(f.hungry&&!f.paid){
-    s.missed=(s.missed||0)+1;s.tracks.missed++;
+    s.missed=(s.missed||0)+1;s.tracks.missed++;s.fame=Math.max(0,s.fame-1);
     const seats=this.b.list().filter(p=>seat(p.k));
-    const note=!this.b.reach(door(this.fire))||!this.b.reach(chef(this.fire))?'ミルカの鍋の前、通れるかしら。お客さんが困っていたわ。':
-     this.seatOptions(f).length?'鍋が遠いみたい。街道の道しるべが役立ちそう。':
-     seats.length&&seats.every(p=>this.reserved(p.id))?'ちょうど満席だったの。次の人も、一緒に食べられたらいいわね。':
-     '座れる場所を探していたわ。鍋から席まで、歩いて行けるかしら。';
-    this.hint(1,note)
+    // 見送りの理由。足あとと経営画面で都市計画の手がかりにする。
+    const why=!this.b.reach(door(this.fire))||!this.b.reach(chef(this.fire))?'blocked':!this.pantry()?'food':
+     this.seatOptions(f).length?'far':seats.length&&seats.every(p=>this.reserved(p.id))?'full':'seat';
+    s.tracks.why[why]=(s.tracks.why[why]||0)+1;
+    if(why==='far')s.stats.missFar++;
+    if(why==='full')s.stats.missFull++;
+    if(why==='food')this.hint(3,'食材が切れちゃった……。資材の「朝の仕入れ」を増やすか、テオや荷駄隊から買えるよ。');
+    else this.hint(1,{blocked:'ミルカの鍋の前、通れるかしら。お客さんが困っていたわ。',far:'鍋が遠いみたい。街道から鍋までの道を考えてみましょう。',
+     full:'ちょうど満席だったの。次の人も、一緒に食べられたらいいわね。',seat:'座れる場所を探していたわ。鍋から席まで、歩いて行けるかしら。'}[why])
    }
    this.depart(f)
   }
@@ -435,6 +477,7 @@ const Camp=(()=>{
     money(s,'stay',-16);
     line(s,1,'夜のうちにお部屋を空けてもらったので、宿代16枚をお返ししました。')
    }else{
+    s.fame=Math.min(100,s.fame+3);
     if(!s.firstRest){
      s.firstRest=true;line(s,2,'初めてのお客が朝を迎えた記念に、領主様のテントを飾っておいたぜ。',true)
     }
@@ -446,13 +489,23 @@ const Camp=(()=>{
   }
   recover(f){
    f.seat=0;f.bed=0;f.waitStart=0;
-   if(!f.visitor){this.stop(f,'idle',.1);return}
+   if(f.task==='trip'){this.stop(f,'trip',.1);return}
+   if(!f.visitor){f.mark=0;f.markKind=null;this.stop(f,'idle',.1);return}
    if(!f.paid&&f.hungry&&f.task!=='bed'&&f.task!=='sleep'){
     f.limit=this.s.time+3;this.visit(f)
    }else this.depart(f)
   }
   staff(f){
    const s=this.s,b=this.b,h=hour(s.time),fire=this.fire;
+   if(f.task==='trip')return;
+   // 伐採・採石・野花摘み・加工の作業が終わったところ。
+   if(Wilds.tasks.includes(f.task))Wilds.finish(this,f);
+   else if(f.task==='saw')Trade.finishBatch(this,f);
+   if(f.task==='errand'&&Wilds.tasks.includes(f.job)){
+    if(!Wilds.begin(this,f))this.stop(f,'idle',.2);
+    return
+   }
+   if(f.task==='errand'&&f.job==='saw'){Trade.startBatch(this,f);return}
    if(f.task==='errand'&&f.who!==3){
     if(f.job==='groom'){
      const horse=s.horse;
@@ -482,6 +535,7 @@ const Camp=(()=>{
    };
    let dest,job='work';
    f.turn=(f.turn||0)+1;
+   if(f.who!==3&&h>=6&&h<19&&this.labor(f))return;
    if(f.who===3){
     dest=chef(fire);
     if(dest===f.at){
@@ -524,29 +578,41 @@ const Camp=(()=>{
    }
    f.job=job
   }
+  // 日中の手仕事。バルドは加工と伐採・採石、シオンは出迎えの合間に、エルナは野花摘み。
+  labor(f){
+   const s=this.s;
+   if(f.who===2){
+    const p=this.b.objects.get(s.latest);
+    if(p&&p.id!==f.finished||f.turn%4===0)return false;
+    return !!Trade.batch(this,f)||!!Wilds.assign(this,f)
+   }
+   if(f.who===0)return f.turn%2===0&&!!Wilds.assign(this,f);
+   if(f.who===1)return !!Wilds.assign(this,f);
+   return false
+  }
   tick(dt){
    if(!this.s.open)return;
    const s=this.s,before=day(s.time);s.time+=dt;
    if(day(s.time)!==before){
     s.yesterday=s.today;s.today=freshBook();s.previous=s.tracks;s.tracks=footprints();
-    const m=profit(s.yesterday);
-    line(s,1,m?'昨日の商いは、仕入れを引いて銀貨'+m+'枚。今日はどんな人が来るかしら。':'朝露がきれい。鍋から席まで、通れるか見てみましょう。')
+    const m=profit(s.yesterday),notes=Trade.morning(this),away=this.away(1);
+    line(s,away?0:1,(away?'エルナは宿駅だ。帳簿によると昨日の商いは銀貨'+m+'枚。':m?'昨日の商いは、食材の仕入れを引いて銀貨'+m+'枚。':'朝露がきれい。鍋から席まで、通れるか見てみましょう。')+notes.join(''));
+    Wilds.tidy(s)
    }
    this.traffic();
    for(const f of s.roster){
     if(f.greeting&&s.time>=f.greeting){
-     line(s,4,'峠を越えてきたんだ。いい匂いがするね。');delete f.greeting
+     line(s,4,'峠を越えてきたんだ。いい匂いがするね。布や鉄も少し持っているよ。');delete f.greeting
     }
+    if(f.away)continue;
     if(f.path.length){this.move(f,dt);continue}
-    if(f.until>s.time)continue;
+    if(f.until>s.time||f.task==='trip')continue;
     if(f.visitor)this.guest(f);else this.staff(f)
    }
    s.roster=s.roster.filter(f=>!f.done);
    Company.tick(this,dt);
-   // 会話を見逃した場合にも商いと時間の経過で全品が揃う。
-   if(s.total.food||s.total.stay||day(s.time)>1)Company.learn(s,'garden');
-   if(s.time>=48)Company.learn(s,'cargo');
-   if(s.total.stay||day(s.time)>1)Company.learn(s,'goods')
+   Trade.tick(this);
+   Craft.tick(this)
   }
   // 建築履歴には物件の前後と支払差額だけを記録。過ぎた時間・商いは巻き戻さない。
   turning(p,old){
@@ -560,25 +626,31 @@ const Camp=(()=>{
    return ''
   }
   check(p,old){
-   if(!old&&!Company.available(this.s,p.k))return 'まだ道具が揃っていません';
+   const s=this.s,b=this.b;
    if(old&&old.k!==p.k)return '移動するものを選び直してください';
-   const pause=this.turning(p,old);if(pause)return pause;
-   const b=this.b,error=b.check(p,old);
+   if(old&&this.fixed(old))return '自然の'+name(old.k)+'は、開拓で伐採・採石できます';
    if(permanent(p.k)&&b.find(p.k)&&b.find(p.k)!==old)return name(p.k)+'は一つ。選んで移動できます';
+   const price=old?null:Craft.price(s,p.k);
+   if(!old&&!price)return Craft.issued[p.k]?name(p.k)+'の持参品はすべて置きました':'まだ作り方を知りません';
+   const pause=this.turning(p,old);if(pause)return pause;
+   const error=b.check(p,old);
    if(error)return error==='水辺の陸地に置けます'?'敷地が水面にかかります。陸の方へ':error;
-   if(!old&&cost(p.k)>this.s.cash&&!(p.k==='path'&&b.obj(key(p.i,p.j))))return '銀貨が足りません';
+   if(price&&!(p.k==='path'&&b.obj(key(p.i,p.j)))){
+    const short=Craft.lacking(s,price);
+    if(Object.keys(short).length)return (short.coin&&Object.keys(short).length===1?'銀貨が足りません':'素材が足りません')+'　'+Craft.text(short)
+   }
    if(p.k!=='path'){
     const cells=area(p);
-    if(this.s.roster.some(f=>cells.includes(f.at)||cells.includes(f.path[0])))return '人が通っています';
+    if(s.roster.some(f=>!f.away&&(cells.includes(f.at)||cells.includes(f.path[0]))))return '人が通っています';
     const connected=b.preview(p,old);
     for(const k of ['royal','hearth']){
      const problem=blocked(p.k===k?p:b.find(k),connected);
      if(problem)return problem
     }
-    if(this.s.roster.some(f=>!connected(f.at)))return '人の帰り道がなくなります';
-    if(old&&this.s.cash<16){
+    if(s.roster.some(f=>!connected(f.at)))return '人の帰り道がなくなります';
+    if(old&&s.cash<16){
      const f=this.reserved(old.id);
-     if(f?.task==='sleep'&&f.checkDay===day(this.s.time)&&(p.i!==old.i||p.j!==old.j||p.r!==old.r))
+     if(f?.task==='sleep'&&f.checkDay===day(s.time)&&(p.i!==old.i||p.j!==old.j||p.r!==old.r))
       return '宿代16枚を返せません。朝の出発をお待ちください'
     }
    }
@@ -588,6 +660,9 @@ const Camp=(()=>{
    const b=this.b,s=this.s;
    if(s.cash<delta)return '銀貨が足りません';
    if(before.some(p=>b.objects.get(p.id)!==p))return '選び直してください';
+   // 素材と持参品は物件に記録した分で増減する。取り消しも同じ計算。
+   const stuff=Craft.change(before,after),short=Craft.shortage(s,stuff);
+   if(Object.keys(short).length)return '素材が足りません　'+Craft.text(short);
    // Undo も含め、新しい入口・接近点へ案内し直す予約を特定する。
    const turns=new Set();
    for(const p of after){
@@ -599,7 +674,7 @@ const Camp=(()=>{
    const changing=new Set(before.filter(p=>!after.some(q=>q.id===p.id&&q.i===p.i&&q.j===p.j&&q.r===p.r)).map(p=>p.id));
    const sleeping=s.roster.filter(f=>f.task==='sleep'&&changing.has(f.bed)&&f.checkDay===day(s.time));
    if(s.cash-delta<sleeping.length*16)return '宿代16枚を返せません。朝の出発をお待ちください';
-   if(after.some(p=>p.k!=='path'&&s.roster.some(f=>area(p).includes(f.at)||area(p).includes(f.path[0]))))return '人が通っています';
+   if(after.some(p=>p.k!=='path'&&s.roster.some(f=>!f.away&&(area(p).includes(f.at)||area(p).includes(f.path[0])))))return '人が通っています';
    const old=b.list();
    before.forEach(p=>b.take(p));after.forEach(p=>b.put(p));
    // 取り消しでも開拓団の動線と最後の出口を保つ。
@@ -609,6 +684,7 @@ const Camp=(()=>{
     if(error){b.reset(old);return error}
    }
    if(delta)money(s,delta>0?'build':'refund',Math.abs(delta));
+   Craft.commit(s,stuff);
    if(save){
     this.undo.push({before,after,delta});
     if(this.undo.length>64)this.undo.shift()
@@ -652,12 +728,47 @@ const Camp=(()=>{
    const error=this.check(p,old);if(error)return error;
    const was=old||(p.k==='path'&&this.b.paths.get(key(p.i,p.j)));
    if(was&&p.k==='path'&&p.s===was.s)return '';
-   p.id=was?was.id:0;p.paid=was?was.paid:cost(p.k);
-   return this.apply(was?[was]:[],[p],was?0:p.paid)
+   delete p.use;delete p.kit;
+   if(was){
+    p.id=was.id;p.paid=was.paid;
+    if(was.use)p.use={...was.use};
+    if(was.kit)p.kit=1
+   }else{
+    const q=Craft.price(this.s,p.k);
+    p.id=0;p.paid=q.coin;
+    if(q.kit)p.kit=1;else if(Object.keys(q.use).length)p.use=q.use
+   }
+   const result=this.apply(was?[was]:[],[p],was?0:p.paid);
+   if(!result&&!was){
+    const st=this.s.stats;
+    if(p.k==='flower')st.beds++;
+    if(p.k==='fence')st.fences++;
+    if(p.k==='tree')st.planted++
+   }
+   return result
   }
   remove(p){
-   if(!this.canRemove(p))return '撤去せず、移動で場所を変えられます';
+   if(!this.canRemove(p))return Wilds.wild(p)?'自然の'+name(p.k)+'は、開拓で伐採・採石できます':'撤去せず、移動で場所を変えられます';
    return this.apply([p],[],-p.paid)
+  }
+  // 焚き火に持参の調理鍋をかける。外すのは開営前だけ。素材は焚き火の分を引き継ぐ。
+  cook(p){
+   const s=this.s;
+   if(p?.k!=='fire')return '焚き火を選んでください';
+   if(this.b.find('hearth'))return '調理用焚き火はもうあります';
+   if(!s.carried.kettle)return '調理鍋が見当たりません';
+   const q=make('hearth',p.i,p.j,0,0,p.id,p.paid);
+   q.use={...(p.use||{}),kettle:1};
+   return this.apply([p],[q],0)
+  }
+  uncook(p){
+   if(p?.k!=='hearth')return '';
+   if(this.s.open)return '営業中は鍋を下ろせません';
+   const q=make('fire',p.i,p.j,0,0,p.id,p.paid);
+   const use={...(p.use||{})};delete use.kettle;
+   if(Object.keys(use).length)q.use=use;
+   if(!p.use?.kettle)return '調理鍋の記録がありません';
+   return this.apply([p],[q],0)
   }
   back(){
    const u=this.undo.at(-1);if(!u)return '戻せる編集がありません';
@@ -665,24 +776,31 @@ const Camp=(()=>{
    if(!error)this.undo.pop();return error
   }
   info(p){
-   const b=this.b,f=this.reserved(p.id);
+   const b=this.b,s=this.s,f=this.reserved(p.id);
+   if(Wilds.wild(p))return (p.k==='tree'?'伐ると':'割ると')+Wilds.yieldText(p.k)+'　'+(Wilds.marked(s,p)?'開拓の指示済み':'「開拓」で指示できます');
    if(p.k==='hitch')return !Company.around(b,p).length||!Company.around(b,b.find('wagon')).length?
-    '荷馬車と馬つなぎ場の脇に通り道を空けましょう':this.s.horse.delivered?'マロンの寝床。最初の荷物が届きました。':'開営後、マロンが荷馬車から荷物を運びます。';
+    '荷馬車と馬つなぎ場の脇に通り道を空けましょう':s.horse.delivered?'マロンの寝床。荷馬車の荷も運び終えました。':'開営後、マロンが荷馬車から荷物を運びます。';
    if(f)return (f.task==='sleep'?'宿泊中':f.task==='eat'?'食事中':'予約中')+'　'+label(f);
-   const note=outlook(b,p,hour(this.s.time));
-   if(p.k==='hearth')return '豆のスープ 8枚　'+note;
+   const note=outlook(b,p,hour(s.time));
+   if(p.k==='hearth')return '豆のスープ 一杯8枚・食材1　'+note;
+   if(p.k==='fire')return b.find('hearth')?'近くの席が温まり、夜を照らします':'調理鍋をかけると、スープを作れます';
+   if(p.k==='wagon')return '素材と持参品の置き場。選ぶと倉庫の中身を確かめられます';
+   if(p.k==='sawmill')return (b.reach(door(p))?'原木1から木材2を挽きます':'作業場所を空けてください');
    return note||Ground.specs[p.k][4]
   }
  }
- function status(f){
-  if(f.who===8)return Company.status(f);
+ function status(f,s){
+  if(f.who===8)return Company.status(f,s);
+  if(f.task==='trip')return f.away?'峠の宿駅へ買い付けに':['back','unload'].includes(s?.trip?.phase)?'宿駅から戻ってきた':'マロンと街道へ';
   if(f.task==='groom')return 'マロンを撫でている';
   if(f.task==='errand'&&f.job==='groom')return 'マロンの様子を見に';
   if(f.task==='work')return ['地図を広げる','帳簿をつけている','材木を削っている',f.act==='serve'?'スープを手渡す':'鍋をかき混ぜる'][f.who];
   if(f.task==='errand'&&f.job==='night')return '焚き火へ戻る';
   if(f.task==='errand'&&f.job==='finish')return '新しい道具の仕上げに';
+  if(f.task==='errand'&&Wilds.tasks.includes(f.job))return {fell:'木を伐りに',quarry:'岩場へ',pick:'野花を摘みに'}[f.job];
+  if(f.task==='errand'&&f.job==='saw')return '原木を挽きに';
   if(f.task==='errand')return ['仲間の様子を見に','帳簿をつけに','仕事場に向かう','鍋に向かう'][f.who];
   return tasks[f.task]||'スープを受け取る'
  }
- return {fresh,World,hour,day,hh,profit,names,roles,status,label,line}
+ return {fresh,World,hour,day,hh,profit,names,roles,status,label,line,money,comfort,cushion,freshBook}
 })();

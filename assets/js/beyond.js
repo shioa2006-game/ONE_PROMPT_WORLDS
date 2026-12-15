@@ -119,18 +119,18 @@ window.OPW_BEYOND = [
     title: 'LITTLE LIEVE',
     subtitle: 'リーヴェの街角',
     genre: '街づくり・経営シミュレーション',
-    description: '若き領主シオンと仲間たちが、馬車で海の見える領地にやってきた。街道の脇か、橋を渡った川辺か。最初の火を灯す場所を選び、旅人の足あとをたどりながら、自分だけの宿場を育てよう。',
-    path: 'beyond5/index.html?v=0.2.1',
+    description: '若き領主シオンと仲間たちが、馬車で海の見える領地にやってきた。街道の脇か、橋を渡った川辺か。最初の火を灯す場所を選び、森を拓き、旅人の足あとをたどりながら、自分だけの宿場を育てよう。',
+    path: 'beyond5/index.html?v=0.3.0',
     basedOn: ['game40'],
     status: 'dev',
-    version: '0.2.1',
-    updatedDate: '2026-12-14',
+    version: '0.3.0',
+    updatedDate: '2026-12-15',
     changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond5/CHANGELOG.md',
     thumbnail: 'assets/thumbs/beyond5.webp',
     thumbnailSmall: 'assets/thumbs/beyond5-640.webp',
     thumbnailAlt: '「LITTLE LIEVE — リーヴェの街角」のタイトル画面。シオンたちが栗毛の馬の引く幌馬車とともに、花の咲く川辺の木橋を渡る。',
     controls: 'マウス・キーボード',
-    ai: 'GPT-6.3 Astra Ultra',
+    ai: 'GPT-6.3 Astra Ultra・Claude Opus 5.5',
     accent: '#ffcf78'
   }
 ];
