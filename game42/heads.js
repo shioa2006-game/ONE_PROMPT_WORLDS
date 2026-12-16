@@ -136,12 +136,12 @@
 
     const eyes=group(), mouth=group(), hair=group(), pendants=[];
     function sena() {
-      // 顎から頭頂までのレベル毎に幅・顔面・後頭部奥行きを変化させる。
+      // 各断面は [高さ、半幅、正面の奥行き、後頭部の奥行き]。
       // 頬骨、眼窩、鼻筋、鼻翼、人中、上下唇は連続面上に起伏を加算する。
       const profile=[
-        [-132,4,63,49],[-129,19,76,36],[-120,39,83,9],[-108,55,87,-21],
-        [-95,67,91, -53],[-80,75,96,-87],[-60,84,98,-111],[-39,92,99,-122],
-        [-20,97,103,-127],[0,98,105,-129],[20,97,107,-130],[40,98,105,-128],
+        [-127,0,58,58],[-124,18,79,38],[-116,35,89,10],[-105,49,92,-23],
+        [-92,61,92,-54],[-78,71,95,-85],[-59,81,98,-110],[-39,90,100,-122],
+        [-20,96,103,-127],[0,97,104,-129],[20,97,107,-130],[40,98,105,-128],
         [60,98,102,-124],[80,93,95,-119],[102,83,82,-108],[125,63,58,-82],
         [139,38,30,-55],[145,1,-9,-10]
       ];
@@ -155,34 +155,47 @@
         return a;
       }
       function face(x,y) {
-        const [,w,f,b]=section(y), r=clamp(abs(x)/w), p=sqrt(1-r*r);
+        const [,w,f,b]=section(y), r=w>0?clamp(abs(x)/w):1, p=sqrt(1-r*r);
         const a=abs(x);
-        const tip=bell(y+39,9);
-        return f-(f-b)*.5*(1-p)*(.53+.47*r*r)
-          + bell(x,10)*(bell(y+25,29)*14+tip*12)
-          + bell(a-10,5)*bell(y+43,6)*5
-          - bell(a-40,28)*bell(y-5,18)*4.5
-          + bell(a-45,31)*bell(y+25,20)*3.1
-          + bell(x,24)*bell(y+68,11)*4
-          - bell(x,19)*bell(y+86,5)*1.3
-          + bell(x,16)*bell(y+108,10)*1.8;
+        // 眉弓から眼窩へ落ち、目の下で再び頬骨へ返る。
+        const orbit=2.9*bell(a-34,25)*bell(y-21,12)
+          - 7.3*bell(a-37,25)*bell(y-4,14)
+          - 2.3*bell(a-19,9)*bell(y+1,16)
+          + 1.15*bell(a-38,16)*bell(y+4,8)
+          + 4.1*bell(a-48,28)*bell(y+21,23)
+          + 1.6*bell(a-30,27)*bell(y+44,21);
+        // 鼻根、鼻背、鼻尖、鼻柱、鼻翼をそれぞれ異なる深さでつなぐ。
+        const nose=bell(x,14)*bell(y-14,17)*3.2
+          + bell(x,12.2)*bell(y+27,26)*13.8
+          + bell(x,10.6)*bell(y+39.8,9.6)*13.95
+          + bell(x,5.5)*bell(y+48,5.6)*5.5
+          + bell(a-12.5,5.5)*bell(y+43.8,6.4)*7.6
+          - bell(a-10,4.1)*bell(y+48.2,3.5)*1.4;
+        const chin=6.4*bell(x,28)*bell(y+68,17)
+          + .85*bell(a-4.9,2.9)*bell(y+59,7)
+          - 1.3*bell(x,17)*bell(y+88,7)
+          + 2.3*bell(x,23)*bell(y+106,13);
+        return f-(f-b)*.5*(1-p)*(.61+.39*r*r)+(orbit+nose+chin)*(1-pow(r,10));
       }
       function tone(x,y) {
         const a=abs(x);
-        let c=tint(0xdf966e,0xfac299,.61*bell(x,78)*bell(y+32,102));
-        c=tint(c,0xbb4242,.34*bell(a-54,25)*bell(y+25,13)+.26*bell(x,11)*bell(y+40,7));
-        c=tint(c,0x983942,.40*bell(a-45,34)*bell(y-12,14)+.19*bell(a-42,24)*bell(y+7,5));
-        c=tint(c,0x7b2331,.33*bell(y+48,4)*bell(x,12)+.26*bell(y+83,5)*bell(x,16));
-        return tint(c,0x682233,.45*clamp((y-43)/55)+.43*clamp((-y-110)/25)+.22*clamp((a-69)/31));
+        let c=tint(0xdd926c,0xffcca5,.71*bell(x,79)*bell(y+28,105));
+        c=tint(c,0xc04747,.34*bell(a-52,31)*bell(y+30,18)+.21*bell(x,16)*bell(y+43,8));
+        c=tint(c,0x672536,.80*bell(a-41,32)*bell(y-8,11)+.16*bell(a-36,24)*bell(y+4,6));
+        c=tint(c,0x8b3b39,.28*bell(a-15,8)*bell(y+5,18)+.43*bell(y+49,4)*bell(x,15)
+          +.34*bell(y+86,5)*bell(x,19)+.26*bell(a-26,6)*bell(y+74,4));
+        c=tint(c,0xffdfbc,.18*bell(x,6)*bell(y+24,24)+.2*bell(a-45,21)*bell(y+16,8)+.27*bell(x,7)*bell(y+40,4));
+        return tint(c,0x682233,.52*clamp((y-33)/50)+.16*bell(a-18,13)*bell(y-51,17)+.41*clamp((-y-109)/22)+.24*clamp((a-64)/31));
       }
-      // 正面を細かく分割、後頭は髪で隠れるので粗くする。
-      grid('skin',61,67,(u,v)=>{
-        const y=mix(-132,145,.72*v+.28*pow(v,4)),[,w]=section(y);
-        const r=u*2-1,x=w*Math.sign(r)*pow(abs(sin(PI*.5*r)),1.43);
+      // 鼻と口に分割を集中させる。後頭部とは同じ高さで輪郭を共有する。
+      const level=v=>mix(profile[0][0],profile[profile.length-1][0],.522*v+.478*pow(v,7));
+      grid('skin',74,78,(u,v)=>{
+        const y=level(v),[,w]=section(y);
+        const r=u*2-1,x=w*Math.sign(r)*pow(abs(sin(PI*.5*r)),1.42);
         return [x,y,face(x,y),tone(x,y)];
       });
-      grid('skin',14,31,(u,v)=>{
-        const y=mix(-132,145,.72*v+.28*pow(v,4)),[,w,f,b]=section(y),a=PI*(u-.5);
+      grid('skin',10,78,(u,v)=>{
+        const y=level(v),[,w,f,b]=section(y),a=PI*(u-.5);
         return [-sin(a)*w,y,(f+b)/2-cos(a)*(f-b)/2,tint(tone(w,y),0x924735,cos(a))];
       });
       for(const s of [-1,1]){
@@ -210,88 +223,155 @@
             return [x,y,face(x,y)+offset,c];
           },s<0);
         }
-        line2('skin',[[5,-47,.08],[9,-45.3,.72],[13,-46,.1]],0x973d34,.78);
-        line2('skin',[[9,-45.8,.1],[12,-44,.4],[15,-44.8,.1]],0xfcc09d,.82);
-        line2('skin',[[19,14,.15],[34,20,.65],[51,21.3,.95],[67,17,.1]],0x944137);
-        line2('skin',[[21,-6,.1],[41,-10.1,.65],[52,-8,.1]],0xfabc8c,.55);
+        // 鼻孔は内側を丸く落とし、外側を小鼻の色へ溶かす。
+        grid('skin',14,4,(u,v)=>{
+          const x=10.35-4.35*cos(u*PI),t=2*v-1;
+          const y=-49.6+1.75*sin(PI*u*.84)+1.41*sin(PI*u)*t;
+          const c=tint(0x692328,tone(x,y),.09+.92*pow(u,3)+.68*pow(abs(t),3));
+          return [x*s,y,face(x,y)+.52,c];
+        },s<0);
         line2('skin',[[53,-13,.05],[68,-9,2.1],[82,-2,2.7],[88,4,.12]],0xb32926);
         line2('skin',[[66,-15,0],[75,-12,1.45],[82,-8,.05]],0xd03a29);
         for (let i=0;i<3;i++) {
           const x=(52+i*6)*s,y=-20+i;
           bead('metal',x,y,face(x,y)+1,1.5-i*.24,2.2-i*.3,1,gold,5,3);
         }
-        // 目は輪郭の境界を共有する曲面。虹彩と瞳孔を上下の瞼で切り取り、
-        // まばたきは全頂点から閉眼時の座標への補間で描く。
+        // 目頭から目尻に向けて傾く軸を基準に、上下の瞼を別々に張る。
         owner=eyes;
-        const floor=x=>-7.2+13.8*pow((x-38)/30,2);
-        const lid=x=>floor(x)+20.6*pow(max(0,sin(clamp((x-15)/52)*PI)),.79);
-        function eyePt(x,y,h,c,offset=0) {
-          const closed=-3+8*pow((x-36)/31,2)+offset;
-          const focus=mix(y,closed,.19)+clamp((x-46)/26)*2.1;
-          const bulge=3.6*bell(x-39,23)*bell(y-4,14);
-          return [x*s,y,face(x,y)+.45+h+bulge,c,[x*s,closed,face(x,closed)+.45+h],[x*s,focus,face(x,focus)+.45+h+bulge]];
+        const inner=18, width=39.5, center=37.4;
+        const along=x=>clamp((x-inner)/width);
+        const arch=u=>pow(max(0,sin(PI*u)),.85);
+        const axis=u=>-.6+4.4*u;
+        const floor=x=>{
+          const u=along(x);
+          return axis(u)-arch(u)*(5.7+.6*(u-.5));
+        };
+        const lid=x=>{
+          const u=along(x);
+          return axis(u)+arch(u)*(7.1-3.1*(u-.5));
+        };
+        const shut=x=>mix(floor(x),lid(x),.20);
+        const narrow=(x,y)=>mix(y,shut(x),.24)+along(x)*.7;
+        const cornea=(x,y)=>face(x,y)+(.31+2.89*bell(x-center,14.8)*bell(y-3.2,9.3))*clamp(12*along(x));
+        function eyePt(x,y,h,c) {
+          const point=yy=>[s*x,yy,cornea(x,yy)+h];
+          return [...point(y),c,point(shut(x)),point(narrow(x,y))];
         }
-        grid('gem',32,8,(u,v)=>{
-          const x=mix(15,67,u),y=mix(floor(x),lid(x),v);
-          return eyePt(x,y,.4,tint(0xffebdb,0x947686,.78*v*v+.35*pow(abs(2*u-1),6)));
+        grid('gem',34,7,(u,v)=>{
+          const x=inner+width*u,y=mix(floor(x),lid(x),v);
+          let c=tint(0xeee1d3,0x563647,.91*pow(v,2.1)+.73*pow(abs(2*u-1),2.4)+.27+.1*bell(v,.16));
+          c=tint(c,0xb05950,.68*bell(u,.09));
+          return eyePt(x,y,0,c);
         },s<0);
-        const iris=(rx,ry,z,shade,cy=6,cx=38,n=21,m=12)=>{
+        // 角膜の上で虹彩を切り抜き、瞼と同じ曲線に沿って閉じる。
+        const iris=(rx,ry,z,shade,cy=2.55,cx=center,n=23,m=12)=>{
           grid('gem',n,m,(u,v)=>{
             const x=cx-rx*cos(PI*u),raw=cy+(2*v-1)*ry*sin(PI*u),y=clamp(raw,floor(x),lid(x));
             const a=eyePt(x,y,z,typeof shade==='function'?shade((x-cx)/rx,(y-cy)/ry):shade);
-            // 頭を横に振る時も相手を追う。虹彩の外周は視線ごとに上瞼と下瞼で切り直す。
-            a.push([[-4*s,0],[4*s,0],[0,3.1]].map(([dx,dy])=>{
+            a.push([[-3.8*s,0],[3.8*s,0],[0,2.4]].map(([dx,dy])=>{
               const xx=x+dx, yy=clamp(raw+dy,floor(xx),lid(xx));
-              return eyePt(xx,yy,z,0).slice(0,3);
+              return [xx*s,yy,cornea(xx,yy)+z];
             }));
             return a;
           },s<0);
         };
-        iris(13.3,15.1,.82,(x,y)=>{
-          const r=sqrt(x*x+y*y);
-          let c=tint(0x15cfcc,0x10213c,(y+.49)*1.07);
-          c=tint(c,0x8affee,.9*bell(y+.56,.21)*bell(x,.58));
-          c=tint(c,0x24467d,.2+.18*sin(Math.atan2(y,x)*27));
-          return tint(c,0x08122b,(r-.77)*6.2);
+        iris(8.84,9.14,.28,(x,y)=>{
+          const r=sqrt(x*x+y*y),a=Math.atan2(y,x);
+          let c=tint(0x428d8a,0x0c1524,(y+.61)*1.08);
+          c=tint(c,0x93cec0,.49*bell(y+.55,.22)*bell(x,.66));
+          c=tint(c,0x173243,.21+.15*sin(a*31+r*4)+.07*sin(a*17));
+          return tint(c,0x10202c,clamp((r-.73)*4.3)+clamp((.61-r)*3));
         });
-        iris(6.5,8.9,1.15,0x08132c,6,38,13,6);
-        iris(2.1,3.7,1.32,0x183b59,3,38,7,4);
-        iris(3,2.7,1.6,0xfffcf1,8.7,38-6.7*s,11,4);
-        iris(1.6,1.5,1.6,0x91fff3,.8,38+8*s,7,3);
-        iris(1.25,.9,1.6,0xc2ffff,-4.8,37-2*s,7,3);
-        grid('gem',40,1,(u,v)=>{
-          const x=mix(15,67,u),y=lid(x),w=pow(sin(PI*u),.54)*(3.4+u*2.9)+1.9*u;
-          return eyePt(x,y+w*(v-.36),1.8,ink,w*(v-.36)*.74);
+        iris(4.08,4.19,.52,0x09131e,2.55,center,15,6);
+        iris(1.25,1.18,.73,0xfff6df,4.76,center-4.6*s,10,4);
+        iris(.81,.72,.73,0xa5d9d4,-.6,center+5.8*s,7,3);
+
+        // 睫毛の根元から瞼の縁、ふくらみ、折り目、眼窩まで連続した厚みを持たせる。
+        // 外縁は皮膚へ沈め、内縁だけを閉眼線まで移動させる。
+        for(const top of [true,false]){
+          grid('skin',28,7,(u,v)=>{
+            const x=inner+width*u, edge=top?lid(x):floor(x);
+            const span=(top?10:-7.4)*(.08+.92*arch(u));
+            function bank(yy){
+              const y=mix(yy,edge+span,v);
+              const h=(cornea(x,yy)-face(x,yy)+(top ? .54 : .31))*pow(1-v,top?1.3:2.3)
+                + (top ? .7*bell(v-.28,.24)-.31*bell(v-.69,.14) : .09*bell(v-.13,.12))*arch(u)-.08*v;
+              return [s*x,y,face(x,y)+h*(.43+.57*clamp(10*u))];
+            }
+            const p=bank(edge);
+            let c=tone(x,p[1]);
+            if(top){
+              c=tint(c,0xe59977,.39*bell(v-.29,.21));
+              c=tint(c,0x51202e,(.91*bell(v-.58,.105)+.83*bell(v,.2))*arch(u));
+            }else{
+              c=tint(c,0xfcc09c,.46*bell(v-.15,.115));
+              c=tint(c,0x893a39,.16*bell(v-.37,.15)*arch(u)+.46*bell(v,.1));
+            }
+            return [...p,c,bank(shut(x)),bank(narrow(x,edge))];
+          },(s<0)===top);
+        }
+        // 眼球と独立した睫毛。閉眼時にも線幅と先端の反りを残す。
+        function lash(x,y,dy,h,c){
+          const p=yy=>[x*s,yy+dy,cornea(x,yy)+h*(.29+.71*clamp(7*along(x)))];
+          return [...p(y),c,p(shut(x)),p(narrow(x,y))];
+        }
+        grid('gem',42,1,(u,v)=>{
+          const x=inner+width*u,w=arch(u)*(1.74+1.94*u)+1.23*u;
+          return lash(x,lid(x),w*(v-.35),1.23,0x201322);
         },s<0);
-        grid('gem',32,1,(u,v)=>{
-          const x=mix(15,67,u);
-          return eyePt(x,floor(x)+(v-.6)*(.65+1.4*u*u),1.72,u<.55?0x803936:ink);
+        grid('gem',34,1,(u,v)=>{
+          const x=inner+width*u;
+          return lash(x,floor(x),(v-.52)*(.4+1.03*u*u),.96,tint(0xa45b52,0x321d27,u*u*1.2));
         },s<0);
-        for (let i=0;i<3;i++){
-          const x1=58+i*4, y1=lid(x1)+.3-i*.75;
-          grid('gem',10,1,(u,v)=>{
-            const x=mix(x1,77-i*1.5,u),w=(v-.28)*mix(4-i*.4,0,u);
-            const y=mix(y1,20-i*6.2,u*u)+w;
-            return eyePt(x,y,1.92,ink,w+(5-i*3)*u*u);
+        for(let i=0;i<6;i++){
+          const x0=46+2.06*i+.39*sin(4*i);
+          grid('gem',5,1,(u,v)=>{
+            const x=mix(x0,x0+3.9+i*1.03+1.2*sin(2*i),u),dy=(v-.25)*(1-u)*(1.15+.22*cos(3*i));
+            const y=mix(lid(x0),lid(x0)+3.9-i*.31+.56*cos(4*i),u*u)+dy;
+            const p=(a,b)=>[s*x,b,cornea(x0,a)+1.54+3*u];
+            return [...p(lid(x0),y),0x211322,p(shut(x0),shut(x0)+dy-1.7*u),p(narrow(x0,lid(x0)),narrow(x0,y)+.24*dy)];
           },s<0);
         }
-        grid('skin',24,2,(u,v)=>{
-          const [x,p,r]=spline([[11,23,.1],[22,24,3.35],[42,30,3.85],[57,32,2.2],[74,26,.14]],u);
-          const y=p+(v*2-1)*r, closed=y+3*bell(x-16,28),focus=y-5*bell(x-18,21);
-          return [x*s,y,face(x,y)+.8,tint(0x221327,0x542a2c,v*.4),[x*s,closed,face(x,closed)+.8],[x*s,focus,face(x,focus)+.8]];
+        // 眉山を外寄りに置き、眉頭から眉尻まで毛流れに沿って密度を落とす。
+        const brow=[[13,14.4,.3],[22,15.8,2.6],[39,19.3,2.95],[54,21.7,2.13],[69,17.2,.12]];
+        function browPt(x,y,h,c){
+          const point=yy=>[s*x,yy,face(x,yy)+h];
+          return [...point(y),c,point(y+2*bell(x-16,28)),point(y-4.3*bell(x-18,22))];
+        }
+        grid('skin',34,4,(u,v)=>{
+          const [x,p,r]=spline(brow,u),y=p+(v*2-1)*r;
+          let c=tint(0x281729,0x6b392f,v*.46+bell(u,.22)*.5);
+          c=tint(c,tone(x,y),.32*pow(abs(v*2-1),5)+.43*bell(u,.13));
+          return browPt(x,y,.65,c);
+        },s<0);
+        for(let i=0;i<21;i++) grid('skin',4,1,(u,v)=>{
+          const t=(i+.17*sin(i*3))/23,[x,p,r]=spline(brow,t+u*(.049+.038*t));
+          const y=p+r*mix(-.84,1.12-.78*t,u)+(v-.5)*sin(PI*u)*.59+.35*sin(i*7);
+          return browPt(x,y,.92,0x3b2026);
         },s<0);
         owner=base;
       }
-      // 唇にも口角だけを上げるモーフを仕込み、勝ち名乗りに合わせる。
+      // 上唇と下唇は同じ口裂を共有。輪郭では隆起も赤みも肌へなじませる。
       owner=mouth;
-      for(let i=0;i<3;i++) grid('skin',24,4,(u,v)=>{
-        const x=43*(u-.5),q=2*u-1,a=abs(q), shape=1-a*a;
-        const line=-70.2+.9*bell(a-.3,.25)-.44*a;
-        const y=line+(i===2?(v-.5)*(1.4+.7*shape):i===1?-v*shape*6.9:v*shape*(4.9+1.5*bell(a-.27,.24)));
-        const z=face(x,y)+(i===2?1.42:.54+1.28*shape*sin(PI*v));
-        const c=i===2?0x65212e:i===1?tint(0xdb5f52,0xffbc91,.89*bell(v-.58,.17)*bell(q+.18,.44)):tint(0x992e35,0xc85348,v);
-        const sx=x*(1+.17*a), sy=y+6*q*q;
-        return [x,y,z,c,[sx,sy,z-face(x,y)+face(sx,sy)]];
+      for(let i=0;i<3;i++) grid('skin',40,i===2?1:8,(u,v)=>{
+        const q=u*2-1,a=abs(q),shape=1-q*q;
+        const upper=i===0,seam=i===2;
+        const bow=6.25+1.72*bell(a-.29,.2);
+        function lip(smile){
+          const x=25.5*q*(1+smile*.092*a);
+          const line=-71.6+.68*bell(a-.31,.24)-.23*bell(a,.19)+.05*a*a+smile*5.25*q*q;
+          const y=line+(seam?(v-.48)*(.18+1.39*shape):v*shape*(upper?bow:-9.2*(1-.23*a*a))*(1-.15*smile));
+          const relief=seam?2.45:1.95*(1-v)+(upper?1.78:2.28)*sin(PI*v);
+          return [x,y,face(x,y)+(.22+relief*shape*(1-.15*smile))*clamp(14*(1-a))];
+        }
+        const p=lip(0);
+        let c=0x64202a;
+        if(!seam){
+          c=upper?tint(0x8b3039,0xd96a5d,.72*v):tint(0xb04349,0xeb8274,sin(PI*v));
+          if(!upper)c=tint(c,0xffd5be,.57*bell(v-.53,.09)*bell(q+.15,.33));
+          c=tint(c,tone(p[0],p[1]),.61*pow(v,4)+.56*pow(a,6));
+        }
+        return [...p,c,lip(1)];
       },i===1);
       owner=base;
       senaHair();
@@ -569,7 +649,8 @@
         a[0]=f;
         a[1]=(1-f)*(action==='guard'?.9:action==='win'?.3:clamp(e*.65+.11));
         if(a.length>2) {
-          const room=(1-f)*(1-a[1]);
+          // 瞬きと集中が重なっても、残った開口分だけ視線を動かす。
+          const room=max(0,1-f-a[1])/max(1,abs(look)+rise);
           a[2]=max(0,-look)*room;
           a[3]=max(0,look)*room;
           a[4]=rise*room;
