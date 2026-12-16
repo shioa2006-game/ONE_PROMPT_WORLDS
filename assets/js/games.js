@@ -578,5 +578,19 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-15',
     accent: '#55faff'
+  },
+  {
+    title: '暁環 DAYRING',
+    subtitle: '砂海の決闘',
+    genre: '3D武器格闘',
+    description: '砂海に朝を取り戻すため、舞手セナは兄オルドの待つ祭壇へ。頭上に振りかざされた大刃を、横にかわすか、曲刀で弾くか。一瞬の隙に踏み込み、反撃を決めよう。',
+    path: 'game42/index.html',
+    thumbnail: 'assets/thumbs/game42.webp',
+    thumbnailSmall: 'assets/thumbs/game42-640.webp',
+    thumbnailAlt: '金環日食を背に、朱の帯をなびかせたセナと黒金の獣面をつけたオルドが、円形の祭壇で刃を構えて向かい合う。',
+    controls: 'キーボード / ゲームパッド',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-16',
+    accent: '#ffca76'
   }
 ];
