@@ -592,5 +592,19 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-16',
     accent: '#ffca76'
+  },
+  // WORLD 43 は開発中。完成後にここへ追加する。
+  {
+    title: '鈴狐夜行',
+    genre: '和風ターン制ピンボール',
+    description: '月夜を駆ける白狐を弾き、妖怪たちから夜道の灯を取り戻そう。狙いを少し変えるだけで、一撃が鮮やかな連撃に。',
+    path: 'game44/index.html',
+    thumbnail: 'game44/game44.webp',
+    thumbnailSmall: 'game44/game44-640.webp',
+    thumbnailAlt: '満月と紅葉を背に、金の鈴をつけた三尾の白狐が夜の町を跳ぶ『鈴狐夜行』のタイトル画面。',
+    controls: 'マウス（キーボード補助）',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-17',
+    accent: '#ffd983'
   }
 ];
