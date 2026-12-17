@@ -593,7 +593,20 @@ window.OPW_GAMES = [
     createdDate: '2026-12-16',
     accent: '#ffca76'
   },
-  // WORLD 43 は開発中。完成後にここへ追加する。
+  {
+    title: 'しおまち便',
+    subtitle: 'ななせの海と灯籠まつり',
+    genre: '潮読み航路パズル',
+    description: '潮の満ち引きを読んで、島から島へ荷を届ける小舟の配達。いつ出て、どの順に回るか――灯籠まつりまでの五日間。',
+    path: 'game43/index.html',
+    thumbnail: 'assets/thumbs/game43.webp',
+    thumbnailSmall: 'assets/thumbs/game43-640.webp',
+    thumbnailAlt: '青い内海に島々が浮かぶ地図に、「しおまち便」の題字が重なるタイトル画面',
+    controls: 'マウス / キーボード',
+    ai: 'Claude Opus 5.5',
+    createdDate: '2026-12-18',
+    accent: '#6ec1e4'
+  },
   {
     title: '鈴狐夜行',
     genre: '和風ターン制ピンボール',
