@@ -650,6 +650,20 @@ window.OPW_GAMES = [
   },
   {
     title: '家系樹',
+    subtitle: '― 木陰をつないで ―',
+    genre: 'ヘックス探索・世代交代',
+    description: '特徴がそのまま力になる三人の子を、霧の荒野へ送り出す。帰った子は丘の木になり、となりあう木の実から次の世代が生まれる。だれを隣に植えるかで、次の子の力が決まる。世代を重ねて、北の果ての源泉をめざそう。',
+    path: 'game47/index.html',
+    thumbnail: 'assets/thumbs/game47.webp',
+    thumbnailSmall: 'assets/thumbs/game47-640.webp',
+    thumbnailAlt: '星の残る夕空の下、緑の丘に白い花の大樹と色とりどりの若木が立ち、芽吹き族の子どもたちが並ぶ『家系樹 ― 木陰をつないで ―』のタイトル画面。',
+    controls: 'マウス',
+    ai: 'Claude Opus 5.5',
+    createdDate: '2026-12-19',
+    accent: '#f2c48d'
+  },
+  {
+    title: '家系樹',
     subtitle: '― きみの木陰で、また会おう ―',
     genre: '世代継承・荒野探索',
     description: '旅から帰った子は木になり、その実から、面影を継いだ子が生まれる。三人の芽の子を送り出し、かつての仲間の木陰でひと休み。世代を重ねて、涸れた源泉をめざそう。',

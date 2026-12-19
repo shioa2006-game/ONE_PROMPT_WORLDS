@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>artsheet</title>
+<style>body{margin:0;background:#e8d6b4}canvas{display:block}</style></head>
+<body><canvas id="c" width="1280" height="900"></canvas>
+<script src="../js/util.js"></script><script src="../js/data.js"></script><script src="../js/engine.js"></script><script src="../js/art.js"></script>
+<script>
+const { A, D } = KJ;
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const g = ctx.createLinearGradient(0, 0, 0, 900); g.addColorStop(0, '#f1e2c2'); g.addColorStop(1, '#d8bf93');
+ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 900);
+const mk = (traits, hue, leaf, flower, eyes, pattern, id) => ({ id: id || ('t' + Math.random()), traits, looks: { hue, leaf, flower, eyes, pattern, size: 1 } });
+const kids = [
+  mk(['tendril', 'succ'], 108, 'fern', 'yellow', 'round', 'freckle'),
+  mk(['root', 'tendril'], 96, 'heart', 'pink', 'sparkle', 'none'),
+  mk(['succ'], 135, 'round', 'orange', 'smile', 'spots'),
+  mk(['root'], 118, 'long', 'white', 'sleepy', 'none'),
+  mk(['fluff'], 52, 'long', 'white', 'dot', 'none'),
+  mk(['glow'], 178, 'round', 'blue', 'sparkle', 'spots'),
+  mk(['thorn'], 22, 'pointed', 'red', 'round', 'stripe'),
+  mk(['tendril', 'glow'], 140, 'maple', 'white', 'round', 'none'),
+  mk(['fluff', 'glow'], 90, 'round', 'cream', 'smile', 'none'),
+  mk(['root', 'succ'], 160, 'heart', 'lilac', 'round', 'spots'),
+  mk(['thorn', 'fluff'], 40, 'pointed', 'purple', 'sparkle', 'freckle'),
+  mk(['glow', 'root'], 200, 'fern', 'pink', 'dot', 'none'),
+];
+let t = 1.3;
+kids.forEach((k, i) => {
+  const x = 70 + (i % 12) * 100, y = 140;
+  A.kid(ctx, k, x, y, 1.7, { t, phase: i });
+  ctx.fillStyle = '#4a3420'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(k.traits.join('+'), x, y + 22);
+});
+kids.forEach((k, i) => {
+  const x = 70 + (i % 12) * 100, y = 260;
+  A.kid(ctx, k, x, y, 0.6, { t, phase: i });
+});
+kids.forEach((k, i) => {
+  const x = 60 + (i % 6) * 210, y = 520 + Math.floor(i / 6) * 260;
+  A.tree(ctx, k, x, y, 1.0, { growth: 0.6 + (i % 3) * 0.3, t });
+});
+document.title = 'done';
+</script></body></html>
