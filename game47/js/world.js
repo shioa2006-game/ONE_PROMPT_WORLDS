@@ -375,6 +375,60 @@
 
   // ---- 霧 -------------------------------------------------------------------
   // 霧：砂ぼこりの雲。ふちに影を落とし、中にうずまく筋を描く
+  // 霧の影と雲は、ぼかした形を「はんこ」にして押していく。
+  // 形ひとつずつに canvas の filter でぼかしをかけると、霧が晴れるたびに GPU で何百回もぼかすことになり、
+  // 大きな画面では一歩ごとに画面が止まっていた。同じ形のぼかしは一度だけ作り、あとは貼るだけにする。
+  const stamps = new Map();
+  function stamp(key, hw, hh, blurPx, draw) {
+    const k = key + '|' + blurPx + '|' + scale;
+    let st = stamps.get(k);
+    if (!st) {
+      const m = blurPx * 3 + 2; // ぼかしのにじむ分の余白（ステージの単位）
+      const cw = Math.ceil((hw + m) * 2 * scale), ch = Math.ceil((hh + m) * 2 * scale);
+      const cv = A.mkCanvas(cw, ch);
+      const c = cv.getContext('2d');
+      c.setTransform(scale, 0, 0, scale, 0, 0);
+      c.filter = 'blur(' + blurPx + 'px)';
+      c.translate(cw / scale / 2, ch / scale / 2);
+      draw(c);
+      st = { cv, w: cw / scale, h: ch / scale };
+      if (stamps.size > 200) stamps.clear();
+      stamps.set(k, st);
+    }
+    return st;
+  }
+  function putStamp(ctx, st, x, y) { ctx.drawImage(st.cv, x - st.w / 2, y - st.h / 2, st.w, st.h); }
+  // 霧の影（霧のふちが少し沈んで、晴れた土地が浮かぶ）
+  function fogShadow(ctx, cell, blurPx) {
+    const R = W.R, p = W.base(cell.id);
+    const st = stamp('shadow', R * 0.98, R * 0.86, blurPx, (c) => {
+      c.fillStyle = 'rgba(92,62,36,0.38)'; c.beginPath(); c.ellipse(0, 0, R * 0.98, R * 0.86, 0, 0, TAU); c.fill();
+    });
+    putStamp(ctx, st, p.x + 2, p.y + 8);
+  }
+  // 霧の雲ひとつ（a は濃さ）
+  function fogPuff(ctx, cell, a, blurPx) {
+    const p = W.base(cell.id);
+    const rr = U.hrand('fog', cell.id);
+    const R = W.R;
+    ctx.save();
+    ctx.globalAlpha *= a;
+    const body = stamp('puff', R * 0.98, R * 0.9, blurPx, (c) => {
+      c.fillStyle = 'rgba(203,184,154,0.97)'; c.beginPath(); c.ellipse(0, 0, R * 0.98, R * 0.9, 0, 0, TAU); c.fill();
+    });
+    putStamp(ctx, body, p.x, p.y - 2);
+    for (let i = 0; i < 2; i++) {
+      const x = p.x + (rr() - 0.5) * R, y = p.y - 8 + (rr() - 0.5) * R * 0.5;
+      const r = Math.round(R * (0.42 + rr() * 0.25) * 2) / 2; // 半ピクセル刻みで、はんこを使い回す
+      const bump = stamp('bump' + r, r, r, blurPx, (c) => {
+        c.fillStyle = 'rgba(219,203,176,0.9)'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+      });
+      putStamp(ctx, bump, x, y);
+    }
+    ctx.restore();
+  }
+  W.fogPuff = fogPuff;
+
   W.renderFog = function (S, wPx, hPx) {
     if (!fogCv) fogCv = A.mkCanvas(2, 2);
     const cw = Math.round(wPx * scale), ch = Math.round(hPx * scale);
@@ -382,16 +436,11 @@
     const ctx = fogCv.getContext('2d');
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, wPx, hPx);
-    const R = W.R;
+    const R = W.R, blur = Math.round(R * 0.24);
     const fogged = M.cells.filter((c) => !S.map.rev[c.id]);
-    ctx.save();
-    ctx.filter = 'blur(' + Math.round(R * 0.24) + 'px)';
-    // 影（霧のふちが少し沈んで、晴れた土地が浮かぶ）
-    ctx.fillStyle = 'rgba(92,62,36,0.38)';
-    for (const cell of fogged) { const p = W.base(cell.id); ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 8, R * 0.98, R * 0.86, 0, 0, TAU); ctx.fill(); }
+    for (const cell of fogged) fogShadow(ctx, cell, blur);
     // 雲
-    for (const cell of fogged) fogPuff(ctx, cell, 1);
-    ctx.restore();
+    for (const cell of fogged) fogPuff(ctx, cell, 1, blur);
     // うずまく筋（雲の上だけに描く）
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
@@ -419,19 +468,6 @@
     ctx.restore();
     W.fogDirty = false;
   };
-  function fogPuff(ctx, cell, a) {
-    const p = W.base(cell.id);
-    const rr = U.hrand('fog', cell.id);
-    const R = W.R;
-    ctx.fillStyle = `rgba(203,184,154,${0.97 * a})`;
-    ctx.beginPath(); ctx.ellipse(p.x, p.y - 2, R * 0.98, R * 0.9, 0, 0, TAU); ctx.fill();
-    for (let i = 0; i < 2; i++) {
-      ctx.fillStyle = `rgba(219,203,176,${0.9 * a})`;
-      ctx.beginPath(); ctx.arc(p.x + (rr() - 0.5) * R, p.y - 8 + (rr() - 0.5) * R * 0.5, R * (0.42 + rr() * 0.25), 0, TAU); ctx.fill();
-    }
-  }
-  W.fogPuff = fogPuff;
-
   W.drawTerrain = function (ctx, S, wPx, hPx) {
     if (W.dirty || !terrCv) W.renderTerrain(S, wPx, hPx);
     ctx.drawImage(terrCv, 0, 0, wPx, hPx);
@@ -444,20 +480,17 @@
     ctx.globalAlpha = 0.18;
     ctx.drawImage(fogCv, Math.sin(t * 0.25) * 6, Math.cos(t * 0.2) * 3, wPx, hPx);
     ctx.restore();
-    // 晴れていく霧
+    // 晴れていく霧（ぼかした雲のはんこを、薄くしながら上へ逃がす）
     if (fading && fading.length) {
-      ctx.save();
-      ctx.filter = 'blur(' + Math.round(W.R * 0.28) + 'px)';
+      const blur = Math.round(W.R * 0.28);
       for (const f of fading) {
         const a = 1 - U.clamp((t - f.t0) / 0.7, 0, 1);
         if (a <= 0) continue;
-        const cell = M.cells[f.id];
         ctx.save();
         ctx.translate(0, -(1 - a) * 10);
-        fogPuff(ctx, cell, a);
+        fogPuff(ctx, M.cells[f.id], a, blur);
         ctx.restore();
       }
-      ctx.restore();
     }
   };
 
