@@ -141,25 +141,32 @@ function silk(c,a,m,end){
   const age=m.ms-m.impact,hit=a.hits[0],pulled=hit&&hit.to!==hit.p;
   const sx=29,sy=(a.d<2?1:-1)*(a.d%2===0?25:11);
   const draw=span(m.charge,.32,1),tension=clamp(age/46);
-  const fade=hit?span(m.after,.74,.98):m.after;
+  const fade=hit?span(m.after,pulled ? .77 : .56,1):m.after;
   if(draw===0||fade===1)return;
   // 空振りは糸だけを手繰り、相手が元から隣なら捕縛だけを見せる。
   const length=pulled?mix(end,122,m.move):end;
-  const x=mix(sx,length-(hit?24:0),m.flight*(hit?1:1-fade));
-  const y=mix(sy,a.d%2===0 ? .73*sy : 0,m.flight);
-  const rim=a.actor?'#703377':'#393578',thread=a.actor?'#ffe5fb':'#ccffff';
+  const reach=hit?length-(a.d%2===0?30:39):length;
+  const x=mix(sx,reach,m.flight*(hit?1:1-fade));
+  const y=mix(sy,a.d%2===0 ? .73*sy : sy,m.flight);
+  const rim=a.actor?'#632560':'#30235c',thread=a.actor?'#ffbde6':'#83f2ff';
   c.save();c.globalAlpha=draw*(1-fade);
   if(m.flight>0){
-    const wobble=(1-tension)*6+sin(pi*m.move)*2;
+    // 二本を広げて射出し、捕まえたら一本に撚る。細い白芯は小さな盤面でも残す。
+    const wobble=(1-tension)*7+sin(pi*m.move)*1.5+fade*4;
     for(const side of [1,-1]){
       const h=wobble*side;
       c.beginPath();c.moveTo(sx,sy);
       c.bezierCurveTo(mix(sx,x,.3),sy+h*3,mix(sx,x,.7),y-h*3,x,y);
-      paint(c,null,rim,4.5);paint(c,null,side===1?thread:'#fff',2.3)
+      paint(c,null,rim,6.8+2*tension);paint(c,null,thread,4.4+1.4*tension);
+      paint(c,null,'#fff',2.4)
     }
-    if(age>0)for(let i=0;i<4;i++){
-      const k=(.23*i+m.after*2)%1;
-      gem(c,mix(x,sx,k),mix(y,sy,k),6*sin(pi*k),thread,8)
+    // 張力が対象から手元へ走る。引いている間に一度だけ通す。
+    if(pulled&&age>0)for(let i=0;i<3;i++){
+      const k=span(age,8+i*24,132+i*24);
+      if(k>0&&k<1){
+        const u=mix(x,sx,k),v=mix(y,sy,k),r=(11-i*2)*sin(pi*k);
+        gem(c,u,v,r+2,rim,r*1.5);gem(c,u,v,r,'#fff',r*1.4)
+      }
     }
   }
   if(hit&&age>=0){
@@ -167,20 +174,27 @@ function silk(c,a,m,end){
     const rx=34+11*sin(pi*tension)-4*m.move;
     for(const sign of [-1,1]){
       c.beginPath();c.moveTo(x,y);c.bezierCurveTo(length-rx,sign*33,length+rx,sign*41,length+rx,0);
-      paint(c,null,rim,4);paint(c,null,thread,2.4)
+      paint(c,null,rim,6);paint(c,null,thread,3.6);paint(c,null,'#fff',1.8)
     }
   }
-  const r=draw*(12+6*tension-5*m.move);
+  const r=draw*(14+5*tension-5*m.move+5*sin(pi*tension))*(1-.65*fade);
   c.translate(x,y);c.rotate(.9*m.charge+1.8*m.flight);c.scale(r,r);
-  c.lineWidth=4/r;c.strokeStyle=rim;c.stroke(web);
-  c.lineWidth=1.8/r;c.strokeStyle='#fff';c.stroke(web);c.restore()
+  c.lineWidth=5/r;c.strokeStyle=rim;c.stroke(web);
+  c.lineWidth=2.4/r;c.strokeStyle='#fff';c.stroke(web);c.restore()
 }
 
-// 鏡の入口と出口は交換前の座標に固定。交差する二本の弧は駒の通る上下に沿わせる。
-function gate(c,x,y,progress,scale,cold){
+// 交換前に足元を色分けし、同じ色の門を着地点まで運ぶ。
+function gate(c,x,y,progress,scale,cold,landing){
   if(!scale)return;
   const col=cold?'#6cfff2':'#ffb8ee',edge=cold?'#344886':'#8d3c77';
-  c.save();c.translate(x,y+29);c.scale(scale,scale);
+  c.save();c.translate(x,y+35);
+  if(landing>0){
+    c.save();c.globalAlpha=sin(pi*landing);
+    const w=35+24*landing,h=10+10*landing;
+    oval(c,0,0,w,h,null,edge,5);oval(c,0,0,w,h,null,col,3);
+    c.restore()
+  }
+  c.scale(scale,scale);
   oval(c,0,0,49,14,col+'55',edge,4);oval(c,0,0,49,14,null,col,2.5);
   for(let i=0;i<8;i++){
     const angle=i*pi/4+progress*2.4;
@@ -197,9 +211,9 @@ function mirror(c,a,m,end){
   const y=(a.d%2===0?33:7)*(a.d<2?1:-1),x=a.d%2===0?14:34;
   const target=a.hits.length?end-20:end;
   const rim=a.actor?'#732456':'#3b346c';
-  c.save();c.globalAlpha=1-span(k,.02,.51);
+  c.save();c.globalAlpha=1-span(k,.02,.34);
   for(const side of [-1,1]){
-    const color=(side===1)!==!!a.actor?'#89ffef':'#ffb3ed';
+    const color=(side===-1)!==!!a.actor?'#89ffef':'#ffb3ed';
     const bend=side*(age<0?18:18+14*sin(pi*m.move));
     const dest=mix(x,target,f),h=y*(1-f)+4*f*(1-f)*bend;
     if(f){
@@ -216,23 +230,40 @@ function mirror(c,a,m,end){
   }
   c.restore()
 }
-function mirrors(c,a,m,x,y){
-  const scale=span(m.charge,.2,.95)*(1-span(m.after,.60,.98));
-  gate(c,x,y,m.progress,scale,!a.actor);
-  if(a.hits.length){
-    const [tx,ty]=Art.xy(a.hits[0].p);
-    gate(c,tx,ty,m.progress,scale*span(m.flight,.7,1),!!a.actor);
-    if(m.after){
-      // 二つの門の縁から剝がれた鏡片を行き違わせる。
-      const dx=tx-x,dy=ty-y,dist=Math.hypot(dx,dy);
-      for(const s of [1,-1])for(let i=0;i<4;i++){
-        const u=span(m.after,i*.046,.76+i*.046),p=s===1?u:1-u;
-        const h=sin(pi*u),aura=s*(26+i*8)*h;
-        const col=(s>0)!==!!a.actor?mint:'#ffb8ee';
-        gem(c,x+dx*p+dy*aura/dist,y+dy*p-dx*aura/dist,8*h,col,5*h,diamond)
-      }
+// 軌跡は駒の背後へ。交差中も顔や敵の番号を横切らないようにする。
+function trails(c,a,m){
+  const [x,y]=Art.xy(a.from);
+  const [tx,ty]=Art.xy(a.hits[0].p);
+  function trace(sx,sy,ex,ey,actor){
+    const cold=actor!==!!a.actor;
+    const point=k=>Art.exchange(sx,sy,ex,ey,a.d,k,actor);
+    const col=cold?mint:'#ffb8ee';
+    c.beginPath();c.moveTo(sx,sy+35);
+    for(let i=1;i<=12;i++){
+      const [u,v]=point(m.move*i/12);
+      c.lineTo(u,v+35)
+    }
+    paint(c,null,cold?'#344886':'#812d71',6);paint(c,null,col,3.3);
+    for(let i=1;i<=3;i++){
+      const [u,v]=point(m.move*(1-i*.22));
+      gem(c,u,v+35,9-i,col,7-i,diamond)
     }
   }
+  c.save();c.globalAlpha=.9*(1-span(m.after,.70,1));
+  trace(x,y,tx,ty,true);
+  trace(tx,ty,x,y,false);
+  c.restore()
+}
+function mirrors(c,a,m,x,y){
+  const scale=span(m.charge,.2,.95)*(1-span(m.after,.82,1));
+  if(!a.hits.length){gate(c,x,y,m.progress,scale,!a.actor,0);return}
+  const [tx,ty]=Art.xy(a.hits[0].p);
+  // 足元の門は交差中だけ小さくし、交換の終点で波紋が最大になる。
+  const landing=span(m.after,.70,1),size=scale*(1-.25*sin(pi*m.move));
+  const from=Art.exchange(x,y,tx,ty,a.d,m.move,true);
+  const to=Art.exchange(tx,ty,x,y,a.d,m.move,false);
+  gate(c,...from,m.progress,size,!a.actor,landing);
+  gate(c,...to,m.progress,size*span(m.charge,.53,1),!!a.actor,landing)
 }
 
 // 隣の有効なマスだけに一枚ずつ、王冠をかたどった弧の刃を送る。
@@ -405,5 +436,5 @@ function draw(c,vm){
   if(m.ms>=m.impact)for(const h of a.hits)if(h.damage)damage(c,a,m,h,vm.combo,vm.off);
   c.restore()
 }
-return {draw};
+return {draw,trails};
 })();

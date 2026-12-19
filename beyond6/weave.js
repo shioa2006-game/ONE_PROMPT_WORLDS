@@ -145,14 +145,17 @@ function echo(c,vm,x,y,p,face){
  if(r===1)return;
  const top=a.from<5;
  const crowded=!top&&ClockRules.at(s,a.from-5);
+ const spider=a.kind==='hook';
  let side=-face;
  const open=d=>a.from%5+d>=0&&a.from%5+d<=4&&!ClockRules.at(s,a.from+d);
- if((top||crowded)&&!open(side)&&open(-side))side=-side;
+ if((top||crowded||spider)&&!open(side)&&open(-side))side=-side;
  // 上端では帽子と王冠、左右の端では脚や尾が枠に切れないよう肩の位置を調整。
- const offset=top||crowded?46:22;
+ const offset=top||crowded?46:spider?32:22;
  const shoulder=Math.max(82,Math.min(578,x+side*offset));
  const vx=mix(x,shoulder,k);
- const vy=y+40-k*(top?51:crowded?71:82);
+ // 糸蜘蛛の目と前脚をフードの上に出す。上に駒がいるときは高さを抑える。
+ const lift=spider?(top?4:crowded?5:12):0;
+ const vy=y+40-k*((top?51:crowded?71:82)+lift);
  const radius=(top||crowded?118:132);
  const z=m.ms/1000;
  c.save();

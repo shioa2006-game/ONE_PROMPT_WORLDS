@@ -1,4 +1,4 @@
-"""v0.1.0 と v0.2.0 の記録を現行版で再開する。旧版はリポジトリの Git 履歴から取得。"""
+"""過去3版の記録を現行版で再開する。旧版はリポジトリの Git 履歴から取得。"""
 import json
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BASES = {'0.1.0': '1213b2c:beyond6', '0.2.0': 'e47d6ea:beyond6'}
+BASES = {'0.1.0': '1213b2c:beyond6', '0.2.0': 'e47d6ea:beyond6', '0.3.0': '420a10d:beyond6'}
 SAVE = 'onePromptWorlds.beyond6.v1'
 TYPES = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript'}
 
@@ -66,7 +66,7 @@ def verify(server, page, version):
     server.files = {p.name: p.read_bytes() for p in ROOT.iterdir() if p.suffix in TYPES}
     page.reload()
     assert page.title() == '影縫いの少女'
-    assert page.locator('html').get_attribute('data-version') == '0.3.0'
+    assert page.locator('html').get_attribute('data-version') == '0.3.1'
     assert save() == old
     click('begin')
     assert save() == old

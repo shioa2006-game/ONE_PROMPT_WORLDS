@@ -4,6 +4,12 @@ window.Art=(()=>{
 const R=ClockRules,pi=Math.PI,tau=pi*2,dx=[0,1,0,-1],dy=[-1,0,1,0];
 const xy=p=>[86+p%5*122,86+(p/5|0)*122];
 const mix=(a,b,t)=>a+(b-a)*t;
+// 鏡渡りの駒、足元の門、軌跡は同じ弧を通る。最外周では二つの弧を盤内に寄せる。
+function exchange(x,y,tx,ty,d,k,actor){
+  const inward=(x<=86?1:x>=574?-1:0)*dy[d]-(y<=86?1:y>=574?-1:0)*dx[d];
+  const offset=Math.sin(k*pi)*((actor?32:-32)+inward*25);
+  return [mix(x,tx,k)+dy[d]*offset,mix(y,ty,k)-dx[d]*offset]
+}
 const ease=x=>1-(1-Math.min(1,Math.max(0,x)))**3;
 function paint(c,f,s,w=1){
   if(f){c.fillStyle=f;c.fill()}
@@ -330,6 +336,7 @@ function draw(board,vm,t){
   const cat=s.units[0];
   if(!active&&!steal)halo(c,cat.p,'#19e1ce42','#00868a',3.6);
   if(active&&active.actor===0)halo(c,cat.p,'#ffaa4424','#e8a156',3.6);
+  if(active?.kind==='swap'&&active.hits.length&&vm.motion.move>0)Strikes.trails(c,active,vm.motion);
   function markCat(x,y){
     const dest=future.units[0].p;
     const above=lines.some(a=>a.cells.includes(dest)&&a.from<dest&&a.from%5===dest%5);
@@ -368,15 +375,13 @@ function draw(board,vm,t){
       }
       if(dest.p!==u.p){
         const k=m.move,[tx,ty]=xy(dest.p);
-        x=mix(x,tx,k);y=mix(y,ty,k);
-        const arc=Math.sin(k*pi);
         if(active.kind==='swap'){
-          // 最外周では交差する二つの軌道を盤内に寄せ、体力バーも残す。
-          const inward=(x<=86?1:x>=574?-1:0)*dy[active.d]-(y<=86?1:y>=574?-1:0)*dx[active.d];
-          const offset=arc*((hi?32:-32)+inward*25);
-          x+=dy[active.d]*offset;y-=dx[active.d]*offset;
-          opacity=1-.34*arc
-        }else if(active.kind!=='hook')y-=arc*12
+          [x,y]=exchange(x,y,tx,ty,active.d,k,hi);
+          opacity=1-.34*Math.sin(k*pi)
+        }else{
+          x=mix(x,tx,k);y=mix(y,ty,k);
+          if(active.kind!=='hook')y-=Math.sin(k*pi)*12
+        }
       }
       if(dest.hp<u.hp&&m.ms>=m.impact){
         const recoil=Math.max(0,1-(m.ms-m.impact)/148);
@@ -435,13 +440,26 @@ function draw(board,vm,t){
       if(!cast&&!steal&&future.units[0].p===u.p)markCat(x,y);
       continue
     }
+    // 隣同士の鏡渡りで、相手の顔に重なる札だけをすれ違う間薄くする。
+    const swapId=active?.kind==='swap'?active.hits[0]?.id:undefined;
+    const peer=swapId!=null&&m.move>0&&m.move<1&&
+      (u.id===swapId?place[active.actor]:u.id===active.actor?place[swapId]:null);
+    if(peer){
+      c.save();
+      c.globalAlpha=ease((Math.hypot(x-44-peer[0],y-33-peer[1])-28)/40)
+    }
     badge(c,x-44,y-45,u.id,u.id===select||hot===u.id);
+    if(peer)c.restore();
     if(u.kind==='king'&&future.units[u.id].p===u.p){
       const hp=active&&m.ms>=m.impact?active.after.units[u.id].hp:u.hp;
       if(active&&active.kind!=='cat')health={x,y,u,hp};
       else hpBar(c,x,y,u,hp)
     }
-    if(u.id===select||u.id===off)rest(c,x,y);
+    if(u.id===select||u.id===off){
+      c.save();
+      if(peer)c.globalAlpha=ease((Math.hypot(x+43-peer[0],y-30-peer[1])-28)/40);
+      rest(c,x,y);c.restore()
+    }
     else if(u.id===s.stolen&&!active&&!steal)lock(c,x,y)
   }
   if(steal)Weave.gather(c,vm,...xy(source.p),cx,cy,needle,facing);
@@ -499,5 +517,5 @@ function effects(canvas,vm,t,health){
  if(health)hpBar(c,health.x,health.y,health.u,health.hp);
  c.restore()
 }
-return {draw,effects,clearEffects,dial,xy,ease};
+return {draw,effects,clearEffects,dial,xy,exchange,ease};
 })();

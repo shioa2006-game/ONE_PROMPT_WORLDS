@@ -14,7 +14,7 @@ const beats={
   king:[185,106,0,232]
 };
 function plan(a){
-  if(!a)return {kind:'thread',total:240};
+  if(!a)return {kind:'thread',total:340};
   if(a.kind==='cat')return {kind:'cat',total:248};
   const [prep,first,step,tail]=beats[a.kind];
   const stolen=a.actor===0, hit=a.hits.length>0;

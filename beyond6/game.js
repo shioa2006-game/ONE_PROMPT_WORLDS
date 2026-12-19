@@ -458,6 +458,8 @@ function tick(now){
    phase()
  }
  const a=v.active,m=v.motion=Motion.sample(v.plan,v.elapsed,fast(v));
+ // 吸い込みは金糸の初音と分け、途中で速度を変えても取得区間の中間で一度だけ鳴らす。
+ if(v.steal&&v.played<m.total*.5&&m.progress>=.5)cue(v,'pull');
  if(a&&a.kind!=='cat'){
    if(v.played<m.launch&&m.ms>=m.launch&&m.ms<m.impact)cue(v,'launch');
    if(v.played<m.impact&&m.ms>=m.impact)contact(v,a);
