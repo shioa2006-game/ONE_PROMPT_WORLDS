@@ -132,5 +132,22 @@ window.OPW_BEYOND = [
     controls: 'マウス・キーボード',
     ai: 'GPT-6.3 Astra Ultra・Claude Opus 5.5',
     accent: '#ffcf78'
+  },
+  {
+    title: '影縫いの少女',
+    genre: 'ターン制ファンタジーパズル',
+    description: '影を持たない少女リラが、金の針で敵の影を足元に縫う。すると、その敵はひと休み。代わりにリラがその技を使える。どの影を奪い、誰の攻撃を残す？　黒猫ノクスと王城をめざす全12面。',
+    path: 'beyond6/index.html',
+    basedOn: ['game46'],
+    status: 'dev',
+    version: '0.2.0',
+    updatedDate: '2026-12-19',
+    changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond6/CHANGELOG.md',
+    thumbnail: 'assets/thumbs/beyond6.webp',
+    thumbnailSmall: 'assets/thumbs/beyond6-640.webp',
+    thumbnailAlt: '「影縫いの少女」のタイトル画面。黒い月を背に、銀髪の少女リラが金の針を手に浮かび、光る糸がリラと黒猫ノクスを包む。',
+    controls: 'タッチ・マウス・キーボード',
+    ai: 'GPT-6.3 Astra',
+    accent: '#89ffea'
   }
 ];
