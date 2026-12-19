@@ -619,5 +619,18 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-17',
     accent: '#ffd983'
+  },
+  {
+    title: '一手泥棒',
+    genre: 'ターン制戦術パズル',
+    description: '砲撃を盗むか、あえて撃たせるか。からくり兵の次の技をひとつ盗み、敵の攻撃も味方につけよう。街の時間を取り戻すため、黒猫の怪盗が全12階の時計塔を駆け上がる。',
+    path: 'game46/index.html',
+    thumbnail: 'assets/thumbs/game46.webp',
+    thumbnailSmall: 'assets/thumbs/game46-640.webp',
+    thumbnailAlt: '「一手泥棒」のタイトル画面。夜の街と金色の大時計を背に、赤いスカーフの黒猫怪盗が懐中時計を手に跳ぶ。',
+    controls: 'マウス / キーボード',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-19',
+    accent: '#ffcf7b'
   }
 ];
