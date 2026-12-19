@@ -95,7 +95,7 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 .life>span{display:flex;gap:4px;align-items:center;font-size:16px}
 .life label{margin-right:4px}
 .life .cat{color:var(--aqua)}
-.life .king{color:#ff9aac}
+.life .king,.life .crown{color:#ff9aac}
 .contract{display:flex;align-items:center;gap:6px;justify-content:center;color:#ffd892;letter-spacing:.015em;font-size:14.5px;line-height:1.5;margin:7px 0}
 #queue{margin-top:2px}
 .qtitle{font-size:16px;color:#ffdf9c;margin:0 2px 8px}
@@ -159,7 +159,7 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 .skilllist span{display:flex;align-items:center;font-size:15px;gap:8px;height:42px}
 .skilllist canvas{width:43px;height:43px}
 .skilllist b{color:var(--gold);min-width:66px}
-.skilllist em{min-width:66px;font-style:normal}
+.skilllist em{min-width:99px;font-style:normal}
 .nox{width:72px;height:auto;flex:none}
 .advice{display:flex;align-items:center;gap:15px;padding:16px;margin:22px auto 8px;background:#100e2bcc;border-radius:14px;text-align:left;line-height:1.7;font-size:18px}
 .advice b{color:var(--aqua);display:block;letter-spacing:.075em}
@@ -187,7 +187,8 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  #dialog.wide,#dialog.help{width:555px;padding:22px 21px}
  .skilllist{padding:5px}
  .skilllist span{font-size:14px;gap:5px}
- .skilllist b,.skilllist em{min-width:56px}
+ .skilllist b{min-width:56px}
+ .skilllist em{min-width:86px}
  .skilllist canvas{width:38px;height:38px}
  #dialog .explain{font-size:17px}
 }
@@ -278,6 +279,8 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 .stop canvas{width:63px;height:63px}
 .stopText{text-align:left;display:grid;gap:4px}
 .stopText b{font:900 21px var(--serif);letter-spacing:.04em}
+.stop.boss canvas{filter:drop-shadow(0 0 7px #ffe79370)}
+.stopText em{margin-left:8px;display:inline-flex;align-items:center;vertical-align:middle;gap:3px;font:700 12px var(--sans);color:#ffdf92;letter-spacing:0}
 .stopText small{font-size:13px;color:#c9d7ef}
 .here .stopText small,.ahead .stopText small{color:var(--aqua)}
 .seal{margin-left:auto;flex-direction:column;gap:5px;color:#d4d4e2;font-size:13px}
@@ -309,4 +312,11 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  .seal svg{width:18px;height:18px}
  .caution{margin-top:10px}
  .horizon{margin-bottom:10px}
+ /* 第1章の6面を並べても、下段と戻るボタンを一緒に選べる高さに。 */
+ .full .stop{min-height:clamp(52px,8.4dvh,82px);padding:2px 7px}
+ .full .stop canvas{width:clamp(43px,7dvh,52px);height:auto}
+ .full .stops{gap:5px}
+ .full .horizon{height:clamp(74px,12dvh,146px)}
+ .full .horizon b{margin:0}
+ .stopText em{font-size:11px;margin-left:5px}
 }

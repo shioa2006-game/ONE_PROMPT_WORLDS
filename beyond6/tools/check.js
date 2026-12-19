@@ -217,6 +217,57 @@ console.log('既存の独立局面', checks, '手。一歩と跳ね針は各25�
 }
 console.log('跳ね針の独立局面を含む確認', checks, '手');
 
+// 四方跳ねの全起点で、盤内の着地候補に置く封晶の組み合わせを総当たりする。
+// 途中の全マスを塞いでも予告と借りる手の着地先は同じ。方向別に発動する手はない。
+let patterns = 0;
+for (let p = 0; p < 25; p++) {
+  const x = p % 5, y = Math.floor(p / 5);
+  const around = distance => [[x,y-distance],[x+distance,y],[x,y+distance],[x-distance,y]]
+    .filter(([a,b]) => 0<=a && a<5 && 0<=b && b<5).map(([a,b]) => a+5*b);
+  const middle = around(1), ends = around(2);
+  const spare = [0,4,20,24].find(q => q!==p && !middle.includes(q) && !ends.includes(q));
+  for (let mask = 0; mask < (1 << ends.length); mask++) {
+    const blocked = ends.filter((_,i) => mask & (1 << i));
+    const walls = middle.concat(blocked), cells = ends.filter(q => !blocked.includes(q));
+    const enemy = board(spare,[['crown',p]],walls), me = board(p,[['crown',spare]],walls);
+    const a = R.forecast(enemy,1);
+    assert.deepEqual([a.d,a.cells,a.hits],[4,cells,[]]);
+    const borrowed = R.moves(me).filter(m=>m.source===1);
+    assert.deepEqual(borrowed.map(m=>[m.d,m.cells,m.hits]),cells.length ? [[4,cells,[]]] : []);
+    patterns++;
+  }
+}
+{
+  // 借りた四方跳ねは主を含む四体に一斉に命中。隣の敵は飛び越えた後も動ける。
+  const s = board(12,[['push',2,'0'],['jump',14,'3'],['hook',22,'0'],['gun',11,'0'],['crown',10,'',2]]);
+  const a = checkTurn(s,5,4);
+  assert.deepEqual(a.events.map(e=>e.actor),[0,4]);
+  assert.deepEqual(a.events[0].hits.map(h=>h.id),[1,2,3,5]);
+  assert.deepEqual(a.s.units.map(u=>u.hp),[2,0,0,0,1,1]);
+  assert.equal(a.s.cross,0);
+  assert.throws(()=>R.play(a.s,5,4));
+  assert.throws(()=>R.play(s,5,0));
+  // 主の攻撃はリラと敵を同時に巻き込む。仲間への命中だけでは金の印にならない。
+  const b = checkTurn(board(1,[['push',14,'1'],['jump',22,'2'],['gun',10,'3'],['crown',12]], [7,11,13,17]),0,1);
+  assert.deepEqual(b.events.at(-1).hits.map(h=>h.id),[0,1,2,3]);
+  assert.deepEqual(b.s.units.map(u=>u.hp),[1,0,0,0,1]);
+  assert.equal(b.s.cross,0);
+}
+{
+  // 空振りで休み、次手は鍵が掛かっていても攻撃する。再び借りて主を倒せる。
+  const a = checkTurn(board(1,[['crown',12]]),1,4);
+  assert.deepEqual([a.events.length,a.events[0].hits,a.s.stolen],[1,[],1]);
+  const b = checkTurn(a.s,0,1);
+  assert.deepEqual([b.events[1].hits[0].id,b.s.units[0].hp],[0,1]);
+  assert.equal(checkTurn(b.s,1,4).s.out,'win');
+  // 着地が全て塞がっていると主の行動も不発。敵の攻撃で主を倒した場合は同士討ち。
+  const none = checkTurn(board(0,[['crown',12]],[2,10,14,22]),0,1).events[1];
+  assert.deepEqual([none.cells,none.hits],[[],[]]);
+  const ff = checkTurn(board(0,[['jump',10,'1'],['crown',12]],[11]),0,1);
+  assert.deepEqual([ff.s.out,ff.s.cross,ff.events.length],['win',1,2]);
+}
+console.log('四方跳ねの起点と封晶', patterns, '通り。独立局面合計', checks, '手');
+
 // 最短解の発見後も上限まで進め、失敗に向かう途中でも手を選べることを調べる。
 // 各手数内で生存駒の位置・体力・直前の盗み元が一致すれば合法手は同じ。
 function checkReachable(initial) {
@@ -244,7 +295,8 @@ function checkReachable(initial) {
 const paths = [];
 assert.equal(new Set(levels.map(l=>l.id)).size, levels.length);
 assert.deepEqual(levels.map(l=>l.chapter).filter((v,i,a)=>!i||a[i-1]!==v), [1,2,3,4]);
-assert.deepEqual(levels.slice(2,5).map(l=>l.id), ['O03','N04','O04']);
+assert.deepEqual(levels.slice(2,7).map(l=>l.id), ['O03','N04','N05','N06','O04']);
+assert.deepEqual([1,2,3,4].map(c=>levels.filter(l=>l.chapter===c).length), [6,3,3,3]);
 assert.equal(levels.at(-1).id, 'O12');
 for (const [i, l] of levels.entries()) {
   assert(/^[ON]\d{2}$/.test(l.id) && l.name && l.scene && l.note, l.id);
@@ -252,10 +304,11 @@ for (const [i, l] of levels.entries()) {
   const slots=[l.cat,...l.walls,...l.enemies.map(e=>e[1])];
   assert(slots.every(p=>Number.isInteger(p) && p>=0 && p<25));
   assert.equal(new Set(slots).size,slots.length);
-  assert(l.enemies.length<=5 && l.enemies.at(-1)[0]==='king');
+  assert(l.enemies.length<=5 && R.isLord(l.enemies.at(-1)[0]));
   for (const [j,[k,,pattern,hp=1]] of l.enemies.entries()) {
-    assert(R.info[k] && k!=='cat' && (k==='king')===(j===l.enemies.length-1));
-    assert(Number.isInteger(hp) && (k==='king' ? hp>0 && pattern==='' : hp===1 && /^[0-3]{1,2}$/.test(pattern)));
+    assert(R.info[k] && k!=='cat' && R.isLord(k)===(j===l.enemies.length-1));
+    assert(Number.isInteger(hp) && (R.isLord(k) ? hp>0 : hp===1));
+    assert(R.isFour(k) ? pattern==='' : /^[0-3]{1,2}$/.test(pattern));
   }
   const initial = R.start(l);
   for (const m of R.moves(initial)) checkTurn(initial, m.source, m.d);

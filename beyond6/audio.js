@@ -318,6 +318,11 @@
           // 耳をたわめて弦を短く張る。発射の前に収まる音。
           slide('pluck', 392, 587, hero ? .14 : .092, .080, 0, .032);
           break;
+        case 'crown':
+          // 枝をたわめる低い木管と、角先の高い一粒。
+          slide('reed', 196, 294, prep, .109, 0, prep * .56);
+          ping(81, 0, prep, .045);
+          break;
         case 'hook': slide('silk', 439, 521, prep, .051); break;
         case 'swap': slide('sine', 547, 587, prep, .068, 0, prep * .73); break;
         case 'king': slide('iron', 132, 149, prep, .128, 0, prep * .64); break;
@@ -340,6 +345,13 @@
           slide('sine', 783, 1175, .078, .075);
           slide('sine', 1175, 881, .084, .049, .043, .009, panOf(a.cells[0]));
           brush(1620, 3920, .115, .108, 0, .031);
+          break;
+        case 'crown':
+          if (!a.cells.length) break;
+          // 森の笛を五度で重ね、左右に開く。一斉射出でも音量は一定。
+          slide('reed', 392, 587, .12, .073, 0, .011, -.32);
+          slide('sine', 587, 880, .12, .069, 0, .011, .32);
+          brush(990, 3040, .14, .18, 0, .03);
           break;
         case 'hook':
           brush(790, 4730, .096, .118, 0, .017);
@@ -396,6 +408,10 @@
       brush(3820, 1210, .052, .205);
       slide('pluck', 443, 221, .145, .098);
       ping(86, 0, .247, friendly || freed ? .051 : .085);
+    } else if (a.kind === 'crown') {
+      brush(2930, 720, .079, .219);
+      slide('pluck', 392, 147, .16, .123);
+      ping(81, 0, .215, friendly || freed ? .048 : .071);
     } else {
       brush(3160, 520, .128, .256);
       slide('iron', 306, 144, .218, .124);
@@ -403,7 +419,7 @@
     }
     if (hurt) slide('reed', 278, 113, .268, .112, .018);
     if (friendly) {
-      const chain = a.hits.some(h => a.after.units[h.id].kind === 'king') ? combo : 1;
+      const chain = a.hits.some(h => ClockRules.isLord(a.after.units[h.id].kind)) ? combo : 1;
       const n = [74, 77, 81, 84, 86][Math.min(4, Math.max(0, chain - 1))];
       ping(n, .008, .343, .091);
       ping(n + 7, .062, .321, .062);

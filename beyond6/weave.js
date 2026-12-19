@@ -65,8 +65,13 @@ function knot(c,vm,point,poses,t,cx,cy,face){
    if(vm.motion.ms<=vm.motion.impact){
      c.globalAlpha*=1-vm.motion.flight;
      c.beginPath();c.moveTo(x,y);
-     // 月兎は顔の横まで前脚を上げる。瞳の下を通るように糸を脚の高さに寄せる。
-     if(vm.active.kind==='jump')c.quadraticCurveTo(cx+face*64,cy-28,cx+face*30,cy-36);
+     // 横に出るアルクは針から頭巾の上を通して角先へ。それ以外は肩の葉や前脚へ結ぶ。
+     if(poses.bud){
+       c.globalAlpha*=smooth(poses.rise,.65,.94);
+       c.quadraticCurveTo(cx+face*34,cy-84,...poses.bud);
+     }
+     else if(poses.leaf)c.quadraticCurveTo(cx+face*65,cy-30,...poses.leaf);
+     else if(vm.active.kind==='jump')c.quadraticCurveTo(cx+face*64,cy-28,cx+face*30,cy-36);
      else c.quadraticCurveTo(cx+face*74,cy-47,cx+face*19,cy-56);
      filament(c,.8)
    }
@@ -148,20 +153,20 @@ function echo(c,vm,x,y,p,face){
  const top=a.from<5;
  const crowded=!top&&ClockRules.at(s,a.from-5);
  const spider=a.kind==='hook';
- const hare=a.kind==='jump';
+ const tall=a.kind==='jump'||a.kind==='crown';
  let side=-face;
  const open=d=>a.from%5+d>=0&&a.from%5+d<=4&&!ClockRules.at(s,a.from+d);
  if((top||crowded||spider)&&!open(side)&&open(-side))side=-side;
  // 上端では帽子と王冠、左右の端では脚や尾が枠に切れないよう肩の位置を調整。
- // 月兎の長い耳は上端で枠に触れやすい。肩を内側に逃がし、フードの横に瞳を出す。
- if(hare&&top&&(a.from===0||a.from===4))side=a.from===0?1:-1;
- const offset=hare&&top?(open(side)?55:44):top||crowded?46:spider?32:22;
+ // 月兎の長い耳とアルクの角冠は上端で枠に触れやすい。肩を内側に逃がし、フードの横に瞳を出す。
+ if(tall&&top&&(a.from===0||a.from===4))side=a.from===0?1:-1;
+ const offset=tall&&top?(open(side)?55:44):top||crowded?46:spider?32:a.kind==='crown'?30:22;
  const shoulder=Math.max(82,Math.min(578,x+side*offset));
  const vx=mix(x,shoulder,k);
  // 糸蜘蛛の目と前脚をフードの上に出す。上に駒がいるときは高さを抑える。
- const lift=spider?(top?4:crowded?5:12):0;
+ const lift=spider?(top?4:crowded?5:12):a.kind==='crown'&&top?-11:0;
  const vy=y+40-k*((top?51:crowded?71:82)+lift);
- const radius=hare&&top?106:top||crowded?118:132;
+ const radius=tall&&top?106:top||crowded?118:132;
  const z=m.ms/1000;
  c.save();
  c.globalAlpha=1-r;
@@ -181,7 +186,12 @@ function echo(c,vm,x,y,p,face){
    }
    c.save();c.translate(vx,vy);
    c.scale(.55+.45*k,k);
-   Actors.echo(c,a.kind,0,0,radius,z,{face,pose:p.lila});
+   const points=Actors.echo(c,a.kind,0,0,radius,z,{face,pose:p.lila});
+   if(a.kind==='crown'){
+     vm.antlers=points;
+     if(top||crowded)p.bud=points?.[face>0?1:3];
+     else p.leaf=[vx+face*radius*.32*(.55+.45*k),vy+k*radius*.05];
+   }
    c.restore()
  }
  for(let i=0;i<(m.fast?6:11);i++){

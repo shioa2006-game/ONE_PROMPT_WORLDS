@@ -2,6 +2,7 @@
 'use strict';
 const M=require('./model.js'),R=require('../../rules.js'),A=require('node:assert/strict');
 const levels=require('./boards.js'), real=require('../../levels.js');
+const {search}=require('../search.js');
 function compare(group,expected){
   let states=0,edges=0,actions=0;
   for(const l of group){
@@ -72,4 +73,13 @@ function probes(){
 }
 probes();
 compare(levels.filter(l=>l.id.startsWith('O')),[19182,180233,724037]);
-compare(levels.filter(l=>l.id==='N04'),[6,44,143]);
+// 実機の状態（退場した駒の元位置も含む）をキーにし、寄り道と全敗北も照合する。
+for(const [id,expected] of [['N04',[6,44,143]],['N05',[42,305,926]],['N06',[153,855,2047]]]){
+  const plan=levels.find(l=>l.id===id),level=real.find(l=>l.id===id);
+  compare([plan],expected);
+  A.equal(search(level).fast.steps,plan.par);
+  A.equal(search(level,{gold:true}).fast.steps,plan.par);
+  let state=R.start(level);
+  for(let i=0;i<plan.path.length;i+=2)state=R.play(state,+plan.path[i],+plan.path[i+1]).s;
+  A.deepEqual([state.out,state.turn,state.cross>0],['win',plan.par,true]);
+}

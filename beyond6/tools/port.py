@@ -1,4 +1,4 @@
-"""過去4版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
+"""過去5版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
 import json
 import subprocess
 from contextlib import contextmanager
@@ -12,7 +12,8 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 BASES = {'0.1.0': '1213b2c:beyond6', '0.2.0': 'e47d6ea:beyond6',
-         '0.3.0': '420a10d:beyond6', '0.3.1': 'db71f6b:beyond6'}
+         '0.3.0': '420a10d:beyond6', '0.3.1': 'db71f6b:beyond6',
+         '0.4.0': '431bcc0:beyond6'}
 OLD = 'onePromptWorlds.beyond6.v1'
 SAVE = 'onePromptWorlds.beyond6.v2'
 TYPES = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript'}
@@ -110,7 +111,7 @@ def verify(server, page, version):
     server.files = CURRENT_FILES
     page.reload()
     assert page.title() == '影縫いの少女'
-    assert page.locator('html').get_attribute('data-version') == '0.4.0'
+    assert page.locator('html').get_attribute('data-version') == '0.5.0'
     data = migrated(page, previous)
     assert set(data['unlocked']) == {'O01', 'O02'}
     assert not data['ending']
@@ -144,32 +145,41 @@ def verify(server, page, version):
     assert raw(page, OLD) == previous
 
 
-def checkpoints(server, page):
-    """v0.3.1 を実操作で完走し、移行境界の旧記録を採取する。"""
+def turn(page, src, d):
+    if src != '0':
+        page.keyboard.press(src)
+    page.keyboard.press(['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'][int(d)])
+    page.keyboard.press('Space')
+
+
+def checkpoints(server, page, version):
+    """12面版と13面版を実操作で完走し、移行境界の旧記録を採取する。"""
     # 旧4面は奪った相手が生き残り、鍵を画面で確かめられる③の火球で始める。
     paths = ['11', '0203', '1044', '32021333', '112300', '1333214421',
              '11', '03205401', '32015441', '230131542202', '4020541020', '2033430143']
+    key = OLD if version == '0.3.1' else SAVE
+    if key == SAVE:
+        paths.insert(3, '11')
     page.goto(f'http://127.0.0.1:{server.server_port}/beyond6/')
-    assert page.locator('html').get_attribute('data-version') == '0.3.1'
+    assert page.locator('html').get_attribute('data-version') == version
     for cmd in ['begin', 'first', 'sound', 'speed']:
         click_button(page, cmd)
     for stage, path in enumerate(paths, 1):
-        for turn, (src, d) in enumerate(zip(path[::2], path[1::2]), 1):
-            if src != '0':
-                page.keyboard.press(src)
-            page.keyboard.press(['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'][int(d)])
-            page.keyboard.press('Space')
-            if stage == 4 and turn == 1:
-                middle = raw(page, OLD)
+        for n, (src, d) in enumerate(zip(path[::2], path[1::2]), 1):
+            turn(page, src, d)
+            if path == '32021333' and n == 1:
+                middle = raw(page, key)
         assert '金の印を獲得' in page.locator('#dialog').inner_text(), stage
-        if stage == 12:
-            won = raw(page, OLD)
+        if stage == len(paths):
+            won = raw(page, key)
         click_button(page, 'next')
-    ended = raw(page, OLD)
-    assert '12 / 12' in page.locator('#dialog').inner_text()
+    ended = raw(page, key)
+    assert f'{len(paths)} / {len(paths)}' in page.locator('#dialog').inner_text()
     click_button(page, 'map')
-    click_button(page, 'floor-11')
-    return middle, won, ended, raw(page, OLD)
+    if key == SAVE:
+        click_button(page, 'chapter-4')
+    click_button(page, f'floor-{len(paths)-1}')
+    return middle, won, ended, raw(page, key)
 
 
 def seed(server, page, previous, v2=None):
@@ -178,17 +188,37 @@ def seed(server, page, previous, v2=None):
     url = f'http://127.0.0.1:{server.server_port}/beyond6/'
     page.goto(url + 'seed.html')
     assert raw(page) is None and raw(page, OLD) is None
-    page.evaluate('([k,v]) => localStorage.setItem(k,v)', [OLD, previous])
+    if previous is not None:
+        page.evaluate('([k,v]) => localStorage.setItem(k,v)', [OLD, previous])
     if v2 is not None:
         page.evaluate('([k,v]) => localStorage.setItem(k,v)', [SAVE, v2])
     return url
 
 
-def verify_insert(server, page, previous):
-    page.goto(seed(server, page, previous))
-    data = migrated(page, previous)
+def resume(server, page, previous, v2):
+    page.goto(seed(server, page, previous, v2))
+    assert page.locator('html').get_attribute('data-version') == '0.5.0'
+    if v2 is None:
+        return migrated(page, previous)
+    # v0.4.0 で N04 をクリアしていれば N05 だけを追加で開く。ほかは値も順序も維持。
+    before = json.loads(v2)
+    data = current(page)
+    added = ['N05'] if 'N04' in before['record'] else []
+    assert data == dict(before, unlocked=before['unlocked'] + added)
+    converted = raw(page)
+    for _ in range(2):
+        page.reload()
+        assert raw(page, OLD) == previous and raw(page) == converted
+    return data
+
+
+def verify_insert(server, page, previous, v2=None):
+    data = resume(server, page, previous, v2)
     assert data['id'] == 'O04' and data['path'] == [[3, 2]]
-    assert set(data['unlocked']) == {'O01', 'O02', 'O03', 'N04', 'O04'}
+    expected = {'O01', 'O02', 'O03', 'N04', 'O04'}
+    if v2:
+        expected.add('N05')
+    assert set(data['unlocked']) == expected
     for cmd in ['begin', 'menu', 'map', 'chapter-2']:
         click_button(page, cmd)
     assert page.locator('[data-stage="O04"]').is_enabled()
@@ -196,12 +226,14 @@ def verify_insert(server, page, previous):
     for cmd in ['chapter-0', 'chapter-1']:
         click_button(page, cmd)
     assert page.locator('[data-stage="N04"]').is_enabled()
+    assert page.locator('[data-stage="N05"]').is_enabled() == bool(v2)
+    assert page.locator('[data-stage="N06"]').is_disabled()
     # 章の閲覧だけなら途中の手順も鍵も変わらない。
     for _ in range(2):
         click_button(page, 'close')
     assert current(page) == data
     assert page.locator('#floorName').inner_text() == '水車の河原'
-    assert '05 / 13' in page.locator('#floorNo').inner_text()
+    assert '07 / 15' in page.locator('#floorNo').inner_text()
     assert page.locator('.row.locked').get_attribute('data-id') == '3'
     click_button(page, 'undo')
     assert current(page) == dict(data, path=[])
@@ -211,32 +243,43 @@ def verify_insert(server, page, previous):
     assert raw(page, OLD) == previous
 
 
-def verify_last(server, page, previous):
-    page.goto(seed(server, page, previous))
-    data = migrated(page, previous)
+def verify_last(server, page, previous, v2=None):
+    data = resume(server, page, previous, v2)
     assert data['id'] == 'O12' and data['ending']
-    assert len(data['record']) == 12 and 'N04' not in data['record']
-    assert data['honors'] == {'clear': [12], 'gold': [12]}
-    assert len(data['unlocked']) == 13
+    size = 13 if v2 else 12
+    missing = 'N05' if v2 else 'N04'
+    assert len(data['record']) == size and missing not in data['record']
+    assert data['honors'] == {'clear': [size], 'gold': [size]}
+    assert len(data['unlocked']) == size + 1
     if data['ended']:
         assert page.locator('#title .gold').inner_text().strip() == '新しい面へ'
         page.keyboard.press('Enter')
-        assert page.locator('[data-stage=N04]').is_enabled()
+        assert page.locator(f'[data-stage={missing}]').is_enabled()
         page.keyboard.press('Escape')
         assert current(page) == data
     click_button(page, 'map')
     click_button(page, 'ending')
-    assert '12 / 13' in page.locator('#dialog').inner_text()
+    assert f'{size} / 15' in page.locator('#dialog').inner_text()
     click_button(page, 'map')
     click_button(page, 'chapter-1')
-    click_button(page, 'floor-3')
-    assert page.locator('#floorName').inner_text() == '兎の飛び石'
-    for key in ['1', 'ArrowRight', 'Space']:
-        page.keyboard.press(key)
+    page.locator(f'[data-stage={missing}]').click()
+    added = [('N04', '兎の飛び石', '11'), ('N05', '木立の向こう', '2001'), ('N06', '角冠の広場', '441044')]
+    records = dict(data['record'])
+    for stage, name, path in added[size-12:]:
+        assert page.locator('#floorName').inner_text() == name
+        assert current(page)['honors'] == data['honors']
+        assert ('N06' in current(page)['unlocked']) == (stage == 'N06')
+        for src, d in zip(path[::2], path[1::2]):
+            turn(page, src, d)
+        assert '金の印を獲得' in page.locator('#dialog').inner_text()
+        records[stage] = dict(steps=len(path)//2, gold=True)
+        click_button(page, 'next')
+    assert page.locator('#floorName').inner_text() == '水車の河原'
     page.reload()
     after = current(page)
-    assert after['honors'] == {'clear': [12, 13], 'gold': [12, 13]}
-    assert after['record'] == dict(data['record'], N04=dict(steps=1, gold=True))
+    assert after['honors'] == {'clear': [size, 15], 'gold': [size, 15]}
+    assert after['record'] == records
+    assert after['id'] == 'O04' and len(set(after['unlocked'])) == 15
     assert raw(page, OLD) == previous
 
 
@@ -258,6 +301,51 @@ def verify_partial(server, browser, retry):
             assert 'ふたりの帰り道' in page.locator('#dialog').inner_text()
             assert raw(page, OLD) == previous
     print('旧全クリアで金が一部、旧最終面のみクリアの標本で終幕閲覧を確認')
+
+
+def verify_chain(server, browser, page, previous, legacy):
+    """旧キーを残したまま12面版→13面版→15面版と同じオリジンで遊び続ける。"""
+    url = seed(server, page, previous)
+    server.files = legacy
+    page.goto(url)
+    migrated(page, previous)
+    # 旧12面を解放済みでも、13面版で兎の飛び石を飛ばしていれば先の2面は開かない。
+    with session(browser) as other:
+        pending = resume(server, other, previous, raw(page))
+        assert set(pending['unlocked']) == set(pending['record']) | {'N04'}
+        assert len(pending['record']) == 12 and 'N04' not in pending['record']
+    server.files = legacy
+    for cmd in ['map', 'chapter-1', 'floor-3']:
+        click_button(page, cmd)
+    turn(page, '1', '1')
+    assert '金の印を獲得' in page.locator('#dialog').inner_text()
+    assert current(page)['honors'] == {'clear': [12, 13], 'gold': [12, 13]}
+    click_button(page, 'next')
+    turn(page, '3', '2')
+    before = current(page)
+    server.files = CURRENT_FILES
+    page.reload()
+    assert current(page) == dict(before, unlocked=before['unlocked'] + ['N05'])
+    for cmd in ['begin', 'menu', 'map', 'chapter-1', 'floor-4']:
+        click_button(page, cmd)
+    turn(page, '2', '0')
+    turn(page, '0', '1')
+    click_button(page, 'next')
+    turn(page, '4', '4')
+    data = current(page)
+    assert data['id'] == 'N06' and data['path'] == [[4, 4]]
+    for _ in range(2):
+        page.reload()
+        click_button(page, 'begin')
+        assert current(page) == data
+        assert page.locator('.row.locked').get_attribute('data-id') == '4'
+    turn(page, '1', '0')
+    turn(page, '4', '4')
+    after = current(page)
+    assert after['honors'] == {'clear': [12, 13, 15], 'gold': [12, 13, 15]}
+    assert after['record'] == dict(before['record'], N05=dict(steps=2, gold=True), N06=dict(steps=3, gold=True))
+    assert raw(page, OLD) == previous
+    print('12→13→15面の連続更新、第1章の主の途中再開、3世代の全金履歴を確認')
 
 
 def verify_protection(server, browser, middle):
@@ -297,13 +385,26 @@ if __name__ == '__main__':
                 names = git('ls-tree', '--name-only', base).decode().splitlines()
                 legacy = {n: git('show', f'{base}/{n}') for n in names if Path(n).suffix in TYPES}
                 server.files = legacy
+                if version == '0.4.0':
+                    with session(browser) as page:
+                        middle, won, ended, retry = checkpoints(server, page, version)
+                    with session(browser) as page:
+                        verify_insert(server, page, None, middle)
+                    for v2 in [won, ended, retry]:
+                        with session(browser) as page:
+                            verify_last(server, page, None, v2)
+                    print('13面版の途中再開、勝利直後・終幕後・再挑戦、開放順と全金履歴を確認')
+                    with session(browser) as page:
+                        verify_chain(server, browser, page, ended12, legacy)
+                    continue
                 with session(browser) as page:
                     verify(server, page, version)
                 print(f'v{version} からの再開、設定、一手戻し、最短手数と金の印の保持を確認')
                 if version == '0.3.1':
                     server.files = legacy
                     with session(browser) as page:
-                        middle, won, ended, retry = checkpoints(server, page)
+                        middle, won, ended, retry = checkpoints(server, page, version)
+                        ended12 = ended
                     with session(browser) as page:
                         verify_insert(server, page, middle)
                     print('旧4面の途中手順、章の閲覧、開放状態を確認')

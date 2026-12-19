@@ -133,19 +133,33 @@ function fireball(c,a,m,end){
 // 月兎の三日月針。穴を囲う金の弧と、ひと振りの細い針を接線に沿わせる。
 const moon=new Path2D('M-8 -13C-15 3 -2 16 12 5C6 23 -24 16 -17 -5Q-15 -10 -8 -13Z');
 const pin=new Path2D('M0 0Q-19 -4 -36 -6C-50 -6 -50 6 -36 6Q-19 4 0 0Z');
+// 四方跳ね。枝分かれした小さな角と、角先から芽吹いた一枚の葉。
+const twig=new Path2D('M-6 0Q-22 -3 -30 -16L-29 -7L-46 -14Q-35 -1 -13 0Q-35 1 -46 14L-29 7L-30 16Q-22 3 -6 0Z');
+const leaf=new Path2D('M0 0Q-17 -16 -30 0Q-17 16 0 0Z');
+function sprig(c,light,edge){
+  c.lineWidth=4;c.strokeStyle=edge;c.fillStyle=gold;c.stroke(twig);c.fill(twig);
+  c.stroke(leaf);c.fillStyle=light;c.fill(leaf);
+  c.lineWidth=1.8;c.strokeStyle=ivory;c.stroke(leaf);
+  line(c,-28,0,-5,0,edge,2);gem(c,-21,0,6,ivory,10,diamond);
+  gem(c,0,0,8,'#fff',11)
+}
 // 横からは番号札の下へ。打撃光と針の終点を同じ位置にする。
 const pinInset=22,pinHeight=13;
-function jump(c,a,m,x,y,needle){
-  // cells は着地できる1マスだけ。飛距離や中間点をマス数から推定しない。
-  const [tx,ty]=Art.xy(a.cells[0]),dx=Math.sign(tx-x),dy=Math.sign(ty-y);
-  const hit=a.hits.length>0,f=m.flight,age=m.ms-m.impact;
+function jump(c,a,m,x,y,vm,q){
+  // cells には着地できるマスだけが入る。四方への一斉射撃でも命中と空振りは個別。
+  const [tx,ty]=Art.xy(q),dx=Math.sign(tx-x),dy=Math.sign(ty-y);
+  const hit=a.hits.some(h=>h.p===q),f=m.flight,age=m.ms-m.impact;
+  const branch=a.kind==='crown',scatter=Math.min(hit?152:113,m.total-m.impact);
+  // 構えの四灯は角に直接描く。残光が消えたら、ほどけた分身の角を参照しない。
+  if(age>=scatter||branch&&!f)return;
   const edge=a.actor?'#8c2e56':'#422365',light=a.actor?'#ff9587':mint;
   const side=a.from%5===4?-1:1,face=dx||side;
-  const sx=x+face*(a.actor?29:dx?45:dy<0?35:52),sy=y+(a.actor?-25:dx?-6:dy<0?-13:3);
+  const [sx,sy]=branch?vm.antlers[direction(a.from,q)]:
+    [x+face*(a.actor?29:dx?45:dy<0?35:52),y+(a.actor?-25:dx?-6:dy<0?-13:3)];
   const ex=tx-dx*(hit?pinInset:0),ey=ty+(hit?(dx?pinHeight:-dy*pinInset):0);
   // 通常は上・右へ張り出す。上段と右端だけ予告に合わせて内側に返す。
-  const bowX=dy?side*126-(sx-x):0;
-  const bowY=dx?(a.from<5?126:-126)-(sy-y)-(ey-ty):0;
+  const bowX=dy?side*(branch&&dy>0?172:126)-(sx-x):0;
+  const bowY=dx?(a.from<5?126:branch?-164:-126)-(sy-y)-(ey-ty):0;
   const px=t=>mix(sx,ex,t)+2*t*(1-t)*bowX;
   const py=t=>mix(sy,ey,t)+2*t*(1-t)*bowY;
   const angle=t=>Math.atan2(ey-sy+2*(1-2*t)*bowY,ex-sx+2*(1-2*t)*bowX);
@@ -153,6 +167,7 @@ function jump(c,a,m,x,y,needle){
     const k=span(m.charge,.28,1);
     if(!k)return;
     // 分身の技はリラの針穴、敵自身の技はたわんだ耳から。
+    const needle=vm.needle;
     c.save();c.translate(needle?needle[0]:sx,needle?needle[1]:sy);
     c.scale(k,k);c.rotate(angle(0)-1+k);
     glow(c,0,0,23,light);gem(c,0,0,11,ivory);
@@ -168,7 +183,7 @@ function jump(c,a,m,x,y,needle){
     c.quadraticCurveTo(px(start)+h*(ex-sx+2*(1-2*start)*bowX),
                        py(start)+h*(ey-sy+2*(1-2*start)*bowY),px(f),py(f));
     paint(c,null,edge,6);paint(c,null,light,3.5);paint(c,null,ivory,1.4);
-    for(let i=1;i<=6;i++){
+    for(let i=1;i<=6;i+=branch?2:1){
       const u=i/7;
       if(u<=start||u>=f)continue;
       const radius=sin(pi*(f-u))*(i%2?7:9);
@@ -182,20 +197,21 @@ function jump(c,a,m,x,y,needle){
     c.save();c.translate(px(f),py(f));c.rotate(angle(f));
     const scale=.42+.58*ease(clamp(f*3))+.16*sin(pi*f);
     c.scale(scale,scale);glow(c,-25,0,27,light);
+    if(branch){sprig(c,light,edge);c.restore();return}
     c.strokeStyle=edge;c.lineWidth=4;c.stroke(pin);c.fillStyle=gold;c.fill(pin);
     line(c,-35,-2,-3,0,ivory,2);oval(c,-37,0,5,2,edge);
     c.translate(-27,0);c.stroke(moon);c.fillStyle=light;c.fill(moon);
     c.strokeStyle=ivory;c.lineWidth=1.5;c.stroke(moon);
     gem(c,26,0,7,ivory,11);c.restore()
   }else{
-    // 命中時は二つに割れた月、空振り時は足元でほどける小さな月だけ。
-    const k=clamp(age/Math.min(hit?152:113,m.total-m.impact));
-    if(k===1)return;
+    // 角先は葉に、月の針は三日月に戻る。空振り時は一片だけを小さく残す。
+    const k=age/scatter;
     c.save();c.translate(ex,ey);c.rotate(angle(1));c.globalAlpha=1-k*k;
+    const shape=branch?leaf:moon;
     for(let i=0;i<(hit?2:1);i++){
       c.save();c.rotate(i*pi+.86*ease(k));c.translate(0,(hit?34:9)*ease(k));
-      c.scale(1-k*.5,1-k*.5);c.lineWidth=3;c.strokeStyle=edge;c.stroke(moon);
-      c.fillStyle=hit?gold:light;c.fill(moon);gem(c,12,5,8,ivory);c.restore()
+      c.scale(1-k*.5,1-k*.5);c.lineWidth=3;c.strokeStyle=edge;c.stroke(shape);
+      c.fillStyle=hit?gold:light;c.fill(shape);gem(c,branch?-14:12,branch?0:5,8,ivory);c.restore()
     }
     c.restore()
   }
@@ -360,18 +376,19 @@ function slash(c,a,m){
   c.restore()
 }
 function direction(from,p){
-  return p===from-5?0:p===from+5?2:p>from?1:3
+  if(from%5===p%5)return p<from?0:2;
+  return p>from?1:3
 }
 
 // 命中の光は武器が触れた位置に残す。奥へ流れる風は押し出せたときだけ。
-function impact(c,a,m,unit,h,friendly){
+function impact(c,a,m,unit,h,friendly,d){
   const age=m.ms-m.impact,k=clamp(age/164),e=ease(k);
   if(k>=1)return;
   const fire=a.kind==='gun',spear=a.kind==='push';
   const col=friendly?gold:!unit.id?'#ff7578':fire?'#ff9a37':mint;
   const rim=fire?'#b93135':friendly?'#99265a':!unit.id?'#872939':'#433267';
   c.save();
-  if(a.kind==='jump')c.translate(-pinInset,(a.d===1?1:a.d===3?-1:0)*pinHeight);
+  if(ClockRules.isLeap(a.kind))c.translate(-pinInset,(d===1?1:d===3?-1:0)*pinHeight);
   else c.translate(fire?-26:-14,spear?(a.d%2===0?16:4)*(a.d>1?-1:1):0);
   c.globalAlpha=1-k*k;
   if(spear&&unit.hp){
@@ -410,9 +427,10 @@ function impact(c,a,m,unit,h,friendly){
   c.restore()
 }
 const crown=new Path2D('M-18 9L-23 -12L-10 -3L0 -18L10 -3L23 -12L18 9ZM-17 14H17');
+const coronet=new Path2D('M-10 12Q-28 6 -33 -14L-20 -6Q-20 -16 -15 -21Q-16 -4 -7 0L0 -10L7 0Q16 -4 15 -21Q20 -16 20 -6L33 -14Q28 6 10 12L0 18Z');
 // 影の裾がほぐれ、舞い上がる光に変わる。王冠の余韻は勝利時だけ。
-function free(c,m,lord){
-  const k=m.release,t=m.after;
+function free(c,m,kind){
+  const k=m.release,t=m.after,lord=ClockRules.isLord(kind);
   if(!k)return;
   c.save();
   c.globalAlpha=1-span(t,.68,1);
@@ -430,14 +448,17 @@ function free(c,m,lord){
     gem(c,x,y,(lord?9:6)*sin(pi*u*.82),i%3===0?mint:ivory,6,i%2?diamond:glint)
   }
   if(lord){
-    const q=ease(span(t,.15,.78));
+    // アルクの一礼を見せたあと、広がった角だけが金のしるしになる。
+    const grove=kind==='crown',shape=grove?coronet:crown;
+    const q=ease(span(t,grove ? .35 : .15,.78));
     const size=q*(1+.25*sin(pi*q));
     if(size>0){
       c.translate(0,28-45*q);c.rotate((1-q)*.72);c.scale(size,size);
-      glow(c,0,0,55,'#ffcd59');c.strokeStyle=ink;c.lineWidth=6;c.stroke(crown);
-      c.fillStyle='#ffd76a';c.fill(crown);c.strokeStyle=ivory;c.lineWidth=2.5;c.stroke(crown);
-      gem(c,0,-1,10,'#b4513c',9,diamond);gem(c,0,-1,6,mint,5,diamond);
-      gem(c,21,-12,10,ivory)
+      glow(c,0,0,55,'#ffcd59');c.strokeStyle=ink;c.lineWidth=6;c.stroke(shape);
+      c.fillStyle='#ffd76a';c.fill(shape);c.strokeStyle=ivory;c.lineWidth=2.5;c.stroke(shape);
+      gem(c,0,grove?4:-1,10,grove?'#19575f':'#b4513c',9,diamond);
+      gem(c,0,grove?4:-1,6,mint,5,diamond);
+      gem(c,grove?32:21,-12,10,ivory)
     }
   }
   c.restore()
@@ -466,13 +487,13 @@ function letters(c,msg,x,y,font,color,rim){
 }
 // 交換と引き寄せには数値も打撃の光も出さない。数字は実際の行き先へ追従。
 function damage(c,a,m,h,combo,off){
-  const [x,y]=Art.xy(h.p),u=a.after.units[h.id],lord=u.kind==='king';
+  const [x,y]=Art.xy(h.p),u=a.after.units[h.id],lord=ClockRules.isLord(u.kind);
   const friendly=a.actor!==0&&h.id!==0;
-  const d=a.kind==='king'?direction(a.from,h.p):a.d;
-  rotated(c,x,y,d);impact(c,a,m,u,h,friendly);c.restore();
+  const d=a.d===4?direction(a.from,h.p):a.d;
+  rotated(c,x,y,d);impact(c,a,m,u,h,friendly,d);c.restore();
   if(!u.hp){
     c.save();c.translate(x,y);
-    if(h.id)free(c,m,lord);else defeat(c,m);
+    if(h.id)free(c,m,u.kind);else defeat(c,m);
     c.restore()
   }
   const [tx,ty]=Art.xy(u.p),t=m.after,scale=1+.16*sin(pi*clamp((m.ms-m.impact)/112));
@@ -492,8 +513,8 @@ function draw(c,vm){
   if(!a||!a.cells.length||a.kind==='cat')return;
   const [x,y]=Art.xy(a.from);
   c.save();c.lineJoin=c.lineCap='round';
-  if(a.kind==='jump'){
-    jump(c,a,m,x,y,vm.needle)
+  if(ClockRules.isLeap(a.kind)){
+    for(const q of a.cells)jump(c,a,m,x,y,vm,q)
   }else if(a.kind==='king'){
     for(const p of a.cells){
       rotated(c,x,y,direction(a.from,p));slash(c,a,m);c.restore()

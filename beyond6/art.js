@@ -283,20 +283,26 @@ function direction(from,to){
 }
 function route(c,s,a,hot,selected,t,lanes){
   const color=selected?'#62fff2':hot?'#ff6241':'#f74639',edge=selected?'#024d55':'#701934';
-  if(a.kind==='jump'){
-    if(!a.cells.length)return;
-    // 通過点には塗りも矢印も置かない。端では盤の内側へ弓なりに曲げる。
-    const [x,y]=xy(a.from),q=a.cells[0],[tx,ty]=xy(q),d=a.d;
-    const bx=dx[d]?0:x>550?-1:1,by=dy[d]?0:y<110?1:-1;
-    const occupied=R.at(s,q),pad=occupied?44:0;
-    const ex=tx-dx[d]*pad,ey=ty-dy[d]*pad;
+  if(R.isLeap(a.kind)){
+    // 飛び越すマスには印を付けず、着地点だけに菱形を置く。
+    const [x,y]=xy(a.from);
     c.save();c.lineCap='round';
-    c.beginPath();c.moveTo(x+dx[d]*40+bx*32,y+dy[d]*40+by*32);
-    c.quadraticCurveTo((x+tx)/2+bx*93,(y+ty)/2+by*93,ex,ey);
-    c.setLineDash([6,10]);paint(c,null,edge,7);paint(c,null,color,3.8);c.setLineDash([]);
-    const r=(selected||hot?14:11)+(hot?Math.sin(t*6)*2:0);
-    path(c,[ex,ey-r,ex+r,ey,ex,ey+r,ex-r,ey],edge,color,3,true);
-    star(c,ex,ey,r*.68,color);
+    for(const q of a.cells){
+      const [tx,ty]=xy(q),d=direction(a.from,q),dest=R.at(s,q);
+      // 月兎と角冠が互いを狙うときは弧を上下（左右）に分ける。
+      const counter=a.kind==='crown'&&dest?.kind==='jump'&&(lanes[a.from]&(1<<((d+2)%4)));
+      const bx=dx[d]?0:x>550||counter&&x>110?-1:1;
+      const by=dy[d]?0:y<110||counter&&y<550?1:-1;
+      // 下から主を狙う印は体力の横へ。手前の封晶に着弾するように見せない。
+      const beside=d===0&&dest&&R.isLord(dest.kind),pad=dest?44:0;
+      const ex=beside?tx+bx*42:tx-dx[d]*pad,ey=beside?ty+25:ty-dy[d]*pad;
+      c.beginPath();c.moveTo(x+dx[d]*40+bx*32,y+dy[d]*40+by*32);
+      c.quadraticCurveTo((x+tx)/2+bx*93,(y+ty)/2+by*93,ex,ey);
+      c.setLineDash([6,10]);paint(c,null,edge,7);paint(c,null,color,3.8);c.setLineDash([]);
+      const r=(selected||hot?14:11)+(hot?Math.sin(t*6)*2:0);
+      path(c,[ex,ey-r,ex+r,ey,ex,ey+r,ex-r,ey],edge,color,3,true);
+      star(c,ex,ey,r*.68,color)
+    }
     c.restore();return
   }
   for(const q of a.cells){
@@ -307,7 +313,7 @@ function route(c,s,a,hot,selected,t,lanes){
     const x0=tx-78*dx[d],y0=ty-78*dy[d]+inset;
     const dest=R.at(s,q);
     const crossed=lanes[q]&(1<<((d+1)%4));
-    const len=(dest?(d===0&&dest.id?(dest.kind==='king'?23:28):42):crossed?50:76)-inset;
+    const len=(dest?(d===0&&dest.id?(R.isLord(dest.kind)?23:28):42):crossed?50:76)-inset;
     c.save();
     const margin=selected?16:12;
     c.translate(-dy[d]*margin,dx[d]*margin);
@@ -363,7 +369,9 @@ function draw(board,vm,t){
   const m=vm.motion,cast=active?.source>0;
   const [cx,cy]=xy(cat.p);
   const source=s.units[select||steal];
-  const faceOf=a=>a?.d===3||a?.kind==='jump'&&a.d%2===0&&a.from%5===4?-1:1;
+  // 左端では角冠の分身が右へ現れる。針で顔を隠さないようリラは左を向く。
+  const faceOf=a=>a?.d===3||a?.kind==='jump'&&a.d%2===0&&a.from%5===4||
+    a?.kind==='crown'&&a.from%5===0?-1:1;
   const facing=faceOf(aim??vm.spell??(cast?active:null));
   let needle;
   // 照準中の糸は駒と矢印より奥。確定した瞬間から、足元を滑る影に視線を渡す。
@@ -427,9 +435,12 @@ function draw(board,vm,t){
     }
     const face=me?facing:hi&&active?faceOf(active):((R.bearing(s,u)===3||R.bearing(s,u)!==1&&u.p%5>cat.p%5)?-1:1);
     const tuck=me&&cast?poses.rise:0;
-    const size=(me||u.kind==='king'?106:99)+(hi&&!active?5:0)-tuck*12;
-    const point=Actors.draw(c,u.kind,0,me?-6+8*tuck:-7,size,t+u.id*.42,{face,hit,power,pose:pose||undefined});
+    const size=(me||R.isLord(u.kind)?106:99)+(hi&&!active?5:0)-tuck*12;
+    const point=Actors.draw(c,u.kind,0,me?-6+8*tuck:-7,size,t+u.id*.42,{
+      face,hit,power,pose:pose||undefined,bow:active&&!active.after.units[u.id].hp?m.release:0
+    });
     if(me)needle=point;
+    else if(hi&&active?.kind==='crown')vm.antlers=point;
     c.restore()
   }
   // 分身は発動前のマスから立ち上がる。リラが鏡を抜けても起点は移さない。
@@ -466,12 +477,12 @@ function draw(board,vm,t){
       c.save();
       c.globalAlpha=ease((Math.hypot(x-44-peer[0],y-33-peer[1])-28)/40)
     }
-    // 右端から上に跳ねる針と重なる札だけ、発射姿勢に追従した座標で残光の手前に描く。
-    if(active?.kind==='jump'&&active.actor===u.id&&active.d===0&&active.from%5===4){
+    // 右端の上向きの針と角冠の光に重なる番号札は、残光の手前に描く。
+    if(active?.actor===u.id&&(active.kind==='crown'||active.kind==='jump'&&active.d===0&&active.from%5===4)){
       vm.jumpBadge={x:x-44,y:y-45,id:u.id}
     }else badge(c,x-44,y-45,u.id,u.id===select||hot===u.id);
     if(peer)c.restore();
-    if(u.kind==='king'&&future.units[u.id].p===u.p){
+    if(R.isLord(u.kind)&&future.units[u.id].p===u.p){
       const hp=active&&m.ms>=m.impact?active.after.units[u.id].hp:u.hp;
       if(active&&active.kind!=='cat')health={x,y,u,hp};
       else hpBar(c,x,y,u,hp)
@@ -479,7 +490,9 @@ function draw(board,vm,t){
     if(u.id===select||u.id===off){
       c.save();
       if(peer)c.globalAlpha=ease((Math.hypot(x+43-peer[0],y-30-peer[1])-28)/40);
-      rest(c,x,y);c.restore()
+      if(active?.kind==='crown')vm.restBadge={x,y};
+      else rest(c,x,y);
+      c.restore()
     }
     else if(u.id===s.stolen&&!active&&!steal)lock(c,x,y)
   }
@@ -534,6 +547,7 @@ function effects(canvas,vm,t,health){
  dirty=true;
  c.save();c.setTransform(2,0,0,2,90,90);c.lineJoin='round';c.lineCap='round';
  Strikes.draw(c,vm);
+ if(vm.restBadge)rest(c,vm.restBadge.x,vm.restBadge.y);
  if(vm.jumpBadge){
    const {x,y,id}=vm.jumpBadge;badge(c,x,y,id,false)
  }

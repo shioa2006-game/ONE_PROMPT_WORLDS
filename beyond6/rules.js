@@ -10,7 +10,8 @@
     hook: ['糸蜘蛛','糸引き','直線上の最初の相手を手前の隣まで引く。'],
     swap: ['鏡狐','鏡渡り','直線上の最初の相手と位置を交換する。'],
     jump: ['月兎','跳ね針','駒や封晶を越え、2マス先だけに1ダメージ。'],
-    king: ['影の主','影の刃','上下左右の隣すべてに1ダメージ。']
+    king: ['影の主','影の刃','上下左右の隣すべてに1ダメージ。'],
+    crown:['角冠のアルク','四方跳ね','上下左右の2マス先すべてに1ダメージ。']
   };
   function step(p,d) {
     const q=p+[-5,1,5,-1][d];
@@ -22,14 +23,19 @@
         ({id,kind,p,hp,pattern,max:hp})),cross:0};
   }
   const at=(s,p)=>s.units.find(u=>u.hp>0&&u.p===p);
-  const king=s=>s.units.find(u=>u.kind==='king');
-  const bearing=(s,u)=>u.kind==='king'?4:Number(u.pattern[s.turn%u.pattern.length]);
+  // 勝敗を決める「主」と、技の向き・射程は別々に判定する。
+  const isLord=kind=>kind==='king'||kind==='crown';
+  const isFour=kind=>kind==='king'||kind==='crown';
+  const isLeap=kind=>kind==='jump'||kind==='crown';
+  const king=s=>s.units.find(u=>isLord(u.kind));
+  const bearing=(s,u)=>isFour(u.kind)?4:Number(u.pattern[s.turn%u.pattern.length]);
   // 一つの計算を予告と実行で共有。移動済みの駒は新しい位置から同じ方向を狙う。
   function trace(s,actor,kind,d) {
     const from=s.units[actor].p, cells=[],hits=[];
-    for(const dir of (kind==='king'?[0,1,2,3]:[d])) {
-      // 跳ね針は途中の駒と封晶を飛び越す。盤外から折り返さず、着地点だけを記録する。
-      let q=kind==='jump'?step(from,dir):from;
+    const leap=isLeap(kind),four=isFour(kind);
+    for(const dir of (four?[0,1,2,3]:[d])) {
+      // 跳ね針と四方跳ねは途中の駒と封晶を飛び越す。盤外から折り返さず、着地点だけを記録する。
+      let q=leap?step(from,dir):from;
       if(q===-1)continue;
       while((q=step(q,dir))!==-1 && !s.walls.includes(q)) {
         cells.push(q);
@@ -45,7 +51,7 @@
           hits.push({id:target.id,p:q,to,damage});
           break;
         }
-        if(['push','king','cat','jump'].includes(kind)) break;
+        if(leap||four||kind==='push'||kind==='cat') break;
       }
     }
     return {actor,kind,d,from,cells,hits};
@@ -56,7 +62,7 @@
     const list=[];
     for(const u of s.units) {
       if(!u.hp||u.id===s.stolen)continue;
-      for(const d of u.kind==='king'?[4]:[0,1,2,3]) {
+      for(const d of isFour(u.kind)?[4]:[0,1,2,3]) {
         const a=trace(s,0,u.kind,d);
         if(a.cells.length && (u.id || !a.hits.length)) list.push({...a,source:u.id});
       }
@@ -71,7 +77,7 @@
       if(a.kind==='swap')s.units[a.actor].p=h.p;
       target.hp-=h.damage;
       if(target.hp)target.p=h.to;
-      if(a.actor && target.kind==='king' && h.damage)s.cross++;
+      if(a.actor && isLord(target.kind) && h.damage)s.cross++;
     }
     if(!king(s).hp)s.out='win';
     else if(!s.units[0].hp)s.out='ko';
@@ -101,7 +107,7 @@
     if(!s.left&&!s.out)s.out='time';
     return {s,events};
   }
-  const api={dirs,info,start,at,king,step,bearing,trace,forecast,moves,preview,play};
+  const api={dirs,info,start,at,isLord,isFour,isLeap,king,step,bearing,trace,forecast,moves,preview,play};
   if(typeof module!=='undefined')module.exports=api;
   else root.ClockRules=api;
 })(globalThis);

@@ -201,6 +201,9 @@ def verify_casts(p, speed):
         ('O10', [[1, 0], [3, 1]], 5, 4, 'king', 3, 291),
         ('N04', [], 1, 0, 'jump', 0, 265),
         ('N04', [], 1, 1, 'jump', 1, 265),
+        ('N05', [], 2, 0, 'hook', 1, 326),
+        ('N06', [], 4, 4, 'crown', 3, 320),
+        ('N06', [[0, 1]], 4, 4, 'crown', 0, 320),
     ]:
         resume(p, stage, path, speed)
         event, final = p.evaluate("""([src,d])=>{
@@ -228,6 +231,9 @@ def verify_casts(p, speed):
         if kind == 'jump':
             assert event['cells'] == ([12] if hits else [0])
             assert p.evaluate('a=>Motion.plan(a).total', event) == (465 if hits else 419)
+        if kind == 'crown':
+            assert event['cells'] == ([7, 19, 15] if hits else [18])
+            assert p.evaluate('a=>Motion.plan(a).total', event) == (560 if hits else 474)
         p.clock.fast_forward(arrival - 16)
         assert p.evaluate('echoes') == [kind]
         assert p.evaluate('framesSeen.at(-1)[4]===0 && !cues.some(c=>c[0]==="impact")')
@@ -249,7 +255,7 @@ def verify_casts(p, speed):
         p.keyboard.press('Space')
         p.clock.fast_forward(80)
         assert p.evaluate('board') == final and p.evaluate('emptyFx()')
-    print(f'{speed}倍速、取得{THREAD // speed} ms。6種類の分身・空振り・3体同時命中で、'
+    print(f'{speed}倍速、取得{THREAD // speed} ms。7種類の分身・空振り・3体同時命中で、'
           '取得音・接触時刻と移動開始・確定結果を確認')
 
 
@@ -318,6 +324,120 @@ def verify_jump(p):
     print('跳ね針の速度変更・射出と着弾・主の体力・魔女への交代・中断・兎本人の空振りを確認')
 
 
+def verify_crown(p):
+    resume(p, 'N06', [], 1)
+    speed = p.locator('[data-cmd=speed]')
+    hp = p.locator('#stats .crown svg[fill="currentColor"]')
+    p.keyboard.press('m')
+    assert p.evaluate('saved().sound')
+    advance = p.clock.fast_forward
+    # 封晶を越えた上と両脇の3体に一斉着弾。倍率を戻しても音・体力の更新は1回。
+    p.keyboard.press('4')
+    p.keyboard.press('ArrowLeft')
+    advance(470)
+    speed.evaluate('el=>el.click()')
+    advance(21)
+    assert p.evaluate('framesSeen.at(-1).slice(0,4)') == [0, 172, 4, True]
+    assert p.evaluate('cues.at(-1)') == ['launch', 0]
+    advance(37)
+    speed.evaluate('el=>el.click()')
+    advance(58)
+    assert hp.count() == 4 and p.evaluate('!emptyFx() && !cues.some(c=>c[0]==="impact")')
+    advance(16)
+    assert hp.count() == 3 and p.evaluate('cues.at(-1)') == ['impact', 0]
+    advance(110)
+    advance(130)
+    assert p.evaluate('framesSeen.at(-1).slice(0,2)') == [1, 0]
+    advance(217)
+    assert hp.count() == 2 and '2連撃' in p.locator('#guide').inner_text()
+    advance(242)
+    assert p.evaluate('!busy && emptyFx()')
+    first = p.evaluate('expected("N06",4,4)')
+    assert p.evaluate('board') == first
+    assert p.evaluate('cues.filter(c=>c[0]==="impact")') == [['impact', 0], ['impact', 1]]
+
+    # 倍速からの一手再生は等速。その次は倍速のまま、アルク自身がリラと月兎に同時命中。
+    speed.evaluate('el=>el.click()')
+    p.evaluate('clearLog()')
+    p.locator('[data-cmd=replay]').evaluate('el=>el.click()')
+    for delay in (170, 170, 172, 74, 74, 110, 130, 92, 125, 242):
+        advance(delay)
+    assert p.evaluate('framesSeen.every(f=>!f[3]) && saved().fast && !busy && emptyFx()')
+    assert p.evaluate('board') == first
+    assert p.evaluate('cues.filter(c=>c[0]==="impact")') == [['impact', 0], ['impact', 1]]
+    p.evaluate('clearLog()')
+    p.keyboard.press('1')
+    p.keyboard.press('ArrowUp')
+    for delay in (170, 70, 63, 100, 46):
+        advance(delay)
+    assert p.evaluate('framesSeen.at(-1).slice(0,4)') == [4, 93, 1, True]
+    assert p.evaluate('cues.at(-1)') == ['launch', 4]
+    advance(57)
+    assert p.evaluate('!emptyFx() && cues.at(-1)[0]==="launch"')
+    advance(17)
+    assert p.evaluate('cues.at(-1)') == ['impact', 4]
+    advance(142)
+    assert p.evaluate('!busy && emptyFx() && board.units[0].hp===1 && !board.units[1].hp')
+    assert p.evaluate('cues.filter(c=>c[0]==="impact")') == [['impact', 0], ['impact', 4]]
+    assert p.evaluate('Array.from(new Set(echoes))') == ['jump']
+
+    # 止めた飛翔に打音や残像が続かないことと、最終打から章の主の解放までを確認。
+    for undo in (True, False):
+        p.evaluate('clearLog()')
+        p.keyboard.press('4')
+        p.keyboard.press('ArrowUp')
+        for delay in (170, 86, 37):
+            advance(delay)
+        assert p.evaluate('busy && !emptyFx()')
+        if undo:
+            p.keyboard.press('z')
+            p.evaluate('clearLog()')
+            advance(1200)
+            assert p.evaluate('!busy && emptyFx() && !cues.length && !echoes.length')
+            assert p.evaluate('saved().path') == [[4, 4], [1, 0]]
+    for delay in (37, 70, 63, 75):
+        advance(delay)
+    assert p.evaluate('!busy && emptyFx() && board.out==="win"')
+    assert p.evaluate('saved().record.N06') == dict(steps=3, gold=True)
+    assert p.evaluate('cues.filter(c=>c[0]==="impact")') == [['impact', 0]]
+    print('四方跳ねの速度変更、3体同時命中、連撃、一手再生、本人の2体同時命中、中断、解放を確認')
+
+
+def verify_landings(p):
+    # 架空の盤面だけを別の Canvas に描き、打撃光の中心と封晶の中心の不透明度を調べる。
+    p.reload()
+    samples = p.evaluate("""() => {
+      const R=ClockRules,b=document.createElement('canvas'),fx=document.createElement('canvas');
+      b.width=b.height=1320;fx.width=fx.height=660;
+      const ctx=fx.getContext('2d',{willReadFrequently:true});
+      return [[12,[7,11,13,17],[2,14,22,10]],[0,[1,5,2],[10]],[4,[3,9],[14,2]],
+        [20,[15,21],[10,22]],[24,[19,23,14],[22]]].map(([cat,walls,targets])=>{
+          const enemies=targets.map((q,i)=>[i===targets.length-1?'crown':'gun',q,'1',4]);
+          const s=R.start({cat,walls,enemies,limit:1}),active=R.play(s,enemies.length,4).events[0];
+          const plan=Motion.plan(active);
+          function frame(ms){
+            const vm={s,active,motion:Motion.sample(plan,ms,false),select:0,off:enemies.length};
+            Art.draw(b,vm,1);
+            ctx.clearRect(0,0,660,660);Strikes.draw(ctx,vm);
+            const at=(x,y)=>ctx.getImageData(x,y,1,1).data[3];
+            const [x,y]=Art.xy(cat);
+            const flashes=targets.map(q=>{
+               const [tx,ty]=Art.xy(q);
+               return at(tx-22*Math.sign(tx-x),ty+(ty===y?13:-22*Math.sign(ty-y)))
+            });
+            return [flashes,walls.map(q=>at(...Art.xy(q)))]
+          }
+          return [frame(plan.impact-74), frame(plan.impact), frame(plan.total-1)]
+        })
+    }""")
+    assert len(samples) == 5
+    for count, (flight, contact, end) in zip([4, 1, 2, 2, 1], samples):
+        assert flight[0] == end[0] == [0] * count
+        assert contact[0] == [255] * count
+        assert all(not any(walls) for _, walls in (flight, contact, end))
+    print('中央と四隅の仮盤面で、発動中・着弾時・終了時の打撃光の位置と封晶の通過を確認')
+
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -331,6 +451,8 @@ if __name__ == '__main__':
             verify_casts(page, 1)
             verify_casts(page, 2)
             verify_jump(page)
+            verify_crown(page)
+            verify_landings(page)
             assert not errors, errors
         finally:
             browser.close()

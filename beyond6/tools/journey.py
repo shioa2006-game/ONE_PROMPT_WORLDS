@@ -1,4 +1,4 @@
-"""4画面で初回の章遷移・月兎・地図・終幕を検査。記録は毎回空のブラウザで作る。"""
+"""4画面で初回の章遷移・月兎・アルク・地図・終幕を検査。記録は毎回空のブラウザで作る。"""
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -41,7 +41,7 @@ def check(browser, width, height):
             p.mouse.move(2, 2)
         p.wait_for_timeout(115)
         assert p.evaluate("""() => [...document.querySelectorAll(
-            '#dialog,#floorNo,#floorName,#nav,#tools,.row,.stop,.land,.chartTitle,#marque h1,#marque .sub,#board'
+            '#dialog,#floorNo,#floorName,#nav,#tools,.row,#guide,.stop,.land,.chartTitle,.atlas .actions,.skilllist span,#marque h1,#marque .sub,#board'
         )].every(e=>{
             const r=e.getBoundingClientRect();
             return !r.width || (r.left>=-1 && r.right<=innerWidth+1 &&
@@ -70,17 +70,25 @@ def check(browser, width, height):
 
     # 操作マスのクリックまたはタップだけで新しい面へ。最初の三面は演出を送る。
     def play(code):
+        moves = []
         for src, d in zip(code[::2], code[1::2]):
             pos = p.evaluate("""([id,d])=>{
                 const v=JSON.parse(localStorage.getItem('onePromptWorlds.beyond6.v2'));
                 let s=ClockRules.start(Floors.find(l=>l.id===v.id));
                 for(const a of v.path)s=ClockRules.play(s,...a).s;
-                return ClockRules.moves(s).find(a=>a.source===id && a.d===d).cells[0]
+                const move = ClockRules.moves(s).find(a=>a.source===id && a.d===d);
+                if (!move) throw Error(JSON.stringify({v,id,d}));
+                return move.cells[0]
             }""", [int(src), int(d)])
             if src != '0':
                 press(f'.row[data-id="{src}"]')
             tile(pos)
+            # タップから click が届くのを確認した後で演出を送る。
+            moves.append([int(src), int(d)])
+            p.wait_for_function("""([k,path])=>JSON.stringify(JSON.parse(localStorage.getItem(k)).path)
+                                ===JSON.stringify(path)""", arg=[KEY, moves])
             p.keyboard.press('Space')
+            p.wait_for_function("() => !document.querySelector('#queue .qtitle small').textContent.includes('行動中')")
         p.locator('[data-cmd=next]').wait_for()
 
     for path in ['11', '0203', '1044']:
@@ -110,41 +118,90 @@ def check(browser, width, height):
     assert saved()['record']['N04'] == dict(steps=1, gold=True)
     screen('victory')
     # 実時間での通しプレイと仮想時計を分離。直前の手順を別環境で復元して観察する。
-    live, record = p, saved()
-    p = create_page()
-    p.clock.install(time='2026-01-01T00:00:00Z')
-    p.clock.pause_at('2026-01-01T00:00:05Z')
-    p.goto(live.url)
-    p.evaluate('([k,v])=>localStorage.setItem(k,JSON.stringify(v))', [KEY, record])
-    p.reload()
-    p.locator('#title [data-cmd=begin]').evaluate('el=>el.click()')
-    p.clock.fast_forward(80)
-    p.evaluate("""()=>{
-        const draw=Art.draw;
-        Art.draw=(c,v,t)=>{window.sample=[v.active?.actor??-1, v.motion?.ms]; return draw(c,v,t)}
-    }""")
-    p.locator('#dialog [data-cmd=replay]').evaluate('el=>el.click()')
-    last = 0
-    for ms in [72, 179, 305, 388, 466, 540, 619, 713, 818, 1050]:
-        p.clock.fast_forward(ms-last)
-        last = ms
-        actor, start = (2,805) if ms>=805 else (0,340) if ms>=340 else (-1,0)
-        assert p.evaluate('window.sample') == [actor, ms-start], (width, ms, p.evaluate('window.sample'))
-        screen(f'p{ms}')
-    p.clock.fast_forward(1600)
+    def replay_frames(prefix, times, phases, expected):
+        nonlocal p
+        live, record = p, saved()
+        p = create_page()
+        p.clock.install(time='2026-01-01T00:00:00Z')
+        p.clock.pause_at('2026-01-01T00:00:05Z')
+        p.goto(live.url)
+        p.evaluate('([k,v])=>localStorage.setItem(k,JSON.stringify(v))', [KEY, record])
+        p.reload()
+        p.locator('#title [data-cmd=begin]').evaluate('el=>el.click()')
+        p.clock.fast_forward(80)
+        p.evaluate("""()=>{
+            const draw=Art.draw;
+            Art.draw=(c,v,t)=>{window.sample=[v.active?.actor??-1, v.motion?.ms]; return draw(c,v,t)}
+        }""")
+        panel = '#dialog' if expected == '.win' else '#queue'
+        p.locator(panel + ' [data-cmd=replay]').evaluate('el=>el.click()')
+        last = 0
+        for ms in times:
+            p.clock.fast_forward(ms-last)
+            last = ms
+            start, actor = max(pair for pair in phases if pair[0] <= ms)
+            assert p.evaluate('window.sample') == [actor, ms-start], (width, ms, p.evaluate('window.sample'))
+            screen(f'{prefix}{ms}')
+        p.clock.fast_forward(1600)
+        assert p.locator(expected).is_visible() and saved() == record
+        p.close()
+        p = live
+
     assert saved()['path'] == [[1, 1]]
-    assert p.locator(".win").is_visible() and saved() == record
-    p.close()
-    p = live
+    replay_frames('p', [72, 179, 305, 388, 466, 540, 619, 713, 818, 1050],
+                  [(0, -1), (340, 0), (805, 2)], '.win')
     button('next')
+    assert saved()['id'] == 'N05' and 'N06' not in saved()['unlocked']
+    screen('grove')
+    play('2001')
+    assert saved()['record']['N05'] == dict(steps=2, gold=True)
+    button('next')
+    assert saved()['id'] == 'N06'
+    screen('guardian')
+    button('menu')
+    button('map')
+    button('chapter-1')
+    screen('six')
+    assert p.locator('.stop').count() == 6 and p.locator('.stop .gilt').count() == 5
+    assert p.locator('.stop.boss.here.ahead').get_attribute('data-stage') == 'N06'
+    button('floor-5')
+    tile(7)
+    screen('aim')
+    tile(19)  # 任意の有効な着地点から発動し、主と左右の2体に同時命中。
+    p.locator('.row.locked[data-id="4"]').wait_for()
+    assert saved()['path'] == [[4, 4]]
+    assert p.locator('.row').count() == 2
+    screen('lock')
+    replay_frames('cast', [132, 202, 290, 393, 495, 538, 586, 619, 660, 731, 845, 1010],
+                  [(0, -1), (340, 0), (900, 1)], '.row.locked[data-id="4"]')
+    snapshot = saved()
+    button('menu')
+    button('map')
+    button('chapter-1')
+    button('close')
+    button('close')
+    assert saved() == snapshot and p.locator('.row.locked[data-id="4"]').is_visible()
+    tile(5)
+    tile(7)
+    p.locator('.row[data-id="4"]:only-child').wait_for()
+    replay_frames('reply', [850, 902, 976, 1045, 1130],
+                  [(805, 4)], '.row[data-id="4"]:only-child')
+    tile(7)
+    tile(7)
+    p.locator('.win').wait_for()
+    assert saved()['record']['N06'] == dict(steps=3, gold=True)
+    assert '水鏡の運河' in p.locator('.next').inner_text()
+    screen('liberation')
+    button('next')
+    assert saved()['id'] == 'O04'
     for i, path in enumerate(['22021333', '112300', '1333214421', '11', '03205401',
-                              '32015441', '230131542202', '4020541020', '2033430143'], 5):
-        if i in (5, 8, 11, 13):
+                              '32015441', '230131542202', '4020541020', '2033430143'], 7):
+        if i in (7, 10, 13, 15):
             screen(f'play{i}')
         play(path)
         button('next')
     p.locator('.end').wait_for()
-    assert saved()['honors'] == dict(clear=[13], gold=[13])
+    assert saved()['honors'] == dict(clear=[15], gold=[15])
     screen('ending')
     button('map')
     screen('complete')
