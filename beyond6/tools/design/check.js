@@ -1,0 +1,72 @@
+// 旧12面の全局面を実物と突き合わせ、新要素だけの境界例を個別に検査する。
+'use strict';
+const M=require('./model.js'),R=require('../../rules.js'),A=require('node:assert/strict');
+const levels=require('./boards.js');
+function compare(){
+  let states=0,edges=0,actions=0;
+  for(const l of levels.filter(l=>l.id.startsWith('O'))){
+    let layer=[{base:R.start(l),s:M.start(l)}];
+    while(layer.length){
+      const next=new Map();
+      for(const {base,s} of layer){
+        states++;
+        const list=M.moves(l,s);
+        A.deepEqual(list.map(m=>m.code),R.moves(base).map(a=>''+a.source+a.d));
+        for(const m of list){
+          const v=R.play(base,m.i,m.d),w=M.play(l,s,m);
+          edges++;
+          actions+=w.log.length;
+          const {units,turn,stolen,cross,out}=v.s;
+          A.deepEqual([w.s.t,w.s.ban,w.s.cross,w.s.out,w.s.p,w.s.h],
+            [turn,stolen,cross,out,units.map(u=>u.hp?u.p:-1),units.map(u=>u.hp)]);
+          A.deepEqual(w.log.map(a=>[a.id,a.k,a.d,a.from,a.cells,a.hits.map(h=>[h.target,h.q,h.to,h.damage])]),
+            v.events.map(a=>[a.actor,a.kind,a.d,a.from,a.cells,a.hits.map(h=>[h.id,h.p,h.to,h.damage])]));
+          if(!out)next.set(JSON.stringify(v.s),{base:v.s,s:w.s});
+        }
+      }
+      layer=Array.from(next.values());
+    }
+  }
+  console.log('現行版と突き合わせた未決着局面・入力・行動',states,edges,actions);
+  A.deepEqual([states,edges,actions],[19182,180233,724037]);
+}
+function probes(){
+  const test={cat:10,walls:[11],enemies:[['jump',15,'1'],['king',12,'',2]],limit:3};
+  const mov=l=>M.moves(l,M.start(l)).filter(m=>m.i===1).map(m=>m.code);
+  A.deepEqual(mov(test),['10','11','12']);
+  A.deepEqual(mov({...test,walls:[12]}),['10','12']);
+  A.deepEqual(M.replay(test,'11')[0].log[0].cells,[12]);
+  const pair={...test,walls:[],pair:[11,12],enemies:[['gun',15,'1'],['king',12,'',2]]};
+  const both=M.replay(pair,'11')[0];
+  A.equal(both.log[0].other,-1);
+  A.deepEqual(both.log[0].hits.map(h=>h.damage),[1]); // 両端を直接含んでも重複なし
+  A.equal(both.s.h[2],0); // 主自身の次の攻撃で反射
+  const push={...pair,enemies:[['push',15,'1'],['king',11,'',2]]};
+  const a=M.replay(push,'11')[0];
+  A.equal(a.log[1].from,12);
+  A.equal(a.log[0].hits.length,1); // 着地で発火しない
+  A.equal(a.log[1].hits[0].via,true);
+  const echo=levels.find(l=>l.id==='N14');
+  const t=M.replay(echo,'2101');
+  A.equal(t[0].log[1].k,'king');
+  A.deepEqual(t[0].s.memory,['gun',1]);
+  A.deepEqual(t[1].s.memory,['king',4]);
+  A.equal(t[1].s.cross,2);
+  const v=M.replay(echo,'2113')[1];
+  A.deepEqual(v.s.memory,['gun',3]); // 借りた実効技と選び直した方向
+  A.equal(v.log.some(a=>a.id===1),false);
+  const last=M.replay(levels.at(-1),levels.at(-1).path);
+  A.deepEqual(last.map(r=>r.s.h[0]),[2,2,1,1,1]);
+  A.deepEqual(last.map(r=>r.s.cross),[0,1,2,2,2]); // 王自身からの反射は除外
+  A.equal(last[3].log.at(-1).hits[0].via,true);
+  const tide=levels.find(l=>l.id==='N12');
+  const tie=M.replay(tide,'0003130201').at(-1).s;
+  A.deepEqual([tie.out,tie.h[0],tie.h.at(-1)],['win',0,0]);
+  const wind=levels.find(l=>l.id==='N16');
+  const left=M.replay(wind,'33')[0].s,up=M.replay(wind,'30')[0].s;
+  A.deepEqual([left.p,left.h,left.ban],[up.p,up.h,up.ban]);
+  A.notEqual(M.key(wind,left),M.key(wind,up));
+  console.log('跳ね針、重複と移動、記憶、王の反射を確認');
+}
+probes();
+compare();
