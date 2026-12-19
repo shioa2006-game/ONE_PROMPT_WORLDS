@@ -10,7 +10,8 @@ function search(level,opts={}) {
       const effects=new Set();
       for(const m of R.moves(s)){
         if(opts.filter&&!opts.filter(s,m))continue;
-        const e=[m.source,m.kind==='cat'?m.d:m.hits.map(h=>h.id)].join(',');
+        // 同じ主に槍が当たっても、紋を介した場合だけ押し出しがない。
+        const e=[m.source,m.kind==='cat'?m.d:m.hits.map(h=>h.id+':'+h.to)].join(',');
         if(effects.has(e))continue;
         effects.add(e);
         const state=R.play(s,m.source,m.d,false).s;

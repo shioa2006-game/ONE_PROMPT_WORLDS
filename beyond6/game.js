@@ -24,6 +24,10 @@ function icon(key,size=21,fill='none',turn=0){
  return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" style="transform:rotate('+turn*90+'deg)" fill="'+fill+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[key]+'"/></svg>'
 }
 const btn=(a,text,cl='',title='')=>'<button type="button" class="'+cl+'" data-cmd="'+a+'"'+(title?' aria-label="'+title+'" title="'+title+'"':'')+'>'+text+'</button>';
+// ミオの技は通常の主と同じ。肖像と呼び名だけを差し替える。
+const mio=['水門守ミオ',...R.info.king.slice(1)];
+const identity=u=>u.skin==='mio'?mio:R.info[u.kind];
+const nameOf=u=>identity(u)[0];
 const portrait=u=>'<canvas data-unit="'+u+'" width="108" height="108"></canvas>';
 function faces(parent){
  for(const c of parent.querySelectorAll('[data-mood]'))Storybook.nox(c.getContext('2d'),96,97,182,0,c.dataset.mood);
@@ -61,7 +65,7 @@ function resize(){
  const compact=w/h<=.84;
  style.setProperty('--scale',compact?Math.min((w-12)/660,(h-12)/1290):Math.min((w-32)/1100,(h-20)/770));
  style.setProperty('--ds',Math.min((w-20)/550,(h-24)/730));
- style.setProperty('--wide',Math.min((w-20)/(w<=790?555:760),(h-24)/(w<=790?930:810)));
+ style.setProperty('--wide',Math.min((w-20)/(w<=790?555:760),(h-24)/(w<=790?975:862)));
  style.setProperty('--ts',w<h?Math.min(w/650,h/1190):Math.min(w/1250,h/715));
  style.setProperty('--end',w<h?Math.min((w-16)/550,h/1230):Math.min((w-20)/1130,(h-30)/550))
 }
@@ -121,13 +125,18 @@ function intro(){
 function help(){
  returnTo=modal;
  show('help','<h2>'+nox('wink')+'ノクスの手引き</h2><div class="explain">'+
- '<div><b>影縫い</b>敵か技を選び、水色のマスを押すと、リラの位置から技を使えるよ。影を奪われた敵はこの手ではお休み。次の一手だけ同じ敵の影は奪えない。</div>'+
- '<div><b>一歩動く</b>影を使わずに動くなら、隣の光る星を押そう。</div>'+
- '<div><b>赤い予告</b>影は本体より先に動く。狙うとリラの行動直後の予告に変わるよ。敵は番号順に、移動後も同じ向きで攻撃。跳ね針と四方跳ねは封晶を越えるよ。</div></div>'+
- '<div class="skilllist">'+['push','gun','hook','jump','swap','king','crown'].map(k=>'<span>'+portrait(k)+'<em>'+R.info[k][0]+'</em><b>'+R.info[k][1]+'</b>'+R.info[k][2]+'</span>').join('')+'</div>'+
- '<div class="explain"><div><b>勝利条件</b>体力・手数が尽きる前に影の主を倒すと全員を解放できる。ほかの敵の体力は1。敵の攻撃を影の主に当て、目標手数以内で勝てば金の印！</div>'+
+ '<div><b>影縫い</b>敵か技を選び、水色のマスを押そう。リラが技を使い、その敵は今回休む。次の一手だけ同じ敵の影は奪えないよ。</div>'+
+ '<div><b>一歩動く</b>隣の光る星を押すと、影を使わずに動けるよ。</div>'+
+ '<div><b>赤い予告</b>敵は番号順に、移動後も同じ向きで攻撃。狙うとリラの行動直後の予告に変わる。跳ね針と四方跳ねは封晶を越えるよ。</div>'+
+ '<div class="pairHelp"><canvas width="120" height="120" aria-hidden="true"></canvas><span><b>合わせ紋</b>攻撃が片方だけを通ると、空でももう片方の駒に1ダメージ。自分にも当たるよ。移動・糸引き・鏡渡りでは伝わらない。</span></div></div>'+
+ '<div class="skilllist">'+['push','gun','hook','jump','swap','king','crown','mio'].map(k=>{
+   const info=k==='mio'?mio:R.info[k];
+   return '<span>'+portrait(k)+'<em>'+info[0]+'</em><b>'+info[1]+'</b>'+info[2]+'</span>'
+ }).join('')+'</div>'+
+ '<div class="explain"><div><b>勝利条件</b>手数内に影の主を倒そう。相打ちも勝ち。ほかの敵は体力1。その攻撃を主に当て、目標手数内で勝てば金の印！</div>'+
  '<div>数字で敵を選び、矢印で発動・移動。四方攻撃は Enter でも発動。<br>右クリックか Esc で解除。Z で一手戻す、R でやり直す、Space で演出を送る。</div></div>'+
- actions(btn('close','わかった','gold')),'help',true)
+ actions(btn('close','わかった','gold')),'help',true);
+ Art.pairIcon($('dialog').querySelector('.pairHelp canvas'))
 }
 // 地図の閲覧中は進行と盤面に触れない。戻る先は最初に開いた画面だけ。
 function map(chapter=0){
@@ -153,10 +162,10 @@ function map(chapter=0){
  }
  function place(l){
    const i=L.indexOf(l),r=data.record[l.id],open=available(i);
-   const boss=l.enemies.find(([kind])=>R.isLord(kind)&&kind!=='king');
+   const boss=l.boss||l.enemies.find(([kind])=>R.isLord(kind)&&kind!=='king')?.[0];
    const label=!open?'未開放':r?'クリア':i===next?'次の挑戦':'未クリア';
    return '<button data-stage="'+l.id+'" '+(open?'data-cmd="floor-'+i+'"':'disabled')+' class="stop'+(boss?' boss':'')+(current===i?' here':'')+(i===next?' ahead':'')+'">'+
-    '<span class="ordinal">'+stageNo(i)+'</span>'+portrait((boss||l.enemies[0])[0])+
+    '<span class="ordinal">'+stageNo(i)+'</span>'+portrait(boss||l.enemies[0][0])+
     '<span class="stopText"><b>'+l.name+(boss?'<em>'+icon('crown',14)+'章の主</em>':'')+'</b><small>'+(current===i?'現在地 ・ ':'')+label+(r?'　最短 '+r.steps+'手':'')+'</small></span>'+
     '<span class="seal'+(r?.gold?' gilt':'')+'">'+(!open?icon('lock',19):star(r?.gold))+
     (!open?'':r?.gold?'取得済':l.par+'手以内')+'</span></button>'
@@ -197,6 +206,7 @@ function ending(){
  actions(btn('backtitle','タイトル'),btn('map','ステージ選択','gold')),'end')
 }
 function enter(i,path=[]){
+ clearTimeout(noticeTimer);$('notice').textContent='';
  hide();mode='play';idx=i;data.id=L[i].id;data.started=true;data.ended=false;data.path=[];
  state=R.start(L[i]);history=[];log=[];cancelAction();select=0;hover=-1;rowHover=0;
  for(const [src,d] of path){
@@ -232,15 +242,18 @@ function result(){
   data.record[L[idx].id]={steps:Math.min(old.steps||Infinity,s.turn),gold:old.gold||gold};save();
   winTime=performance.now();
   show('win',eye('STAGE '+stageNo(idx)+'  /  '+L.length)+'<div class="celebration"><canvas id="dial" width="320" height="320"></canvas>'+nox('joy')+'</div>'+
-   '<h2>'+(R.king(s).kind==='crown'?'森の番人を解放した':'影の支配を解いた')+'</h2><p class="scene">'+L[idx].scene+'</p>'+
+   '<h2>'+(R.king(s).skin==='mio'?'水門守ミオを解放した':R.king(s).kind==='crown'?'森の番人を解放した':'影の支配を解いた')+'</h2><p class="scene">'+L[idx].scene+'</p>'+
    '<div class="tally"><span>手数<b>'+s.turn+'</b></span><span>主への同士討ち<b>'+s.cross+'</b></span><span>被弾<b>'+(2-s.units[0].hp)+'</b></span></div>'+
-   '<div class="medal '+(gold?'':'dim')+'">'+icon('star',21,gold?'currentColor':'none')+(gold?'金の印を獲得':'金の印の条件')+'　敵の攻撃を影の主に当て、'+L[idx].par+'手以内</div>'+
+   '<div class="medal '+(gold?'':'dim')+'">'+icon('star',21,gold?'currentColor':'none')+(gold?'金の印を獲得':'金の印の条件')+'　ほかの敵の攻撃を主に当て、'+L[idx].par+'手以内</div>'+
    '<p class="next">'+(idx===last?'黒い月の向こうへ':nextPlace())+'</p>'+
    actions(btn('retry','もう一度'),btn('next',(idx===last?'結末を観る':'次へ進む')+icon('next'),'gold'))+btn('replay','一手を再生','plain')+btn('map','ステージ選択','plain'),'win');
   dial('dial');
  }else{
   const death=state.out==='ko',e=log.at(-1);
-  const why=death?e.actor+'番・'+R.info[state.units[e.actor].kind][0]+'の「'+R.info[e.kind][1]+'」で体力が尽きた。':'手数切れ。影の主の体力はあと'+R.king(s).hp+'。';
+  const who=e.actor?e.actor+'番・'+nameOf(s.units[e.actor]):'リラ自身';
+  const through=e.hits.some(h=>h.id===0&&h.via);
+  const why=death?who+'の「'+R.info[e.kind][1]+'」'+(through?(e.actor?'が紋からリラに届いた。':'が合わせ紋から返った。'):'で体力が尽きた。'):
+    '手数切れ。影の主の体力はあと'+R.king(s).hp+'。';
   show('lose',eye('TRY AGAIN')+'<h2>'+(death?'リラ、ひと休み':'影が満ちた')+'</h2><p>'+why+'</p>'+
    '<div class="advice">'+nox('wink')+'<div><b>ノクス</b>糸が絡まったら、ひと目ほどこう。<br>ほら、まだ別の手があるさ。</div></div>'+
    actions(btn('retry','やり直す'),btn('undo',icon('undo')+'一手戻す','gold'))+
@@ -250,13 +263,14 @@ function result(){
 }
 
 function status(s){
+ const lord=R.king(s);
  const lives=(u,who)=>'<span class="'+u.kind+'"><label>'+who+'</label>'+Array.from({length:u.max},(_,i)=>icon('heart',18,i<u.hp?'currentColor':'none')).join('')+'</span>';
  $('stats').innerHTML='<div class="bar"><div class="goal">'+icon('crown',26)+'影の主を倒そう</div><span class="remain '+(s.left===1?'last':'')+'">残り <b>'+s.left+'</b> 手</span></div>'+
- '<div class="life">'+lives(s.units[0],'リラ')+lives(R.king(s),R.king(s).kind==='crown'?'アルク':'影の主')+'</div>'+
- '<div class="contract">'+icon('star',14,data.record[L[idx].id]?.gold||s.cross&&s.turn<=L[idx].par?'currentColor':'none')+(data.record[L[idx].id]?.gold?' 金の印 取得済':' 金の印')+'　敵の攻撃を影の主に当て、'+L[idx].par+'手以内</div>'
+ '<div class="life">'+lives(s.units[0],'リラ')+lives(lord,lord.skin==='mio'?'ミオ':lord.kind==='crown'?'アルク':'影の主')+'</div>'+
+ '<div class="contract">'+icon('star',14,data.record[L[idx].id]?.gold||s.cross&&s.turn<=L[idx].par?'currentColor':'none')+(data.record[L[idx].id]?.gold?' 金の印 取得済':' 金の印')+'　ほかの敵の攻撃を主に当て、'+L[idx].par+'手以内</div>'
 }
 function forecastText(u,s=state){
- const a=R.forecast(s,u.id),hit=a.hits.map(h=>R.info[s.units[h.id].kind][0]).join('・');
+ const a=R.forecast(s,u.id),hit=a.hits.map(h=>(h.via?'紋→':'')+(h.id===a.actor?'自分':nameOf(s.units[h.id]))).join('・');
  return (a.d===4?'':R.dirs[a.d]+'へ')+R.info[u.kind][1]+'　'+(hit||(R.isLeap(u.kind)&&!a.cells.length?'着地不可':'空振り'))
 }
 function queue(s){
@@ -265,9 +279,9 @@ function queue(s){
  $('queue').className='count'+alive.length;
  $('queue').innerHTML='<div class="qtitle"><span>敵の行動順</span><small>赤は今回の予告</small>'+(history.length&&!anim?btn('replay','一手を再生','review'):'')+'</div><div class="order">'+alive.map(u=>{
    const current=R.bearing(s,u),other=u.pattern.length>1;
-   const info=R.info[u.kind];
+   const info=identity(u);
    return '<button class="row" data-id="'+u.id+'" aria-label="'+u.id+'番 '+info[0]+' '+forecastText(u,s)+'">'+
-    '<span class="num">'+u.id+'</span>'+portrait(u.kind)+'<span class="skill">'+info[1]+(alive.length<=4?'<small>'+simple[u.kind]+'</small>':'')+'</span>'+
+    '<span class="num">'+u.id+'</span>'+portrait(u.skin||u.kind)+'<span class="skill">'+info[1]+(alive.length<=4?'<small>'+simple[u.kind]+'</small>':'')+'</span>'+
     '<span class="dir">'+icon(u.kind==='crown'?'antlers':current===4?'all':u.kind==='jump'?'jump':'up',22,'none',current)+
     (other?'<span class="then">次'+icon('up',17,'none',+u.pattern[(s.turn+1)%2])+'</span>':'')+
     '</span><span class="pick"></span></button>'
@@ -291,6 +305,13 @@ function reminder(){
  if(state.left===1)return '影の支配が完成する前に主を倒そう。<br>間に合わなくても一手戻せるよ。';
  return '敵の影を奪うか、光る星で一歩移動。<br>敵を指すと技と狙いがわかるよ。'
 }
+// 術者へ戻る場合も、どこで当たったかを伝える。紋から来た槍は押し出さない。
+function pairDamage(s,a){
+ const direct=a.hits.filter(h=>!h.via).map(h=>nameOf(s.units[h.id])).join('・');
+ const link=a.hits.find(h=>h.via),who=nameOf(s.units[link.id]);
+ const prefix=direct?direct+'に1、':'';
+ return prefix+(link.id===a.actor?'紋から'+who+'自身に1ダメージ。':'合わせ紋で'+who+'に1ダメージ。')
+}
 function refresh(){
  if(mode!=='play')return;
  const {s,actions,aim,hot,active}=view();
@@ -306,29 +327,44 @@ function refresh(){
  }
  if(anim)return;
  if(select){
-  const u=s.units[select],info=R.info[u.kind];
+  const u=s.units[select],info=identity(u);
   let body=info[2];
   if(!actions.length){guide(select+'番の「'+info[1]+'」','今は有効な着地点がない。<br>別の影を選んでみよう。','',true);return}
+  if(!aim&&s.pair){
+   const wave=actions.find(a=>a.other!=null&&a.hits.some(h=>h.via));
+   if(wave){
+    const who=wave.hits.find(h=>h.via).id;
+    body=who?'紋を狙うと、もう片方の'+nameOf(s.units[who])+'にも届く。':'紋を狙うとリラ自身にも1ダメージ。'
+   }
+  }
   if(aim){
    const hit=aim.hits[0];
-   if(!hit)body='ここに撃つと空振り。相手の動きは止まる。';
+   if(aim.hits.some(h=>h.via))body=pairDamage(s,aim);
+   else if(!hit)body='ここに撃つと空振り。相手の動きは止まる。';
    else{
     const v=s.units[hit.id];
-    if(aim.kind==='push')body=R.info[v.kind][0]+'に1ダメージ。'+(v.hp===1?'この一撃で撃破。':hit.p===hit.to?'奥がふさがっているため押せない。':R.dirs[aim.d]+'へ1マス押し出す。');
-    else if(aim.kind==='jump')body='ひとつ飛び越えて、'+R.info[v.kind][0]+'に1ダメージ。';
-    else if(R.isFour(aim.kind))body=aim.hits.map(h=>R.info[s.units[h.id].kind][0]).join('・')+'に1ダメージ。';
+    if(aim.kind==='push')body=nameOf(v)+'に1ダメージ。'+(v.hp===1?'この一撃で撃破。':hit.p===hit.to?'奥がふさがっているため押せない。':R.dirs[aim.d]+'へ1マス押し出す。');
+    else if(aim.kind==='jump')body='ひとつ飛び越えて、'+nameOf(v)+'に1ダメージ。';
+    else if(aim.kind==='swap'&&s.pair){
+     const after=R.preview(s,aim);
+     const via=after.units.slice(1).filter(e=>e.hp&&e.id!==select)
+       .flatMap(e=>R.forecast(after,e.id).hits).find(h=>h.via);
+     if(via)body='交換直後の予告　紋から'+nameOf(after.units[via.id])+'へ。'
+    }
+    else if(R.isFour(aim.kind))body=aim.hits.map(h=>nameOf(s.units[h.id])).join('・')+'に1ダメージ。';
    }
   }
   guide(select+'番の「'+info[1]+'」を使う',body+'<br><strong>'+(u.kind==='crown'?'水色のどれかを押すと一斉に発動':'水色のマスを選んで発動')+'</strong>','',true);return
  }
  if(hot){
-  const u=s.units[hot],info=R.info[u.kind];
+  const u=s.units[hot],info=identity(u);
   guide(hot+'番 '+info[0]+'　'+(hot===s.stolen?'次の手で解錠':'影を奪う'),info[2]+'<br><strong>予告　'+forecastText(u)+'</strong>');return
  }
  if(aim){
   const after=R.preview(s,aim);
-  const threat=after.units.slice(1).filter(u=>u.hp&&R.forecast(after,u.id).cells.includes(hover));
-  guide('一歩移動　'+R.dirs[aim.d]+'へ','影を奪わず、すべての敵が動く。<br>'+(threat.length?'このマスを狙うのは '+threat.map(u=>u.id+'番').join('・')+'。':'選ぶと移動する。'));return
+  const threat=after.units.slice(1).filter(u=>u.hp).map(u=>R.forecast(after,u.id))
+   .filter(a=>a.cells.includes(hover)||a.other===hover);
+  guide('一歩移動　'+R.dirs[aim.d]+'へ','影を奪わず、すべての敵が動く。<br>'+(threat.length?'このマスを狙うのは '+threat.map(a=>a.actor+'番'+(a.other===hover?'（紋経由）':'')).join('・')+'。':'選ぶと移動する。'));return
  }
  if(!state.turn&&L[idx].intro){
   guide(nox('wink')+'ノクス　'+L[idx].intro,reminder(),'noxTip');return
@@ -342,7 +378,7 @@ function updateUI(){
  $('tools').firstChild.disabled=!history.length;
  for(const el of $('cells').children){
   const p=+el.dataset.p,u=R.at(state,p);
-  el.setAttribute('aria-label',(Math.floor(p/5)+1)+'行'+(p%5+1)+'列 '+(u?(u.id?u.id+'番 ':'')+R.info[u.kind][0]+' 残り体力'+u.hp:state.walls.includes(p)?'封晶':'空き'))
+  el.setAttribute('aria-label',(Math.floor(p/5)+1)+'行'+(p%5+1)+'列 '+(state.pair?.includes(p)?'合わせ紋 ':'')+(u?(u.id?u.id+'番 ':'')+nameOf(u)+' 残り体力'+u.hp:state.walls.includes(p)?'封晶':'空き'))
  }
  refresh()
 }
@@ -359,6 +395,7 @@ function clickCell(p){
  if(u?.id){pick(u.id);return}
  if(select){pick(0);return}
  if(u)toast('リラの隣の光る星を選ぶと、一歩移動できます。');
+ else if(state.pair?.includes(p))toast('合わせ紋。片方だけを攻撃が通ると、もう片方にも届くよ。');
  else if(state.walls.includes(p))toast('跳ね針と四方跳ねは封晶を飛び越えます。');
  else toast('敵の影を奪うか、リラの隣の光る星で移動します。')
 }
@@ -370,7 +407,7 @@ function suggest(){
   for(const {s,first} of layer){
    const effects=new Set();
    for(const a of R.moves(s)){
-    const effect=a.source+':'+(a.source?a.hits.map(h=>h.id).join(','):a.d);
+    const effect=a.source+':'+(a.source?a.hits.map(h=>h.id+'@'+h.to).join(','):a.d);
     if(effects.has(effect))continue;
     effects.add(effect);
     const b=R.play(s,a.source,a.d,false).s;
@@ -415,6 +452,7 @@ function replay(){
  begin(history.at(-1).state,state,true)
 }
 function commit(a){
+ if(progress.writable)$('notice').textContent='';
  const result=R.play(state,a.source,a.d);
  history.push({state,log});data.path.push([a.source,a.d]);save();
  log=result.events;
@@ -435,7 +473,7 @@ function phase(){
  v.motion=Motion.sample(v.plan,v.elapsed,fast(v));
  v.played=-1;
  // 大幅に遅れたフレームで、過ぎた行動の効果音をまとめて鳴らさない。
- if(a?.hits.some(h=>h.damage&&R.isLord(v.board.units[h.id].kind)))v.combo++;
+ if(a?.hits.some(h=>h.damage&&a.actor!==h.id&&R.isLord(v.board.units[h.id].kind)))v.combo++;
  if(v.elapsed>=v.plan.total)return;
  status(v.board);refresh();
  if(!a){
@@ -445,7 +483,7 @@ function phase(){
  if(a.kind==='cat'){
    fx('step');guide('リラ　一歩','リラが'+R.dirs[a.d]+'に一歩移動。');return
  }
- v.heading=(a.actor?a.actor+'番 '+R.info[a.kind][0]:'リラ')+'　'+R.info[a.kind][1];
+ v.heading=(a.actor?a.actor+'番 '+nameOf(v.board.units[a.actor]):'リラ')+'　'+R.info[a.kind][1];
  if(R.isLeap(a.kind)&&!a.cells.length){
    guide(v.heading,'着地点がないため不発。');return
  }
@@ -455,14 +493,16 @@ function phase(){
 function contact(v,a){
  status(a.after);
  if(!a.hits.length){
-   guide(v.heading,a.actor?'空振り。':'空振り。'+a.source+'番はこの手ではお休み。');return
+   if(a.other!=null)cue(v,'ripple');
+   const miss=a.other!=null?'波紋の先も空だった。':'空振り。';
+   guide(v.heading,miss+(a.actor?'':a.source+'番はこの手ではお休み。'));return
  }
- const target=a.hits.map(h=>R.info[v.board.units[h.id].kind][0]).join('・');
- const ff=a.actor&&a.hits.some(h=>h.id&&h.damage);
- const text=a.kind==='swap'?target+'と位置を交換。':
+ const target=a.hits.map(h=>nameOf(v.board.units[h.id])).join('・');
+ const ff=a.hits.some(h=>R.friendly(a,h));
+ const text=a.hits.some(h=>h.via)?pairDamage(v.board,a):a.kind==='swap'?target+'と位置を交換。':
    a.kind==='hook'?(a.hits[0].p===a.hits[0].to?target+'はすでに隣。':target+'を手前まで引き寄せた。'):
    target+'に1ダメージ。';
- const chain=v.combo>=2&&a.hits.some(h=>h.damage&&R.isLord(v.board.units[h.id].kind));
+ const chain=v.combo>=2&&a.hits.some(h=>h.damage&&a.actor!==h.id&&R.isLord(v.board.units[h.id].kind));
  guide(v.heading,(ff?'<strong>同士討ち！</strong> ':'')+text+(chain?'<br>影の主に'+v.combo+'連撃！':''));
  cue(v,'impact')
 }

@@ -747,8 +747,113 @@
     return points;
   }
 
+  // 水門守ミオ。二枚の扇は肩の留め金を支点にたたみ、影の刃と同時に開く。
+  function floodgate(t,wind,open,spirit=false) {
+    const fan='M0 5L2 -72Q21 -80 31 -61Q50 -59 51 -36Q66 -23 58 -2L18 12Z';
+    mirror(0,()=>{
+      put(37,5,.035*sin(t*2)-.28*wind+.25*open,.95+.06*open-.2*wind,1+.1*open);
+      if(spirit)rim(fan,-72,9);
+      else p(fan,grad(26,-72,46,7,'#dcffff','#31b3cc','#185491','#152850'),5.2);
+      l('M8 -67Q22 -68 28 -55Q43 -54 46 -32Q58 -21 54 -6L18 7',spirit?glow:gold,3.8);
+      l('M8 1L29 -56M12 4L47 -33',dusk,6.5);
+      l('M8 1L29 -56M12 4L47 -33',spirit?lilac:light,2.9);
+      glint(33,-36,6+3*open,spirit?glow:light);
+      pop();
+    });
+  }
+  // ふた筋の波をかたどった金冠。両端の雫は首をかしげた後にゆっくり揺れる。
+  function tideCrown(t,wind,open,spirit=false){
+    const shape='M0 -43C-7 -32 -21 -22 -18 -10Q-38 0 -46 -20Q-28 -18 -38 -32C-56 -44 -74 -10 -46 8L-38 18Q-12 18 0 30Q12 18 38 18L46 8C74 -10 56 -44 38 -32Q28 -18 46 -20Q38 0 18 -10C21 -22 7 -32 0 -43Z';
+    if(spirit)rim(shape,-35,30);
+    else p(shape,foil(0,-36,2,26),5);
+    let drop;
+    for(const side of [-1,1]){
+      put(0,0,0,side,1);
+      p('M3 2Q31 -9 49 0L37 12L5 21Z',spirit?'#7040ab':'#105972',2.7);
+      l('M14 9L33 5M44 -27Q55 -26 53 -12',spirit?thread:light,3.1);
+      put(54,3,.1*sin(t*2.4-.7)+.26*wind-.47*open);
+      l('M0 0V22',ink,7);l('M0 0V21',thread,3);
+      dot(0,0,6.2,spirit?glow:foil(-4,-5,4,4),3.4);
+      p('M0 11C-5 21 -17 31 0 40C17 31 5 21 0 11Z',spirit?glow:grad(0,14,0,42,'#effffd','#72ebee','#0381ba'),4);
+      // 分身の針側の雫。頭の傾きと振り子の動きに糸の先を合わせる。
+      if(spirit&&side===1){
+        const m=c.getTransform(),unit=660/c.canvas.width;
+        drop=[(m.e-3*m.a+27*m.c)*unit,(m.f-3*m.b+27*m.d)*unit];
+      }
+      glint(-3,27,5+open*7,white);
+      pop();
+      pop()
+    }
+    p('M0 -35Q-17 -16 0 -14Q17 -16 0 -35Z',spirit?glow:'#21aebb',2.7);
+    dot(-3,-22,2.7,white);
+    gem(0,7,13,spirit);
+    glint(-6,1,7+3*sin(2*t),white);
+    return drop;
+  }
+  function mio(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0},bow) {
+    const nod=sin(Math.min(1,bow*2.4)*Math.PI*.5);
+    const open=.55*drive+.45*launch+nod;
+    // 水鳥の羽衣と、小さな橙色の水かき。
+    put(100,0);
+    mirror(0,()=>{
+      p('M10 174Q16 161 32 166L45 157Q58 164 55 177Q47 185 17 185Z',foil(0,166,0,184),4.8);
+      l('M35 181L38 174M46 180L46 173','#873238',3);
+    });
+    put(0,bob+5*wind-4*drive);
+    p('M-37 112Q-55 125 -69 155L-53 155L-58 166Q-25 180 0 178Q25 180 58 166L53 155L69 155Q55 125 37 112Z',
+      grad(0,114,0,176,'#2acecc','#114b79','#061e4c','#1973a2'),5);
+    l('M-46 162Q0 183 46 162',gold,3.6);
+    put(0,117);
+    floodgate(t,wind,open);
+    pop();
+    mirror(0,()=>{
+      put(40,131,.32*wind-.71*open);
+      p('M-15 -15Q17 -21 35 20L23 17L28 30Q2 31 -15 5Z',ivory(-11,35),4.8);
+      l('M19 20L7 12M6 21L0 17','#7456a3',3);
+      dot(2,7,10,foil(-3,-5,8,12),3);
+      dot(2,7,4,'#205079');
+      pop();
+    });
+    // 目線は左右の岸を交互に追う。刃を返すときだけ正面に戻す。
+    const watch=sin(1.12*t)*(1-wind)*(1-launch);
+    put(0,91+bob*.3+6*wind-5*drive+16*nod,.055*watch+.08*react,1,1-.16*nod);
+    p('M-52 10Q-62 -44 0 -44Q62 -44 52 10L58 14Q44 43 0 44Q-44 43 -58 14Z',
+      grad(0,-39,0,35,'#384985','#168fab','#115177','#202449'),5);
+    p('M0 -3Q24 -37 44 -11Q55 9 46 15L52 15Q39 41 0 41Q-39 41 -52 15L-46 15Q-55 9 -44 -11Q-24 -37 0 -3Z',
+      grad(0,-20,0,41,'#ffebdc',white,'#fff4df','#c3b6e3'));
+    l('M-4 -9L0 -6L4 -9','#affefa',2.8);
+    for(const side of [-1,1]){
+      put(24*side,4,0,side,1);
+      oval(10,17,9,5,'#ffa9a0');
+      if(nod>.42||blink<.3)l('M-12 3Q-1 12 13 1',ink,4.3);
+      else{
+        put(2.8*side*watch,0,-.09,1,blink);
+        p('M-15 6Q-17 -22 11 -14L19 -20L16 -10L20 -12Q15 -2 15 -1Q11 15 0 16Q-10 16 -15 6Z',ink);
+        oval(-1,1,11.6,13.6,grad(0,-12,0,15,'#771148','#f01861','#ffaba0'));
+        oval(-2,-2,6.8,10,ink);
+        dot(-5*side,-7,4.6,white);
+        dot(5*side,5,2.6,light);
+        l('M-5 10Q-1 14 4 11','#ffdc85',2.8);
+        pop();
+      }
+      pop();
+    }
+    p('M-12 18Q0 4 12 18L0 29Z',grad(0,13,0,26,light,'#ffb439','#ed6942'),3.7);
+    l('M-10 18L0 19L10 18','#a44538',2.6);
+    put(0,-37);
+    tideCrown(t,wind,launch);
+    pop();
+    pop();
+    put(0,148,Math.PI*.5*drive,1+.15*open);
+    p('M0 -20L7 -7L25 0L7 7L0 20L-7 7L-25 0L-7 -7Z',foil(-6,-14,5,19),4);
+    dot(0,0,8,'#213065',2.3);glint(0,0,7+6*wind,'#75ffff');
+    pop();
+    pop();
+    pop();
+  }
+
   const still = {};
-  const pieces = {cat:lila, push:knight, gun:witch, hook:spider, swap:fox, jump:hare, king:lord, crown:grove};
+  const pieces = {cat:lila, push:knight, gun:witch, hook:spider, swap:fox, jump:hare, king:lord, crown:grove, mio};
   function draw(ctx,kind,x,y,size,t=0,opt={}) {
     c=ctx;
     const drawPiece=pieces[kind];
@@ -969,7 +1074,26 @@
     pop();
     return points;
   }
-  const echoes={push:knightEcho,gun:witchEcho,hook:spiderEcho,swap:foxEcho,jump:hareEcho,king:lordEcho,crown:groveEcho};
+  function mioEcho(t,wind,drive,launch){
+    const open=.55*drive+.45*launch;
+    put(0,-4);
+    floodgate(t,wind,open,true);
+    pop();
+    put(0,-30+5*wind-4*drive);
+    rim('M-45 6Q-49 -33 0 -35Q49 -33 45 6L51 12Q39 33 0 37Q-39 33 -51 12Z',-28,36);
+    mirror(0,()=>{
+      p('M0 1Q33 -27 39 6L43 10Q23 30 0 28Z','#6b3fb6');
+      sparkEye(22,4,-.12,1.35);
+      l('M11 2Q17 -11 35 -7',thread,2.9);
+    });
+    p('M-9 15Q0 5 9 15L0 24Z',thread,2.7);
+    put(0,-32);
+    const drop=tideCrown(t,wind,launch,true);
+    pop();
+    pop();
+    return drop;
+  }
+  const echoes={push:knightEcho,gun:witchEcho,hook:spiderEcho,swap:foxEcho,jump:hareEcho,king:lordEcho,crown:groveEcho,mio:mioEcho};
   function echo(ctx,kind,x,y,size,t=0,opt={}) {
     c=ctx;
     const piece=echoes[kind];

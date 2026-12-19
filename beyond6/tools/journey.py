@@ -1,4 +1,4 @@
-"""4画面で初回の章遷移・月兎・アルク・地図・終幕を検査。記録は毎回空のブラウザで作る。"""
+"""4画面で初回の章遷移・月兎・アルク・合わせ紋・ミオ・地図・終幕を検査。記録は毎回空のブラウザで作る。"""
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -85,8 +85,13 @@ def check(browser, width, height):
             tile(pos)
             # タップから click が届くのを確認した後で演出を送る。
             moves.append([int(src), int(d)])
-            p.wait_for_function("""([k,path])=>JSON.stringify(JSON.parse(localStorage.getItem(k)).path)
-                                ===JSON.stringify(path)""", arg=[KEY, moves])
+            try:
+                p.wait_for_function("""([k,path])=>JSON.stringify(JSON.parse(localStorage.getItem(k)).path)
+                                    ===JSON.stringify(path)""", arg=[KEY, moves])
+            except Exception:
+                print(width, saved()['id'], '期待', moves, '実際', saved()['path'], p.locator('#guide').inner_text())
+                screen('input-error')
+                raise
             p.keyboard.press('Space')
             p.wait_for_function("() => !document.querySelector('#queue .qtitle small').textContent.includes('行動中')")
         p.locator('[data-cmd=next]').wait_for()
@@ -194,14 +199,64 @@ def check(browser, width, height):
     screen('liberation')
     button('next')
     assert saved()['id'] == 'O04'
-    for i, path in enumerate(['22021333', '112300', '1333214421', '11', '03205401',
-                              '32015441', '230131542202', '4020541020', '2033430143'], 7):
-        if i in (7, 10, 13, 15):
+    screen('play7')
+    for path in ['22021333', '112300']:
+        play(path)
+        button('next')
+    assert saved()['id'] == 'N09'
+    screen('play9')
+    for pos in (10, 14):
+        assert '合わせ紋' in p.locator(f'[data-p="{pos}"]').get_attribute('aria-label')
+    tile(2)
+    screen('pair-aim')
+    tile(10)
+    p.locator('.win').wait_for()
+    assert saved()['record']['N09'] == dict(steps=1, gold=True)
+    replay_frames('wave', [180, 490, 560, 586, 605, 667, 710, 816, 1040, 1120],
+                  [(0, -1), (340, 0), (805, 2)], '.win')
+    button('next')
+    assert saved()['id'] == 'N10'
+    screen('play10')
+    tile(2)
+    tile(24)
+    p.locator('.row.locked[data-id="1"]').wait_for()
+    replay_frames('cross', [560, 750, 1010, 1094, 1160, 1410],
+                  [(0, -1), (340, 0), (867, 2), (1342, 3)], '.row.locked[data-id="1"]')
+    button('undo')
+    play('110334')
+    assert saved()['record']['N10'] == dict(steps=3, gold=True)
+    button('next')
+    play('1333214421')
+    button('next')
+    assert saved()['id'] == 'N12'
+    screen('play12')
+    assert p.locator('.row[data-id="4"] canvas[data-unit=mio]').is_visible()
+    button('menu')
+    button('map')
+    button('chapter-2')
+    screen('canal')
+    assert p.locator('.stop.boss.here.ahead').get_attribute('data-stage') == 'N12'
+    button('floor-11')
+    play('00031331')
+    assert saved()['record']['N12'] == dict(steps=4, gold=True)
+    replay_frames('gate', [490, 643, 1110, 1256, 1320, 1410, 1510],
+                  [(0, -1), (340, 0), (849, 1), (1058, 4)], '.win')
+    assert '風の歌う空' in p.locator('.next').inner_text()
+    screen('liberation2')
+    # 別の手順でミオの分身も再生。金の印と最短記録は前回のまま。
+    button('retry')
+    play('0003133244')
+    replay_frames('mio', [210, 485, 570, 632, 690, 808], [(0, -1), (340, 0)], '.win')
+    assert saved()['record']['N12'] == dict(steps=4, gold=True)
+    button('next')
+    for i, path in enumerate(['11', '03205401', '32015441', '230131542202',
+                              '4020541020', '2033430143'], 13):
+        if i in (13, 16, 18):
             screen(f'play{i}')
         play(path)
         button('next')
     p.locator('.end').wait_for()
-    assert saved()['honors'] == dict(clear=[15], gold=[15])
+    assert saved()['honors'] == dict(clear=[18], gold=[18])
     screen('ending')
     button('map')
     screen('complete')

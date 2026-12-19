@@ -41,7 +41,9 @@ function checkTurn(s, source, d) {
     checkBoard(after);
     for (const h of actual.hits) {
       assert.equal(after.units[h.id].hp, prev.units[h.id].hp - h.damage);
-      if (id && h.id === R.king(s).id) cross += h.damage;
+      const friendly = !!(id && h.id && id !== h.id && h.damage);
+      assert.equal(R.friendly(actual,h), friendly);
+      if (friendly && h.id === R.king(s).id) cross++;
     }
     assert.equal(after.cross, cross);
     prev = after;
@@ -268,6 +270,78 @@ for (let p = 0; p < 25; p++) {
 }
 console.log('四方跳ねの起点と封晶', patterns, '通り。独立局面合計', checks, '手');
 
+// 合わせ紋。入口・遠端とも空の可能性があり、遠端が0番マスの場合もある。
+{
+  const cast = (pair,kind='gun',target=13,walls=[]) =>
+    checkTurn(R.start({cat:10,pair,walls,limit:2,
+      enemies:[[kind,20,'1'],['push',target,'1'],['king',0]]}),1,1).events[0];
+  const a = cast([0,12]);
+  assert.deepEqual([a.cells,a.other],[[11,12,13],0]);
+  assert.deepEqual(a.hits,[{id:2,p:13,to:13,damage:1},{id:3,p:0,to:0,damage:1,via:true}]);
+  assert.deepEqual([a.after.out,a.after.cross],['win',0]);
+  assert.deepEqual(cast([12,0]).hits,a.hits);
+  for(const f of [cast([12,0],'gun',11),cast([12,0],'gun',13,[12]),cast([11,12]),cast([12,13])]){
+    assert.equal(f.other,undefined);
+    assert(!f.hits.some(h=>h.via));
+  }
+  const empty = cast([12,1]);
+  assert.equal(empty.other,1);
+  assert.deepEqual(empty.hits,[a.hits[0]]);
+  for(const kind of ['hook','swap']){
+    const b = cast([12,0],kind);
+    assert.equal(b.other,undefined);
+    assert.deepEqual(b.hits.map(h=>h.damage),[0]);
+  }
+  assert.equal(cast([11,0],'jump').other,undefined);
+  assert.equal(cast([12,0],'jump',13,[11]).hits[0].via,true);
+  const s = R.start({cat:22,limit:2,pair:[21,12],enemies:[['gun',10,'1'],['king',0]]});
+  const move = checkTurn(s,0,3);
+  assert.equal(move.events[0].other,undefined);
+  assert.equal(R.forecast(s,1).hits.length,0);
+  assert.deepEqual(move.events[1].hits,[{id:0,p:21,to:21,damage:1,via:true}]);
+}
+{
+  // 押す前に移動先の空きを判定し、紋の遠端では押さない。
+  const push = (p,extra=[])=>checkTurn(R.start({cat:10,pair:[11,12],limit:2,
+    enemies:[['push',20,'1'],...extra,['king',p,'',3]]}),1,1).events[0];
+  const free=push(11), blocked=push(11,[['gun',12,'0']]), via=push(12);
+  assert.deepEqual(free.hits,[{id:2,p:11,to:12,damage:1}]);
+  assert.deepEqual(blocked.hits,[{id:3,p:11,to:11,damage:1},{id:2,p:12,to:12,damage:1,via:true}]);
+  assert.deepEqual(via.hits,[{id:2,p:12,to:12,damage:1,via:true}]);
+  // 同じ主を狙う槍でも、魔女の射線上に残す手がある。探索で統合してはいけない。
+  const level={cat:12,pair:[13,7],limit:1,par:1,enemies:[['push',20,'1'],['gun',9,'3'],['king',7,'',2]]};
+  assert.equal(checkTurn(R.start(level),1,0).s.out,'time');
+  assert.equal(search(level,{gold:true,filter:(_,m)=>m.source===1}).fast.path,'11');
+}
+{
+  // 主に戻った刃とリラの自傷は同士討ちに含めず、ほかの敵が紋越しに主を打てば数える。
+  const s = R.start({cat:0,pair:[11,12],limit:1,enemies:[['king',12]]});
+  const own = checkTurn(s,0,1);
+  assert.equal(own.events[1].hits[0].via,true);
+  assert.deepEqual([own.s.out,own.s.cross],['win',0]);
+  const self = checkTurn(R.start({cat:0,pair:[0,1],limit:2,enemies:[['gun',4,'2'],['king',24]]}),1,1);
+  assert.deepEqual(self.events[0].hits.at(-1),{id:0,p:0,to:0,damage:1,via:true});
+  assert.deepEqual([self.s.units[0].hp,self.s.cross],[1,0]);
+  const ff = checkTurn(R.start({cat:24,pair:[11,0],limit:1,enemies:[['gun',10,'1'],['king',0]]}),0,3);
+  assert.deepEqual([ff.s.out,ff.s.cross,ff.events[1].other],['win',1,0]);
+}
+console.log('合わせ紋を含む独立局面合計',checks,'手');
+
+{
+  const l = levels.find(l=>l.id==='N12');
+  const start = R.start(l);
+  assert.deepEqual([start.pair,R.king(start).kind,R.king(start).skin],[[17,18],'king','mio']);
+  // 5手の相打ち別解。火球と紋がリラとミオを同時に倒す。
+  let s=start,last;
+  for(const [source,d] of [[0,0],[0,3],[1,3],[0,2],[0,1]]){
+    last=checkTurn(s,source,d);
+    s=last.s;
+  }
+  assert.deepEqual([s.out,s.left,s.cross,s.units[0].hp,R.king(s).hp],['win',0,2,0,0]);
+  assert.deepEqual(last.events.at(-1).hits,[{id:0,p:22,to:22,damage:1},{id:4,p:18,to:18,damage:1,via:true}]);
+  assert(s.turn>l.par);
+}
+
 // 最短解の発見後も上限まで進め、失敗に向かう途中でも手を選べることを調べる。
 // 各手数内で生存駒の位置・体力・直前の盗み元が一致すれば合法手は同じ。
 function checkReachable(initial) {
@@ -296,12 +370,24 @@ const paths = [];
 assert.equal(new Set(levels.map(l=>l.id)).size, levels.length);
 assert.deepEqual(levels.map(l=>l.chapter).filter((v,i,a)=>!i||a[i-1]!==v), [1,2,3,4]);
 assert.deepEqual(levels.slice(2,7).map(l=>l.id), ['O03','N04','N05','N06','O04']);
-assert.deepEqual([1,2,3,4].map(c=>levels.filter(l=>l.chapter===c).length), [6,3,3,3]);
+assert.deepEqual(levels.slice(6,13).map(l=>l.id), ['O04','O05','N09','N10','O06','N12','O07']);
+assert.deepEqual([1,2,3,4].map(c=>levels.filter(l=>l.chapter===c).length), [6,6,3,3]);
+assert.deepEqual(levels.filter(l=>l.pair).map(l=>l.id),['N09','N10','N12']);
+assert.deepEqual(levels.filter(l=>l.boss).map(l=>[l.id,l.boss]),[['N12','mio']]);
 assert.equal(levels.at(-1).id, 'O12');
 for (const [i, l] of levels.entries()) {
   assert(/^[ON]\d{2}$/.test(l.id) && l.name && l.scene && l.note, l.id);
   assert(Number.isInteger(l.par) && Number.isInteger(l.limit) && 1<=l.par && l.par<=l.limit && l.limit<=7);
   const slots=[l.cat,...l.walls,...l.enemies.map(e=>e[1])];
+  if(l.pair){
+    assert.equal(l.pair.length,2);
+    assert.equal(new Set(l.pair).size,2);
+    assert(l.pair.every(p=>Number.isInteger(p)&&p>=0&&p<25&&!l.walls.includes(p)));
+    // 紋を無効化すると N10 だけは上限の4手で届く。いずれも金は取れない。
+    const plain={...l,pair:null};
+    assert.equal(search(plain).fast?.steps,l.id==='N10'?4:undefined);
+    assert.equal(search(plain,{gold:true}).fast,undefined);
+  }
   assert(slots.every(p=>Number.isInteger(p) && p>=0 && p<25));
   assert.equal(new Set(slots).size,slots.length);
   assert(l.enemies.length<=5 && R.isLord(l.enemies.at(-1)[0]));

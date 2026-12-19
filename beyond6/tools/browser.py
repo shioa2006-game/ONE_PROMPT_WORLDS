@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 import sys
 
 root = Path(__file__).resolve().parents[1]
-paths = ['11','0203','1044','11','2001','441044','22021333','112300','1333214421','11','03205401','32015441','230131542202','4020541020','2033430143']
+paths = ['11','0203','1044','11','2001','441044','22021333','112300','10','110334','1333214421','00031331','11','03205401','32015441','230131542202','4020541020','2033430143']
 dest = Path(os.environ.get('SHOTS_DIR', Path(__file__).parent/'shots'))
 url = sys.argv[1] if len(sys.argv)>1 else (root/'index.html').as_uri()
 def screen(name):
@@ -40,7 +40,7 @@ with sync_playwright() as pw:
     print('Chromium',b.version,url,flush=True)
     title = '影縫いの少女'
     assert page.title() == title
-    assert page.locator('#title .version').inner_text() == 'v0.5.0'
+    assert page.locator('#title .version').inner_text() == 'v0.6.0'
     assert page.locator('#marque h1').text_content() == title
     page.wait_for_timeout(250)
     screen('title')
@@ -105,24 +105,25 @@ with sync_playwright() as pw:
     screen('hint')
     button('close')
     for i,path in enumerate(paths):
-        chapter = 1 if i<6 else 2+(i-6)//3
+        chapter = 1 if i<6 else 2 if i<12 else 3+(i-12)//3
         label = page.locator('#floorNo').inner_text()
-        assert label.startswith('第%d章'%chapter) and label.endswith('%02d / 15'%(i+1)), label
-        if i in (3,4,5):
+        assert label.startswith('第%d章'%chapter) and label.endswith('%02d / 18'%(i+1)), label
+        page.mouse.move(1300,600)
+        if i in (3,4,5,8,9,11):
             assert 'ノクス' in page.locator('#guide').inner_text()
             button('hint')
             button('more')
-            assert {3:'跳ね針',4:'糸引き',5:'四方跳ね'}[i] in page.locator('#dialog').inner_text()
+            assert {3:'跳ね針',4:'糸引き',5:'四方跳ね',8:'跳ね針',9:'鏡渡り',11:'一歩'}[i] in page.locator('#dialog').inner_text()
             button('close')
         page.mouse.move(1300,600)
         screen('floor%d'%(i+1))
         assert page.locator('#tools').evaluate('(el) => el.getBoundingClientRect().bottom < el.parentNode.getBoundingClientRect().bottom')
         assert page.locator('.row').evaluate_all('(els) => els.every(el => el.scrollWidth <= el.clientWidth + 1)')
-        if i in (8,10,12,14):
+        if i in (10,13,15,17):
             page.locator('.row[data-id="2"]').click()
             screen('select%d'%(i+1))
             press('Escape')
-        previews={0:(1,13),1:(0,17),2:(1,2),3:(1,12),4:(2,2),5:(4,7),7:(1,24),11:(3,22),14:(2,7)}
+        previews={0:(1,13),1:(0,17),2:(1,2),3:(1,12),4:(2,2),5:(4,7),7:(1,24),8:(1,10),9:(1,24),11:(0,19),14:(3,22),17:(2,7)}
         if i in previews:
             a,cell_id=previews[i]
             if a:press(str(a))
@@ -130,9 +131,23 @@ with sync_playwright() as pw:
             if i==5:
                 guide=page.locator('#guide').inner_text()
                 assert all(name in guide for name in ['アルク','糸蜘蛛','火の魔女','一斉']),guide
+            if i in (8,9):
+                guide=page.locator('#guide').inner_text()
+                assert '紋' in guide and '影の主' in guide, guide
             screen('preview%d'%(i+1))
             if a:press('Escape')
             page.mouse.move(1300,600)
+        if i==11:
+            play('000344')
+            loss=page.locator('.lose').inner_text()
+            assert 'リラ自身' in loss and '合わせ紋' in loss and '0番' not in loss, loss
+            screen('self')
+            button('retry')
+            play('0003130201')
+            assert '金の印の条件' in page.locator('.win').inner_text()
+            assert page.locator('.tally b').last.inner_text()=='2'
+            screen('simultaneous')
+            button('retry')
         play(path)
         page.locator('[data-cmd="next"]').wait_for()
         assert '金の印を獲得' in page.locator('#dialog').inner_text()
@@ -146,21 +161,21 @@ with sync_playwright() as pw:
         button('next')
     page.wait_for_timeout(400)
     screen('end')
-    assert '15 / 15' in page.locator('#dialog').inner_text()
+    assert '18 / 18' in page.locator('#dialog').inner_text()
     button('backtitle')
     page.reload()
     button('map')
     button('ending')
     button('map')
     screen('map')
-    assert page.locator('.lands .gilt').count()==15
+    assert page.locator('.lands .gilt').count()==18
     for chapter in range(1,5):
         button('chapter-'+str(chapter))
-        assert page.locator('.stop .gilt').count()==(6 if chapter==1 else 3)
+        assert page.locator('.stop .gilt').count()==(6 if chapter<=2 else 3)
         screen('chapter'+str(chapter))
         button('chapter-0')
     button('chapter-3')
-    button('floor-9')
+    button('floor-12')
     assert '風渡る丘' in page.locator('#floorName').inner_text()
     button('menu')
     button('backtitle')

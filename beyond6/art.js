@@ -116,10 +116,68 @@ function seal(c){
   star(c,-9,-18,6,'#ffefff');star(c,37,-28,3,'#92f6ff')
 }
 // 織り目と石目は静止画に焼き込み、各手では同じ盤面を再利用する。
-let cache,wallkey;
-function tiles(walls){
-  if(cache&&wallkey===walls.join())return cache;
-  wallkey=walls.join();cache=document.createElement('canvas');cache.width=cache.height=1320;
+// 合わせ紋は通行できる床。花びらのある四隅は駒の下からも見える位置に残す。
+function pairTile(c){
+  c.save();
+  const rim=grad(c,-58,116,'#fffbd5','#ffc56a','#fff9c4','#d4954d');
+  box(c,-59,-59,118,116,9,grad(c,-59,116,'#174065','#128c9b','#244876'),'#112b49',3);
+  box(c,-55,-55,110,108,8,null,rim,3);
+  box(c,-50,-50,100,98,16,'#11365982','#82f6e4',1.8);
+  for(let j=0;j<4;j++){
+    curve(c,'M-52 -26 Q-48 -47 -25 -52 Q-29 -33 -52 -26Z','#092e4a',rim,2);
+    curve(c,'M-48 -49 Q-32 -47 -37 -37 Q-46 -32 -48 -49Z','#83ffed','#fff7bb',1.7);
+    curve(c,'M-20 -55 Q-9 -47 0 -47 Q9 -47 20 -55',null,rim,2);
+    c.rotate(pi/2)
+  }
+  circle(c,0,-1,41,null,'#7fe6eb',1.3);
+  c.setLineDash([3,5]);circle(c,0,-1,38,null,'#afffe8',1.6);c.setLineDash([]);
+  // 水面に開いた睡蓮。駒の脇と手引きにも同じ意匠を使う。
+  ellipse(c,0,14,34,10,null,'#79faee',2);
+  ellipse(c,0,19,26,10,null,'#fff7b9',2);
+  lotus(c,rim);
+  curve(c,'M0 13 Q-21 0 0 -29 Q21 0 0 13Z',null,rim,2.6);
+  curve(c,'M0 8 Q-11 0 0 -16 Q11 0 0 8Z','#12698b');
+  star(c,-19,-20,5,'#ffffdd');star(c,22,-14,4,'#b9ffff');
+  c.restore()
+}
+const petals=new Path2D('M0 14 Q-19 20 -31 -5 Q-8 -6 0 14Z M0 14 Q19 20 31 -5 Q8 -6 0 14Z');
+const bud=new Path2D('M0 13 Q-21 0 0 -29 Q21 0 0 13Z');
+function lotus(c,rim){
+  c.fillStyle='#47c7ce';c.fill(petals);
+  c.lineWidth=3.8;c.strokeStyle=rim;c.stroke(petals);
+  c.lineWidth=5;c.strokeStyle='#143655';c.stroke(bud);
+  c.fillStyle='#fff3ac';c.fill(bud)
+}
+function pairBadge(c,q){
+  const [x,y]=xy(q);
+  c.save();c.translate(x+41,y+18);
+  circle(c,0,0,16,'#064963','#11213c',4);
+  circle(c,0,0,16,null,'#ffe397',2.6);
+  c.translate(0,2);c.scale(.41,.41);lotus(c,'#c0fff1');c.restore()
+}
+function pairIcon(canvas){
+  const c=canvas.getContext('2d');
+  c.save();c.translate(60,60);pairTile(c);c.restore()
+}
+// 伝わる先は狙えるマスとは別の二重の波。端から端を線でつながない。
+function resonance(c,q,enemy,t,focus){
+  const [x,y]=xy(q),color=enemy?'#ff654f':'#65fff5',edge=enemy?'#741133':'#003e59';
+  const k=focus?Math.sin(t*5)*2:0;
+  c.save();c.translate(x,y);c.lineCap='round';
+  for(let i=0;i<4;i++){
+    c.beginPath();c.arc(0,0,51+k,-.49,.49);
+    paint(c,null,edge,8);paint(c,null,color,4.5);
+    c.beginPath();c.arc(0,0,44+k,-.29,.29);
+    paint(c,null,edge,5);paint(c,null,'#fff9c2',2.5);
+    c.rotate(pi/2)
+  }
+  c.restore()
+}
+let cache,tileKey;
+function tiles(walls,pair){
+  const key=walls.join()+'|'+(pair?.join()||'');
+  if(cache&&tileKey===key)return cache;
+  tileKey=key;cache=document.createElement('canvas');cache.width=cache.height=1320;
   const c=cache.getContext('2d');c.scale(2,2);c.lineJoin=c.lineCap='round';
   const gold=grad(c,2,656,'#fff4bf','#c58b55','#ffeda5','#a56842','#ffde94');
   box(c,2,3,656,655,24,'#181933','#070d24',3.5);
@@ -133,6 +191,7 @@ function tiles(walls){
     const [x,y]=xy(p);
     c.save();c.translate(x,y);
     if(walls.includes(p))seal(c);
+    else if(pair?.includes(p))pairTile(c);
     else{
       const light=p%2===0;
       const jade=c.createLinearGradient(-44,-60,31,54);
@@ -335,7 +394,7 @@ function halo(c,p,color,edge,weight=4){
 function draw(board,vm,t){
   const {s,select,hover,hot,actions,aim,active,progress,off,steal}=vm;
   const c=board.getContext('2d');c.save();c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,660,660);
-  c.lineJoin='round';c.drawImage(tiles(s.walls),0,0,660,660);
+  c.lineJoin='round';c.drawImage(tiles(s.walls,s.pair),0,0,660,660);
 
   const lines=[];
   const future=aim?R.preview(s,aim):s;
@@ -349,7 +408,7 @@ function draw(board,vm,t){
       if(select>0)halo(c,p,'#28f0d570','#087776',3);
       else if(a!==aim){
         let [x,y]=xy(p);
-        if(lines.some(a=>a.cells.includes(p))){x+=33;y+=33}
+        if(s.pair?.includes(p)||lines.some(a=>a.cells.includes(p)||a.other===p)){x+=33;y+=33}
         stepMark(c,x,y)
       }
     }
@@ -371,7 +430,7 @@ function draw(board,vm,t){
   const source=s.units[select||steal];
   // 左端では角冠の分身が右へ現れる。針で顔を隠さないようリラは左を向く。
   const faceOf=a=>a?.d===3||a?.kind==='jump'&&a.d%2===0&&a.from%5===4||
-    a?.kind==='crown'&&a.from%5===0?-1:1;
+    (a?.kind==='crown'||s.units[a?.source]?.skin==='mio')&&a.from%5===0?-1:1;
   const facing=faceOf(aim??vm.spell??(cast?active:null));
   let needle;
   // 照準中の糸は駒と矢印より奥。確定した瞬間から、足元を滑る影に視線を渡す。
@@ -411,8 +470,11 @@ function draw(board,vm,t){
       if(dest.hp<u.hp&&m.ms>=m.impact){
         const recoil=Math.max(0,1-(m.ms-m.impact)/148);
         hit=recoil*recoil;
-        const d=direction(active.from,u.p);
-        x+=dx[d]*hit*8;y+=dy[d]*hit*8;
+        if(active.hits.some(h=>h.id===u.id&&h.via))y-=hit*5;
+        else{
+          const d=direction(active.from,u.p);
+          x+=dx[d]*hit*8;y+=dy[d]*hit*8
+        }
         if(!dest.hp){
           // リラは解放される影ではない。敗北の直前までその場で膝をつく。
           if(me){y+=m.release*10;opacity*=1-.44*m.release}
@@ -436,7 +498,7 @@ function draw(board,vm,t){
     const face=me?facing:hi&&active?faceOf(active):((R.bearing(s,u)===3||R.bearing(s,u)!==1&&u.p%5>cat.p%5)?-1:1);
     const tuck=me&&cast?poses.rise:0;
     const size=(me||R.isLord(u.kind)?106:99)+(hi&&!active?5:0)-tuck*12;
-    const point=Actors.draw(c,u.kind,0,me?-6+8*tuck:-7,size,t+u.id*.42,{
+    const point=Actors.draw(c,u.skin||u.kind,0,me?-6+8*tuck:-7,size,t+u.id*.42,{
       face,hit,power,pose:pose||undefined,bow:active&&!active.after.units[u.id].hp?m.release:0
     });
     if(me)needle=point;
@@ -456,6 +518,10 @@ function draw(board,vm,t){
     const lanes=new Uint8Array(25);
     for(const a of [...lines,...targets]){
       for(const q of a.cells)lanes[q]|=1<<direction(a.from,q)
+    }
+    if(s.pair){
+      for(const a of lines)if(a.other!=null)resonance(c,a.other,true,t,a.actor===hot);
+      for(const a of actions)if(a.other!=null&&(!aim||a===aim))resonance(c,a.other,false,t,a===aim)
     }
     for(const a of lines)if(a.actor!==hot)route(c,future,a,false,false,t,lanes);
     for(const a of lines)if(a.actor===hot)route(c,future,a,true,false,t,lanes);
@@ -503,7 +569,7 @@ function draw(board,vm,t){
       if(!v.hp||v.p===s.units[v.id].p)continue;
       const [x,y]=xy(v.p);
       circle(c,x,y,36,'#133549b5','#cdffec',2);
-      Actors.draw(c,v.kind,x,y,70,t,{idle:false});
+      Actors.draw(c,v.skin||v.kind,x,y,70,t,{idle:false});
       if(!v.id)markCat(x,y);
     }
     for(const h of aim.hits) {
@@ -530,6 +596,10 @@ function draw(board,vm,t){
     const [x,y]=xy(hover);
     box(c,x-56,y-57,112,110,6,null,'#fffcd0',3)
   }
+  // 交換・押し出し先の投影と移動矢印の上に、床を示す小さな花を一度だけ置く。
+  if(!active&&s.pair)for(const q of s.pair){
+    if(R.at(future,q)||R.at(s,q))pairBadge(c,q)
+  }
   c.restore();
   return health
 }
@@ -555,5 +625,5 @@ function effects(canvas,vm,t,health){
  if(health)hpBar(c,health.x,health.y,health.u,health.hp);
  c.restore()
 }
-return {draw,effects,clearEffects,dial,xy,exchange,ease};
+return {draw,effects,clearEffects,dial,xy,exchange,ease,pairIcon};
 })();

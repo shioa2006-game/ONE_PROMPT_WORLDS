@@ -70,7 +70,7 @@ function thrust(c,a,m,end){
 // 火球。手元にまとまった三つの火の粉を押し出す。影縫いだけ外炎が紫に反転する。
 const outer=new Path2D('M5 -16C-13 -24 -20 -8 -54 -22L-44 -14Q-73 -18 -88 -5L-66 -7L-103 4C-80 1 -65 15 -42 9L-54 19C-29 11 -18 23 5 16Z');
 const inner=new Path2D('M0 -12C-27 -17 -31 -4 -62 -10L-43 -3L-92 3L-47 4L-58 10Q-20 6 0 14Z');
-function fireball(c,a,m,end){
+function fireball(c,a,m,end,direct){
   const hot=a.actor?'#ff6924':'#ed477d',shade=a.actor?'#c32937':'#481c7a';
   const age=m.ms-m.impact;
   const v=a.d%2===0,sy=(a.d<2?1:-1)*(v?28:9);
@@ -105,7 +105,7 @@ function fireball(c,a,m,end){
     oval(c,2,0,13,14,'#ff992d','#ffdd76',1.4);
     oval(c,2,0,10,9,'#ffde5b');
     gem(c,3,0,11,'#fff',15);c.restore()
-  }else if(!a.hits.length){
+  }else if(!direct){
     const k=m.after;
     c.save();c.translate(end,0);c.globalAlpha=1-k;
     for(let i=0;i<4;i++){
@@ -356,7 +356,7 @@ function mirrors(c,a,m,x,y){
 // 隣の有効なマスだけに一枚ずつ、王冠をかたどった弧の刃を送る。
 const blade=new Path2D('M-22 -45Q-3 -28 -7 -12L8 0L-7 12Q-3 28 -22 45Q18 21 18 0Q18 -21 -22 -45Z');
 const edge=new Path2D('M-22 -45Q18 -20 18 0Q18 20 -22 45Q29 23 29 0Q29 -23 -22 -45Z');
-function slash(c,a,m){
+function slash(c,a,m,water){
   const charge=span(m.charge,.36,1),fade=span(m.ms-m.impact,0,Math.min(110,m.total-m.impact));
   if(!charge||fade===1)return;
   const color=a.actor?'#ff856b':mint,tip=48+64*m.flight**1.5;
@@ -372,7 +372,12 @@ function slash(c,a,m){
   c.scale(.6+.4*charge,charge*(.69+.31*m.flight)*(1-.58*fade));
   c.fillStyle=ink;c.strokeStyle=ink;c.lineWidth=3;c.stroke(blade);c.fill(blade);
   c.fillStyle=color;c.strokeStyle=ivory;c.lineWidth=2;c.fill(edge);c.stroke(edge);
-  gem(c,7,0,15,gold,13,diamond);gem(c,7,0,11,color,9,diamond);gem(c,7,0,9,'#fff',13);
+  if(water){
+    c.rotate(pi/2);
+    drop(c,0,-7,12,color)
+  }else{
+    gem(c,7,0,15,gold,13,diamond);gem(c,7,0,11,color,9,diamond);gem(c,7,0,9,'#fff',13)
+  }
   c.restore()
 }
 function direction(from,p){
@@ -380,6 +385,54 @@ function direction(from,p){
   return p>from?1:3
 }
 
+const bead=new Path2D('M0 -1.38 C-.2 -.92 -.78 -.35 -.78 .17 C-.78 1.16 .78 1.16 .78 .17 C.78 -.35 .2 -.92 0 -1.38 Z');
+function drop(c,x,y,r,color){
+  c.save();c.translate(x,y);c.scale(r,r);
+  c.strokeStyle='#15294b';c.lineWidth=.5;c.stroke(bead);
+  c.fillStyle=color;c.fill(bead);
+  c.strokeStyle=ivory;c.lineWidth=.2;c.stroke(bead);
+  oval(c,-.26,0,.16,.24,'#fff');c.restore()
+}
+
+// 同じ拍にふたつの睡蓮が開く。紋からの打撃は足元から立ち上げ、押し出しや射線を描かない。
+const petal=new Path2D('M0 0 Q-12 -12 0 -25 Q12 -12 0 0Z');
+function ripples(c,a,m){
+  const t=span(m.ms-m.impact,0,Math.min(m.total-m.impact,211));
+  if(t===1)return;
+  const k=ease(t),light=a.actor?'#ff9581':mint,base='#064063';
+  for(const q of a.after.pair){
+    const [x,y]=Art.xy(q),h=a.hits.find(h=>h.p===q);
+    const r=h?40+17*k:14+41*k;
+    c.save();c.translate(x,y+(h?21:4));c.globalAlpha=1-span(t,.56,1);
+    // 片端が空でも波紋は両方に表示。駒がいる場合は顔を空けて裾を取り巻く。
+    for(let i=0;i<2;i++){
+      const w=r*(i ? .73 : 1);
+      oval(c,0,0,w,w*.51,i?null:'#15dbc431',base,5);
+      oval(c,0,0,w,w*.51,null,i?ivory:light,2.9)
+    }
+    for(const dir of [-1,1]){
+      const sx=dir*r*.83,sy=-6-k*13;
+      gem(c,sx,sy,10,ivory);gem(c,-sx,-sy,6,gold);
+      drop(c,dir*(r-2),-13-14*sin(t*pi),6,light)
+    }
+    c.translate(0,h?10:0);
+    c.scale(.6+.4*k,.65+.35*k);
+    for(let i=-2;i<=2;i++){
+      c.save();c.rotate(i*(.4+k*.26));
+      c.lineWidth=3;c.strokeStyle=base;c.stroke(petal);
+      c.fillStyle=i?light:ivory;c.fill(petal);
+      c.strokeStyle=ivory;c.lineWidth=1.4;c.stroke(petal);c.restore()
+    }
+    gem(c,0,-7,14,gold,21);gem(c,0,-7,9,'#fff',15);
+    if(h?.via){
+      const col=h.id?light:'#ff7973';
+      glow(c,0,-21,44,col);
+      gem(c,0,-19,56*(1-k),ivory,26*(1-k));
+      gem(c,0,-19,45*(1-k),'#fff',39*(1-k))
+    }
+    c.restore()
+  }
+}
 // 命中の光は武器が触れた位置に残す。奥へ流れる風は押し出せたときだけ。
 function impact(c,a,m,unit,h,friendly,d){
   const age=m.ms-m.impact,k=clamp(age/164),e=ease(k);
@@ -428,8 +481,10 @@ function impact(c,a,m,unit,h,friendly,d){
 }
 const crown=new Path2D('M-18 9L-23 -12L-10 -3L0 -18L10 -3L23 -12L18 9ZM-17 14H17');
 const coronet=new Path2D('M-10 12Q-28 6 -33 -14L-20 -6Q-20 -16 -15 -21Q-16 -4 -7 0L0 -10L7 0Q16 -4 15 -21Q20 -16 20 -6L33 -14Q28 6 10 12L0 18Z');
+const diadem=new Path2D('M0 -22C-4 -16 -11 -11 -9 -5Q-19 0 -23 -10Q-14 -9 -19 -16C-28 -22 -37 -5 -23 4L-19 9Q-6 9 0 15Q6 9 19 9L23 4C37 -5 28 -22 19 -16Q14 -9 23 -10Q19 0 9 -5C11 -11 4 -16 0 -22Z');
 // 影の裾がほぐれ、舞い上がる光に変わる。王冠の余韻は勝利時だけ。
-function free(c,m,kind){
+function free(c,m,u){
+  const kind=u.kind,water=u.skin==='mio';
   const k=m.release,t=m.after,lord=ClockRules.isLord(kind);
   if(!k)return;
   c.save();
@@ -448,16 +503,21 @@ function free(c,m,kind){
     gem(c,x,y,(lord?9:6)*sin(pi*u*.82),i%3===0?mint:ivory,6,i%2?diamond:glint)
   }
   if(lord){
-    // アルクの一礼を見せたあと、広がった角だけが金のしるしになる。
-    const grove=kind==='crown',shape=grove?coronet:crown;
-    const q=ease(span(t,grove ? .35 : .15,.78));
+    // 章の主の一礼を見せたあと、固有の冠が金のしるしになる。
+    const grove=kind==='crown',shape=water?diadem:grove?coronet:crown;
+    const q=ease(span(t,grove||water ? .35 : .15,.78));
     const size=q*(1+.25*sin(pi*q));
     if(size>0){
-      c.translate(0,28-45*q);c.rotate((1-q)*.72);c.scale(size,size);
+      c.translate(0,28-45*q);c.rotate(water?0:(1-q)*.72);c.scale(size,size);
+      if(water)for(const side of [-1,1]){
+        line(c,side*26,-4,side*28,7,gold,2.4);
+        drop(c,side*28,7,6,mint);
+        gem(c,side*(27+22*q),4-26*q,10,ivory)
+      }
       glow(c,0,0,55,'#ffcd59');c.strokeStyle=ink;c.lineWidth=6;c.stroke(shape);
       c.fillStyle='#ffd76a';c.fill(shape);c.strokeStyle=ivory;c.lineWidth=2.5;c.stroke(shape);
       gem(c,0,grove?4:-1,10,grove?'#19575f':'#b4513c',9,diamond);
-      gem(c,0,grove?4:-1,6,mint,5,diamond);
+      gem(c,0,grove?4:-1,6,water?'#ff6579':mint,5,diamond);
       gem(c,grove?32:21,-12,10,ivory)
     }
   }
@@ -488,22 +548,25 @@ function letters(c,msg,x,y,font,color,rim){
 // 交換と引き寄せには数値も打撃の光も出さない。数字は実際の行き先へ追従。
 function damage(c,a,m,h,combo,off){
   const [x,y]=Art.xy(h.p),u=a.after.units[h.id],lord=ClockRules.isLord(u.kind);
-  const friendly=a.actor!==0&&h.id!==0;
-  const d=a.d===4?direction(a.from,h.p):a.d;
-  rotated(c,x,y,d);impact(c,a,m,u,h,friendly,d);c.restore();
+  const friendly=ClockRules.friendly(a,h);
+  if(!h.via){
+    const d=a.d===4?direction(a.from,h.p):a.d;
+    rotated(c,x,y,d);impact(c,a,m,u,h,friendly,d);c.restore()
+  }
   if(!u.hp){
     c.save();c.translate(x,y);
-    if(h.id)free(c,m,u.kind);else defeat(c,m);
+    if(h.id)free(c,m,u);else if(a.after.out!=='win')defeat(c,m);
     c.restore()
   }
   const [tx,ty]=Art.xy(u.p),t=m.after,scale=1+.16*sin(pi*clamp((m.ms-m.impact)/112));
   c.save();c.translate(mix(x,tx,m.move),mix(y,ty,m.move));c.globalAlpha=1-span(t,.75,1);
   const rests=h.id===off&&u.hp;
-  c.save();c.translate(friendly||rests?0:22,(friendly?-45:-35)-17*ease(t));c.scale(scale,scale);
+  c.save();c.translate(friendly||rests?0:h.via?10:22,(friendly?-45:-35)-17*ease(t));c.scale(scale,scale);
   if(friendly)letters(c,'同士討ち −1',0,0,'900 20px "Yu Gothic",sans-serif',ivory,'#722043');
+  else if(h.via)letters(c,'紋 −1',0,0,'900 23px "Yu Gothic",sans-serif',ivory,h.id?'#094258':'#9b2135');
   else letters(c,'−1',0,0,'bold 31px Georgia','#fff6dd',h.id?'#81303b':'#bd153c');
   c.restore();
-  if(combo>=2&&lord){
+  if(combo>=2&&lord&&h.id!==a.actor){
     letters(c,combo+' 連撃！',0,u.hp?31:26,'900 23px "Yu Mincho",serif',gold,ink)
   }
   c.restore()
@@ -516,20 +579,24 @@ function draw(c,vm){
   if(ClockRules.isLeap(a.kind)){
     for(const q of a.cells)jump(c,a,m,x,y,vm,q)
   }else if(a.kind==='king'){
+    const water=a.after.units[a.source||a.actor].skin==='mio';
     for(const p of a.cells){
-      rotated(c,x,y,direction(a.from,p));slash(c,a,m);c.restore()
+      rotated(c,x,y,direction(a.from,p));slash(c,a,m,water);c.restore()
     }
   }else{
     rotated(c,x,y,a.d);
-    const end=122*a.cells.length;
-    if(a.kind==='push')thrust(c,a,m,a.hits.length?108:122);
-    if(a.kind==='gun')fireball(c,a,m,end-(a.hits.length?36:0));
+    const end=122*a.cells.length,direct=a.hits.some(h=>!h.via);
+    if(a.kind==='push')thrust(c,a,m,direct?108:122);
+    if(a.kind==='gun')fireball(c,a,m,end-(direct?36:0),direct);
     if(a.kind==='hook')silk(c,a,m,end);
     if(a.kind==='swap')mirror(c,a,m,end);
     c.restore();
     if(a.kind==='swap')mirrors(c,a,m,x,y)
   }
-  if(m.ms>=m.impact)for(const h of a.hits)if(h.damage)damage(c,a,m,h,vm.combo,vm.off);
+  if(m.ms>=m.impact){
+    if(a.other!=null)ripples(c,a,m);
+    for(const h of a.hits)if(h.damage)damage(c,a,m,h,vm.combo,vm.off)
+  }
   c.restore()
 }
 return {draw,trails};

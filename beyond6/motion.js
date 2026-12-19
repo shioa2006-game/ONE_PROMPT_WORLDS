@@ -21,13 +21,14 @@ function plan(a){
   const [prep,first,step,tail]=beats[a.kind];
   const stolen=a.actor===0, hit=a.hits.length>0;
   const damage=a.hits.some(h=>h.damage);
-  const friendly=a.actor!==0&&a.hits.some(h=>h.damage&&h.id);
+  const friendly=a.hits.some(h=>ClockRules.friendly(a,h));
   const broken=a.hits.some(h=>!a.after.units[h.id].hp);
   const launch=stolen?prep:hit?92:56;
   const travel=first+step*Math.max(0,a.cells.length-1);
   const impact=launch+(stolen||hit?travel:Math.min(102,travel));
   const stop=damage?(a.kind==='push'||broken?34:22):a.kind==='hook'?46:0;
-  let finish=hit?tail:stolen?154:51;
+  // 誰もいなくても、合わせ紋が応えたときだけ水面が静まる一拍を確保。
+  let finish=hit?tail:stolen?154:a.other!=null?128:51;
   if(hit)finish+=broken?36:0;
   if(friendly)finish+=42;
   if(a.after.out==='win')finish+=176;

@@ -18,9 +18,12 @@
     return q>=0 && q<25 && (d%2===0 || (q/5|0)===(p/5|0)) ? q : -1;
   }
   function start(level) {
-    return {turn:0,left:level.limit,walls:level.walls||[],out:'', stolen:-1,
+    const s={turn:0,left:level.limit,walls:level.walls||[],out:'', stolen:-1,
       units:[['cat',level.cat,'',2],...level.enemies].map(([kind,p,pattern='',hp=1],id)=>
         ({id,kind,p,hp,pattern,max:hp})),cross:0};
+    if(level.pair)s.pair=level.pair;
+    if(level.boss)king(s).skin=level.boss;
+    return s;
   }
   const at=(s,p)=>s.units.find(u=>u.hp>0&&u.p===p);
   // 勝敗を決める「主」と、技の向き・射程は別々に判定する。
@@ -28,6 +31,8 @@
   const isFour=kind=>kind==='king'||kind==='crown';
   const isLeap=kind=>kind==='jump'||kind==='crown';
   const king=s=>s.units.find(u=>isLord(u.kind));
+  // 同士討ちは、攻撃した敵とは別の敵がダメージを受けたときだけ。
+  const friendly=(a,h)=>a.actor>0&&h.id>0&&a.actor!==h.id&&h.damage>0;
   const bearing=(s,u)=>isFour(u.kind)?4:Number(u.pattern[s.turn%u.pattern.length]);
   // 一つの計算を予告と実行で共有。移動済みの駒は新しい位置から同じ方向を狙う。
   function trace(s,actor,kind,d) {
@@ -54,7 +59,18 @@
         if(leap||four||kind==='push'||kind==='cat') break;
       }
     }
-    return {actor,kind,d,from,cells,hits};
+    const a={actor,kind,d,from,cells,hits};
+    // 移動前の占有で一度だけ伝える。操作可能な射程 cells と押し出し先は変えない。
+    if(s.pair&&kind!=='cat'&&kind!=='hook'&&kind!=='swap'){
+      const [p,q]=s.pair,first=cells.includes(p);
+      if(first!==cells.includes(q)){
+        const other=first?q:p;
+        a.other=other; // 空でも予告・波紋は届く。
+        const target=at(s,other);
+        if(target)hits.push({id:target.id,p:other,to:other,damage:1,via:true});
+      }
+    }
+    return a;
   }
   const forecast=(s,id)=>trace(s,id,s.units[id].kind,bearing(s,s.units[id]));
   function moves(s) {
@@ -77,7 +93,7 @@
       if(a.kind==='swap')s.units[a.actor].p=h.p;
       target.hp-=h.damage;
       if(target.hp)target.p=h.to;
-      if(a.actor && isLord(target.kind) && h.damage)s.cross++;
+      if(friendly(a,h)&&isLord(target.kind))s.cross++;
     }
     if(!king(s).hp)s.out='win';
     else if(!s.units[0].hp)s.out='ko';
@@ -107,7 +123,7 @@
     if(!s.left&&!s.out)s.out='time';
     return {s,events};
   }
-  const api={dirs,info,start,at,isLord,isFour,isLeap,king,step,bearing,trace,forecast,moves,preview,play};
+  const api={dirs,info,start,at,isLord,isFour,isLeap,king,friendly,step,bearing,trace,forecast,moves,preview,play};
   if(typeof module!=='undefined')module.exports=api;
   else root.ClockRules=api;
 })(globalThis);

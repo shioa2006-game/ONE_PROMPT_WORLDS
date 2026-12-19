@@ -369,6 +369,14 @@
       }
       return;
     }
+    // 空の入口にも一粒、向こう岸にも一粒。打音と同じ拍に短い上行音で応える。
+    if ((cue === 'impact' || cue === 'ripple') && a.other != null) {
+      const [left, right] = a.after.pair;
+      const entry = left === a.other ? right : left;
+      slide('sine', 392, 784, .075, .086, 0, .012, panOf(entry));
+      slide('sine', 588, 1175, .111, .083, 0, .019, panOf(a.other));
+      ping(86, 0, .196, .040, panOf(a.other));
+    }
     if (!target) return;
 
     // 糸の張りと鏡の対音。移動だけの技に打撃音や撃破音を重ねない。
@@ -389,11 +397,15 @@
 
     // 一斉攻撃でも衝撃は一回。被弾、同士討ち、解放は別の音域で重ねる。
     const hurt = a.hits.some(h => h.id === 0);
-    const friendly = !hero && a.hits.some(h => h.id !== 0);
+    const friendly = a.hits.some(h => ClockRules.friendly(a, h));
     const freed = a.hits.some(h => h.id && !a.after.units[h.id].hp);
     const win = a.after.out === 'win';
     slide('bass', 157, hurt ? 41 : 56, .178, .218);
-    if (a.kind === 'push') {
+    if (target.via) {
+      // 刃や火球が直接触れず、紋だけで当たった場合は水面を打つ柔らかい音。
+      brush(2460, 580, .096, .182);
+      slide('pluck', 293, 147, .135, .092);
+    } else if (a.kind === 'push') {
       brush(3680, 1160, .083, .26);
       const moved = target.p !== a.after.units[target.id].p;
       slide('sine', 1419, 1414, moved ? .267 : .113, .072);
@@ -419,7 +431,7 @@
     }
     if (hurt) slide('reed', 278, 113, .268, .112, .018);
     if (friendly) {
-      const chain = a.hits.some(h => ClockRules.isLord(a.after.units[h.id].kind)) ? combo : 1;
+      const chain = a.hits.some(h => ClockRules.friendly(a,h) && ClockRules.isLord(a.after.units[h.id].kind)) ? combo : 1;
       const n = [74, 77, 81, 84, 86][Math.min(4, Math.max(0, chain - 1))];
       ping(n, .008, .343, .091);
       ping(n + 7, .062, .321, .062);

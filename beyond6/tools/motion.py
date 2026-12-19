@@ -14,6 +14,7 @@ PROBE = """() => {
     Art.draw=(canvas,v,t)=>{
         const a=v.active,m=v.motion;
         window.board=v.s;
+        window.strike=a;
         window.busy=!!m;
         if(m)framesSeen.push([a?.actor??-1,m.ms,v.off,m.fast,m.move]);
         return draw(canvas,v,t)
@@ -204,6 +205,7 @@ def verify_casts(p, speed):
         ('N05', [], 2, 0, 'hook', 1, 326),
         ('N06', [], 4, 4, 'crown', 3, 320),
         ('N06', [[0, 1]], 4, 4, 'crown', 0, 320),
+        ('N12', [[0, 0], [0, 3]], 4, 4, 'king', 1, 291),
     ]:
         resume(p, stage, path, speed)
         event, final = p.evaluate("""([src,d])=>{
@@ -235,7 +237,7 @@ def verify_casts(p, speed):
             assert event['cells'] == ([7, 19, 15] if hits else [18])
             assert p.evaluate('a=>Motion.plan(a).total', event) == (560 if hits else 474)
         p.clock.fast_forward(arrival - 16)
-        assert p.evaluate('echoes') == [kind]
+        assert p.evaluate('echoes') == ['mio' if stage == 'N12' else kind]
         assert p.evaluate('framesSeen.at(-1)[4]===0 && !cues.some(c=>c[0]==="impact")')
         assert p.evaluate('cues.filter(c=>c[0]==="launch").length') == 1
         p.clock.fast_forward(16)
@@ -255,7 +257,7 @@ def verify_casts(p, speed):
         p.keyboard.press('Space')
         p.clock.fast_forward(80)
         assert p.evaluate('board') == final and p.evaluate('emptyFx()')
-    print(f'{speed}倍速、取得{THREAD // speed} ms。7種類の分身・空振り・3体同時命中で、'
+    print(f'{speed}倍速、取得{THREAD // speed} ms。8種類の分身・空振り・3体同時命中で、'
           '取得音・接触時刻と移動開始・確定結果を確認')
 
 
@@ -403,6 +405,151 @@ def verify_crown(p):
     print('四方跳ねの速度変更、3体同時命中、連撃、一手再生、本人の2体同時命中、中断、解放を確認')
 
 
+def verify_pairs(p):
+    advance = p.clock.fast_forward
+    hp = p.locator('#stats .king svg[fill="currentColor"]')
+    guide = p.locator('#guide')
+    dialog = p.locator('#dialog')
+
+    def start(stage, path=(), speed=1):
+        resume(p, stage, list(path), speed)
+        p.keyboard.press('m')
+        # 空の紋の応答と実際の打撃を区別。Web Audio に渡った両端の水音も記録する。
+        p.evaluate("""() => {
+            window.drops=[];
+            const set=AudioParam.prototype.setValueAtTime,battle=Music.battle;
+            let contact=false;
+            Music.battle=(cue,...args)=>{
+                contact=cue==='impact'||cue==='ripple';
+                try{return battle(cue,...args)}finally{contact=false}
+            };
+            AudioParam.prototype.setValueAtTime=function(value,at){
+                if(contact&&(value===392||value===588))drops.push([value,at]);
+                return set.call(this,value,at)
+            }
+        }""")
+
+    def play(src, d):
+        p.evaluate('clearLog();drops=[]')
+        if src:
+            p.keyboard.press(str(src))
+        p.keyboard.press(['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'][d])
+
+    def check_wave(actor, other, via, count=1, cue='impact'):
+        assert p.evaluate('cues.at(-1)') == [cue, actor]
+        assert p.evaluate('[strike.other,strike.hits.filter(h=>h.via).map(h=>h.id)]') == [other, via]
+        assert p.evaluate('drops.map(d=>d[0])') == [392, 588] * count
+        assert p.evaluate('drops.at(-1)[1]===drops.at(-2)[1]')
+        assert p.evaluate('!emptyFx()')
+
+    # 跳ね針は入口で止まり、離れた主だけが被弾。速度を2回切り替え、途中で戻す。
+    start('N09')
+    speed = p.locator('[data-cmd=speed]')
+    play(1, 0)
+    advance(340)
+    speed.evaluate('el=>el.click()')
+    advance(100)
+    speed.evaluate('el=>el.click()')
+    advance(49)
+    assert hp.count() == 2 and not p.evaluate('drops.length')
+    advance(16)
+    check_wave(0, 14, [3])
+    assert hp.count() == 1 and p.evaluate('strike.cells') == [10]
+    advance(60)
+    p.keyboard.press('z')
+    advance(1500)
+    assert p.evaluate('!busy && emptyFx() && drops.length===2 && !saved().path.length')
+    assert hp.count() == 2
+    # 倍速、勝利画面からの等速再生。二撃目の入口には主、対岸は空。
+    speed.evaluate('el=>el.click()')
+    for rate in (2, 1):
+        if rate == 2:
+            play(1, 0)
+        else:
+            p.evaluate('clearLog();drops=[]')
+            dialog.locator('[data-cmd=replay]').evaluate('el=>el.click()')
+        first = (605+rate-1) // rate
+        advance(first)
+        check_wave(0, 14, [3])
+        advance(1032 // rate - first)
+        check_wave(2, 10, [], 2)
+        assert '2連撃' in guide.inner_text() and hp.count() == 0
+        advance(460 // rate)
+        assert p.evaluate('!busy && emptyFx() && saved().fast && board.out==="win"')
+        assert p.evaluate('saved().record.N09') == dict(steps=1, gold=True)
+
+    # 鏡渡りは紋を動かさない。通過した火球で離れた主に同士討ちが成立。
+    start('N10')
+    play(1, 1)
+    advance(621)
+    assert p.evaluate('strike.other==null && !drops.length')
+    advance(473)
+    check_wave(2, 22, [3])
+    assert '同士討ち' in guide.inner_text() and hp.count() == 2
+    p.keyboard.press('Space')
+    advance(80)
+    assert p.evaluate('!busy && emptyFx() && board.cross===1 && drops.length===2')
+    play(0, 3)
+    p.keyboard.press('Space')
+    advance(80)
+    play(3, 4)
+    advance(631)
+    check_wave(0, 11, [])
+    advance(668)
+    check_wave(2, 22, [3], 2)
+    advance(500)
+    assert p.evaluate('saved().record.N10') == dict(steps=3, gold=True)
+
+    # 初手のミオの刃は両端とも空。次の手から同じ紋でリラ、ミオが順に被弾する。
+    start('N12')
+    play(0, 0)
+    advance(1287)
+    check_wave(4, 18, [], cue='ripple')
+    assert not p.evaluate('strike.hits.length')
+    advance(128)
+    assert p.evaluate('!busy && emptyFx()')
+    play(0, 3)
+    advance(1098)
+    check_wave(4, 18, [0])
+    advance(300)
+    play(1, 3)
+    advance(1154)
+    check_wave(3, 18, [4])
+    assert '同士討ち' in guide.inner_text()
+    advance(446)
+    check_wave(4, 18, [4], 2)
+    assert '同士討ち' not in guide.inner_text() and '連撃' not in guide.inner_text()
+    advance(232)
+    play(3, 1)
+    advance(643)
+    # 直撃が両端を含むため伝達なし。ミオの反射は主への同士討ちに含めない。
+    assert p.evaluate('strike.other==null && strike.hits.length===1 && !drops.length')
+    advance(613)
+    check_wave(4, 18, [4])
+    advance(444)
+    assert p.evaluate('!busy && emptyFx() && board.out==="win" && board.cross===1')
+    assert p.evaluate('saved().record.N12') == dict(steps=4, gold=True)
+    assert '水門守ミオ' in dialog.inner_text()
+
+    start('N12', [[0, 0], [0, 3]])
+    play(4, 4)
+    advance(631)
+    check_wave(0, 18, [0])
+    assert p.evaluate('echoes.at(-1)') == 'mio'
+    advance(400)
+    assert p.evaluate('board.out==="ko" && emptyFx()')
+    assert 'リラ自身' in dialog.inner_text() and '合わせ紋' in dialog.inner_text()
+    start('N12', [[0, 0], [0, 3], [1, 3], [0, 2]])
+    play(0, 1)
+    advance(744)
+    check_wave(3, 18, [4])
+    assert p.evaluate('strike.hits.map(h=>h.id)') == [0, 4]
+    assert hp.count() == p.locator('#stats .cat svg[fill="currentColor"]').count() == 0
+    advance(460)
+    assert p.evaluate('!busy && emptyFx() && board.out==="win" && board.cross===2')
+    print('合わせ紋3面の水音、直撃・伝達・空の対岸、ミオの反射、自己被弾、相打ち、再生と中断を確認')
+
+
 def verify_landings(p):
     # 架空の盤面だけを別の Canvas に描き、打撃光の中心と封晶の中心の不透明度を調べる。
     p.reload()
@@ -437,6 +584,28 @@ def verify_landings(p):
         assert all(not any(walls) for _, walls in (flight, contact, end))
     print('中央と四隅の仮盤面で、発動中・着弾時・終了時の打撃光の位置と封晶の通過を確認')
 
+    # 四方向すべてに直接命中し、盤面左上（番号0）にも伝わる。通常の技の終点と
+    # 遠くの紋の両方が同時に光り、関係のない対角のマスには届かないことを画素で確認。
+    flashes = p.evaluate("""() => {
+        const R=ClockRules,b=document.createElement('canvas'),fx=document.createElement('canvas');
+        b.width=b.height=1320;fx.width=fx.height=660;
+        const ctx=fx.getContext('2d',{willReadFrequently:true});
+        return ['king','crown'].map(kind=>{
+            const targets=kind==='king'?[7,11,13,17]:[2,14,22,10];
+            const enemies=[...targets.map(q=>['gun',q,'1']),[kind,0,'',4]];
+            const s=R.start({cat:12,enemies,limit:1,boss:kind==='king'?'mio':undefined,pair:[targets[0],0]});
+            const active=R.play(s,5,4).events[0],plan=Motion.plan(active);
+            return [plan.impact-52,plan.impact,plan.total].map(ms=>{
+                const vm={s,active,motion:Motion.sample(plan,ms,false),select:0,off:5};
+                Art.draw(b,vm,1);
+                ctx.clearRect(0,0,660,660);Strikes.draw(ctx,vm);
+                return [...targets,0,24].map(q=>ctx.getImageData(...Art.xy(q),1,1).data[3]>0)
+            })
+        })
+    }""")
+    assert flashes == [[[False]*6, [True]*5+[False], [False]*6]]*2
+    print('ミオとアルクの仮盤面で、四方向の直撃と合わせ紋の5体同時命中を確認')
+
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
@@ -452,6 +621,7 @@ if __name__ == '__main__':
             verify_casts(page, 2)
             verify_jump(page)
             verify_crown(page)
+            verify_pairs(page)
             verify_landings(page)
             assert not errors, errors
         finally:
