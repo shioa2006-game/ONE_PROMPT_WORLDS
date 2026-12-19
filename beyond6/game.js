@@ -121,7 +121,7 @@ const crest='<svg id="crest" viewBox="0 0 410 114" aria-hidden="true">'+
  '<path d="M207 85l9 12l-9 14l-9 -14Z" fill="#79fbd4" stroke="#fff4a8" stroke-width="2"/></svg>';
 const nox=(mood='guide')=>'<canvas class="nox" data-mood="'+mood+'" width="192" height="162" aria-label="ノクス"></canvas>';
 function title(){
- hide();anim=null;mode='title';$('game').hidden=true;$('title').hidden=false;
+ hide();cancelAction();mode='title';$('game').hidden=true;$('title').hidden=false;
  $('title').innerHTML=soundButton()+
  '<small class="version">v'+document.documentElement.dataset.version+'</small>'+
  '<div id="marque">'+crest+
@@ -176,7 +176,7 @@ function endText(){
  '<p class="scene">リラの腕の中で、黒いしっぽが揺れた。</p>'
 }
 function ending(){
- mode='end';if(idx===11&&state?.out==='win')data.ended=true;save();$('game').hidden=true;$('title').hidden=true;
+ cancelAction();mode='end';if(idx===11&&state?.out==='win')data.ended=true;save();$('game').hidden=true;$('title').hidden=true;
  Music.scene('end',12);
  show('end',eye('EPILOGUE')+'<h2>ふたりの帰り道</h2>'+endText()+
  '<div class="medal">'+icon('star',23,'currentColor')+' 金の印　'+count()+' / 12'+(count()===12?'　星を縫う少女':'')+'</div>'+
@@ -184,7 +184,7 @@ function ending(){
 }
 function enter(i,path=[]){
  hide();mode='play';idx=i;data.index=i;data.started=true;data.ended=false;data.path=[];
- state=R.start(L[i]);history=[];log=[];anim=null;select=0;hover=-1;rowHover=0;
+ state=R.start(L[i]);history=[];log=[];cancelAction();select=0;hover=-1;rowHover=0;
  for(const [src,d] of path){
   if(!R.moves(state).some(a=>a.source===src&&a.d===d))break;
   history.push({state,log});data.path.push([src,d]);const r=R.play(state,src,d);state=r.s;log=r.events
@@ -201,7 +201,7 @@ function enter(i,path=[]){
 }
 function back(){
  if(!history.length)return;
- anim=null;hide();const h=history.pop();state=h.state;log=h.log;data.path.pop();select=0;hover=-1;rowHover=0;
+ cancelAction();hide();const h=history.pop();state=h.state;log=h.log;data.path.pop();select=0;hover=-1;rowHover=0;
  updateUI();Music.scene('play',idx+1);fx('undo');save()
 }
 function result(){
@@ -258,7 +258,7 @@ function view(){
  const actions=anim?[]:R.moves(s).filter(a=>a.source===select);
  const aim=actions.find(a=>a.cells.includes(hover));
  const hot=anim?0:rowHover||(!aim&&R.at(s,hover)?.id)||0;
- return {s,actions,aim,hot,hover,select,active:anim?.active,off:anim?.source,progress:anim?.progress||0,steal:anim?.steal,combo:anim?.combo||0}
+ return {s,actions,aim,hot,hover,select,active:anim?.active,off:anim?.source,motion:anim?.motion,progress:anim?.motion.progress||0,spell:anim?.steal?anim.queue[0]:null,steal:anim?.steal,combo:anim?.combo||0}
 }
 function guide(title,body,cl='',cancel=false){
  const value='<h3 class="'+cl+'">'+title+(cancel?btn('cancel','解除  ×','cancel'):'')+'</h3><p>'+body+'</p>';
@@ -279,7 +279,7 @@ function refresh(){
  const {s,actions,aim,hot,active}=view();
  $('queue').querySelector('.qtitle small').textContent=anim?'番号順に行動中':aim?'赤は操作直後の予告':'赤い矢印は今回の予告';
  for(const row of $('queue').querySelectorAll('.row')){
-  const id=+row.dataset.id,lock=id===s.stolen,off=id===(anim?.source||select);
+  const id=+row.dataset.id,lock=!anim&&id===s.stolen,off=id===(anim?.source||select);
   row.className='row'+(id===hot?' over':'')+(off?' chosen':'')+(id===active?.actor?' current':'')+(lock?' locked':'')+(!s.units[id].hp?' spent':'');
   row.querySelector('.pick').textContent=!s.units[id].hp?'撃破':off?'休み':anim?(active?.actor===id?'発動':active?.actor>id?'完了':'待機'):lock?'奪えない':'影を奪う';
  }
@@ -328,7 +328,7 @@ function pick(id){
  const u=state.units[id];
  if(!u?.hp)return;
  if(id===state.stolen){toast('同じ敵の影は続けて奪えません。次の一手で解錠します。');return}
- select=select===id?0:id;fx(select?'select':'cancel');hover=-1;refresh()
+ select=select===id?0:id;if(select)Music.battle('ready',null,0,data.fast);else fx('cancel');hover=-1;refresh()
 }
 function clickCell(p){
  const a=R.moves(state).find(a=>a.source===select&&a.cells.includes(p));
@@ -372,75 +372,119 @@ function hint(more=false){
  show('hint',eye('NOX')+'<h2>'+(more?'次の一手の例':'ノクスのヒント')+'</h2><div class="advice">'+nox(more?'wink':'guide')+'<div>'+msg+'</div></div>'+
  actions(more?'':btn('more','一手だけ見る'),btn('close','盤面へ戻る','gold')),'',true)
 }
+function cancelAction(){
+ Music.cancel();
+ anim=null;
+ Art.clearEffects($('effects'))
+}
+function begin(board,final,replaying){
+ const source=log[0].source;
+ select=0;hover=-1;rowHover=0;
+ anim={replaying,source,queue:source?[null,...log]:[...log],board,final,combo:0,elapsed:0,last:performance.now()};
+ if(replaying)queue(board);
+ const review=$('queue').querySelector('.review');
+ if(review)review.disabled=true;
+ $('tools').firstChild.disabled=false;
+ phase()
+}
 function replay(){
  if(!history.length||anim)return;
- hide();Music.scene('play',idx+1);
- select=0;hover=-1;rowHover=0;
- anim={replaying:true,source:log[0].source,queue:[...(log[0].source?[null]:[]),...log],board:history.at(-1).state,final:state,combo:0};
- queue(anim.board);phase(performance.now())
+ Music.cancel();hide();Music.scene('play',idx+1);
+ begin(history.at(-1).state,state,true)
 }
 function commit(a){
  const result=R.play(state,a.source,a.d);
  history.push({state,log});data.path.push([a.source,a.d]);save();
- select=0;hover=-1;rowHover=0;log=result.events;
- anim={source:a.source,queue:[...(a.source?[null]:[]),...log],board:state,final:result.s,combo:0};
- $('tools').firstChild.disabled=false;
- phase(performance.now())
+ log=result.events;
+ begin(state,result.s,false)
 }
-function phase(now){
- const v=anim;
- if(!v.queue.length){
-  state=v.final;anim=null;updateUI();
-  if(state.out)result();else fx('tick');
-  return
- }
- const a=v.queue.shift();v.active=a;v.steal=a?0:v.source;v.time=now;v.progress=0;v.impacted=false;
+function finish(){
+ state=anim.final;anim=null;updateUI();
+ if(state.out)result();else fx('tick')
+}
+function fast(v){return data.fast&&!v.replaying}
+function cue(v,name){
+ Music.battle(name,v.active||v.queue[0],v.combo,fast(v))
+}
+function phase(){
+ const v=anim,a=v.queue.shift();
+ v.active=a;v.steal=a?0:v.source;
+ v.plan=Motion.plan(a);
+ v.motion=Motion.sample(v.plan,v.elapsed,fast(v));
+ v.played=-1;
+ // 大幅に遅れたフレームで、過ぎた行動の効果音をまとめて鳴らさない。
+ if(a?.hits.some(h=>h.damage&&v.board.units[h.id].kind==='king'))v.combo++;
+ if(v.elapsed>=v.plan.total)return;
  status(v.board);refresh();
  if(!a){
-   fx('steal');v.ms=360;
-   guide('影縫い！',v.source+'番の影を奪い、「'+R.info[v.board.units[v.source].kind][1]+'」を使う。<br>この敵は今回お休み。');return
+   cue(v,'pluck');
+   guide('影縫い！',v.source+'番の影を奪い、「'+R.info[v.queue[0].kind][1]+'」を使う。<br>この敵は今回お休み。');return
+ }
+ if(a.kind==='cat'){
+   fx('step');guide('リラ　一歩','リラが'+R.dirs[a.d]+'に一歩移動。');return
+ }
+ if(v.elapsed<v.plan.launch)cue(v,a.actor?'charge':'take');
+ v.heading=(a.actor?a.actor+'番 '+R.info[a.kind][0]:'リラ')+'　'+R.info[a.kind][1];
+ guide(v.heading,(a.actor?'':'影の分身が')+(a.d===4?'四方':R.dirs[a.d])+'へ技を放つ。')
+}
+function contact(v,a){
+ status(a.after);
+ if(!a.hits.length){
+   guide(v.heading,a.actor?'空振り。':'空振り。'+a.source+'番はこの手ではお休み。');return
  }
  const target=a.hits.map(h=>R.info[v.board.units[h.id].kind][0]).join('・');
  const ff=a.actor&&a.hits.some(h=>h.id&&h.damage);
- if(a.hits.some(h=>h.damage&&v.board.units[h.id].kind==='king'))v.combo++;
- const over=a.after.out;
- v.ms=a.kind==='cat'?280:!a.hits.length?210:over?860:ff?675:535;
- fx(a.kind==='cat'?'step':!a.hits.length?'tick':a.kind);
- const text=a.kind==='cat'?'リラが'+R.dirs[a.d]+'に一歩移動。':!target?'空振り。':a.kind==='swap'?target+'と位置を交換。':a.kind==='hook'?target+'を手前まで引き寄せた。':target+'に1ダメージ。';
- guide((a.actor?a.actor+'番 '+R.info[v.board.units[a.actor].kind][0]:'リラ')+'　'+R.info[a.kind][1],
- (ff?'<strong>同士討ち！</strong> ':'')+text+(v.combo>=2?'<br>影の主に'+v.combo+'連撃！':''))
+ const text=a.kind==='swap'?target+'と位置を交換。':
+   a.kind==='hook'?(a.hits[0].p===a.hits[0].to?target+'はすでに隣。':target+'を手前まで引き寄せた。'):
+   target+'に1ダメージ。';
+ const chain=v.combo>=2&&a.hits.some(h=>h.damage&&v.board.units[h.id].kind==='king');
+ guide(v.heading,(ff?'<strong>同士討ち！</strong> ':'')+text+(chain?'<br>影の主に'+v.combo+'連撃！':''));
+ cue(v,'impact')
+}
+// 倍率変更前の区間はその時点の倍率で確定する。再生は設定にかかわらず等速。
+function advance(now){
+ if(!anim||now<=anim.last)return;
+ anim.elapsed+=(now-anim.last)*(fast(anim)?2:1);
+ anim.last=now
 }
 function tick(now){
- if(!anim)return;
- const v=anim,a=v.active;
- v.progress=Math.min(1,(now-v.time)/v.ms*(data.fast&&!v.replaying?2:1));
- if(v.progress>=.43&&a&&!v.impacted){
-   v.impacted=true;status(a.after);
-   if(a.hits.some(h=>h.damage)){
-    if(a.hits.some(h=>!h.id))fx('hurt');
-    else if(a.actor)fx('chain',v.combo||1);
-    else fx('hit');
-    if(a.after.out==='win')fx('break');
-   }
+ if(!anim||document.hidden)return;
+ advance(now);
+ const v=anim;
+ while(v.elapsed>=v.plan.total){
+   v.elapsed-=v.plan.total;
+   if(v.active)v.board=v.active.after;
+   if(!v.queue.length){finish();return}
+   phase()
  }
- if(v.progress>=1){if(a)v.board=a.after;phase(now)}
+ const a=v.active,m=v.motion=Motion.sample(v.plan,v.elapsed,fast(v));
+ if(a&&a.kind!=='cat'){
+   if(v.played<m.launch&&m.ms>=m.launch&&m.ms<m.impact)cue(v,'launch');
+   if(v.played<m.impact&&m.ms>=m.impact)contact(v,a);
+   const end=m.impact+94;
+   if(!a.actor&&v.played<end&&m.ms>=end&&v.played>=m.impact)cue(v,'unravel')
+ }
+ v.played=m.ms
 }
+document.addEventListener('visibilitychange',()=>{
+ if(anim)anim.last=performance.now()
+});
 function skip(){
  if(!anim)return;
- anim.queue=[];phase(performance.now())
+ Music.cancel();Art.clearEffects($('effects'));finish()
 }
 
 function command(a){
  if(a==='sound'){toggle();return}
  if(a==='speed'){
-   data.fast=!data.fast;save();fx('select');$('nav').firstElementChild.innerHTML=icon('fast',18)+(data.fast?'×2':'×1');return
+   advance(performance.now());data.fast=!data.fast;save();fx('select');$('nav').firstElementChild.innerHTML=icon('fast',18)+(data.fast?'×2':'×1');return
  }
  if(anim&&a==='replay')return;
  if(anim&&!['undo','retry'].includes(a)){skip();if(modal)return}
  if(a!=='undo')fx('select');
  switch(a){
   case 'begin':if(data.ended)intro();else if(data.started)enter(data.index,data.path);else intro();break;
-  case 'first':fx('start');enter(0);break;
+  case 'first':enter(0);fx('start');break;
   case 'help':help();break;
   case 'menu':menu();break;
   case 'hint':hint();break;
@@ -452,8 +496,8 @@ function command(a){
   case 'replay':replay();break;
   case 'retry':enter(idx);fx('undo');break;
   case 'backtitle':title();break;
-  case 'ending':fx('final');ending();break;
-  case 'next':if(idx===11){fx('final');ending()}else enter(idx+1);break;
+  case 'ending':ending();fx('final');break;
+  case 'next':if(idx===11){ending();fx('final')}else enter(idx+1);break;
   default:if(a.startsWith('floor-'))enter(+a.slice(6));
  }
 }
@@ -525,7 +569,8 @@ function scene(now){
  }else{
    tick(now);
    const vm=view();
-   Art.draw($('board'),vm,t);Art.effects($('effects'),vm,t);
+   const health=Art.draw($('board'),vm,t);
+   Art.effects($('effects'),vm,t,health);
    if(modal==='win'){
      const k=Art.ease((now-winTime)/950);
      Art.dial($('dial'),idx+k,idx+1);Art.dial($('clock'),idx+k,idx+1)

@@ -311,7 +311,7 @@ function draw(board,vm,t){
 
   const lines=[];
   const future=aim?R.preview(s,aim):s;
-  if(!active){
+  if(!active&&!steal){
     for(const u of future.units.slice(1)){
       if(!u.hp||u.id===select||u.id===off||future.out)continue;
       const a=R.forecast(future,u.id);lines.push(a);
@@ -326,9 +326,10 @@ function draw(board,vm,t){
       }
     }
     if(aim)for(const q of aim.cells)halo(c,q,'#42ffcb63','#047175',4)
-  }else for(const q of active.cells)halo(c,q,active.actor?'#ff4f3761':'#45ffe963',active.actor?'#c73829':'#13858a');
+  }else if(active)for(const q of active.cells)halo(c,q,active.actor?'#ff4f3761':'#45ffe963',active.actor?'#c73829':'#13858a');
   const cat=s.units[0];
-  if(!active)halo(c,cat.p,'#19e1ce42','#00868a',3.6);
+  if(!active&&!steal)halo(c,cat.p,'#19e1ce42','#00868a',3.6);
+  if(active&&active.actor===0)halo(c,cat.p,'#ffaa4424','#e8a156',3.6);
   function markCat(x,y){
     const dest=future.units[0].p;
     const above=lines.some(a=>a.cells.includes(dest)&&a.from<dest&&a.from%5===dest%5);
@@ -336,41 +337,84 @@ function draw(board,vm,t){
     const swapped=dest!==cat.p&&aim?.kind==='swap';
     playerTag(c,swapped&&!above?x:x-35,y+(above?44:-45))
   }
-  for(const u of s.units){
-    if(!u.hp)continue;
+  const m=vm.motion,cast=active?.source>0;
+  const [cx,cy]=xy(cat.p);
+  const source=s.units[select||steal];
+  const facing=(aim?.d??vm.spell?.d??(cast?active.d:null))===3?-1:1;
+  let needle;
+  // 照準中の糸は駒と矢印より奥。確定した瞬間から、足元を滑る影に視線を渡す。
+  if(select)Weave.link(c,cx,cy,...xy(source.p),t,aim,facing);
+  const poses=Weave.poses(vm);
+  const place=active?new Array(s.units.length):null;
+  let health;
+  function drawUnit(u){
+    if(!u.hp)return;
     const me=!u.id,sel=!me&&(u.id===select||u.id===off),hi=(!me&&hot===u.id)||u.id===active?.actor;
-    let [x,y]=xy(u.p),power=0,hit=0;
-    if(sel||hi){
+    let [x,y]=xy(u.p),power=0,hit=0,opacity=1;
+    if(sel||hi&&!me){
       halo(c,u.p,sel?'#1e546f93':'#fff38d47',sel?'#5c3652':'#e8a156',5);
       halo(c,u.p,null,sel?'#ffe17c':'#fff2bc',2.7)
     }
+    const pose=me?poses.lila:hi&&active?poses.enemy:u.id===steal?poses.tug:null;
     if(active){
-      const after=active.after.units[u.id],part=ease((progress-.42)/.52);
-      if(u.id===active.actor){
-        power=Math.sin(Math.min(1,progress*1.05)*pi);
-        if(active.d!==4&&active.kind!=='cat'){x+=dx[active.d]*power*9;y+=dy[active.d]*power*9}
+      const dest=active.after.units[u.id];
+      if(hi&&active.kind!=='cat'){
+        power=pose.drive;
+        if(active.d!==4){
+          const reach=active.kind==='gun'?-6:active.kind==='push'?10:5;
+          const thrust=power*reach-pose.wind*4;
+          x+=dx[active.d]*thrust;y+=dy[active.d]*thrust
+        }
       }
-      if(after.p!==u.p){
-        const k=active.kind==='cat'?ease(progress):part;
-        const [tx,ty]=xy(after.p);x=mix(x,tx,k);y=mix(y,ty,k)-Math.sin(k*pi)*14
+      if(dest.p!==u.p){
+        const k=m.move,[tx,ty]=xy(dest.p);
+        x=mix(x,tx,k);y=mix(y,ty,k);
+        const arc=Math.sin(k*pi);
+        if(active.kind==='swap'){
+          // 最外周では交差する二つの軌道を盤内に寄せ、体力バーも残す。
+          const inward=(x<=86?1:x>=574?-1:0)*dy[active.d]-(y<=86?1:y>=574?-1:0)*dx[active.d];
+          const offset=arc*((hi?32:-32)+inward*25);
+          x+=dy[active.d]*offset;y-=dx[active.d]*offset;
+          opacity=1-.34*arc
+        }else if(active.kind!=='hook')y-=arc*12
       }
-      if(after.hp<u.hp&&progress>.43){
-        hit=1-part;x+=Math.sin(progress*65)*hit*9;
-        if(!after.hp)c.globalAlpha=1-part*.92
+      if(dest.hp<u.hp&&m.ms>=m.impact){
+        const recoil=Math.max(0,1-(m.ms-m.impact)/148);
+        hit=recoil*recoil;
+        const d=direction(active.from,u.p);
+        x+=dx[d]*hit*8;y+=dy[d]*hit*8;
+        if(!dest.hp){
+          // リラは解放される影ではない。敗北の直前までその場で膝をつく。
+          if(me){y+=m.release*10;opacity*=1-.44*m.release}
+          else opacity*=1-m.release
+        }
+      }
+      place[u.id]=[x,y]
+    }
+    c.save();c.translate(x,y);c.globalAlpha=opacity;
+    if(aim&&future.units[u.id].p!==u.p)c.globalAlpha=aim.kind==='swap' ? .14 : .32;
+    if(me){
+      if(!cast||poses.fall>0){
+        c.save();if(cast)c.globalAlpha*=poses.fall;lightRing(c,t);c.restore()
       }
     }
-    c.save();c.translate(x,y);
-    if(aim&&future.units[u.id].p!==u.p)c.globalAlpha=aim.kind==='swap' ? .14 : .32;
-    if(me)lightRing(c,t);
     else{
-      const fade=steal===u.id?1-ease(progress):off===u.id?0:1;
-      if(fade>0)shadow(c,t+u.id,sel,u.id===s.stolen,fade);
+      const fade=steal===u.id?1-ease((progress-.06)/.34):off===u.id?0:1;
+      if(fade>0)shadow(c,t+u.id,sel,!active&&!steal&&u.id===s.stolen,fade);
       if(fade<1)ellipse(c,0,37,38,9,'#394c5d44')
     }
-    const face=me?((aim?.d??active?.d)===3?-1:1):((R.bearing(s,u)===3||R.bearing(s,u)!==1&&u.p%5>cat.p%5)?-1:1);
-    Actors.draw(c,u.kind,0,me?-6:-7,(me||u.kind==='king'?106:99)+(hi&&!active?5:0),t+u.id*.42,{face,hit,power});
-    c.restore();c.globalAlpha=1
+    const face=me?facing:hi&&active?(active.d===3?-1:1):((R.bearing(s,u)===3||R.bearing(s,u)!==1&&u.p%5>cat.p%5)?-1:1);
+    const tuck=me&&cast?poses.rise:0;
+    const size=(me||u.kind==='king'?106:99)+(hi&&!active?5:0)-tuck*12;
+    const point=Actors.draw(c,u.kind,0,me?-6+8*tuck:-7,size,t+u.id*.42,{face,hit,power,pose:pose||undefined});
+    if(me)needle=point;
+    c.restore()
   }
+  // 分身は発動前のマスから立ち上がる。リラが鏡を抜けても起点は移さない。
+  for(let i=1;i<s.units.length;i++)drawUnit(s.units[i]);
+  if(cast)Weave.echo(c,vm,cx,cy,poses,facing);
+  drawUnit(cat);
+  if(select||cast)Weave.knot(c,vm,needle,poses,t,cx,cy,facing);
   if(!active){
     // 射線を進行方向の右へずらしたので、時計回り90度の射線だけが矢じりの手前を横切る。
     // 位置を動かす技を狙うときは、通常の射線に代えて後段で移動矢印を描く。
@@ -385,19 +429,22 @@ function draw(board,vm,t){
   }
   for(const u of s.units){
     if(!u.hp)continue;
-    if(active&&progress>.42&&(!active.after.units[u.id].hp||u.p!==active.after.units[u.id].p))continue;
-    const [x,y]=xy(u.p);
+    if(active&&!active.after.units[u.id].hp&&m.ms>=m.impact)continue;
+    const [x,y]=active?place[u.id]:xy(u.p);
     if(!u.id){
-      if(future.units[0].p===u.p)markCat(x,y);
+      if(!cast&&!steal&&future.units[0].p===u.p)markCat(x,y);
       continue
     }
     badge(c,x-44,y-45,u.id,u.id===select||hot===u.id);
     if(u.kind==='king'&&future.units[u.id].p===u.p){
-      hpBar(c,x,y,u,active&&progress>.43?active.after.units[u.id].hp:u.hp)
+      const hp=active&&m.ms>=m.impact?active.after.units[u.id].hp:u.hp;
+      if(active&&active.kind!=='cat')health={x,y,u,hp};
+      else hpBar(c,x,y,u,hp)
     }
     if(u.id===select||u.id===off)rest(c,x,y);
-    else if(u.id===s.stolen&&!active)lock(c,x,y)
+    else if(u.id===s.stolen&&!active&&!steal)lock(c,x,y)
   }
+  if(steal)Weave.gather(c,vm,...xy(source.p),cx,cy,needle,facing);
   if(!active&&hover>=0&&aim){
     // 投影は一手後の移動先だけ。元の駒と番号は選択のため残す。
     for(const v of future.units){
@@ -431,111 +478,26 @@ function draw(board,vm,t){
     const [x,y]=xy(hover);
     box(c,x-56,y-57,112,110,6,null,'#fffcd0',3)
   }
-  c.restore()
+  c.restore();
+  return health
 }
-// 影縫いの短い合図。射線や行動順を決めるのはルール側で、糸は描画だけを担当する。
-function stitch(c,s,id,q){
-  const [sx,sy]=xy(s.units[id].p),[tx,ty]=xy(s.units[0].p);
-  const point=k=>[mix(sx,tx,k),mix(sy,ty,k)+36-Math.sin(pi*k)*56];
-  c.save();
-  c.globalAlpha=Math.min(1,(1-q)*5);
-  const tail=Math.max(0,q-.52),p=[];
-  for(let j=0;j<=16;j++)p.push(...point(mix(tail,q,j/16)));
-  path(c,p,null,'#773364c9',7);
-  path(c,p,null,'#ffc84b',4.8);
-  path(c,p,null,'#fffbd3',2);
-  for(let j=0;j<7;j++){
-    const [x,y]=point(mix(q,tail,j/7));
-    star(c,x,y,15-2*j,'#fffbc0','#e09b36',1.5)
-  }
-  text(c,sx,sy-57-q*13,'影縫い','900 22px "Yu Mincho",serif','#fff9bb','#311344',5);
-  c.restore()
+// 演出終了時の一度だけ消去。待機中は透明な面を繰り返し描き直さない。
+let dirty=false;
+function clearEffects(canvas){
+ if(!dirty)return;
+ canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+ dirty=false
 }
-function bolt(c,x,y,bx,by,d,fire,col){
-  c.save();
-  c.translate(bx,by);c.rotate(d*pi/2);
-  const dist=Math.hypot(bx-x,by-y);
-  if(fire){
-    const r=Math.min(98,dist);
-    const flame=grad(c,-14,r+16,'#ffbf51','#fc6a1f','#ef225900');
-    path(c,[-17,-2,-9,7+r*.67,-6,12+r*.48,0,r+20,6,13+r*.2,9,7+r*.75,17,-2],flame);
-    circle(c,0,0,17,grad(c,-16,32,'#f83039','#ff9e35','#f24f11'),'#901c52',2);
-    circle(c,-1,-2,11,'#ffef72');
-    star(c,-1,-3,12,'#ffffcf');
-    for(let j=0;j<5;j++)circle(c,(j%2?1:-1)*(12+j*2),r*(j+1)*.14,3,'#fff18f')
-  }else{
-    path(c,[0,0,0,dist],null,'#461c61',5);
-    path(c,[0,0,0,dist],null,col,3);
-    c.setLineDash([4,5]);
-    path(c,[0,0,0,dist],null,'#fffcee',2);
-    c.setLineDash([]);
-    for(let i=0;i<6;i++){
-      path(c,[0,0,0,-20],null,'#5e245e',5);
-      path(c,[0,0,0,-20],null,'#fffcee',2.5);
-      path(c,[0,-15,6,-11,13,-7.5],null,'#fffcee',2.5);
-      c.rotate(pi/3)
-    }
-    circle(c,0,0,4,col,'#fff',2)
-  }
-  c.restore()
+function effects(canvas,vm,t,health){
+ clearEffects(canvas);
+ if(!vm.active||vm.active.kind==='cat')return;
+ const c=canvas.getContext('2d');
+ dirty=true;
+ c.save();c.setTransform(2,0,0,2,90,90);c.lineJoin='round';c.lineCap='round';
+ Strikes.draw(c,vm);
+ // 射線が下から来ても主の残り体力が読めるよう、同じ座標で最後に載せる。
+ if(health)hpBar(c,health.x,health.y,health.u,health.hp);
+ c.restore()
 }
-function attack(c,a,q){
-  const [x,y]=xy(a.from),col=a.actor?'#ff8568':'#74ffec';
-  if(a.kind==='king'){
-    // 四方の隣マスへ弧を描く。封晶や盤外には伸びない。
-    const k=ease(q*1.2);
-    for(const p of a.cells){
-      const [tx,ty]=xy(p);
-      c.save();c.translate(x,y);c.rotate(Math.atan2(ty-y,tx-x)+pi/2);
-      c.translate(0,-36-k*92);c.globalAlpha=1-q*q;
-      curve(c,'M-48 21 Q-5 -30 48 20 Q0 -5 -48 21Z',col,'#fff9cb',2.5);
-      star(c,0,0,16*(1-q),'#fff7c1');c.restore()
-    }
-  }else if(a.cells.length&&q<.65){
-    const [tx,ty]=xy(a.cells.at(-1)),k=Math.min(1,q/.46),bx=mix(x,tx,k),by=mix(y,ty,k);
-    if(a.kind==='gun'||a.kind==='hook')bolt(c,x,y,bx,by,a.d,a.kind==='gun',col);
-    else if(a.kind==='push'){
-      arrow(c,x,y,a.d,50+92*k,col,15,33,'#fdf2b6');
-      arrow(c,x,y,a.d,46+92*k,'#fff9d8',4,15,col)
-    }else{
-      for(let j of [-1,1]){
-        const v=38*Math.sin(pi*k)*j;
-        star(c,bx-dy[a.d]*v,by+dx[a.d]*v,18,'#ffffda',col,4);
-        star(c,bx-dy[a.d]*v,by+dx[a.d]*v,8,'#dc82ff')
-      }
-    }
-  }
-}
-function effects(canvas,vm,t){
-  const c=canvas.getContext('2d');
-  c.save();c.setTransform(2,0,0,2,90,90);c.clearRect(-45,-45,750,750);
-  const {active:a,progress:q,steal,combo}=vm;
-  if(steal)stitch(c,vm.s,steal,q);
-  if(a&&a.kind!=='cat'){
-    attack(c,a,q);
-    if(q>.4)for(const h of a.hits){
-      const [tx,ty]=xy(h.p),k=(q-.4)/.6,kill=!a.after.units[h.id].hp;
-      c.globalAlpha=1-k*k;
-      for(let j=0;j<(kill?24:12);j++){
-        const r=(kill?95:60)*ease(k)*(.5+(j%5)/10),ang=2.4*j;
-        star(c,tx+Math.cos(ang)*r,ty+Math.sin(ang)*r+26*k*k,(kill?13:9)*(1-.65*k),j%2?'#ffcc59':'#fffce0','#b65a32',1)
-      }
-      c.globalAlpha=1;
-      if(kill&&a.after.units[h.id].kind==='king'){
-        c.save();c.translate(tx,ty-76*Math.sin(pi*k));c.rotate(k*2.2);c.scale(1+k,1+k);
-        c.globalAlpha=1-k*k;
-        path(c,[-15,8,-19,-11,-8,-2,0,-16,8,-2,19,-11,15,8],grad(c,-15,25,'#ffffba','#efa335','#fff283'),'#613325',2,true);
-        star(c,0,1,6,'#cf2738','#723021',1);
-        c.restore()
-      }
-      if(h.damage){
-        const ff=a.actor&&h.id;
-        text(c,tx,ty-20-k*31,ff?'同士討ち −1':'−1',ff?'900 22px "Yu Gothic",sans-serif':'bold 35px Georgia','#fffbd0','#641d29',6);
-        if(combo>=2&&a.after.units[h.id].kind==='king')text(c,tx,ty+28-k*10,combo+' 連撃！','900 27px "Yu Mincho",serif','#ffda68','#502031',5)
-      }
-    }
-  }
-  c.restore()
-}
-return {draw,effects,dial,xy,ease};
+return {draw,effects,clearEffects,dial,xy,ease};
 })();

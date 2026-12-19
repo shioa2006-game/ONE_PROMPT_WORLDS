@@ -1,0 +1,409 @@
+// 行動記録の起点と射程に重ねる技の演出。光や粒子も毎回同じ時刻から描き直す。
+window.Strikes=(()=>{
+'use strict';
+const pi=Math.PI,tau=pi*2,{sin,cos}=Math;
+const clamp=k=>Math.max(0,Math.min(1,k));
+const span=(k,lo,hi)=>clamp((k-lo)/(hi-lo));
+const mix=(a,b,k)=>a+(b-a)*k;
+const ease=k=>1-(1-k)**3;
+const gold='#ffcf73',ivory='#fff7cb',ink='#341944',mint='#84ffec';
+const glint=new Path2D('M-1 0 Q-.11 -.09 0 -1 Q.1 -.09 1 0 Q.1 .09 0 1 Q-.11 .09 -1 0');
+const diamond=new Path2D('M0 -1L.7 0L0 1L-.7 0Z');
+function gem(c,x,y,r,col,w=r,shape=glint){
+  c.save();c.translate(x,y);c.scale(w,r);c.fillStyle=col;c.fill(shape);c.restore()
+}
+function paint(c,fill,line,width){
+  if(fill){c.fillStyle=fill;c.fill()}
+  if(line){c.strokeStyle=line;c.lineWidth=width;c.stroke()}
+}
+function oval(c,x,y,w,h,fill,line,width=1.5){
+  c.beginPath();c.ellipse(x,y,w,h,0,0,tau);paint(c,fill,line,width)
+}
+function line(c,x,y,tx,ty,color,width){
+  c.beginPath();c.moveTo(x,y);c.lineTo(tx,ty);paint(c,null,color,width)
+}
+function glow(c,x,y,r,color){
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color+'cf');g.addColorStop(.55,color+'54');g.addColorStop(1,color+'00');
+  oval(c,x,y,r,r,g)
+}
+function rotated(c,x,y,d){
+  c.save();c.translate(x,y);c.rotate((d-1)*pi/2)
+}
+
+// 攻撃方向を右とした座標で描く。槍の柄は手元から、穂先は相手の手前で止める。
+const lance=new Path2D('M0 0Q-16 -3 -37 -13L-32 -4L-48 -9L-40 0L-48 9L-32 4L-37 13Q-16 3 0 0Z');
+const facet=new Path2D('M0 0L-37 -13L-29 -2L-37 0L-29 2L-37 13Z');
+function thrust(c,a,m,end){
+  const age=m.ms-m.impact;
+  const form=span(m.ms,m.launch-46,m.launch);
+  const vanish=span(age,12,Math.min(92,m.total-m.impact));
+  if(!form||vanish===1)return;
+  const vertical=a.d%2===0,side=(a.d===0||a.d===1)?1:-1;
+  const y=side*(vertical?36:13);
+  const x=vertical?(a.actor?-side*12:14):32;
+  const length=mix(34,end-x,a.hits.length?m.flight:m.flight*.95);
+  const along=length*(1-.7*vanish),tilt=side*(vertical?-20:-9)*m.flight;
+  c.save();c.translate(x,y);c.rotate(Math.atan2(tilt,along));
+  c.globalAlpha*=form*(1-vanish);
+  const col=a.actor?'#ff7b44':mint;
+  const dark=a.actor?'#81293c':'#372266';
+  // 引き絞った糸が槍の稜線に変わり、金の石だけが一拍あとに消える。
+  const w=Math.hypot(along,tilt);
+  if(w>12){
+    for(const i of [-1,1]){
+      line(c,w*.22,15*i,w*.78,13*i,dark+'82',3.7);
+      line(c,w*.2,15*i,w*.78,13*i,ivory,1.8);
+      line(c,w*.4,21*i,w*.58,20*i,col,2)
+    }
+    line(c,0,0,w-9,0,dark,10);line(c,0,0,w-8,0,col,6);line(c,0,-1,w,0,'#fff',2);
+  }
+  c.translate(w,0);c.scale(.66*form+.34*m.flight,.86+.14*m.flight);
+  c.fillStyle=dark;c.strokeStyle=ink;c.lineWidth=4.5;c.stroke(lance);c.fill(lance);
+  c.strokeStyle=gold;c.lineWidth=1.6;c.stroke(lance);
+  c.fillStyle=col;c.fill(facet);
+  line(c,-34,0,0,0,'#fff',2.2);
+  gem(c,-36,0,9,ivory,9,diamond);gem(c,-36,0,6,a.actor?'#ff4362':'#7444e5',6,diamond);
+  gem(c,0,0,10,ivory,17);c.restore()
+}
+
+// 火球。手元にまとまった三つの火の粉を押し出す。影縫いだけ外炎が紫に反転する。
+const outer=new Path2D('M5 -16C-13 -24 -20 -8 -54 -22L-44 -14Q-73 -18 -88 -5L-66 -7L-103 4C-80 1 -65 15 -42 9L-54 19C-29 11 -18 23 5 16Z');
+const inner=new Path2D('M0 -12C-27 -17 -31 -4 -62 -10L-43 -3L-92 3L-47 4L-58 10Q-20 6 0 14Z');
+function fireball(c,a,m,end){
+  const hot=a.actor?'#ff6924':'#ed477d',shade=a.actor?'#c32937':'#481c7a';
+  const age=m.ms-m.impact;
+  const v=a.d%2===0,sy=(a.d<2?1:-1)*(v?28:9);
+  const sx=v?26:41;
+  if(age<0){
+    const lift=ease(m.charge);
+    if(!lift)return;
+    const u=m.flight**1.16,x=mix(sx,end,u),y=sy*(1-u);
+    c.save();c.translate(x,y);c.rotate(Math.atan2(-sy,end-sx));
+    const r=.18+.82*lift+.10*sin(pi*m.flight);
+    if(m.flight){
+      // 尾を伸ばしすぎて発射元の顔にかからないよう、進んだ距離で制限する。
+      c.save();c.scale(Math.min(1,(x-sx+12)/103),r);
+      c.fillStyle=shade;c.fill(outer);
+      c.fillStyle=hot;c.fill(inner);
+      line(c,-64,0,-4,0,'#ffbd54',4);
+      for(let i=0;i<5;i++){
+        const k=(m.flight*2+i*.2)%1;
+        gem(c,-25-74*k,(i%2?-1:1)*(23-8*k),6*(1-k),ivory,18*(1-k))
+      }
+      c.restore()
+    }else for(let j=0;j<3;j++){
+      c.save();c.rotate(2*pi*j/3+m.charge*2.6);
+      const d=34-18*m.charge;
+      c.beginPath();c.moveTo(d*.6,-16);c.quadraticCurveTo(d+4,-8,d,2);
+      paint(c,null,shade,3*lift);paint(c,null,gold,1.7*lift);
+      gem(c,d,2,7*lift,ivory);c.restore()
+    }
+    c.scale(r,r);
+    glow(c,0,0,36,hot);
+    oval(c,0,0,17,17,hot,shade,3);
+    oval(c,2,0,13,14,'#ff992d','#ffdd76',1.4);
+    oval(c,2,0,10,9,'#ffde5b');
+    gem(c,3,0,11,'#fff',15);c.restore()
+  }else if(!a.hits.length){
+    const k=m.after;
+    c.save();c.translate(end,0);c.globalAlpha=1-k;
+    for(let i=0;i<4;i++){
+      c.rotate(pi/2);gem(c,7+k*17,0,9*(1-k),hot,14*(1-k));gem(c,7+k*17,0,6*(1-k),ivory)
+    }
+    c.restore()
+  }else if(age<188){
+    // その一体の手前で弾ける。貫通も二次爆発も描かない。
+    const k=age/188,r=ease(k);
+    c.save();c.translate(end+10,0);
+    c.globalAlpha=1-k*k;
+    glow(c,0,0,36+22*r,'#ff8831');
+    for(let i=0;i<6;i++){
+      c.rotate(tau/6);
+      const ct=17+r*(i%2?18:26),size=12*(1-k);
+      oval(c,ct,0,size*1.33,size,hot,shade,2.1);
+      oval(c,ct-1,0,size,size*.77,gold);
+      gem(c,ct,0,size*.75,ivory)
+    }
+    oval(c,0,0,13+22*r,15+28*r,null,'#ffe796',4*(1-k));
+    gem(c,0,0,39*(1-r),ivory);gem(c,0,0,26*(1-r),'#fff',50*(1-r));c.restore()
+  }
+}
+
+// 蜘蛛の糸は白銀の二重線。標的に接続して張力がかかった後だけ糸の長さが変わる。
+const web=new Path2D();
+for(let i=0;i<8;i++){
+  const a=i*pi/4,b=a+pi/4;
+  web.moveTo(0,0);web.lineTo(cos(a),sin(a));
+  web.quadraticCurveTo(.66*cos((a+b)/2),.66*sin((a+b)/2),cos(b),sin(b))
+}
+function silk(c,a,m,end){
+  const age=m.ms-m.impact,hit=a.hits[0],pulled=hit&&hit.to!==hit.p;
+  const sx=29,sy=(a.d<2?1:-1)*(a.d%2===0?25:11);
+  const draw=span(m.charge,.32,1),tension=clamp(age/46);
+  const fade=hit?span(m.after,.74,.98):m.after;
+  if(draw===0||fade===1)return;
+  // 空振りは糸だけを手繰り、相手が元から隣なら捕縛だけを見せる。
+  const length=pulled?mix(end,122,m.move):end;
+  const x=mix(sx,length-(hit?24:0),m.flight*(hit?1:1-fade));
+  const y=mix(sy,a.d%2===0 ? .73*sy : 0,m.flight);
+  const rim=a.actor?'#703377':'#393578',thread=a.actor?'#ffe5fb':'#ccffff';
+  c.save();c.globalAlpha=draw*(1-fade);
+  if(m.flight>0){
+    const wobble=(1-tension)*6+sin(pi*m.move)*2;
+    for(const side of [1,-1]){
+      const h=wobble*side;
+      c.beginPath();c.moveTo(sx,sy);
+      c.bezierCurveTo(mix(sx,x,.3),sy+h*3,mix(sx,x,.7),y-h*3,x,y);
+      paint(c,null,rim,4.5);paint(c,null,side===1?thread:'#fff',2.3)
+    }
+    if(age>0)for(let i=0;i<4;i++){
+      const k=(.23*i+m.after*2)%1;
+      gem(c,mix(x,sx,k),mix(y,sy,k),6*sin(pi*k),thread,8)
+    }
+  }
+  if(hit&&age>=0){
+    // 目と体力を隠さず、対象の両脇に糸を回す。
+    const rx=34+11*sin(pi*tension)-4*m.move;
+    for(const sign of [-1,1]){
+      c.beginPath();c.moveTo(x,y);c.bezierCurveTo(length-rx,sign*33,length+rx,sign*41,length+rx,0);
+      paint(c,null,rim,4);paint(c,null,thread,2.4)
+    }
+  }
+  const r=draw*(12+6*tension-5*m.move);
+  c.translate(x,y);c.rotate(.9*m.charge+1.8*m.flight);c.scale(r,r);
+  c.lineWidth=4/r;c.strokeStyle=rim;c.stroke(web);
+  c.lineWidth=1.8/r;c.strokeStyle='#fff';c.stroke(web);c.restore()
+}
+
+// 鏡の入口と出口は交換前の座標に固定。交差する二本の弧は駒の通る上下に沿わせる。
+function gate(c,x,y,progress,scale,cold){
+  if(!scale)return;
+  const col=cold?'#6cfff2':'#ffb8ee',edge=cold?'#344886':'#8d3c77';
+  c.save();c.translate(x,y+29);c.scale(scale,scale);
+  oval(c,0,0,49,14,col+'55',edge,4);oval(c,0,0,49,14,null,col,2.5);
+  for(let i=0;i<8;i++){
+    const angle=i*pi/4+progress*2.4;
+    const u=cos(angle)*47,v=sin(angle)*13-5;
+    const size=7+5*sin(progress*pi+i*1.5);
+    gem(c,u,v,size+2,edge,7,diamond);
+    gem(c,u,v,size,col,5,diamond);
+    gem(c,u,v-3,5,ivory,2)
+  }
+  c.restore()
+}
+function mirror(c,a,m,end){
+  const f=m.flight,age=m.ms-m.impact,k=m.after;
+  const y=(a.d%2===0?33:7)*(a.d<2?1:-1),x=a.d%2===0?14:34;
+  const target=a.hits.length?end-20:end;
+  const rim=a.actor?'#732456':'#3b346c';
+  c.save();c.globalAlpha=1-span(k,.02,.51);
+  for(const side of [-1,1]){
+    const color=(side===1)!==!!a.actor?'#89ffef':'#ffb3ed';
+    const bend=side*(age<0?18:18+14*sin(pi*m.move));
+    const dest=mix(x,target,f),h=y*(1-f)+4*f*(1-f)*bend;
+    if(f){
+      c.beginPath();c.moveTo(x,y);
+      c.quadraticCurveTo((x+dest)/2,y*(1-.5*f)+2*f*bend,dest,h);
+      paint(c,null,rim+'aa',4.5);paint(c,null,color,2.3);
+    }
+    const split=m.charge*clamp(1-age/60);
+    if(split){
+      c.save();c.translate(dest,h);c.rotate(side*.52);c.scale(split,split);
+      gem(c,0,0,17,rim,14,diamond);gem(c,0,0,14,color,11,diamond);gem(c,0,0,10,'#fff',4);
+      c.restore()
+    }
+  }
+  c.restore()
+}
+function mirrors(c,a,m,x,y){
+  const scale=span(m.charge,.2,.95)*(1-span(m.after,.60,.98));
+  gate(c,x,y,m.progress,scale,!a.actor);
+  if(a.hits.length){
+    const [tx,ty]=Art.xy(a.hits[0].p);
+    gate(c,tx,ty,m.progress,scale*span(m.flight,.7,1),!!a.actor);
+    if(m.after){
+      // 二つの門の縁から剝がれた鏡片を行き違わせる。
+      const dx=tx-x,dy=ty-y,dist=Math.hypot(dx,dy);
+      for(const s of [1,-1])for(let i=0;i<4;i++){
+        const u=span(m.after,i*.046,.76+i*.046),p=s===1?u:1-u;
+        const h=sin(pi*u),aura=s*(26+i*8)*h;
+        const col=(s>0)!==!!a.actor?mint:'#ffb8ee';
+        gem(c,x+dx*p+dy*aura/dist,y+dy*p-dx*aura/dist,8*h,col,5*h,diamond)
+      }
+    }
+  }
+}
+
+// 隣の有効なマスだけに一枚ずつ、王冠をかたどった弧の刃を送る。
+const blade=new Path2D('M-22 -45Q-3 -28 -7 -12L8 0L-7 12Q-3 28 -22 45Q18 21 18 0Q18 -21 -22 -45Z');
+const edge=new Path2D('M-22 -45Q18 -20 18 0Q18 20 -22 45Q29 23 29 0Q29 -23 -22 -45Z');
+function slash(c,a,m){
+  const charge=span(m.charge,.36,1),fade=span(m.ms-m.impact,0,Math.min(110,m.total-m.impact));
+  if(!charge||fade===1)return;
+  const color=a.actor?'#ff856b':mint,tip=48+64*m.flight**1.5;
+  c.save();c.globalAlpha=charge*(1-fade);
+  if(m.flight>0){
+    for(const s of [-1,1]){
+      c.beginPath();c.moveTo(43,23*s);c.quadraticCurveTo(tip-27,32*s,tip,4*s);
+      paint(c,null,ink+'99',5.3);paint(c,null,color,2.5);
+      gem(c,tip-26,34*s,5,ivory,13)
+    }
+  }
+  c.translate(tip-16,0);
+  c.scale(.6+.4*charge,charge*(.69+.31*m.flight)*(1-.58*fade));
+  c.fillStyle=ink;c.strokeStyle=ink;c.lineWidth=3;c.stroke(blade);c.fill(blade);
+  c.fillStyle=color;c.strokeStyle=ivory;c.lineWidth=2;c.fill(edge);c.stroke(edge);
+  gem(c,7,0,15,gold,13,diamond);gem(c,7,0,11,color,9,diamond);gem(c,7,0,9,'#fff',13);
+  c.restore()
+}
+function direction(from,p){
+  return p===from-5?0:p===from+5?2:p>from?1:3
+}
+
+// 命中の光は武器が触れた位置に残す。奥へ流れる風は押し出せたときだけ。
+function impact(c,a,m,unit,h,friendly){
+  const age=m.ms-m.impact,k=clamp(age/164),e=ease(k);
+  if(k>=1)return;
+  const fire=a.kind==='gun',spear=a.kind==='push';
+  const col=friendly?gold:!unit.id?'#ff7578':fire?'#ff9a37':mint;
+  const rim=fire?'#b93135':friendly?'#99265a':!unit.id?'#872939':'#433267';
+  c.save();c.translate(fire?-26:-14,spear?(a.d%2===0?16:4)*(a.d>1?-1:1):0);
+  c.globalAlpha=1-k*k;
+  if(spear&&unit.hp){
+    if(unit.p!==h.p){
+      c.save();c.translate(14+122*m.move,0);
+      for(const sign of [-1,1]){
+        const x=-14-58*m.move,y=sign*24;
+        c.beginPath();c.moveTo(x,y*.6);c.quadraticCurveTo(-38,y*1.8,-12,y);
+        paint(c,null,rim+'88',6);paint(c,null,ivory,2.5)
+      }
+      c.restore()
+    }else{
+      // 押し切れずに跳ね返った二重の衝撃波。
+      for(const r of [23,31]){
+        const x=46-10*e;
+        c.beginPath();c.arc(x-r,0,r,-.89,.89);paint(c,null,rim,6);paint(c,null,gold,3)
+      }
+    }
+  }
+  if(!fire){
+    const r=1-e;
+    glow(c,0,0,41+10*r,col);
+    gem(c,0,0,40*r+11,col,48*r+10);gem(c,0,0,31*r+10,'#fff',39*r+9);
+    oval(c,0,0,6+8*e,9+23*e,null,ivory,2.4*(1-k))
+  }
+  // 一撃の火花は固定本数。被弾方向を正面として扇状に散らす。
+  const count=fire?6:friendly?13:9;
+  if(k<.04){c.restore();return}
+  for(let i=0;i<count;i++){
+    const t=(i*2.4+.6),r=e*(35+i%4*9);
+    const x=cos(t)*r*.83+e*12,y=sin(t)*r;
+    line(c,x*.76,y*.66,x,y,rim,4*(1-k));
+    line(c,x*.76,y*.66,x,y,i%2?col:ivory,2.7*(1-k));
+    if(i%3===0)gem(c,x,y,8*(1-k),ivory)
+  }
+  c.restore()
+}
+const crown=new Path2D('M-18 9L-23 -12L-10 -3L0 -18L10 -3L23 -12L18 9ZM-17 14H17');
+// 影の裾がほぐれ、舞い上がる光に変わる。王冠の余韻は勝利時だけ。
+function free(c,m,lord){
+  const k=m.release,t=m.after;
+  if(!k)return;
+  c.save();
+  c.globalAlpha=1-span(t,.68,1);
+  if(k<1)for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    const x=36+17*k,y=30-76*k;
+    c.beginPath();c.moveTo(0,38);c.bezierCurveTo(49,38,34,15,x,y);
+    paint(c,null,'#341648',11*(1-k));paint(c,null,'#cd8dfd',3*(1-k));
+    gem(c,x,y,11*(1-k),ivory);c.restore()
+  }
+  const count=lord?18:9;
+  for(let i=0;i<count;i++){
+    const u=ease(span(t,i%3*.048,.98));
+    const x=sin(2.4*i)*((lord?60:39)*u+9),y=34-u*(39+(i*17)%76);
+    gem(c,x,y,(lord?9:6)*sin(pi*u*.82),i%3===0?mint:ivory,6,i%2?diamond:glint)
+  }
+  if(lord){
+    const q=ease(span(t,.15,.78));
+    const size=q*(1+.25*sin(pi*q));
+    if(size>0){
+      c.translate(0,28-45*q);c.rotate((1-q)*.72);c.scale(size,size);
+      glow(c,0,0,55,'#ffcd59');c.strokeStyle=ink;c.lineWidth=6;c.stroke(crown);
+      c.fillStyle='#ffd76a';c.fill(crown);c.strokeStyle=ivory;c.lineWidth=2.5;c.stroke(crown);
+      gem(c,0,-1,10,'#b4513c',9,diamond);gem(c,0,-1,6,mint,5,diamond);
+      gem(c,21,-12,10,ivory)
+    }
+  }
+  c.restore()
+}
+// リラにはほどける影がない。足元の魔法が左右に割れ、光が落ちる。
+function defeat(c,m){
+  const k=m.release;
+  if(!k)return;
+  c.save();c.globalAlpha=1-span(m.after,.5,.95);
+  for(const sign of [-1,1]){
+    c.save();c.translate(sign*k*19,32+11*k);c.scale(sign,1);c.rotate(.47*k);
+    c.beginPath();c.ellipse(0,0,35,11,0,-1.44,1.44);
+    paint(c,null,ink,5);paint(c,null,mint,2);
+    for(let i=0;i<3;i++){
+      const u=span(m.after,i*.085,.93);
+      gem(c,8+14*i+6*u,26*u*u-12+i*4,8*sin(pi*u),i===1?ivory:mint,4,diamond)
+    }
+    c.restore()
+  }
+  c.restore()
+}
+function letters(c,msg,x,y,font,color,rim){
+  c.font=font;c.textAlign='center';c.textBaseline='middle';
+  c.lineWidth=5;c.strokeStyle=rim;c.strokeText(msg,x,y,109);
+  c.fillStyle=color;c.fillText(msg,x,y,109)
+}
+// 交換と引き寄せには数値も打撃の光も出さない。数字は実際の行き先へ追従。
+function damage(c,a,m,h,combo,off){
+  const [x,y]=Art.xy(h.p),u=a.after.units[h.id],lord=u.kind==='king';
+  const friendly=a.actor!==0&&h.id!==0;
+  const d=a.kind==='king'?direction(a.from,h.p):a.d;
+  rotated(c,x,y,d);impact(c,a,m,u,h,friendly);c.restore();
+  if(!u.hp){
+    c.save();c.translate(x,y);
+    if(h.id)free(c,m,lord);else defeat(c,m);
+    c.restore()
+  }
+  const [tx,ty]=Art.xy(u.p),t=m.after,scale=1+.16*sin(pi*clamp((m.ms-m.impact)/112));
+  c.save();c.translate(mix(x,tx,m.move),mix(y,ty,m.move));c.globalAlpha=1-span(t,.75,1);
+  const rests=h.id===off&&u.hp;
+  c.save();c.translate(friendly||rests?0:22,(friendly?-45:-35)-17*ease(t));c.scale(scale,scale);
+  if(friendly)letters(c,'同士討ち −1',0,0,'900 20px "Yu Gothic",sans-serif',ivory,'#722043');
+  else letters(c,'−1',0,0,'bold 31px Georgia','#fff6dd',h.id?'#81303b':'#bd153c');
+  c.restore();
+  if(combo>=2&&lord){
+    letters(c,combo+' 連撃！',0,u.hp?31:26,'900 23px "Yu Mincho",serif',gold,ink)
+  }
+  c.restore()
+}
+function draw(c,vm){
+  const a=vm.active,m=vm.motion;
+  if(!a||!a.cells.length||a.kind==='cat')return;
+  const [x,y]=Art.xy(a.from);
+  c.save();c.lineJoin=c.lineCap='round';
+  if(a.kind==='king'){
+    for(const p of a.cells){
+      rotated(c,x,y,direction(a.from,p));slash(c,a,m);c.restore()
+    }
+  }else{
+    rotated(c,x,y,a.d);
+    const end=122*a.cells.length;
+    if(a.kind==='push')thrust(c,a,m,a.hits.length?108:122);
+    if(a.kind==='gun')fireball(c,a,m,end-(a.hits.length?36:0));
+    if(a.kind==='hook')silk(c,a,m,end);
+    if(a.kind==='swap')mirror(c,a,m,end);
+    c.restore();
+    if(a.kind==='swap')mirrors(c,a,m,x,y)
+  }
+  if(m.ms>=m.impact)for(const h of a.hits)if(h.damage)damage(c,a,m,h,vm.combo,vm.off);
+  c.restore()
+}
+return {draw};
+})();

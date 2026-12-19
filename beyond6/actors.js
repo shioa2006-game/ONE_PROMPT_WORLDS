@@ -77,7 +77,7 @@
     p('M-17 -9Q-5 -28 15 -14L20 -19L17 -10L20 -11L14 -5Q0 -22 -17 -5Z',ink);
     pop();
   }
-  function lilasHead(t,blink) {
+  function lilasHead(t,blink,swing) {
     // フードの三角と月。顔の輪郭を二重の縫い目で縁取る。
     put(20,39,.12*sin(2.7*t));
     l('M0 0Q-7 5 -7 16',ink,8);
@@ -113,7 +113,7 @@
       grad(75,30,83,113,'#bcbeeb','#fffef2','#ecf0ff','#aaaada'),2.6,'#503a72');
     p('M45 78Q54 58 69 51L63 51L78 43Q56 48 45 78M77 48Q92 39 104 43L93 48L99 48L82 55L88 48Z',white);
     p('M49 83Q62 78 68 58Q61 71 49 71ZM87 37Q90 48 79 60Q85 46 87 37M95 69Q105 61 106 48Q107 61 115 68L104 61Z','#abaabf');
-    put(43,106,.14*sin(t*2.5));
+    put(43,106,.14*sin(t*2.5)+swing);
     for (let i=0;i<3;i++) {
       put(-i*2,i*11,i%2 ? .55 : -.55);
       oval(0,0,8,11,ivory(-10,9),2.6,'#362857');
@@ -129,9 +129,12 @@
     pop();
   }
 
-  function lila(t,bob,power,hit,blink) {
+  function lila(t,bob,power,hit,blink,pose) {
+    const {ready=0,pull=0,cast=0,wind:brace=0,d}=pose;
     const wind=sin(t*2);
-    put(68,127,-.08*wind-.17*power);
+    const lift=ready+brace*.25;
+    const swing=.23*pull+.54*cast-.25*brace;
+    put(68,127,-.08*wind-.17*power+swing*.42,1+.1*cast,1+.1*pull);
     p('M0 0Q-36 11 -58 18Q-56 36 -37 46L-42 49Q-6 59 46 39L83 42Q98 39 99 31Q73 24 60 -4Z',velvet(-4,49),5);
     l('M-52 18Q-43 45 -6 42M93 31Q78 45 49 29',gold,3);
     p('M-52 17Q-34 18 -12 7Q-36 27 -49 24','#707dd1');
@@ -150,23 +153,54 @@
     p('M68 105Q54 140 28 147L38 154Q72 153 94 129Q122 157 163 143Q144 130 128 100Z',
       grad(54,105,99,155,'#7272db','#202454','#464eaf'),4.5);
     l('M40 148Q88 136 91 118M105 129Q133 145 149 139',gold,3);
-    lilasHead(t,blink);
+    put(95,121,.09*cast-.08*pull-.07*brace);
+    c.translate(-95,-121);
+    lilasHead(t,blink,swing);
+    pop();
     p('M95 133Q53 106 69 143L86 141L76 157L95 150L104 157L103 140Q139 153 122 123Z',
       grad(94,125,98,149,'#ff617a','#b41056','#600d3d'),3.5);
     gem(95,134,10,true);
-    oval(62,147,10,9,'#ffdab2',3.8);
-    oval(138,142,14,12,ivory(130,154),4);
-    // 針穴を通った糸が右手のそばで弧を描く。
-    put(148-4*power,141,.26+.04*wind+.19*power);
+    oval(62+pull*19-cast*13,147-13*pull,10,9,'#ffdab2',3.8);
+    // 手首は針と一緒に回す。上へかざすとき、横に振り抜くときで肘の高さを変える。
+    const up=d===0||d===4, down=d===2;
+    const wrist=148-4*power+lift*12-9*pull+cast*(up?10:17);
+    const height=141-19*lift+16*pull+(down?23:up?-32:-6)*cast;
+    const angle=.26+.04*wind+.19*power-.15*lift+.65*pull+cast*(up?-.13:down?1.76:.94);
+    if(lift||pull||cast) {
+      c.beginPath(); c.moveTo(131,137); c.quadraticCurveTo(145,147,wrist,height);
+      c.lineWidth=25; c.strokeStyle=ink; c.stroke();
+      c.lineWidth=17; c.strokeStyle='#c5baef'; c.stroke();
+    }
+    oval(wrist-10,height+1,14,12,ivory(height-11,height+13),4);
+    put(wrist,height,angle);
+    // 振り抜く瞬間だけ奥行き方向に針が傾く。
+    put(0,0,0,1,1-.27*cast);
     p('M-5 2L-9 -78Q-10 -94 0 -94Q10 -94 9 -78L5 2L0 45Z',foil(-9,0,9,0),4.5);
     oval(0,-79,3.4,9,ink);
-    l('M0 -79C28 -82 38 -51 28 -20Q15 32 56 24',ink,5);
-    l('M0 -79C28 -82 38 -51 28 -20Q15 32 56 24','#ffcc53',2.8);
+    const taut=Math.max(ready,pull,cast,brace);
+    let eye;
+    if(pose!==still) {
+      // 針穴は手首・姿勢・左右反転を反映済みの盤面座標に戻す。
+      const m=c.getTransform(), unit=660/c.canvas.width;
+      eye=[(m.e-79*m.c)*unit,(m.f-79*m.d)*unit];
+      if(taut) {
+        glint(0,-79,(16+wind*4)*taut,'#ffe062');
+        glint(0,-79,10*taut,white);
+      }
+    }
+    if(taut<1){
+      c.save(); c.globalAlpha*=1-taut;
+      l('M0 -79C28 -82 38 -51 28 -20Q15 32 56 24',ink,5);
+      l('M0 -79C28 -82 38 -51 28 -20Q15 32 56 24','#ffcc53',2.8);
+      pop();
+    }
     glint(7,-57,10+3*wind,white);
+    pop();
     oval(-1,-3,10.6,10,'#ffd8ac',4);
     l('M4 -6H9M3 -1H8','#ce7451',1.8);
     pop();
     pop();
+    return eye;
   }
 
   const steel=(x,y,xx,yy)=>grad(x,y,xx,yy,'#155278','#4fc8c8','#d1ffef','#38b6bf','#104776','#0b2148');
@@ -180,7 +214,7 @@
       pop();
     }
   }
-  function knight(t,bob,power,hit,blink) {
+  function knight(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,d}) {
     const plume=sin(t*2.4), mail=steel(45,119,52,176);
     greaves(mail);
     put(0,bob);
@@ -190,7 +224,7 @@
     l('M126 134L152 126',gold,4);
     put(0,bob*.55);
     // 兜の房は大きな流線形を作り、横からでも槍と区別する。
-    put(82,45,.06*plume-.19*power);
+    put(82,45,.06*plume-.19*power+.21*wind-.25*drive);
     p('M9 3Q1 -56 -52 -29Q-43 -29 -41 -27Q-71 -20 -74 8L-58 -2Q-63 5 -61 13Q-33 -20 -15 6Z',
       grad(-54,-27,-43,6,'#46fff0','#16bbb5','#087393','#273271'),5);
     p('M-59 -13Q-25 -46 0 -16Q-27 -33 -59 -13M-54 -9Q-22 -28 -10 -9Q-24 -21 -54 -9','#a4fff0');
@@ -210,7 +244,7 @@
     pop();
 
     // 押し出し用の大盾と穂先の長いランス
-    put(46+power*5,146,-.085-.07*power,.89);
+    put(46+power*5+13*wind-6*drive,146-13*wind+4*drive,-.085-.07*power-.16*wind+.24*drive,.89);
     p('M0 -54Q19 -39 42 -39L42 -5Q39 32 0 53Q-39 32 -42 -5L-42 -39Q-18 -39 0 -54Z',foil(-40,-42,36,31),5.7);
     p('M0 -43L33 -30Q39 16 0 42Q-37 16 -33 -30Z',steel(-33,-42,15,26),3.5);
     p('M0 -41V39Q34 14 32 -29Z','#142b6c96');
@@ -218,18 +252,23 @@
     gem(0,-5,9);
     for(const s of [-1,1])dot(35*s,-32,3.5,light,1);
     pop();
-    put(165+power*2,141,.038+.025*plume+.045*power);
-    p('M-5 -75H5V42H-5Z',foil(-7,0,10,0),4);
-    p('M0 -114L20 -65L9 -70L0 -56L-9 -70L-20 -65Z',steel(-18,-81,17,-81),5.5);
-    p('M0 -103L1 -66L-10 -78Z',white);
-    p('M-14 -52H14L5 -40H-5Z',foil(-14,-52,14,-52),4);
+    put(165+power*2-14*wind,141+5*wind,.038+.025*plume+.045*power-.11*wind+launch*(d===0?-.3:d===2?2.74:1.4));
+    // 槍を構え直し、発射中の穂先は技の描画へ引き継ぐ。
+    if(launch<1) {
+      put(0,0,0,1-.3*launch,1-.98*launch);
+      p('M-5 -75H5V42H-5Z',foil(-7,0,10,0),4);
+      p('M0 -114L20 -65L9 -70L0 -56L-9 -70L-20 -65Z',steel(-18,-81,17,-81),5.5);
+      p('M0 -103L1 -66L-10 -78Z',white);
+      p('M-14 -52H14L5 -40H-5Z',foil(-14,-52,14,-52),4);
+      pop();
+    }
     oval(-5,0,18,15,steel(-6,-15,-6,16),5);
     l('M-6 -4H11M-6 4H11',ink,3.2);
     pop();
     pop();
   }
 
-  function witch(t,bob,power,hit,blink) {
+  function witch(t,bob,power,hit,blink,{wind=0,drive=0,d}) {
     const flicker=sin(t*4), ember=sin(t*7), drift=sin(t*2.3);
     put(0,bob*1.7);
     // 袖口、スカート、くるりと反る小さな靴。
@@ -250,7 +289,7 @@
     oval(64,119,7,3,'#ea7196');
     oval(137,115,6,3,'#ea7196');
 
-    put(94,84,-.033*drift-.059*power);
+    put(94,84,-.033*drift-.059*power+.13*wind-.12*drive);
     // 大きな折れ帽子。先端に房とともに火のしずくを下げる。
     p('M-64 -12C-39 -47 -34 -54 -9 -76Q15 -59 52 -17Z',
       grad(-50,-67,27,-10,'#ffba68','#fd6b35','#cf1748','#5c1846'),5.5);
@@ -272,12 +311,12 @@
     pop();
     pop();
 
-    // 手のひらに乗った火球。
-    put(153,150-5*power);
+    // 炎を掌の上に集める。放った瞬間に小さな種火を残し、帽子と袖が跳ねる。
+    put(153-7*wind+7*drive,150-5*power-10*wind+drive*(d===0?-22:d===2?14:0),-.2*wind+.16*drive);
     p('M-10 -19Q-37 -10 -25 9L-12 20Q17 11 19 -12Z',velvet(-9,16),4.6);
     l('M-6 12Q7 4 10 -10',gold,4);
     oval(4,-7,18,10,'#f9945c',3);
-    put(6,-12,.035*flicker,.93-power*.07,1+.045*ember+.14*power);
+    put(6,-12,.035*flicker,.93-power*.07+.28*wind-.53*drive,1+.045*ember+.14*power+.31*wind-.74*drive);
     p('M-2 3C-35 2 -39 -23 -20 -48Q-23 -29 -15 -34C-5 -43 -21 -59 6 -75Q-3 -55 13 -44Q22 -33 20 -25Q27 -31 24 -45C52 -19 28 7 -2 3Z',
       grad(8,-58,5,4,'#ffe570','#ff862e','#ff3221','#c21840'),4.8);
     p('M0 0Q-26 -3 -16 -26Q-13 -16 -8 -19Q1 -26 -2 -42Q11 -34 10 -21L18 -24Q24 -11 13 -4Q4 0 0 0',
@@ -289,7 +328,7 @@
     pop();
   }
 
-  function spider(t,bob,power,hit,blink) {
+  function spider(t,bob,power,hit,blink,{wind=0,drive=0}) {
     const wave=sin(t*2.1);
     put(0,bob*.65+1);
     // 後脚の間に張った巣。
@@ -298,12 +337,12 @@
     l('M19 88L100 76L181 88M35 24L100 76L165 24M100 76V5M31 54Q56 58 60 31M169 54Q144 58 140 31M32 68Q59 70 73 31M168 68Q141 70 127 31M32 43Q47 43 50 28M168 43Q153 43 150 28','#d7edff',3.4);
     // 四本ずつの関節。奥の脚ほど動きを小さくする。
     mirror(100,()=>{
-      put(46,107,.025*wave);
+      put(46,107,.025*wave-.09*wind+.18*drive);
       p('M-12 -6L23 -42L24 -74L42 -40L12 19Z',velvet(-70,9),5.2);
       p('M22 -28L30 -38L29 -58L37 -41L31 -31Z','#dab1ff');
       dot(27,-38,7,gold,3);
       pop();
-      put(46,119,.065*wave-.16*power);
+      put(46,119,.065*wave-.16*power+.25*wind-.2*drive);
       p('M0 -14L27 -38Q56 -33 45 23L27 -13L6 12Z',velvet(-36,23),5);
       l('M22 -29L34 -29L40 -8','#c584ff',4);
       oval(29,-26,9,7,foil(25,-31,34,-20),3);
@@ -314,7 +353,7 @@
     p('M63 62L83 56L100 29L117 56L137 62L121 76L100 66L79 76Z',foil(87,34,97,74),4);
     gem(100,52,11);
     mirror(100,()=>{
-      put(49,132,-.03*wave-.1*power);
+      put(49,132,-.03*wave-.1*power+.31*wind-.22*drive);
       p('M-9 -9L22 -21Q51 -17 42 42L29 21L20 1L-6 14Z',velvet(-16,37),5);
       l('M23 -15Q39 -11 41 34','#ca8bf9',4);
       p('M31 20L41 24L42 39Z',gold);
@@ -322,7 +361,7 @@
       pop();
     });
     // ビロードの顔と六つの瞳。
-    put(0,bob-4*power);
+    put(0,bob-4*power+7*wind-5*drive);
     p('M42 115L31 96L51 99Q45 72 74 69Q100 60 114 70Q142 64 149 96L167 90L156 112Q166 157 104 165Q33 164 42 115Z',
       grad(100,72,100,158,'#934db0','#311e61','#1c103e','#542e7a'),5.7);
     mirror(100,()=>{
@@ -336,14 +375,14 @@
     l('M94 142Q100 148 106 142','#fcb0d7',2.5);
     pop();
     mirror(100,()=>{
-      put(51,151,-.32+.12*wave+.46*power);
+      put(51,151,-.32+.12*wave+.46*power+.48*wind-.82*drive);
       p('M-16 7L-9 -9Q8 -17 19 -6L17 17L1 36L-2 10Z',velvet(-14,34),5);
       l('M-3 -7L13 -7L15 14','#dcadff',3.7);
       p('M1 23L16 9L15 18L3 32Z',foil(7,8,14,26),2);
       pop();
     });
     // 吐いた糸としずく
-    put(100,147,.09*wave+.14*power);
+    put(100,147+7*wind-5*drive,.09*wave+.14*power,1,1-.45*wind+.15*drive);
     l('M0 0C19 10 -16 14 1 21L0 30',ink,7);
     l('M0 0C19 10 -16 14 1 21L0 30','#ddffff',3.5);
     gem(0,33,6.8,true);
@@ -351,11 +390,11 @@
     pop();
   }
 
-  function fox(t,bob,power,hit,blink) {
+  function fox(t,bob,power,hit,blink,{wind=0,drive=0,d}) {
     const sway=sin(2.7*t);
     // 鏡の長い柄と反対側に尾を流す。
     for (let i=0;i<3;i++) {
-      put(92,152,-.51*i-.041+sin(t*3+i)*.038-power*.025,.785-i*.133);
+      put(92,152,-.51*i-.041+sin(t*3+i)*.038-power*.025+(.21-.2*i)*drive+.13*wind,.785-i*.133+.15*drive);
       p('M-8 10C-39 9 -80 -8 -74 -56Q-72 -97 -91 -110Q-41 -99 -33 -55Q-30 -28 0 -24Z',
         ivory(-90,3),5);
       p('M-76 -58L-65 -71L-59 -55L-42 -73Q-55 -94 -86 -106Q-70 -83 -76 -58Z',
@@ -379,7 +418,7 @@
     put(0,.5*bob-3*power);
     // 長い耳の炎のような模様と、跳ね上がる紅化粧。
     mirror(96,()=>{
-      put(42,64,.045*sway-power*.08);
+      put(42,64,.045*sway-power*.08+.22*wind-.06*drive);
       p('M-33 -6Q-27 -25 20 -52Q32 -4 12 17Z',ivory(-41,10),5.5);
       p('M-20 -8L15 -39Q16 -11 8 2L2 -9L-5 -1Z',grad(10,-32,0,4,'#fd8c52','#ff4158','#991333'),2.4);
       pop();
@@ -404,12 +443,13 @@
     pop();
 
     // 天空を映す鏡。真鍮の枠の中で星がまたたく。
-    put(163,138,.062+.032*sway-.07*power);
+    // 鏡の面を傾けて光を反射する。
+    put(163,138-12*wind+(d===0?-20:7)*drive,.062+.032*sway-.07*power-.27*wind+.33*drive,1-.47*wind,1);
     p('M-6 -11L6 -11L6 37L-6 42Z',foil(-5,9,9,9),4);
     oval(0,-39,28,35,foil(-22,-59,18,-22),5);
     oval(0,-39,21,28,grad(-15,-60,9,-15,'#142f9d','#81fbff','#0faed6','#6552b9'),3);
     p('M-15 -52L1 -64H8L-17 -29L-16 -40L-10 -48ZM-7 -15L17 -50L18 -40L2 -14Z','#effffb99');
-    glint(-8,-40,9+3*sway,white);
+    glint(-8+14*drive,-40-6*drive,9+3*sway+11*drive,white);
     gem(0,-73,6);
     oval(-11,10,15,12,ivory(-5,22),4);
     l('M-5 5L0 8M-8 11L-4 14','#bb8258',2.4);
@@ -417,11 +457,11 @@
     pop();
   }
 
-  function lord(t,bob,power,hit,blink) {
+  function lord(t,bob,power,hit,blink,{wind=0,drive=0}) {
     // 影の主は左右対称。冠、角、合わせた両手、四方向の刃を持つ紋。
     const wave=sin(2.3*t);
     put(0,-1+power*.5);
-    put(100,0,0,1,1+.018*wave);
+    put(100,0,0,1+.12*drive,1+.018*wave);
     p('M-62 95Q-71 140 -91 166L-68 163L-79 177Q0 188 79 177L68 163L91 166Q71 140 62 95Z',
       grad(0,110,0,181,'#5e2257','#c5285b','#69183a','#310f35'),5);
     l('M-68 174Q0 184 68 174M-82 161L-66 157M82 161L66 157',gold,3);
@@ -430,15 +470,18 @@
     put(0,bob);
     p('M60 107H140L150 146L100 173L50 146Z',velvet(109,160),5);
     mirror(100,()=>{
+      put(33,117,.2*wind-.38*drive);
+      c.translate(-33,-117);
       p('M33 104L59 96Q79 99 88 138L70 134L75 150Q43 146 30 131Z',velvet(100,149),5);
       p('M41 107Q69 100 82 133L69 126Q61 116 41 116Z',foil(44,101,82,133),2.5);
       l('M44 130L69 144','#c192ef',4);
       p('M30 106Q53 128 37 157L7 145Z',foil(17,118,42,148),4);
+      pop();
     });
 
-    put(0,bob*.36+power*3);
+    put(0,bob*.36+power*3+9*wind-11*drive);
     mirror(100,()=>{
-      put(61,91,.035*wave);
+      put(61,91,.035*wave+.24*drive);
       p('M-10 16Q-7 6 21 0L11 -11Q38 -29 25 -53Q18 -20 -19 -25L-35 -4Z',
         grad(3,-52,6,9,'#b885ff','#453167','#151230','#892758'),5);
       p('M-9 -2L17 -14L7 -18Q20 -23 24 -40Q11 -20 -17 -19Z','#b780e1');
@@ -475,38 +518,201 @@
     pop();
 
     mirror(100,()=>{
-      put(42+4*power,147-4*power,.3);
+      put(42+4*power-22*wind+25*drive,147-4*power+4*wind-11*drive,.3-.49*drive);
       oval(0,0,16,17,velvet(-17,17),4);
       l('M-8 -7L7 -6M-8 0L7 1','#bd8aea',2.6);
       pop();
     });
-    put(100,142,Math.PI*.5*power);
+    put(100,142,Math.PI*(.5*power-.21*wind),1+.33*drive);
     p('M0 -24L9 -9L28 0L9 9L0 24L-9 9L-28 0L-9 -9Z',foil(-7,-16,3,22),4.3);
     dot(0,0,9,'#321337',2.2);
-    glint(0,0,6,'#f874a8');
+    glint(0,0,6+9*wind,wind?'#fff4d6':'#f874a8');
     pop();
     pop();
     pop();
   }
 
+  const still = {};
   const pieces = {cat:lila, push:knight, gun:witch, hook:spider, swap:fox, king:lord};
   function draw(ctx,kind,x,y,size,t=0,opt={}) {
     c=ctx;
     const drawPiece=pieces[kind];
     if (!drawPiece) return;
-    const power=opt.power||0, hit=opt.hit||0;
+    const power=opt.power||0, hit=opt.hit||0, pose=opt.pose||still;
+    const {react=0,wind=0,drive=0,pull=0,cast=0}=pose;
     if (opt.idle===false) t=0;
     const bob=sin(2.8*t)*2.3;
-    const blink=hit>.45 ? .1 : Math.min(1,Math.abs((t+1.9)%4.1-3.9)*10+.065);
+    const blink=hit>.45 ? .1 : react>.6 ? .55 : wind||drive||cast||pull ? 1 : Math.min(1,Math.abs((t+1.9)%4.1-3.9)*10+.065);
     put(x,y,0,(opt.face===-1?-1:1)*size/200,size/200);
     c.lineCap=c.lineJoin='round';
     c.translate(0,88);
-    c.rotate(.04*power-.11*hit);
-    c.scale(1+.04*hit+power*.02,1-.09*hit-.035*power);
+    c.rotate(.04*power-.11*hit-.08*wind+.05*drive-.13*pull+.07*cast-.1*react);
+    c.scale(1+.04*hit+power*.02+.05*wind-.05*react,1-.09*hit-.035*power-.07*wind+.09*react);
     c.translate(-100,-188);
-    drawPiece(t,bob,power,hit,blink);
+    const eye=drawPiece(t,bob,power,hit,blink,pose);
+    pop();
+    return eye;
+  }
+
+  // 影の衣。金の糸に縫いつけられた胸像なので脚と接地の影は持たない。
+  // 200角の中央が原点。下側はリラの背中で隠れ、見分ける目印を上端に集める。
+  const dusk='#180d36', lilac='#ac83f9', thread='#ffe396', glow='#8bfff4';
+  const shade=(y,yy)=>grad(0,y,0,yy,'#55349f','#2c195d','#130a32','#25134d');
+  function rim(shape,top,bottom) {
+    p(shape,shade(top,bottom),9,dusk);
+    l(shape,lilac,3);
+  }
+  function sparkEye(x,y,angle=0,w=1){
+    put(x,y,angle,w,1);
+    oval(0,0,10,14,'#8c55ff6b');
+    oval(0,0,6.4,10.5,glow);
+    oval(0,-1,2.8,8,white);
+    dot(-3,-6,2.7,white);
+    pop();
+  }
+  function knightEcho(t,wind,drive){
+    // 羽根の房を後ろへなびかせ、半身になって盾を引く。
+    put(-13,-68,.22*wind-.28*drive+.06*sin(t*4));
+    rim('M0 4Q-9 -38 -54 -20L-45 -18Q-71 -14 -80 19L-61 6L-64 15Q-39 -15 -13 9Z',-24,16);
+    p('M-71 3Q-36 -34 -10 -6Q-37 -19 -71 3M-58 5Q-28 -18 -11 2Q-32 -11 -58 5',glow);
+    pop();
+    rim('M-59 -46Q-56 -79 0 -80Q52 -80 56 -45L48 -13L7 5L-51 -11Z',-80,6);
+    p('M-52 -54L9 -45L49 -56L47 -27L10 -12L-47 -22Z','#100823');
+    p('M-4 -78H4L19 -44L9 -41Z',thread);
+    p('M-64 -57L12 -47L56 -60L53 -51L13 -38L-64 -49Z',foil(-38,-54,48,-44),2.7,dusk);
+    sparkEye(-13,-33,-.23);
+    sparkEye(30,-34,.24);
+    p('M-45 -30L11 -17L51 -31L49 -16L10 4L-44 -13Z',shade(-28,3),3,lilac);
+    l('M11 -17V-1M-1 -20V-6M-12 -22V-9M23 -21V-6M34 -24V-11',thread,3);
+    put(-59+wind*10-drive*8,12-wind*10+drive*12,-.18-.24*wind+.24*drive,.75);
+    rim('M0 -55Q22 -41 44 -40Q49 13 0 56Q-49 13 -44 -40Q-22 -41 0 -55Z',-55,56);
+    l('M0 -43L33 -30Q39 16 0 42Q-37 16 -33 -30Z',thread,3.7);
+    p('M-27 -17L-11 -13L0 -30L11 -13L27 -17L17 -3L7 1L0 30L-7 1L-17 -3Z',glow);
+    glint(0,-7,12,white);
+    pop();
+  }
+  function witchEcho(t,wind,drive){
+    // 炎と帽子のつば。投げる直前だけ炎が白く膨らむ。
+    p('M-44 -36C-77 -12 -32 -16 -67 16C-35 27 -18 11 -19 -18 M40 -33Q65 -16 54 -8L61 -6C59 6 45 20 28 11Z',shade(-31,23),4,lilac);
+    oval(0,-28,48,35,'#160b32',4,dusk);
+    sparkEye(-15,-29,-.07);
+    sparkEye(22,-31,.03);
+    l('M-3 -17Q4 -12 9 -18',thread,3);
+    put(-1,-51,-.09-.13*wind+.14*drive);
+    rim('M-53 -5L-32 -30L-53 -22Q-51 -45 -11 -48Q12 -40 43 -9Q63 -8 74 4Q14 18 -51 9Q-73 8 -78 -3Q-67 4 -53 -5Z',-48,7);
+    p('M-43 -18Q-8 -9 29 -24L42 -8Q-3 6 -53 -5Z','#7c49d2');
+    l('M-40 -19Q-6 -12 27 -25M-64 2Q-15 16 59 -1',thread,3.3);
+    gem(2,-11,11,true);
+    l('M-52 -20L-57 -1',thread,2);
+    glint(-58,0,9,white);
+    pop();
+    put(-62+14*drive,23-4*wind-10*drive,.2*wind-.11*drive);
+    rim('M-20 -8Q0 -10 16 -21L23 5Q4 30 -20 -8Z',-15,10);
+    put(-4,-7,.08*sin(t*4.6)+.32*drive,.78+.28*wind-.49*drive);
+    p('M-1 -1C-30 -6 -21 -34 -20 -43Q-17 -29 -9 -31Q-13 -45 5 -65Q-2 -45 16 -27L20 -41C30 -14 16 1 -1 -1Z',
+      grad(0,-55,0,0,'#ffdb98','#f37cea','#9356ff'),4,dusk);
+    p('M-2 -8Q-13 -8 -13 -23L-8 -18Q-1 -26 0 -36Q25 -8 -2 -8',light);
+    glint(17,-58,8,white);
+    pop();
+    pop();
+  }
+  function spiderEcho(t,wind,drive) {
+    // 巣の両端を持ち上げ、糸を吐く瞬間に前脚が開く。
+    rim('M-60 -69Q-16 -65 0 -87Q24 -64 60 -69L51 -26L-49 -26Z',-87,-26);
+    l('M-58 -67L0 -33L58 -67M-57 -55Q0 -48 0 -84Q0 -48 57 -55','#d5bdff',2.7);
+    mirror(0,()=>{
+      put(32,-22,.04*sin(4*t)+.16*wind+.33*drive);
+      for(let i=0;i<3;i++){
+        put(0,i*7,-.55+i*.52-.25*wind);
+        p('M0 0L29 -23Q49 -36 61 21L45 9L33 -6L3 14Z',shade(-24,9),4,dusk);
+        l('M38 -18L52 -1',lilac,3);
+        dot(37,-15,4,thread);
+        pop();
+      }
+      pop();
+    });
+    rim('M-45 -43Q-38 -72 -10 -66L0 -72L11 -66Q40 -71 45 -42L53 -46Q48 -1 0 -4Q-48 -1 -53 -46Z',-68,0);
+    mirror(0,()=>{
+      dot(30,-53,5,thread,1.7,dusk);
+      dot(14,-59,3.6,'#f7aedf');
+      oval(20,-35,16,18,dusk,2.2,'#7746ac');
+      sparkEye(20,-35,.1,1.24);
+      p('M8 -14L20 -16L12 3Z',white);
+      put(38,-14,-.24*wind+.55*drive);
+      rim('M-10 3Q12 -11 19 2L17 18L0 33L5 13Z',0,29);
+      pop();
+    });
+    gem(0,-67,8,true);
+  }
+  function foxEcho(t,wind,drive){
+    // 尾は左、鏡は右。扇のように三枚の尾をひらく。
+    for(let i=0;i<3;i++){
+      put(-22,21,-.37+i*.56+(.45*i-.65)*drive+.08*sin(t*3+i),.84+.08*wind);
+      rim('M5 8Q-51 29 -69 -6Q-61 -7 -76 -26Q-48 -9 -40 -16Q-20 -20 5 8Z',-30,15);
+      p('M-72 -21L-46 -2L-51 -11L-34 -6L-40 -15Q-50 -10 -72 -21Z',thread);
+      pop();
+    }
+    mirror(0,()=>{
+      put(30,-47,.04*wind-.12*drive);
+      rim('M-21 -8Q-5 -28 27 -44Q33 -14 19 9Z',-44,-9);
+      p('M-10 -8L22 -33L17 -9L12 -17L5 -9Z',lilac);
+      pop();
+    });
+    rim('M-43 -35Q-39 -66 0 -66Q42 -66 45 -36L57 -43L52 -24L60 -24L32 -9Q0 12 -32 -9L-60 -24L-52 -24L-57 -43Z',-67,2);
+    mirror(0,()=>{
+      p('M8 -42Q17 -50 45 -47L35 -36L39 -36L23 -25L12 -27Z','#a751ee');
+      p('M8 -29Q13 -43 37 -42L27 -31Q18 -24 8 -29Z',glow);
+      p('M19 -39L24 -39L21 -30ZM13 -20L42 -28L27 -19Z',thread);
+    });
+    glint(0,-51,12,light);
+    l('M-5 -20Q0 -16 5 -20',thread,4);
+    put(56+5*drive,-18-13*wind,.38*drive-.14*wind,1-.34*drive,1);
+    oval(0,-6,19,24,grad(-7,-26,14,9,'#412796','#469fdf','#99faff','#27277e'),4,thread);
+    l('M0 18V32',thread,6);
+    glint(-6,-11,11+wind*6,white);
+    pop();
+  }
+  function lordEcho(t,wind,drive){
+    mirror(0,()=>{
+      put(51,-20,-.14*wind+.3*drive);
+      rim('M-27 -31Q21 -12 32 -50Q44 -28 16 -2L44 14L20 10L26 23L-20 13Z',-49,19);
+      l('M0 -4L19 5M-7 0L14 11',thread,3);
+      pop();
+    });
+    rim('M-51 -58L51 -58L43 -18L0 13L-43 -18Z',-54,-9);
+    mirror(0,()=>{
+      p('M6 -29L37 -46L32 -28L13 -24Z',glow);
+      p('M23 -34L24 -27L23 -24L21 -31Z',dusk);
+      l('M8 -13L35 -21',lilac,3);
+      l('M6 -7L35 -16',thread,3);
+    });
+    p('M-7 -35L0 -12L7 -35Z',thread);
+    put(0,-37-6*drive+4*wind);
+    rim('M0 4L-53 -14L-67 -53L-27 -33L0 -60L27 -33L67 -53L53 -14Z',-56,6);
+    l('M-54 -36L-25 -20L0 -47L25 -20L54 -36M-46 -17L0 -4L46 -17',thread,4);
+    gem(0,-24,15,true);
+    glint(-6,-32,9+wind*5,white);
+    pop();
+  }
+  const echoes={push:knightEcho,gun:witchEcho,hook:spiderEcho,swap:foxEcho,king:lordEcho};
+  function echo(ctx,kind,x,y,size,t=0,opt={}) {
+    c=ctx;
+    const piece=echoes[kind];
+    if(!piece)return;
+    const {wind=0,drive=0}=opt.pose||still;
+    put(x,y,0,(opt.face===-1?-1:1)*size/200,size/200);
+    c.lineCap=c.lineJoin='round';
+    c.rotate(-.06*wind+.05*drive);
+    c.translate(-6*wind+7*drive,6*wind-3*drive);
+    p('M-34 -29C-60 -21 -84 45 -91 -3C-103 21 -80 54 -48 53L-56 43Q-19 59 8 94Q22 64 66 39L54 52C82 48 107 -5 88 -26Q85 9 61 -12L34 -27Z',
+      grad(0,-25,0,89,'#130833','#291259','#7242cfb0','#5524c200'),3,'#7b4bccad');
+    mirror(0,()=>{
+      l('M34 14Q84 32 87 7Q88 31 44 47',lilac,3);
+      l('M5 70Q36 47 65 45',thread,2);
+    });
+    piece(t,wind,drive);
     pop();
   }
 
-  window.Actors={draw};
+  window.Actors={draw,echo};
 })();

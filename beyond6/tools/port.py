@@ -1,4 +1,4 @@
-"""v0.1.0 の記録を現行版で再開する。旧版はリポジトリの Git 履歴から取得。"""
+"""v0.1.0 と v0.2.0 の記録を現行版で再開する。旧版はリポジトリの Git 履歴から取得。"""
 import json
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = '1213b2c:beyond6'
+BASES = {'0.1.0': '1213b2c:beyond6', '0.2.0': 'e47d6ea:beyond6'}
 SAVE = 'onePromptWorlds.beyond6.v1'
 TYPES = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript'}
 
@@ -36,7 +36,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def verify(server, page):
+def verify(server, page, version):
     def click(name):
         page.locator(f'[data-cmd="{name}"]:visible').last.click()
 
@@ -50,7 +50,7 @@ def verify(server, page):
 
     # 旧版を実際に操作して第2面の途中を保存。手順を直接注入しない。
     page.goto(f'http://127.0.0.1:{server.server_port}/beyond6/')
-    assert page.locator('html').get_attribute('data-version') == '0.1.0'
+    assert page.locator('html').get_attribute('data-version') == version
     click('begin')
     click('first')
     click('speed')
@@ -66,6 +66,7 @@ def verify(server, page):
     server.files = {p.name: p.read_bytes() for p in ROOT.iterdir() if p.suffix in TYPES}
     page.reload()
     assert page.title() == '影縫いの少女'
+    assert page.locator('html').get_attribute('data-version') == '0.3.0'
     assert save() == old
     click('begin')
     assert save() == old
@@ -95,20 +96,22 @@ def verify(server, page):
 
 
 if __name__ == '__main__':
-    names = git('ls-tree', '--name-only', BASE).decode().splitlines()
     with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright() as pw:
-        server.files = {n: git('show', f'{BASE}/{n}') for n in names if Path(n).suffix in TYPES}
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch()
         try:
-            page = browser.new_page(viewport={'width': 1366, 'height': 768})
-            page.set_default_timeout(6000)
-            errors = []
-            page.on('pageerror', lambda e: errors.append(str(e)))
-            page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-            verify(server, page)
-            assert not errors, errors
-            print('v0.1.0 からの再開、設定、一手戻し、最短手数と金の印の保持を確認')
+            for version, base in BASES.items():
+                names = git('ls-tree', '--name-only', base).decode().splitlines()
+                server.files = {n: git('show', f'{base}/{n}') for n in names if Path(n).suffix in TYPES}
+                page = browser.new_page(viewport={'width': 1366, 'height': 768})
+                page.set_default_timeout(6000)
+                errors = []
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+                verify(server, page, version)
+                page.close()
+                assert not errors, errors
+                print(f'v{version} からの再開、設定、一手戻し、最短手数と金の印の保持を確認')
         finally:
             browser.close()
             server.shutdown()

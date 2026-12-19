@@ -1,10 +1,11 @@
-/* 一手泥棒　月夜のワルツと、真鍮のからくりの音 */
+/* 影縫いの少女　月夜のワルツと、針・糸・影の音 */
 (() => {
   'use strict';
 
-  let ctx, gate, orchestra, effects, noise, waves;
+  let ctx, bus, gate, orchestra, effects, noise, waves;
   let mode = 'title', floor = 1, muted = false, primed = false;
-  let next = 0, lastHover = -1, tick = 0;
+  let next = 0, lastReady = -1, lastSelect = -1, tick = 0;
+  const sounding = new Set();
   const cursor = {title: 0, play: 0, end: 0};
   const hz = note => 440 * 2 ** ((note - 69) / 12);
   const family = () => mode === 'title' || mode === 'end' ? mode : 'play';
@@ -15,7 +16,8 @@
   }
 
   function init() {
-    const bus = ctx.createGain(), comp = ctx.createDynamicsCompressor();
+    bus = ctx.createGain();
+    const comp = ctx.createDynamicsCompressor();
     gate = ctx.createGain();
     gate.gain.value = silent() ? 0 : 1;
     comp.threshold.value = -14;
@@ -51,7 +53,7 @@
     lowCut.type = 'highpass';
     lowCut.frequency.value = 210;
     orchestra.connect(lowCut);
-    effects.connect(lowCut);
+    // 残響は楽曲だけ。中断後に部屋から古い打撃音が返るのを防ぐ。
     lowCut.connect(room).connect(bus);
 
     function timbre(...partials) {
@@ -61,9 +63,12 @@
     waves = {
       bass: timbre(1, .52, .21, .12, .06, .02),
       pluck: timbre(1, .34, .15, .04, .08, .018),
-      reed: timbre(1, .07, .22, .04, .055)
+      reed: timbre(1, .07, .22, .04, .055),
+      silk: timbre(1, .43, .16, .04, .09, 0, .035, .006, .039),
+      iron: timbre(.77, .045, .162, .012, .114, 0, .078, .063)
     };
     document.addEventListener('visibilitychange', () => {
+      if (document.hidden) cancel();
       volume(gate, silent() ? 0 : 1, .012);
       if (!silent()) unlock();
     });
@@ -86,8 +91,26 @@
 
   function mute(value) {
     muted = !!value;
+    if (muted) cancel();
     if (ctx) volume(gate, silent() ? 0 : 1, .009);
     if (!muted && primed) unlock();
+  }
+
+  // 音を止めるときは効果音だけを数ミリ秒で絞り、未発音の音源も止める。
+  // 次の操作音は新しいゲインへ。BGM の楽器や再生位置には触れない。
+  function track(node) {
+    sounding.add(node);
+    node.onended = () => sounding.delete(node);
+  }
+
+  function cancel() {
+    if (!sounding.size) return;
+    const now = ctx.currentTime;
+    volume(effects, 0, .002);
+    for (const source of sounding) source.stop(now + .012);
+    sounding.clear();
+    effects = ctx.createGain();
+    effects.connect(bus);
   }
 
   function scene(name, level = floor) {
@@ -127,6 +150,7 @@
     envelope(bus, osc, at, length, amp, attack, pan, hold);
     osc.start(at);
     osc.stop(at + length + .006);
+    if (bus === effects) track(osc);
   }
 
   function chime(bus, note, at, length, amp, pan = 0) {
@@ -213,33 +237,174 @@
     }
   }
 
-  function fx(name, n = 1) {
-    if (!ctx || silent()) return;
+  // 効果音は各合図の瞬間に鳴らし、調整するのは音の長さと強さだけ。
+  // 打撃のアクセントは発射音に予約しない。倍率変更時も実際の着弾まで待つ。
+  function voices(time = 1, level = 1, pan = 0) {
     const now = ctx.currentTime + .003;
-    const ping = (note, delay, len, amp, pan = 0) => chime(effects, note, now + delay, len, amp, pan);
+    const ping = (note, delay, len, amp, pos = pan) =>
+      chime(effects, note, now + delay * time, len * time, amp * level, pos);
     const run = (notes, gap, amp, len, delay = 0) =>
       notes.forEach((note, i) => ping(note, delay + i * gap, len, amp, i % 2 ? .23 : -.23));
-    const slide = (type, from, to, len, amp, delay = 0, attack = .004, pan = 0) =>
-      tone(effects, type, from, now + delay, len, amp, attack, to, pan);
-    function brush(from, to, len, amp, delay = 0, attack = .003) {
-      const air = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), at = now + delay;
+    const slide = (type, from, to, len, amp, delay = 0, attack = .004, pos = pan) =>
+      tone(effects, type, from, now + delay * time, len * time, amp * level, attack * time, to, pos);
+    function brush(from, to, len, amp, delay = 0, attack = .003, pos = pan) {
+      const air = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), at = now + delay * time;
       air.buffer = noise;
       air.connect(filter);
       filter.type = 'bandpass';
       filter.Q.value = .8;
       filter.frequency.setValueAtTime(from, at);
-      filter.frequency.exponentialRampToValueAtTime(to, at + len);
-      envelope(effects, filter, at, len, amp, attack, 0);
+      filter.frequency.exponentialRampToValueAtTime(to, at + len * time);
+      envelope(effects, filter, at, len * time, amp * level, attack * time, pos);
       air.start(at, Math.random() * .35);
-      air.stop(at + len + .006);
+      air.stop(at + len * time + .006);
+      track(air);
     }
+    return {ping, run, slide, brush};
+  }
+
+  // 盤の中央にいるときは両耳に。端でも片側に寄りすぎないようにする。
+  const panOf = p => (p % 5 - 2) * .18;
+
+  // 金の糸は硬く短いニとイの響き。足元の影は、弦の下からせり上がる低い息。
+  function battle(cue, a, combo = 0, fast = false) {
+    if (!ctx || silent()) return;
+    if (cue === 'ready') {
+      if (ctx.currentTime - lastReady < .055) return;
+      lastReady = ctx.currentTime;
+    }
+    const hero = a?.actor === 0;
+    const target = cue === 'impact' && a.hits[0];
+    const pos = a ? panOf(target && a.hits.length === 1 ? target.p : a.from) : 0;
+    const quiet = a && !hero && !target;
+    const level = quiet ? (a.hits.length ? .76 : .42) : 1;
+    const {ping, slide, brush} = voices(fast ? .6 : 1, fast ? level * .84 : level, pos);
+
+    if (cue === 'ready') {
+      slide('silk', 885, 880, .215, .078);
+      slide('sine', 2340, 2315, .073, .023);
+      return;
+    }
+    if (cue === 'pluck') {
+      // 影の持ち主を技で動かす場合も、弦の響きは移動前の足元からリラへ。
+      const origin = panOf(a.hits.find(h => h.id === a.source)?.p ?? a.after.units[a.source].p);
+      slide('silk', 564, 590, .215, .097, 0, .004, origin);
+      slide('sine', 2192, 2210, .071, .031, 0, .004, origin);
+      slide('silk', 879, 886, .227, .063, .041, .004, (origin + pos) / 2);
+      brush(210, 2380, .209, .218, .019, .155);
+      slide('sine', 114, 141, .232, .07, 0, .153);
+      return;
+    }
+    if (cue === 'unravel') {
+      // 撃破の余韻を優先し、空振りでも糸が一本残ってほどける音を返す。
+      if (!a.hits.some(h => !a.after.units[h.id].hp)) brush(2150, 460, .135, .092, 0, .019);
+      return;
+    }
+    if (cue === 'take' || cue === 'charge') {
+      if (hero) {
+        slide('bass', 162, 123, .198, .089);
+        ping(86, 0, .31, .049);
+      } else if (!a.hits.length) return;
+      const prep = hero ? .16 : .093;
+      switch (a.kind) {
+        case 'push': brush(650, 2680, prep, .146, 0, prep * .51); break;
+        case 'gun': brush(280, 2020, prep, .274, 0, prep * .73); break;
+        case 'hook': slide('silk', 439, 521, prep, .051); break;
+        case 'swap': slide('sine', 547, 587, prep, .068, 0, prep * .73); break;
+        case 'king': slide('iron', 132, 149, prep, .128, 0, prep * .64); break;
+      }
+      return;
+    }
+    if (cue === 'launch') {
+      switch (a.kind) {
+        case 'push':
+          brush(3600, 880, .102, .207);
+          slide('iron', 196, 87, .101, .103);
+          break;
+        case 'gun':
+          brush(1660, 270, .249, .311, 0, .021);
+          slide('bass', 156, 56, .207, .153);
+          break;
+        case 'hook':
+          brush(790, 4730, .096, .118, 0, .017);
+          slide('pluck', 1193, 728, .138, .068);
+          break;
+        case 'swap':
+          slide('silk', 1177, 1080, .209, .055, 0, .016, -.42);
+          slide('silk', 738, 881, .209, .051, 0, .016, .42);
+          break;
+        case 'king':
+          brush(910, 3300, .151, .205, 0, .042);
+          slide('bass', 150, 65, .19, .162);
+          slide('reed', 294, 189, .135, .072);
+          break;
+      }
+      return;
+    }
+    if (!target) return;
+
+    // 糸の張りと鏡の対音。移動だけの技に打撃音や撃破音を重ねない。
+    if (a.kind === 'hook') {
+      slide('silk', 514, 674, .156, .085);
+      if (target.to !== target.p) {
+        slide('reed', 368, 285, .192, .064, .038);
+        brush(1380, 360, .168, .125, .041, .043, panOf(target.to));
+      }
+      return;
+    }
+    if (a.kind === 'swap') {
+      ping(74, 0, .312, .082, -.34);
+      ping(81, .044, .247, .064, .34);
+      brush(3670, 1160, .156, .096, 0, .025);
+      return;
+    }
+
+    // 一斉攻撃でも衝撃は一回。被弾、同士討ち、解放は別の音域で重ねる。
+    const hurt = a.hits.some(h => h.id === 0);
+    const friendly = !hero && a.hits.some(h => h.id !== 0);
+    const freed = a.hits.some(h => h.id && !a.after.units[h.id].hp);
+    const win = a.after.out === 'win';
+    slide('bass', 157, hurt ? 41 : 56, .178, .218);
+    if (a.kind === 'push') {
+      brush(3680, 1160, .083, .26);
+      const moved = target.p !== a.after.units[target.id].p;
+      slide('sine', 1419, 1414, moved ? .267 : .113, .072);
+      slide('sine', 2154, 2152, .141, .041);
+      slide('sine', 620, 586, .202, .074);
+    } else if (a.kind === 'gun') {
+      brush(1670, 112, .212, .42);
+      brush(2520, 530, .123, .241, .019);
+      slide('triangle', 97, 52, .242, .142);
+    } else {
+      brush(3160, 520, .128, .256);
+      slide('iron', 306, 144, .218, .124);
+      if (a.hits.length > 1) ping(81, .018, .217, .059);
+    }
+    if (hurt) slide('reed', 278, 113, .268, .112, .018);
+    if (friendly) {
+      const chain = a.hits.some(h => a.after.units[h.id].kind === 'king') ? combo : 1;
+      const n = [74, 77, 81, 84, 86][Math.min(4, Math.max(0, chain - 1))];
+      ping(n, .008, .343, .091);
+      ping(n + 7, .062, .321, .062);
+    }
+    if (win) {
+      slide('bass', 102, 42, .379, .114);
+      ping(69, .084, .412, .083);
+      ping(86, .159, .355, .062);
+      brush(520, 5860, .344, .112, 0, .164);
+    } else if (freed) {
+      brush(630, 3570, .188, .132, 0, .093);
+      ping(86, .105, .218, .043);
+    }
+  }
+
+  function fx(name) {
+    if (!ctx || silent()) return;
+    const {ping, run, slide, brush} = voices();
     switch (name) {
-      case 'hover':
-        if (now - lastHover < .085) return;
-        lastHover = now;
-        slide('pluck', 740, 690, .084, .029);
-        break;
       case 'select':
+        if (ctx.currentTime - lastSelect < .062) return;
+        lastSelect = ctx.currentTime;
         brush(4100, 900, .05, .09);
         run([69, 76], .054, .083, .38);
         break;
@@ -248,55 +413,6 @@
         brush(1500, 540, .13, .17);
         slide('bass', 218, 119, .15, .108);
         slide('pluck', 313, 168, .12, .074, .094);
-        break;
-      case 'steal':
-        brush(370, 5400, .25, .135, 0, .134);
-        slide('sine', 280, 960, .24, .059, 0, .12);
-        run([62, 65, 69, 76], .047, .095, .55);
-        break;
-      case 'gun':
-        brush(2200, 120, .41, .48);
-        slide('bass', 186, 43, .37, .27);
-        slide('triangle', 620, 85, .12, .098);
-        break;
-      case 'push':
-        brush(800, 4200, .14, .23, 0, .056);
-        slide('pluck', 285, 102, .14, .138, .045);
-        break;
-      case 'hook':
-        brush(3900, 510, .24, .135);
-        for (let i = 0; i < 4; i++) slide('pluck', 1450 - i * 190, 470, .093, .075, i * .044);
-        break;
-      case 'swap':
-        slide('sine', 330, 990, .31, .082, 0, .097, -.55);
-        slide('sine', 990, 330, .31, .082, 0, .097, .55);
-        run([74, 81], .048, .072, .42, .126);
-        break;
-      case 'king':
-        brush(750, 4300, .26, .24, 0, .11);
-        slide('reed', 405, 95, .31, .123);
-        slide('bass', 270, 76, .3, .14, .062);
-        break;
-      case 'hit':
-        brush(3100, 1350, .087, .33);
-        slide('bass', 230, 70, .19, .196);
-        slide('sine', 1160, 1090, .26, .063);
-        break;
-      case 'hurt':
-        brush(950, 115, .25, .27);
-        slide('bass', 255, 87, .4, .19);
-        slide('reed', 339, 111, .34, .14, .039);
-        break;
-      case 'chain': {
-        const i = Math.max(0, Math.min(4, Math.round(n) - 1));
-        run([69, 74, 77, 81, 84, 86].slice(i, i + 2), .079, .119, .71);
-        ping(62, .08, .48, .069);
-        break;
-      }
-      case 'break':
-        brush(5300, 800, .35, .26);
-        slide('bass', 141, 46, .55, .2);
-        run([81, 74, 86, 77, 69], .063, .081, .51);
         break;
       case 'tick':
         brush(3700, 2400, .049, .117);
@@ -323,5 +439,5 @@
         break;
     }
   }
-  window.Music = {unlock, mute, scene, fx};
+  window.Music = {unlock, mute, scene, fx, battle, cancel};
 })();
