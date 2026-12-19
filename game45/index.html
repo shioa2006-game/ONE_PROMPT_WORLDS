@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一手泥棒 ― からくり時計塔の十二刻 ―</title>
+<meta name="description" content="盗めるのは、一手だけ。からくり人形が守る時計塔で、敵の次の技を一つ盗んで使い、残りの攻撃で敵どうしを撃ち合わせる詰め手パズル。">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="1280" height="720"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="top">
+      <div id="floorTitle"><span id="ftHour"></span><span id="ftName"></span></div>
+      <div id="topBtns">
+        <button class="btn small" id="btnHelp" title="遊び方">遊び方</button>
+        <button class="btn small" id="btnSound" title="音の切り替え（M）">音：入</button>
+        <button class="btn small" id="btnMenu" title="メニュー（Esc）">メニュー</button>
+      </div>
+    </div>
+
+    <div id="left" class="panel">
+      <div class="sec">
+        <div class="lbl">目標</div>
+        <div id="goal"></div>
+        <div id="capInfo"></div>
+      </div>
+      <div class="sec">
+        <div class="lbl">怪盗の体力</div>
+        <div id="thiefHp"></div>
+      </div>
+      <div class="sec">
+        <div class="lbl">手番</div>
+        <div id="turnInfo"></div>
+      </div>
+      <div class="sec">
+        <div class="lbl">この刻の勲章</div>
+        <ul id="medals"></ul>
+      </div>
+      <div class="btns">
+        <button class="btn" id="btnWait">見送る<kbd>Space</kbd></button>
+        <button class="btn" id="btnUndo">一手戻す<kbd>Z</kbd></button>
+        <button class="btn" id="btnRetry">やり直す<kbd>R</kbd></button>
+        <button class="btn" id="btnHint">ヒント<kbd>H</kbd></button>
+      </div>
+    </div>
+
+    <div id="right" class="panel">
+      <div class="lbl">行動順 <small id="tlNote">①から順に動く</small></div>
+      <div id="timeline"></div>
+      <div id="detail"></div>
+    </div>
+
+    <div id="msg"><canvas id="kochiIcon" width="96" height="96"></canvas><div id="msgText"></div></div>
+    <div id="banner"></div>
+  </div>
+
+  <div id="ov"></div>
+</div>
+<noscript><p style="color:#fff">このゲームを遊ぶには JavaScript を有効にしてください。</p></noscript>
+<script src="js/rules.js"></script>
+<script src="js/floors.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/view.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

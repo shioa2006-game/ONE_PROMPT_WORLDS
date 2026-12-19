@@ -622,6 +622,20 @@ window.OPW_GAMES = [
   },
   {
     title: '一手泥棒',
+    subtitle: '― からくり時計塔の十二刻 ―',
+    genre: 'ターン制戦術パズル',
+    description: '盗めるのは、敵の次の一手だけ。盗んだ技は怪盗の位置から放ち、残した攻撃で敵どうしを撃ち合わせる。からくり人形が守る時計塔を登り、盗まれた十二の刻を取り返そう。',
+    path: 'game45/index.html',
+    thumbnail: 'assets/thumbs/game45.webp',
+    thumbnailSmall: 'assets/thumbs/game45-640.webp',
+    thumbnailAlt: '「一手泥棒 ― からくり時計塔の十二刻 ―」のタイトル画面。雪の舞う月夜、大時計の塔を背に、シルクハットに赤裏マントの怪盗が屋根の上に立つ。',
+    controls: 'マウス / キーボード',
+    ai: 'Claude Opus 5.5',
+    createdDate: '2026-12-19',
+    accent: '#e9c46a'
+  },
+  {
+    title: '一手泥棒',
     subtitle: '― 黒猫は夜明けを盗み返す ―',
     genre: 'ターン制戦術パズル',
     description: '砲撃を盗むか、あえて撃たせるか。からくり兵の次の技をひとつ盗み、敵の攻撃も味方につけよう。街の時間を取り戻すため、黒猫の怪盗が全12階の時計塔を駆け上がる。',
