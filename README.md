@@ -111,6 +111,14 @@ python -m http.server 8000 --bind 127.0.0.1
 
 `index.html` をブラウザで直接開いても動きます。
 
+## 共通の制作資料
+
+複数の作品に共通するゲーム制作資料は `docs/` にまとめています。一覧と管理ルールは [docs/README.md](docs/README.md) を見てください。
+
+- [共通制作指示書](docs/prompts/Autonomous_Game_Design_Prompt.md)：モデルに依存しない現行の基本指示書です。版数と更新日は指示書本体に記載しています。
+- ゲームデザインの着想集：`docs/inspiration/` に連番のファイル（`Game_Design_Inspiration_001.md` など）で置いています。
+- 過去の制作指示書：`docs/prompts/archive/` に、制作当時の記録として残しています。
+
 ## フォルダ構成
 
 ```
@@ -124,9 +132,11 @@ assets/
   thumbs/                   サムネイル（実際のゲーム画面、16:9）
 game/  game2/  game3/  game4/  game5/  game6/  game7/  game8/  game9/  game10/  game11/  game12/  game13/  game14/  game15/  game16/  game17/  game18/  game19/  game20/  game21/  game22/  game23/  game24/  game25/  game26/  game27/  game28/  game29/   WORLDS の各作品（それぞれ index.html から起動）
 beyond1/  beyond2/ …        BEYOND ONE PROMPT の各作品（原型をコピーして改修したもの）
-Fable52_Autonomous_Game_Design_Prompt.md   制作に使った基本指示書（01〜08、Claude Fable 5.2）
-Opus55_Autonomous_Game_Design_Prompt.md    制作に使った基本指示書（09〜12・14〜22 は Claude Opus 5.5、13・23 は Claude Fable 5.2、24 は GPT-6.2 Astra）
-Autonomous_Game_Design_Prompt.md           制作に使った共通の基本指示書（v1.1、モデルに依存しない版。25〜28 は Claude Opus 5.5、29 は GPT-6.3Astra）
+docs/                       複数の作品に共通する制作資料（案内は docs/README.md）
+  prompts/Autonomous_Game_Design_Prompt.md                  現行の共通の基本指示書（モデルに依存しない版。25〜28 は Claude Opus 5.5、29 は GPT-6.3Astra）
+  prompts/archive/Fable52_Autonomous_Game_Design_Prompt.md  制作に使った基本指示書（01〜08、Claude Fable 5.2）
+  prompts/archive/Opus55_Autonomous_Game_Design_Prompt.md   制作に使った基本指示書（09〜12・14〜22 は Claude Opus 5.5、13・23 は Claude Fable 5.2、24 は GPT-6.2 Astra）
+  inspiration/              ゲームデザインの着想集（Game_Design_Inspiration_001.md など）
 .nojekyll                   GitHub Pages でファイルをそのまま配信するための空ファイル
 ```
 
