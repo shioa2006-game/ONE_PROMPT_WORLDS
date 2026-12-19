@@ -1,4 +1,4 @@
-/* 検証用の幅優先探索。位置、HP、直前の盗み元が同じ盤面を各手で統合。 */
+/* 検証用の幅優先探索。同じ手数で位置、HP、直前の影の持ち主、同士討ちの有無、こだまの記憶を照合する。 */
 const R=require('../rules.js');
 function search(level,opts={}) {
   const start=R.start(level);
@@ -7,13 +7,16 @@ function search(level,opts={}) {
   for(let t=0;t<limit;t++){
     const seen=new Set(),next=[];
     for(const {s,path} of pool){
-      const effects=new Set();
+      // こだまのある面では、空振りの方向違いも含めて全入力を残す。
+      const effects=s.memory?null:new Set();
       for(const m of R.moves(s)){
         if(opts.filter&&!opts.filter(s,m))continue;
-        // 同じ主に槍が当たっても、紋を介した場合だけ押し出しがない。
-        const e=[m.source,m.kind==='cat'?m.d:m.hits.map(h=>h.id+':'+h.to)].join(',');
-        if(effects.has(e))continue;
-        effects.add(e);
+        if(effects){
+          // 同じ主に槍が当たっても、紋を介した場合だけ押し出しがない。
+          const e=[m.source,m.kind==='cat'?m.d:m.hits.map(h=>h.id+':'+h.to)].join(',');
+          if(effects.has(e))continue;
+          effects.add(e);
+        }
         const state=R.play(s,m.source,m.d,false).s;
         n++;
         const p=path+m.source+m.d;
@@ -28,7 +31,7 @@ function search(level,opts={}) {
           continue;
         }
         if(state.out)continue;
-        const key=state.units.map(u=>u.hp?u.p+26*u.hp:0).concat(state.stolen,+(!!state.cross)).join('.');
+        const key=state.units.map(u=>u.hp?u.p+26*u.hp:0).concat(state.stolen,+(!!state.cross),state.memory||[]).join('.');
         if(seen.has(key))continue;
         seen.add(key);
         next.push({s:state,path:p});
@@ -43,7 +46,8 @@ function detail(l,path){
   let s=R.start(l);
   for(let i=0;i<path.length;i+=2) {
     const src=+path[i],d=+path[i+1],r=R.play(s,src,d);
-    console.log(src+R.info[s.units[src].kind][1]+(R.dirs[d]||''),r.events.map(a=>a.actor+':'+a.hits.map(h=>h.p+'>'+h.to+'-'+h.damage)).join(' '),' 残りHP',r.s.units[0].hp,R.king(r.s).hp);
+    const action=a=>R.info[a.kind][1]+(R.dirs[a.d]||'');
+    console.log(src+action(r.events[0]),r.events.map(a=>a.actor+':'+(s.units[a.actor].kind==='echo'?action(a):'')+a.hits.map(h=>h.p+'>'+h.to+'-'+h.damage)).join(' '),' 残りHP',r.s.units[0].hp,R.king(r.s).hp);
     s=r.s;
   }
 }

@@ -15,6 +15,8 @@ const beats={
   swap:[162,105,14,246],
   king:[185,106,0,232]
 };
+// 同じタイミングで二つ目の波と返事の音を出す。敵の空振りでも予備（56 ms）に収める。
+const reply=a=>a.actor===0?64:a.hits.length?42:25;
 function plan(a){
   if(!a)return {kind:'thread',total:340};
   if(a.kind==='cat')return {kind:'cat',total:248};
@@ -33,10 +35,12 @@ function plan(a){
   if(friendly)finish+=42;
   if(a.after.out==='win')finish+=176;
   if(a.after.out==='ko')finish+=104;
-  return {kind:a.kind,launch,impact,stop,total:impact+finish};
+  const bell=a.after.out==='win'&&ClockRules.king(a.after).skin==='shirabe'?
+    impact+Math.round(finish*.4):undefined;
+  return {kind:a.kind,launch,impact,stop,bell,total:impact+finish};
 }
 function sample(plan,ms,fast){
-  const {kind,launch,impact,stop,total}=plan;
+  const {kind,launch,impact,stop,bell,total}=plan;
   const progress=clamp(ms/total);
   if(kind==='thread'||kind==='cat')return {ms,total,fast,progress,move:smooth(progress)};
   const charge=clamp(ms/launch),flight=span(ms,launch,impact);
@@ -47,7 +51,7 @@ function sample(plan,ms,fast){
   const release=smooth(span(ms,impact+stop,impact+Math.min(222,total-impact-12)));
   const wind=smooth(span(ms,0,launch*.77))*(1-smooth(span(ms,launch*.77,launch+32)));
   const drive=smooth(span(ms,launch-24,launch+42))*(1-smooth(span(ms,impact+stop,Math.min(total,impact+stop+138))));
-  return {ms,total,progress,fast,launch,impact,stop,charge,flight,after,move,release,wind,drive};
+  return {ms,total,progress,fast,launch,impact,stop,bell,charge,flight,after,move,release,wind,drive};
 }
-return {plan,sample};
+return {plan,sample,reply};
 })();

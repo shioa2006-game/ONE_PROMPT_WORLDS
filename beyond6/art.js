@@ -353,7 +353,7 @@ function route(c,s,a,hot,selected,t,lanes){
       const bx=dx[d]?0:x>550||counter&&x>110?-1:1;
       const by=dy[d]?0:y<110||counter&&y<550?1:-1;
       // 下から主を狙う印は体力の横へ。手前の封晶に着弾するように見せない。
-      const beside=d===0&&dest&&R.isLord(dest.kind),pad=dest?44:0;
+      const beside=d===0&&dest&&R.isLord(dest),pad=dest?44:0;
       const ex=beside?tx+bx*42:tx-dx[d]*pad,ey=beside?ty+25:ty-dy[d]*pad;
       c.beginPath();c.moveTo(x+dx[d]*40+bx*32,y+dy[d]*40+by*32);
       c.quadraticCurveTo((x+tx)/2+bx*93,(y+ty)/2+by*93,ex,ey);
@@ -372,7 +372,7 @@ function route(c,s,a,hot,selected,t,lanes){
     const x0=tx-78*dx[d],y0=ty-78*dy[d]+inset;
     const dest=R.at(s,q);
     const crossed=lanes[q]&(1<<((d+1)%4));
-    const len=(dest?(d===0&&dest.id?(R.isLord(dest.kind)?23:28):42):crossed?50:76)-inset;
+    const len=(dest?(d===0&&dest.id?(R.isLord(dest)?23:28):42):crossed?50:76)-inset;
     c.save();
     const margin=selected?16:12;
     c.translate(-dy[d]*margin,dx[d]*margin);
@@ -497,9 +497,9 @@ function draw(board,vm,t){
     }
     const face=me?facing:hi&&active?faceOf(active):((R.bearing(s,u)===3||R.bearing(s,u)!==1&&u.p%5>cat.p%5)?-1:1);
     const tuck=me&&cast?poses.rise:0;
-    const size=(me||R.isLord(u.kind)?106:99)+(hi&&!active?5:0)-tuck*12;
+    const size=(me||R.isLord(u)?106:99)+(hi&&!active?5:0)-tuck*12;
     const point=Actors.draw(c,u.skin||u.kind,0,me?-6+8*tuck:-7,size,t+u.id*.42,{
-      face,hit,power,pose:pose||undefined,bow:active&&!active.after.units[u.id].hp?m.release:0
+      face,hit,power,skill:R.skill(s,u),pose:pose||undefined,bow:active&&!active.after.units[u.id].hp?m.release:0
     });
     if(me)needle=point;
     else if(hi&&active?.kind==='crown')vm.antlers=point;
@@ -548,7 +548,7 @@ function draw(board,vm,t){
       vm.jumpBadge={x:x-44,y:y-45,id:u.id}
     }else badge(c,x-44,y-45,u.id,u.id===select||hot===u.id);
     if(peer)c.restore();
-    if(R.isLord(u.kind)&&future.units[u.id].p===u.p){
+    if(R.isLord(u)&&future.units[u.id].p===u.p){
       const hp=active&&m.ms>=m.impact?active.after.units[u.id].hp:u.hp;
       if(active&&active.kind!=='cat')health={x,y,u,hp};
       else hpBar(c,x,y,u,hp)
@@ -569,7 +569,7 @@ function draw(board,vm,t){
       if(!v.hp||v.p===s.units[v.id].p)continue;
       const [x,y]=xy(v.p);
       circle(c,x,y,36,'#133549b5','#cdffec',2);
-      Actors.draw(c,v.skin||v.kind,x,y,70,t,{idle:false});
+      Actors.draw(c,v.skin||v.kind,x,y,70,t,{idle:false,skill:R.skill(future,v)});
       if(!v.id)markCat(x,y);
     }
     for(const h of aim.hits) {

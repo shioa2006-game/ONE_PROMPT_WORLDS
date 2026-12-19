@@ -154,7 +154,9 @@ function jump(c,a,m,x,y,vm,q){
   if(age>=scatter||branch&&!f)return;
   const edge=a.actor?'#8c2e56':'#422365',light=a.actor?'#ff9587':mint;
   const side=a.from%5===4?-1:1,face=dx||side;
-  const [sx,sy]=branch?vm.antlers[direction(a.from,q)]:
+  // こだまが四方跳ねを返す場合は角がないので術者の中心から開く。
+  const tip=branch&&vm.antlers?.[direction(a.from,q)];
+  const [sx,sy]=branch?(Array.isArray(tip)?tip:[x,y]):
     [x+face*(a.actor?29:dx?45:dy<0?35:52),y+(a.actor?-25:dx?-6:dy<0?-13:3)];
   const ex=tx-dx*(hit?pinInset:0),ey=ty+(hit?(dx?pinHeight:-dy*pinInset):0);
   // 通常は上・右へ張り出す。上段と右端だけ予告に合わせて内側に返す。
@@ -385,6 +387,39 @@ function direction(from,p){
   return p>from?1:3
 }
 
+// 声が左右の翼から二度広がる。射程の矢印や合わせ紋の輪と違い、術者のそばだけで消える。
+function voice(c,t,color,rim,hushed=false){
+  if(t<=0||t>=1)return;
+  const k=hushed?1-t:t,reach=48+30*k,ht=12+21*k;
+  for(const dir of [-1,1]){
+    c.save();c.scale(dir,1);c.globalAlpha*=sin(pi*t)*.94;
+    c.beginPath();
+    c.moveTo(reach-10,-ht);
+    c.quadraticCurveTo(reach+10,0,reach-10,ht);
+    c.quadraticCurveTo(reach-5,0,reach-10,-ht);
+    paint(c,color,rim,2.2);
+    if(!hushed){
+      gem(c,reach-4,0,8,ivory,4,diamond);
+      gem(c,reach-9,ht,6,ivory)
+    }
+    c.restore()
+  }
+}
+function answer(c,a,m,x,y,bell){
+  if(m.ms>=m.impact)return;
+  const gap=Motion.reply(a),fade=m.impact-gap;
+  c.save();c.translate(x,y+(a.actor?2:14));
+  if(!a.cells.length){
+    // 封晶や盤外に向いた声は羽元で閉じ、射出も着弾も描かない。
+    voice(c,m.ms/m.impact,'#cfbfed','#4b386f',true)
+  }else{
+    const rim=!a.actor?'#402161':bell?'#712440':'#153b66';
+    voice(c,m.ms/fade,bell?gold:mint,rim);
+    voice(c,(m.ms-gap)/fade,!a.actor?gold:bell?'#ff8475':'#60eadf',rim)
+  }
+  c.restore()
+}
+
 const bead=new Path2D('M0 -1.38 C-.2 -.92 -.78 -.35 -.78 .17 C-.78 1.16 .78 1.16 .78 .17 C.78 -.35 .2 -.92 0 -1.38 Z');
 function drop(c,x,y,r,color){
   c.save();c.translate(x,y);c.scale(r,r);
@@ -482,10 +517,30 @@ function impact(c,a,m,unit,h,friendly,d){
 const crown=new Path2D('M-18 9L-23 -12L-10 -3L0 -18L10 -3L23 -12L18 9ZM-17 14H17');
 const coronet=new Path2D('M-10 12Q-28 6 -33 -14L-20 -6Q-20 -16 -15 -21Q-16 -4 -7 0L0 -10L7 0Q16 -4 15 -21Q20 -16 20 -6L33 -14Q28 6 10 12L0 18Z');
 const diadem=new Path2D('M0 -22C-4 -16 -11 -11 -9 -5Q-19 0 -23 -10Q-14 -9 -19 -16C-28 -22 -37 -5 -23 4L-19 9Q-6 9 0 15Q6 9 19 9L23 4C37 -5 28 -22 19 -16Q14 -9 23 -10Q19 0 9 -5C11 -11 4 -16 0 -22Z');
+const bellCrown=new Path2D('M-25 10C-13 1 -23 -19 0 -19C23 -19 13 1 25 10L26 15Q0 20 -26 15Z');
+function chime(c,m){
+  const t=m.after,ring=span(m.bell,m.impact,m.total);
+  voice(c,span(t,ring,.92),gold,'#622340');
+  c.save();c.rotate(.3*sin(t*7*pi)*(1-t));
+  oval(c,0,-22,6,6,null,ink,7);
+  oval(c,0,-22,6,6,null,gold,3);
+  glow(c,0,0,53,'#ffc655');
+  c.strokeStyle=ink;c.lineWidth=6;c.stroke(bellCrown);
+  c.fillStyle='#ffb53e';c.fill(bellCrown);
+  c.strokeStyle=ivory;c.lineWidth=2.5;c.stroke(bellCrown);
+  oval(c,0,13,24,4,'#792845',ivory,2);
+  gem(c,0,-3,14,'#993152',13,diamond);
+  gem(c,0,-3,9,ivory,9,diamond);
+  c.rotate(-.68*cos((t-ring)*6*pi)*(1-t));
+  line(c,0,13,0,24,gold,3);
+  oval(c,0,24,6,6,'#ee3764',ink,4);
+  oval(c,0,24,6,6,null,ivory,2);
+  c.restore()
+}
 // 影の裾がほぐれ、舞い上がる光に変わる。王冠の余韻は勝利時だけ。
 function free(c,m,u){
   const kind=u.kind,water=u.skin==='mio';
-  const k=m.release,t=m.after,lord=ClockRules.isLord(kind);
+  const k=m.release,t=m.after,lord=ClockRules.isLord(u);
   if(!k)return;
   c.save();
   c.globalAlpha=1-span(t,.68,1);
@@ -504,10 +559,12 @@ function free(c,m,u){
   }
   if(lord){
     // 章の主の一礼を見せたあと、固有の冠が金のしるしになる。
-    const grove=kind==='crown',shape=water?diadem:grove?coronet:crown;
-    const q=ease(span(t,grove||water ? .35 : .15,.78));
+    const grove=kind==='crown',bell=u.skin==='shirabe',shape=water?diadem:grove?coronet:crown;
+    const q=ease(span(t,bell ? .24 : grove||water ? .35 : .15,.78));
     const size=q*(1+.25*sin(pi*q));
-    if(size>0){
+    if(bell&&size>0){
+      c.translate(0,26-42*q);c.scale(size,size);chime(c,m)
+    }else if(size>0){
       c.translate(0,28-45*q);c.rotate(water?0:(1-q)*.72);c.scale(size,size);
       if(water)for(const side of [-1,1]){
         line(c,side*26,-4,side*28,7,gold,2.4);
@@ -547,7 +604,7 @@ function letters(c,msg,x,y,font,color,rim){
 }
 // 交換と引き寄せには数値も打撃の光も出さない。数字は実際の行き先へ追従。
 function damage(c,a,m,h,combo,off){
-  const [x,y]=Art.xy(h.p),u=a.after.units[h.id],lord=ClockRules.isLord(u.kind);
+  const [x,y]=Art.xy(h.p),u=a.after.units[h.id],lord=ClockRules.isLord(u);
   const friendly=ClockRules.friendly(a,h);
   if(!h.via){
     const d=a.d===4?direction(a.from,h.p):a.d;
@@ -573,13 +630,15 @@ function damage(c,a,m,h,combo,off){
 }
 function draw(c,vm){
   const a=vm.active,m=vm.motion;
-  if(!a||!a.cells.length||a.kind==='cat')return;
-  const [x,y]=Art.xy(a.from);
+  if(!a||a.kind==='cat')return;
+  const [x,y]=Art.xy(a.from),holder=a.after.units[a.source||a.actor];
   c.save();c.lineJoin=c.lineCap='round';
+  if(holder.kind==='echo')answer(c,a,m,x,y,holder.skin==='shirabe');
+  if(!a.cells.length){c.restore();return}
   if(ClockRules.isLeap(a.kind)){
     for(const q of a.cells)jump(c,a,m,x,y,vm,q)
   }else if(a.kind==='king'){
-    const water=a.after.units[a.source||a.actor].skin==='mio';
+    const water=holder.skin==='mio';
     for(const p of a.cells){
       rotated(c,x,y,direction(a.from,p));slash(c,a,m,water);c.restore()
     }

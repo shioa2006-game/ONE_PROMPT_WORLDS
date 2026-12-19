@@ -206,6 +206,11 @@ def verify_casts(p, speed):
         ('N06', [], 4, 4, 'crown', 3, 320),
         ('N06', [[0, 1]], 4, 4, 'crown', 0, 320),
         ('N12', [[0, 0], [0, 3]], 4, 4, 'king', 1, 291),
+        ('N14', [], 1, 4, 'king', 0, 291),
+        ('N14', [[2, 1]], 1, 3, 'gun', 0, 303),
+        ('N16', [[3, 3], [2, 3]], 1, 3, 'hook', 0, 302),
+        ('N18', [[0, 0], [3, 3]], 4, 1, 'swap', 1, 281),
+        ('N18', [[0, 0], [3, 3], [0, 2], [1, 2]], 4, 2, 'push', 1, 242),
     ]:
         resume(p, stage, path, speed)
         event, final = p.evaluate("""([src,d])=>{
@@ -237,17 +242,18 @@ def verify_casts(p, speed):
             assert event['cells'] == ([7, 19, 15] if hits else [18])
             assert p.evaluate('a=>Motion.plan(a).total', event) == (560 if hits else 474)
         p.clock.fast_forward(arrival - 16)
-        assert p.evaluate('echoes') == ['mio' if stage == 'N12' else kind]
+        holder = {'N12': 'mio', 'N14': 'echo', 'N16': 'echo', 'N18': 'shirabe'}.get(stage, kind)
+        assert p.evaluate('echoes') == [holder]
         assert p.evaluate('framesSeen.at(-1)[4]===0 && !cues.some(c=>c[0]==="impact")')
         assert p.evaluate('cues.filter(c=>c[0]==="launch").length') == 1
         p.clock.fast_forward(16)
         assert p.evaluate('framesSeen.at(-1)[1]') == arrival * speed
         assert p.evaluate('cues.filter(c=>c[0]==="impact").length') == int(hits > 0)
         move = p.evaluate('framesSeen.at(-1)[4]')
-        if (kind == 'swap' or (kind == 'jump' and not hits)) and arrival * speed > impact:
-            # 停止なしで接触を1 ms越える。鏡は移動を始め、跳ね針の空振りは補間値だけ進む。
+        if (kind == 'swap' or not hits) and arrival * speed > impact:
+            # 停止なしで接触を1 ms越える。鏡は移動を始め、空振りは補間値だけ進む。
             assert 0 < move < .001
-            if kind == 'jump':
+            if not hits:
                 assert event['after']['units'] == p.evaluate('board.units')
         else:
             assert move == 0
@@ -257,7 +263,7 @@ def verify_casts(p, speed):
         p.keyboard.press('Space')
         p.clock.fast_forward(80)
         assert p.evaluate('board') == final and p.evaluate('emptyFx()')
-    print(f'{speed}倍速、取得{THREAD // speed} ms。8種類の分身・空振り・3体同時命中で、'
+    print(f'{speed}倍速、取得{THREAD // speed} ms。10種類の分身・空振り・3体同時命中で、'
           '取得音・接触時刻と移動開始・確定結果を確認')
 
 
@@ -550,6 +556,148 @@ def verify_pairs(p):
     print('合わせ紋3面の水音、直撃・伝達・空の対岸、ミオの反射、自己被弾、相打ち、再生と中断を確認')
 
 
+def verify_echo(p):
+    advance = p.clock.fast_forward
+    speed = p.locator('[data-cmd=speed]')
+
+    def start(stage, path=(), rate=1):
+        resume(p, stage, list(path), rate)
+        p.keyboard.press('m')
+        # 戦闘音だけを観測し、こだまの二音の間隔と解放の鐘の鳴った回数を検査する。
+        p.evaluate("""() => {
+            const set=AudioParam.prototype.setValueAtTime,battle=Music.battle;
+            let cue;
+            Music.battle=(name,...args)=>{
+                cue=name;
+                try{return battle(name,...args)}finally{cue=null}
+            };
+            AudioParam.prototype.setValueAtTime=function(f,at){
+                if(cue==='bell'||((cue==='charge'||cue==='take')&&[935,1319,589,882].includes(f)))
+                    if(f>1)tones.push([f,at]);
+                return set.call(this,f,at)
+            }
+        }""")
+
+    def play(src, d):
+        p.evaluate('clearLog(); window.tones=[]')
+        if src:
+            p.keyboard.press(str(src))
+        p.keyboard.press(['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'Enter'][d])
+
+    def check_reply(notes, ms):
+        actual = p.evaluate('tones')
+        assert [f for f, _ in actual] == notes, actual
+        assert abs((actual[1][1]-actual[0][1])*1000-ms) < .001
+
+    # 初手の空振りは本人が撃ち終えてから記憶されるまで、鳥は影の刃を返す。
+    start('N14')
+    play(2, 1)
+    advance(797)
+    assert p.evaluate('[strike.actor,strike.kind,strike.d,board.memory]') == [1, 'king', 4, ['king', 4]]
+    check_reply([935, 1319], 25)
+    advance(41)
+    assert p.evaluate('!emptyFx()')
+    advance(377)
+    assert p.evaluate('board.memory') == ['gun', 1]
+    # 右火球を奪って左へ。鳥は休み、鍵が掛かっても左火球。盤外のため発射音はない。
+    play(1, 3)
+    advance(340)
+    check_reply([935, 1319], 64)
+    advance(180)
+    assert p.evaluate('echoes.at(-1)==="echo" && strike.kind==="gun" && strike.d===3')
+    advance(961)
+    assert p.evaluate('board.memory') == ['gun', 3]
+    assert p.locator('.row.locked[data-id="1"]').is_visible()
+    assert not p.evaluate('framesSeen.some(f=>f[0]===1)')
+    play(0, 1)
+    advance(312)
+    assert p.evaluate('strike.actor===1 && !strike.cells.length && !emptyFx()')
+    assert '不発' in p.locator('#guide').inner_text()
+    advance(146)
+    assert p.evaluate('!tones.length && !cues.some(c=>c[1]===1)')
+    p.keyboard.press('z')
+    p.keyboard.press('z')
+    advance(80)
+    assert p.evaluate('board.memory') == ['gun', 1]
+    # 途中で速度を切り替えても最初の火球と続く同士討ちが各一回。
+    play(0, 1)
+    advance(248)
+    check_reply([935, 1319], 42)
+    assert p.evaluate('[strike.from,strike.kind,strike.d,strike.hits[0].id]') == [10, 'gun', 1, 3]
+    advance(92)
+    speed.evaluate('el=>el.click()')
+    advance(85)
+    speed.evaluate('el=>el.click()')
+    advance(25)
+    assert p.evaluate('cues.at(-1)') == ['impact', 1]
+    advance(475)
+    assert p.evaluate('cues.filter(c=>c[0]==="impact")') == [['impact', 1], ['impact', 2]]
+    advance(460)
+    assert p.evaluate('saved().record.N14') == dict(steps=2, gold=True)
+
+    # 糸引きで主が移動するのは実際にこだまが当たった後。前の手に空振りした向きに従う。
+    start('N16', [[3, 3], [2, 3]])
+    play(4, 4)
+    advance(785)
+    assert p.evaluate('[strike.kind,strike.d,strike.from,strike.hits[0].to]') == ['hook', 3, 24, 23]
+    advance(260)
+    assert p.evaluate('framesSeen.at(-1)[4]===0 && cues.at(-1)[0]==="impact"')
+    advance(130)
+    assert 0 < p.evaluate('framesSeen.at(-1)[4]') < 1
+    advance(319)
+    assert p.evaluate('[board.memory,board.units[4].p]') == [['king', 4], 23]
+    play(3, 2)
+    advance(1047)
+    assert p.evaluate('strike.actor===1 && strike.kind==="king" && strike.after.out==="win"')
+    advance(486)
+    assert p.evaluate('saved().record.N16') == dict(steps=4, gold=True)
+
+    # 鏡を覚えた鐘守。歩いた手では魔女と交換し、次の手は新しい位置で影の刃。
+    start('N18', [[0, 0], [3, 3]])
+    play(0, 2)
+    advance(857)
+    check_reply([589, 882], 42)
+    assert p.evaluate('[strike.kind,strike.d,strike.from,strike.hits[0].id]') == ['swap', 3, 24, 2]
+    advance(471)
+    assert p.evaluate('[board.memory,board.units[4].p]') == [['king', 4], 21]
+    play(1, 2)
+    advance(1729)
+    assert p.evaluate('[strike.from,strike.kind,strike.hits[0].id]') == [21, 'king', 0]
+    p.keyboard.press('Space')
+    advance(80)
+    assert p.evaluate('board.memory') == ['push', 2]
+    # クリア確定から鐘の直前で戻す。過去の返事と解放音は次の手に持ち越さない。
+    play(4, 2)
+    advance(340)
+    check_reply([589, 882], 64)
+    advance(242)
+    assert p.evaluate('echoes.at(-1)==="shirabe" && strike.kind==="push"')
+    advance(844)
+    assert p.evaluate('strike.after.out==="win" && !cues.some(c=>c[0]==="bell")')
+    p.keyboard.press('z')
+    advance(2000)
+    assert p.evaluate('!busy && emptyFx() && !cues.some(c=>c[0]==="bell") && board.units[4].hp===2')
+    speed.evaluate('el=>el.click()')
+    for rate in (2, 1):
+        if rate == 2:
+            play(4, 2)
+        else:
+            p.evaluate('clearLog(); tones=[]')
+            p.locator('#dialog [data-cmd=replay]').evaluate('el=>el.click()')
+        advance(340 // rate)
+        check_reply([589, 882], 64 / rate)
+        advance((1449+rate-1) // rate - 340 // rate - 16)
+        assert p.evaluate('strike.actor===2 && strike.after.out==="win" && tones.length===2')
+        advance(16)
+        assert p.evaluate('cues.at(-1)') == ['bell', 2]
+        assert p.evaluate('tones.slice(2).map(v=>v[0])') == [294, 590, 1193, 1996]
+        advance(300 // rate)
+        assert p.evaluate('!busy && emptyFx() && cues.filter(c=>c[0]==="bell").length===1')
+        assert p.evaluate('saved().record.N18') == dict(steps=5, gold=True)
+        assert '鐘守シラベ' in p.locator('.win').inner_text()
+    print('こだまの向き・不発・空振り・歩いた後の記憶、鏡と糸、鐘の二音と解放音、倍速・再生・取り消しを確認')
+
+
 def verify_landings(p):
     # 架空の盤面だけを別の Canvas に描き、打撃光の中心と封晶の中心の不透明度を調べる。
     p.reload()
@@ -622,6 +770,7 @@ if __name__ == '__main__':
             verify_jump(page)
             verify_crown(page)
             verify_pairs(page)
+            verify_echo(page)
             verify_landings(page)
             assert not errors, errors
         finally:

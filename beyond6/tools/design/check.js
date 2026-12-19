@@ -7,8 +7,10 @@ function compare(group,expected){
   let states=0,edges=0,actions=0;
   for(const l of group){
     const level=real.find(f=>f.id===l.id);
+    const echo=l.enemies.some(([kind])=>kind==='echo');
     for(const k of ['name','cat','walls','enemies','limit','par','pair'])A.deepEqual(level[k],l[k],l.id+' '+k);
     let layer=[{base:R.start(level),s:M.start(l)}];
+    A.deepEqual(layer[0].base.memory,echo?layer[0].s.memory:undefined);
     while(layer.length){
       const next=new Map();
       for(const {base,s} of layer){
@@ -20,6 +22,7 @@ function compare(group,expected){
           edges++;
           actions+=w.log.length;
           const {units,turn,stolen,cross,out}=v.s;
+          if(echo)A.deepEqual(v.s.memory,w.s.memory);
           A.deepEqual([w.s.t,l.limit-w.s.t,w.s.ban,w.s.cross,w.s.out,w.s.p,w.s.h],
             [turn,v.s.left,stolen,cross,out,units.map(u=>u.hp?u.p:-1),units.map(u=>u.hp)]);
           A.deepEqual(w.log.map(a=>[a.id,a.k,a.d,a.from,a.cells,a.other,a.hits.map(h=>[h.target,h.q,h.to,h.damage,h.via])]),
@@ -76,7 +79,8 @@ compare(levels.filter(l=>l.id.startsWith('O')),[19182,180233,724037]);
 // 実機の状態（退場した駒の元位置も含む）をキーにし、寄り道と全敗北も照合する。
 for(const [id,expected] of [
   ['N04',[6,44,143]],['N05',[42,305,926]],['N06',[153,855,2047]],
-  ['N09',[5,21,52]],['N10',[239,1722,5361]],['N12',[310,2369,7562]]
+  ['N09',[5,21,52]],['N10',[239,1722,5361]],['N12',[310,2369,7562]],
+  ['N14',[30,188,628]],['N16',[1183,7890,23616]],['N18',[964,10809,42589]]
 ]){
   const plan=levels.find(l=>l.id===id),level=real.find(l=>l.id===id);
   compare([plan],expected);

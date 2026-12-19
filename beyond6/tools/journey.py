@@ -1,4 +1,4 @@
-"""4画面で初回の章遷移・月兎・アルク・合わせ紋・ミオ・地図・終幕を検査。記録は毎回空のブラウザで作る。"""
+"""4画面で初回の章遷移・各章の主・合わせ紋・こだま・地図・終幕を検査。記録は毎回空のブラウザで作る。"""
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -69,8 +69,8 @@ def check(browser, width, height):
     button('close')
 
     # 操作マスのクリックまたはタップだけで新しい面へ。最初の三面は演出を送る。
-    def play(code):
-        moves = []
+    def play(code, clear=True):
+        moves = saved()['path']
         for src, d in zip(code[::2], code[1::2]):
             pos = p.evaluate("""([id,d])=>{
                 const v=JSON.parse(localStorage.getItem('onePromptWorlds.beyond6.v2'));
@@ -94,7 +94,10 @@ def check(browser, width, height):
                 raise
             p.keyboard.press('Space')
             p.wait_for_function("() => !document.querySelector('#queue .qtitle small').textContent.includes('行動中')")
-        p.locator('[data-cmd=next]').wait_for()
+        if clear:
+            p.locator('[data-cmd=next]').wait_for()
+        else:
+            assert not p.locator('#dialog h2').count()
 
     for path in ['11', '0203', '1044']:
         play(path)
@@ -249,14 +252,85 @@ def check(browser, width, height):
     replay_frames('mio', [210, 485, 570, 632, 690, 808], [(0, -1), (340, 0)], '.win')
     assert saved()['record']['N12'] == dict(steps=4, gold=True)
     button('next')
-    for i, path in enumerate(['11', '03205401', '32015441', '230131542202',
-                              '4020541020', '2033430143'], 13):
-        if i in (13, 16, 18):
+    screen('play13')
+    play('11')
+    button('next')
+    assert saved()['id'] == 'N14'
+    screen('play14')
+    tile(4)
+    screen('prepare')
+    tile(23)
+    row = '.row[data-echo]'
+    p.locator('.row.locked[data-id="2"]').wait_for()
+    assert '右へ火球' in p.locator(row).get_attribute('aria-label')
+    screen('remember')
+    tile(10)
+    screen('echo-aim')
+    tile(21)
+    p.locator(row + '.locked').wait_for()
+    assert '左へ火球' in p.locator(row).get_attribute('aria-label')
+    assert '不発' in p.locator(row).inner_text()
+    screen('echo-lock')
+    replay_frames('bird', [188, 406, 473, 542, 610, 643, 710, 1024],
+                  [(0, -1), (340, 0), (797, 2)], row + '.locked')
+    button('undo')
+    assert '右へ火球' in p.locator(row).get_attribute('aria-label')
+    play('01')
+    assert saved()['record']['N14'] == dict(steps=2, gold=True)
+    replay_frames('answer', [280, 362, 419, 502, 535, 636, 1010],
+                  [(0, 0), (248, 1), (783, 2)], '.win')
+    button('next')
+    play('03205401')
+    button('next')
+    assert saved()['id'] == 'N16'
+    screen('play16')
+    play('3323', clear=False)
+    assert '左へ糸引き' in p.locator(row).get_attribute('aria-label')
+    p.reload()
+    button('begin')
+    assert '左へ糸引き' in p.locator(row).get_attribute('aria-label')
+    screen('song')
+    play('44', clear=False)
+    replay_frames('tug', [831, 977, 1045, 1103, 1211], [(785, 1)], row)
+    play('32')
+    assert saved()['record']['N16'] == dict(steps=4, gold=True)
+    button('next')
+    play('32015441')
+    button('next')
+    assert saved()['id'] == 'N18'
+    screen('play18')
+    button('menu')
+    button('map')
+    button('chapter-3')
+    assert p.locator('.stop.boss.here.ahead').get_attribute('data-stage') == 'N18'
+    screen('sky')
+    button('floor-17')
+    assert p.locator(row + ' canvas[data-unit=shirabe]').is_visible()
+    play('0033', clear=False)
+    assert '左へ鏡渡り' in p.locator(row).get_attribute('aria-label')
+    screen('before-mirror')
+    play('02', clear=False)
+    assert '影の刃' in p.locator(row).get_attribute('aria-label')
+    assert '鐘守シラベ' in p.locator('[data-p="21"]').get_attribute('aria-label')
+    replay_frames('chime', [890, 985, 1082, 1162, 1254], [(857, 4)], row)
+    play('12', clear=False)
+    assert '下へ槍突き' in p.locator(row).get_attribute('aria-label')
+    screen('last-note')
+    play('42')
+    assert saved()['record']['N18'] == dict(steps=5, gold=True)
+    assert '鐘守シラベ' in p.locator('.win h2').inner_text()
+    assert '黒月の王城' in p.locator('.next').inner_text()
+    replay_frames('bell', [152, 414, 489, 553, 582, 633, 762, 1265, 1378, 1449, 1540, 1660],
+                  [(0, -1), (340, 0), (817, 1), (1008, 2)], '.win')
+    screen('liberation3')
+    button('next')
+    for i, path in enumerate(['230131542202', '4020541020', '2033430143'], 19):
+        if i in (19, 21):
             screen(f'play{i}')
         play(path)
         button('next')
     p.locator('.end').wait_for()
-    assert saved()['honors'] == dict(clear=[18], gold=[18])
+    assert saved()['honors'] == dict(clear=[21], gold=[21])
     screen('ending')
     button('map')
     screen('complete')

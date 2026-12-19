@@ -152,20 +152,23 @@ function echo(c,vm,x,y,p,face){
  if(r===1)return;
  const top=a.from<5;
  const crowded=!top&&ClockRules.at(s,a.from-5);
- const spider=a.kind==='hook';
- const skin=s.units[a.source]?.skin||a.kind;
- const tall=a.kind==='jump'||a.kind==='crown'||skin==='mio';
+ // こだまが返すのは技と向き。分身には影の持ち主の姿を残す。
+ const owner=s.units[a.source],skin=owner.skin||owner.kind;
+ const song=owner.kind==='echo',spider=skin==='hook';
+ const tall=skin==='jump'||skin==='crown'||skin==='mio'||song;
  let side=-face;
  const open=d=>a.from%5+d>=0&&a.from%5+d<=4&&!ClockRules.at(s,a.from+d);
  if((top||crowded||spider)&&!open(side)&&open(-side))side=-side;
  // 上端では帽子と王冠、左右の端では脚や尾が枠に切れないよう肩の位置を調整。
  // 月兎の長い耳とアルクの角冠は上端で枠に触れやすい。肩を内側に逃がし、フードの横に瞳を出す。
  if(tall&&top&&(a.from===0||a.from===4))side=a.from===0?1:-1;
- const offset=tall&&top?(open(side)?55:44):top||crowded?46:spider?32:skin==='mio'?35:a.kind==='crown'?30:22;
+ // こだまを返す影が発射側に回ったとき、顔に火球や鏡を重ねない。
+ const room=song&&face===side&&open(side);
+ const offset=tall&&top?(room?68:open(side)?55:44):top||crowded?46:spider?32:skin==='mio'||song?35:skin==='crown'?30:22;
  const shoulder=Math.max(82,Math.min(578,x+side*offset));
  const vx=mix(x,shoulder,k);
  // 糸蜘蛛の目と前脚をフードの上に出す。上に駒がいるときは高さを抑える。
- const lift=spider?(top?4:crowded?5:12):(skin==='mio'||a.kind==='crown')&&top?-11:0;
+ const lift=spider?(top?4:crowded?5:12):(skin==='mio'||skin==='crown')&&top?-11:0;
  const vy=y+40-k*((top?51:crowded?71:82)+lift);
  const radius=tall&&top?106:top||crowded?118:132;
  const z=m.ms/1000;
@@ -187,9 +190,9 @@ function echo(c,vm,x,y,p,face){
    }
    c.save();c.translate(vx,vy);
    c.scale(.55+.45*k,k);
-   const points=Actors.echo(c,skin,0,0,radius,z,{face,pose:p.lila});
-   if(skin==='mio')p.bud=points;
-   if(a.kind==='crown'){
+   const points=Actors.echo(c,skin,0,0,radius,z,{face,pose:p.lila,skill:a.kind,side:side*face});
+   if(skin==='mio'||song)p.bud=points;
+   if(skin==='crown'){
      vm.antlers=points;
      if(top||crowded)p.bud=points?.[face>0?1:3];
      else p.leaf=[vx+face*radius*.32*(.55+.45*k),vy+k*radius*.05];

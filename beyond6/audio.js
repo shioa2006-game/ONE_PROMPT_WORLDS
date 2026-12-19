@@ -275,11 +275,21 @@
     }
     const hero = a?.actor === 0;
     const target = cue === 'impact' && a.hits[0];
-    const pos = a ? panOf(target && a.hits.length === 1 ? target.p : a.from) : 0;
-    const quiet = a && !hero && !target;
+    const pos = cue === 'bell' ? panOf(ClockRules.king(a.after).p) :
+      a ? panOf(target && a.hits.length === 1 ? target.p : a.from) : 0;
+    const quiet = a && !hero && !target && cue !== 'bell';
     const level = quiet ? (a.hits.length ? .76 : .42) : 1;
-    const {ping, slide, brush} = voices(fast ? .6 : 1, fast ? level * .84 : level, pos);
+    const length = fast ? .6 : 1;
+    const {ping, slide, brush} = voices(length, fast ? level * .84 : level, pos);
 
+    if (cue === 'bell') {
+      // 解放されたシラベが鳴らす最初の一音。低いニと、少しずつずれた倍音。
+      slide('sine', 294, 293.7, .59, .094, 0, .011);
+      slide('sine', 590, 587, .485, .089);
+      slide('sine', 1193, 1173, .274, .042);
+      slide('sine', 1996, 1984, .126, .025);
+      return;
+    }
     if (cue === 'ready') {
       slide('silk', 885, 880, .215, .078);
       slide('sine', 2340, 2315, .073, .023);
@@ -306,9 +316,24 @@
       return;
     }
     if (cue === 'take' || cue === 'charge') {
+      const holder = a.after.units[a.source || a.actor];
+      const echo = holder.kind === 'echo';
+      if (echo && a.cells.length) {
+        // 構えの中で完結する呼び声と返事。二音の間隔は波と同じ、尾だけを少し長く残す。
+        const gap = Motion.reply(a) / ((fast ? 2000 : 1000) * length);
+        if (holder.skin === 'shirabe') {
+          slide('sine', 589, 587, .145, .083);
+          slide('sine', 1238, 1224, .067, .024);
+          slide('sine', 882, 880, .165, .072, gap);
+          slide('sine', 1850, 1835, .079, .019, gap);
+        } else {
+          slide('sine', 935, 1046, .074, .088, 0, .012);
+          slide('sine', 1319, 1175, .106, .079, gap, .011);
+        }
+      }
       if (hero) {
         slide('bass', 162, 123, .198, .089);
-        ping(86, 0, .31, .049);
+        if (!echo) ping(86, 0, .31, .049);
       } else if (!a.hits.length) return;
       const prep = hero ? .16 : .093;
       switch (a.kind) {
@@ -431,15 +456,17 @@
     }
     if (hurt) slide('reed', 278, 113, .268, .112, .018);
     if (friendly) {
-      const chain = a.hits.some(h => ClockRules.friendly(a,h) && ClockRules.isLord(a.after.units[h.id].kind)) ? combo : 1;
+      const chain = a.hits.some(h => ClockRules.friendly(a,h) && ClockRules.isLord(a.after.units[h.id])) ? combo : 1;
       const n = [74, 77, 81, 84, 86][Math.min(4, Math.max(0, chain - 1))];
       ping(n, .008, .343, .091);
       ping(n + 7, .062, .321, .062);
     }
     if (win) {
       slide('bass', 102, 42, .379, .114);
-      ping(69, .084, .412, .083);
-      ping(86, .159, .355, .062);
+      if (ClockRules.king(a.after).skin !== 'shirabe') {
+        ping(69, .084, .412, .083);
+        ping(86, .159, .355, .062);
+      }
       brush(520, 5860, .344, .112, 0, .164);
     } else if (freed) {
       brush(630, 3570, .188, .132, 0, .093);

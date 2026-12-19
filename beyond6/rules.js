@@ -10,6 +10,7 @@
     hook: ['糸蜘蛛','糸引き','直線上の最初の相手を手前の隣まで引く。'],
     swap: ['鏡狐','鏡渡り','直線上の最初の相手と位置を交換する。'],
     jump: ['月兎','跳ね針','駒や封晶を越え、2マス先だけに1ダメージ。'],
+    echo: ['こだま鳥','こだま','前の手の技と向きを返す。奪えば向きを選べる。'],
     king: ['影の主','影の刃','上下左右の隣すべてに1ダメージ。'],
     crown:['角冠のアルク','四方跳ね','上下左右の2マス先すべてに1ダメージ。']
   };
@@ -22,18 +23,30 @@
       units:[['cat',level.cat,'',2],...level.enemies].map(([kind,p,pattern='',hp=1],id)=>
         ({id,kind,p,hp,pattern,max:hp})),cross:0};
     if(level.pair)s.pair=level.pair;
+    if(s.units.some(u=>u.kind==='echo')){
+      s.memory=['king',4];
+      // 章の主もこだま鳥と同じ技を使う。行動順の末尾なら主として扱う。
+      const last=s.units.at(-1);
+      if(last.kind==='echo')last.lord=true;
+    }
     if(level.boss)king(s).skin=level.boss;
     return s;
   }
   const at=(s,p)=>s.units.find(u=>u.hp>0&&u.p===p);
   // 勝敗を決める「主」と、技の向き・射程は別々に判定する。
-  const isLord=kind=>kind==='king'||kind==='crown';
+  function isLord(u){
+    const kind=u?.kind??u;
+    return kind==='king'||kind==='crown'||u?.lord===true;
+  }
   const isFour=kind=>kind==='king'||kind==='crown';
   const isLeap=kind=>kind==='jump'||kind==='crown';
-  const king=s=>s.units.find(u=>isLord(u.kind));
+  const king=s=>s.units.find(isLord);
   // 同士討ちは、攻撃した敵とは別の敵がダメージを受けたときだけ。
   const friendly=(a,h)=>a.actor>0&&h.id>0&&a.actor!==h.id&&h.damage>0;
-  const bearing=(s,u)=>isFour(u.kind)?4:Number(u.pattern[s.turn%u.pattern.length]);
+  // こだまが覚えるのはリラが放った技と向きだけ。空振りも、鳥から借り直した技も同じ。
+  const remember=a=>a.kind==='cat'?['king',4]:[a.kind,a.d];
+  const skill=(s,u)=>u.kind==='echo'?s.memory[0]:u.kind;
+  const bearing=(s,u)=>u.kind==='echo'?s.memory[1]:isFour(u.kind)?4:Number(u.pattern[s.turn%u.pattern.length]);
   // 一つの計算を予告と実行で共有。移動済みの駒は新しい位置から同じ方向を狙う。
   function trace(s,actor,kind,d) {
     const from=s.units[actor].p, cells=[],hits=[];
@@ -72,14 +85,18 @@
     }
     return a;
   }
-  const forecast=(s,id)=>trace(s,id,s.units[id].kind,bearing(s,s.units[id]));
+  function forecast(s,id){
+    const u=s.units[id];
+    return trace(s,id,skill(s,u),bearing(s,u));
+  }
   function moves(s) {
     if(s.out)return [];
     const list=[];
     for(const u of s.units) {
       if(!u.hp||u.id===s.stolen)continue;
-      for(const d of isFour(u.kind)?[4]:[0,1,2,3]) {
-        const a=trace(s,0,u.kind,d);
+      const kind=skill(s,u);
+      for(const d of isFour(kind)?[4]:[0,1,2,3]) {
+        const a=trace(s,0,kind,d);
         if(a.cells.length && (u.id || !a.hits.length)) list.push({...a,source:u.id});
       }
     }
@@ -93,7 +110,7 @@
       if(a.kind==='swap')s.units[a.actor].p=h.p;
       target.hp-=h.damage;
       if(target.hp)target.p=h.to;
-      if(friendly(a,h)&&isLord(target.kind))s.cross++;
+      if(friendly(a,h)&&isLord(target))s.cross++;
     }
     if(!king(s).hp)s.out='win';
     else if(!s.units[0].hp)s.out='ko';
@@ -117,13 +134,15 @@
       if(s.out)break;
       if(u.hp&&u.id&&u.id!==source)resolve(forecast(s,u.id));
     }
+    // この手の予告・各行動の after には、前の手の記憶を残す。
+    if(s.memory)s.memory=remember(action);
     s.turn++;
     s.left--;
     s.stolen=source||-1;
     if(!s.left&&!s.out)s.out='time';
     return {s,events};
   }
-  const api={dirs,info,start,at,isLord,isFour,isLeap,king,friendly,step,bearing,trace,forecast,moves,preview,play};
+  const api={dirs,info,start,at,isLord,isFour,isLeap,king,friendly,step,remember,skill,bearing,trace,forecast,moves,preview,play};
   if(typeof module!=='undefined')module.exports=api;
   else root.ClockRules=api;
 })(globalThis);

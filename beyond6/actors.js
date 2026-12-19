@@ -852,8 +852,207 @@
     pop();
   }
 
+  // こだま鳥と鐘守シラベ。喉と胸の留め具には、今返す技の形を一つ置く。
+  // 分身では同じ印を開いた翼の内側に移し、リラのフードに隠さない。
+  function refrain(skill,spirit){
+    const line=spirit?glow:ink;
+    if(skill==='gun'){
+      p('M-4 -18Q7 -13 7 -5L11 -10C23 12 4 18 -3 15Q-19 12 -10 -6L-7 -1Q0 -7 -4 -18Z','#ff5737',3,line);
+      p('M2 -6Q12 10 0 13Q-9 11 2 -6Z','#ffef87');
+    }else if(skill==='hook'){
+      p('M0 -16L15 -3L10 12L-10 12L-15 -3Z','#5d46aa',3,line);
+      l('M0 -14V2L9 11M0 2L-9 11M-14 -3L0 2L14 -3M-7 -5L0 -10L7 -5L6 5L-6 5Z',white,2.8);
+    }else if(skill==='swap'){
+      oval(0,-4,12,13,'#ffdfa0',3,line);
+      oval(0,-4,8,9,'#16aad1',2);
+      l('M-4 -3L1 -9M1 2L6 -4',white,3);
+      l('M0 10V16',line,7);
+    }else if(skill==='push'){
+      p('M-3 16V3L-11 7L0 -18L11 7L3 3V16Z',spirit?lilac:'#799acf',3,line);
+      p('M0 -13L7 2L0 -2Z',white);
+    }else if(skill==='jump'){
+      l('M-13 10Q-2 -26 13 4',line,4);
+      p('M13 -4L19 7L10 12L5 4Z',gold,3,line);
+    }else{
+      p('M0 -17L5 -5L17 0L5 5L0 17L-5 5L-17 0L-5 -5Z',spirit?lilac:'#8055d2',3.7,line);
+      glint(0,0,8,white);
+    }
+  }
+  // 二段の風切羽は音符の返しの形。外側の一拍を内側で返す。
+  function songWings(t,wind,drive,launch,spirit){
+    const plume='M-8 14C-16 -1 2 -13 10 -18C28 -31 23 -51 42 -62Q53 -31 42 -10Q25 24 -8 14Z';
+    mirror(0,()=>{
+      for(const inner of [false,true]){
+        const beat=inner?launch:drive;
+        const fold=.18*sin(4.1*t-(inner?.8:0))+.34*wind-.38*beat;
+        put(41-5*wind,inner?10:-4,fold+(inner?.73:0),inner?.76:1,inner?.82:1-.14*wind);
+        if(spirit)rim(plume,-62,18);
+        else p(plume,grad(18,-54,25,17,'#6fe8ff','#165bb0','#03225b','#293980'),5.5);
+        p('M5 3Q38 -16 41 -52Q49 -17 20 1Q9 9 5 3Z',spirit?glow:'#69ffec');
+        oval(13,4,10,7,spirit?thread:foil(10,-1,17,14),2.8,ink,-.31);
+        pop();
+      }
+    });
+  }
+  function songTuft(spirit){
+    const quill='M-12 4Q-15 -24 -4 -30Q6 -21 3 -11C10 -32 31 -35 42 -28Q25 -24 24 -14Q23 -1 13 3Z';
+    if(spirit)rim(quill,-31,4);
+    else p(quill,grad(0,-31,2,5,'#88fdff','#299edd','#223667'),5);
+    l('M6 -5Q16 -23 24 -23',spirit?glow:light,3);
+  }
+  function songbird(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0,d},bow,skill){
+    const open=drive+.26*launch,nod=sin(Math.min(1,bow*2)*Math.PI*.5);
+    put(100,2*bob+6*wind-6*drive);
+    put(0,112);
+    songWings(t,wind,drive,launch,false);
+    pop();
+    mirror(0,()=>{
+      put(22,164,-.16+.3*wind-.4*open);
+      p('M-5 -9Q27 -3 30 15L15 10L19 21Q-8 19 -10 -1Z',grad(0,-5,0,17,light,'#ffc243','#d64c28'),4.3);
+      pop();
+    });
+    p('M-46 85C-76 144 -50 173 0 176C50 173 76 144 46 85Z',grad(0,100,0,182,'#211734','#253698','#05629b'),5);
+    // 吸い込んだ音で白いのどをふくらませ、鳴く瞬間にすぼめる。
+    put(0,145,0,1+.11*wind-.06*open);
+    p('M-36 -24Q-32 6 -47 14Q0 52 47 14Q32 6 36 -24Z',ivory(-22,36),4.2);
+    put(0,5);
+    refrain(skill,false);
+    pop();
+    pop();
+    put(0,87+2*wind-7*open+9*nod,.08*sin(t*2.1)+.17*react-.08*wind);
+    put(-6,-43,-.18*sin(t*3)-.22*wind+.2*drive);
+    songTuft(false);
+    pop();
+    p('M-61 7C-68 -67 64 -72 61 7L70 3Q69 39 0 48Q-69 39 -70 3Z',
+      grad(0,-50,0,42,'#177ebb','#152456','#100d2d','#442985'),5.6);
+    p('M0 24Q33 36 63 11Q49 43 0 46Q-49 43 -63 11Q-33 36 0 24Z',ivory(17,51));
+    mirror(0,()=>{
+      p('M10 -12Q29 -37 53 -16Q33 -19 10 -12Z','#5bdae8');
+      oval(42,20,10,5,'#ff8a82');
+      if(blink<.3||nod>.3)l('M12 4Q22 16 39 4',white,5);
+      else{
+        put(26,4+(d===0?-3:d===2?4:0)*drive,-.12,1,blink);
+        oval(0,0,16,18,white,3.5);
+        oval(-1,1,13,15,grad(0,-14,0,16,'#9c124e','#fb2570','#ffc379'));
+        oval(-1,-1,8.5,11,'#290e3b');
+        dot(-7,-6,5,white);
+        dot(5,5,2.7,light);
+        pop();
+      }
+    });
+    p('M0 -12Q-20 -4 -29 -26Q-10 -22 0 -24Q10 -22 29 -26Q20 -4 0 -12Z','#1665ac');
+    gem(0,-20,8.3);
+    put(0,11,0,1,1+open*.68);
+    p('M-12 0L0 15L12 0Z',open>.1?'#ed4762':'#fe9834',3.5);
+    pop();
+    p('M-13 6Q-1 -10 13 6L0 12Z',foil(-6,2,1,13),3.5);
+    pop();
+    pop();
+  }
+
+  // 吊り環の付いた大きな鐘。金の縁からひとつだけ紅玉の振り子を吊るす。
+  function bellCrown(wind,drive,swing,spirit){
+    const dome='M-63 7C-40 -4 -58 -45 0 -46C58 -45 40 -4 63 7L57 14Q0 6 -57 14Z';
+    const brim='M-65 4Q0 -11 65 4L69 16Q0 6 -69 16Z';
+    oval(0,-43,10,12,null,13,dusk);
+    oval(0,-43,10,12,null,5,spirit?glow:gold);
+    if(spirit)rim(dome,-48,14);
+    else p(dome,foil(-47,-16,-4,29),5.7);
+    mirror(0,()=>{
+      p('M11 -40Q38 -41 47 -5L33 -5Q34 -28 11 -40Z',spirit?lilac:'#b45433');
+      l('M9 -35Q21 -28 22 -16',spirit?glow:white,4.8);
+      dot(40,-5,4.7,thread);
+    });
+    p('M-49 -35L-29 -16L0 -34L29 -16L49 -35L44 2H-44Z',
+      spirit?'#5d3d9a':grad(0,-28,0,2,'#ff8974','#a82258','#6c184e'),4);
+    l('M-37 -21L-29 -11L0 -26L29 -11L37 -21',spirit?glow:gold,3.2);
+    if(spirit)rim(brim,-1,17);
+    else p(brim,foil(-64,0,59,25),5);
+    glint(-41,3,8,white);
+    put(0,1,swing+.26*wind-.35*drive);
+    l('M0 -5V17',ink,10);
+    l('M0 -5V17',light,4);
+    gem(0,17,12,spirit);
+    pop();
+    dot(0,-5,7,spirit?glow:foil(-4,-10,4,0),3.4);
+  }
+  // 先に片翼を持ち上げ、もう一枚で返す。肩の留め具を中心に回転する外套。
+  function choir(t,wind,drive,launch,spirit){
+    const cape='M-6 9Q20 -2 55 -34Q65 -9 54 4L58 5Q55 23 43 27L46 32Q29 44 0 38Z';
+    for(const side of [-1,1]){
+      const note=side<0?wind:drive;
+      put(0,0,0,side,1);
+      put(36,0,.36-.68*note-.28*launch+.045*sin(t*2-side),1,.92);
+      if(spirit)rim(cape,-36,42);
+      else p(cape,grad(56,-12,27,40,'#ff9874','#d2395d','#752053','#3b1747'),5.5);
+      p('M4 9Q30 -5 51 -24Q48 4 4 15Q37 9 47 1Q40 22 4 21Q35 24 38 22Q19 34 4 27Z',spirit?glow:ivory(-14,41));
+      l('M11 34Q24 35 35 31',thread,3);
+      pop();
+      pop();
+    }
+  }
+  function shirabe(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0,d},bow,skill){
+    const nod=sin(Math.min(1,bow*2)*Math.PI*.5),swing=.17*sin(3*t);
+    put(100,0);
+    mirror(0,()=>{
+      p('M8 153Q50 155 53 180Q45 188 10 186Z',velvet(156,184),5);
+      l('M19 180Q35 182 44 178',gold,3);
+    });
+    put(0,bob+6*wind-5*drive);
+    p('M-37 104L-61 160Q0 187 61 160L37 104Z',grad(0,129,0,175,'#83204b','#e84666','#f59b72'),5);
+    l('M-51 155Q0 174 51 155',thread,4);
+    put(0,119);
+    choir(t,wind,drive,launch,false);
+    pop();
+    // 雲色の巻き毛。聞き耳を立てると、鐘と振り子が逆に傾く。
+    const listen=.045*sin(2.23*t)+.1*wind-.15*drive+.08*react;
+    put(0,93+bob*.35+12*nod,listen,1,1-.14*nod);
+    mirror(0,()=>{
+      put(44,3,-.09-.23*wind+.43*launch);
+      p('M0 -32Q23 -37 22 -20Q43 -12 26 7Q30 25 8 24Q17 40 0 44Q-33 39 -20 10Z',ivory(-26,43),4.8);
+      l('M15 -9Q27 11 4 12Q-4 7 4 0','#9a6297',3.7);
+      dot(9,23,6,foil(6,19,11,29),3);
+      pop();
+    });
+    oval(0,0,53,44,grad(0,-12,0,42,'#e58e76','#ffddbd','#fff0cd'),4);
+    p('M-49 11Q-65 -22 -40 -31Q5 -62 40 -31Q65 -22 49 11L35 -12Q23 -1 10 -10L-4 -5Q-21 -4 -33 -14Z',ivory(-20,17),4.6);
+    for(const side of [-1,1]){
+      put(22*side,9,0,side,1);
+      oval(12,15,9,5,'#ff959a');
+      if(nod>.25||blink<.3)l('M-12 1Q0 11 12 0',ink,4.8);
+      else{
+        put(0,(d===0?-3:d===2?3:0)*drive,.08,1,blink);
+        p('M-14 5Q-18 -19 12 -14L20 -19L17 -13L23 -15L13 -5Q8 19 -3 16Z',ink);
+        oval(0,1,12,14,grad(0,-7,0,14,'#810d65','#f43866','#ffb55b'),2.7);
+        oval(-1,-1,6.7,10,'#3e164b');
+        dot(-5*side,-6,4.6,white);
+        glint(5*side,6,5,light);
+        pop();
+      }
+      pop();
+    }
+    if(drive>.1||launch>.25)oval(0,25,6,6+3*drive,'#ff8061',3);
+    else l('M-7 24Q0 31 7 24',ink,3);
+    put(0,-25,-listen*.68+.037*sin(2*t));
+    bellCrown(wind,drive,swing-listen,false);
+    pop();
+    pop();
+    put(0,150,0,.84+.14*wind);
+    dot(0,0,24,foil(-18,-12,11,17),4.7);
+    dot(0,0,18,'#fff9d7',3);
+    refrain(skill,false);
+    pop();
+    mirror(0,()=>{
+      put(37,142,.31*wind-.51*launch);
+      p('M-16 0Q-8 -20 9 -10Q21 4 5 17L-10 10Z',ivory(-10,16),4);
+      l('M-8 10L3 15',gold,3);
+      pop();
+    });
+    pop();
+    pop();
+  }
   const still = {};
-  const pieces = {cat:lila, push:knight, gun:witch, hook:spider, swap:fox, jump:hare, king:lord, crown:grove, mio};
+  const pieces = {cat:lila, push:knight, gun:witch, hook:spider, swap:fox, jump:hare, king:lord, crown:grove, mio, echo:songbird, shirabe};
   function draw(ctx,kind,x,y,size,t=0,opt={}) {
     c=ctx;
     const drawPiece=pieces[kind];
@@ -869,7 +1068,7 @@
     c.rotate(.04*power-.11*hit-.08*wind+.05*drive-.13*pull+.07*cast-.1*react);
     c.scale(1+.04*hit+power*.02+.05*wind-.05*react,1-.09*hit-.035*power-.07*wind+.09*react);
     c.translate(-100,-188);
-    const anchor=drawPiece(t,bob,power,hit,blink,pose,opt.bow||0);
+    const anchor=drawPiece(t,bob,power,hit,blink,pose,opt.bow||0,opt.skill);
     pop();
     return anchor;
   }
@@ -1093,7 +1292,68 @@
     pop();
     return drop;
   }
-  const echoes={push:knightEcho,gun:witchEcho,hook:spiderEcho,swap:foxEcho,jump:hareEcho,king:lordEcho,crown:groveEcho,mio:mioEcho};
+  // 分身の顔は翼の上に置く。外側の翼には放つ技、針側の翼には縫い留める光。
+  function refrainEcho(skill,wind,drive,launch,side){
+    const lift=wind*.84+drive*.4;
+    put(65*side,-11-16*lift,0,.9+wind*.25+.13*drive);
+    dot(0,0,22,dusk,3,thread);
+    refrain(skill,true);
+    pop();
+    put(-60*side,-31-10*wind,0,1+launch*.38);
+    glint(0,0,10,thread);
+    const m=c.getTransform(),unit=660/c.canvas.width;
+    pop();
+    return [m.e*unit,m.f*unit];
+  }
+  function songbirdEcho(t,wind,drive,launch,skill,side){
+    put(0,-21);
+    songWings(t,wind,drive,launch,true);
+    pop();
+    put(0,-36+7*wind-3*drive);
+    put(-2,-36,-.24*wind+.29*drive,.91);
+    songTuft(true);
+    pop();
+    rim('M-49 7C-58 -57 53 -58 49 7L56 1Q53 36 0 35Q-53 36 -56 1Z',-45,27);
+    mirror(0,()=>{
+      p('M0 27Q29 28 47 13Q33 31 0 34Z','#793acb');
+      l('M11 -7Q28 -22 43 -9',glow,3.5);
+      sparkEye(22,0,-.1,1.45);
+    });
+    gem(0,-16,8,true);
+    put(0,12,0,1,1+drive*.5);
+    p('M-11 0Q0 -11 11 0L0 13Z',thread,3);
+    pop();
+    pop();
+    return refrainEcho(skill,wind,drive,launch,side);
+  }
+  function shirabeEcho(t,wind,drive,launch,skill,side){
+    // 翼を振り下ろしたときも外套の襟と肩の縫い目がつながる。
+    rim('M-37 -15Q0 6 37 -15L52 17L0 42L-52 17Z',-15,41);
+    l('M-38 7L0 24L38 7',thread,4);
+    gem(0,21,10,true);
+    choir(t,wind,drive,launch,true);
+    put(0,-27+4*wind-4*drive);
+    mirror(0,()=>{
+      put(43,-6,-.18*wind+.31*launch);
+      rim('M-5 -24C19 -31 18 -14 14 -11C33 -6 24 17 17 13C16 25 -4 26 -6 18Z',-22,20);
+      l('M14 -2Q21 6 9 8',thread,3);
+      pop();
+    });
+    rim('M-46 -7Q-49 -41 0 -39Q49 -41 46 -7Q48 30 0 36Q-48 30 -46 -7Z',-39,34);
+    mirror(0,()=>{
+      p('M4 -11L14 -4Q19 -1 32 -10L44 9L49 -17L43 -24L4 -21Z',lilac);
+      sparkEye(20,8,.08,1.25);
+      l('M11 1Q18 -5 32 -2',thread,3);
+    });
+    oval(0,22,4,2+drive*4,glow);
+    put(0,-21,-.07*wind+.08*drive,.86);
+    bellCrown(wind,drive,.12*sin(t*3),true);
+    pop();
+    pop();
+    return refrainEcho(skill,wind,drive,launch,side);
+  }
+  const echoes={push:knightEcho,gun:witchEcho,hook:spiderEcho,swap:foxEcho,jump:hareEcho,king:lordEcho,crown:groveEcho,
+    mio:mioEcho,echo:songbirdEcho,shirabe:shirabeEcho};
   function echo(ctx,kind,x,y,size,t=0,opt={}) {
     c=ctx;
     const piece=echoes[kind];
@@ -1109,7 +1369,7 @@
       l('M34 14Q84 32 87 7Q88 31 44 47',lilac,3);
       l('M5 70Q36 47 65 45',thread,2);
     });
-    const anchor=piece(t,wind,drive,opt.pose?.launch||0);
+    const anchor=piece(t,wind,drive,opt.pose?.launch||0,opt.skill,opt.side||-1);
     pop();
     return anchor;
   }
