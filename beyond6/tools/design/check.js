@@ -1,24 +1,26 @@
-// 旧12面の全局面を実物と突き合わせ、新要素だけの境界例を個別に検査する。
+// 収録面の全局面を実物と突き合わせ、将来の案を含む境界例も個別に検査する。
 'use strict';
 const M=require('./model.js'),R=require('../../rules.js'),A=require('node:assert/strict');
-const levels=require('./boards.js');
-function compare(){
+const levels=require('./boards.js'), real=require('../../levels.js');
+function compare(group,expected){
   let states=0,edges=0,actions=0;
-  for(const l of levels.filter(l=>l.id.startsWith('O'))){
-    let layer=[{base:R.start(l),s:M.start(l)}];
+  for(const l of group){
+    const level=real.find(f=>f.id===l.id);
+    for(const k of ['name','cat','walls','enemies','limit','par'])A.deepEqual(level[k],l[k],l.id+' '+k);
+    let layer=[{base:R.start(level),s:M.start(l)}];
     while(layer.length){
       const next=new Map();
       for(const {base,s} of layer){
         states++;
         const list=M.moves(l,s);
-        A.deepEqual(list.map(m=>m.code),R.moves(base).map(a=>''+a.source+a.d));
+        A.deepEqual(list.map(m=>[m.code,m.k,m.cells]),R.moves(base).map(a=>[''+a.source+a.d,a.kind,a.cells]));
         for(const m of list){
           const v=R.play(base,m.i,m.d),w=M.play(l,s,m);
           edges++;
           actions+=w.log.length;
           const {units,turn,stolen,cross,out}=v.s;
-          A.deepEqual([w.s.t,w.s.ban,w.s.cross,w.s.out,w.s.p,w.s.h],
-            [turn,stolen,cross,out,units.map(u=>u.hp?u.p:-1),units.map(u=>u.hp)]);
+          A.deepEqual([w.s.t,l.limit-w.s.t,w.s.ban,w.s.cross,w.s.out,w.s.p,w.s.h],
+            [turn,v.s.left,stolen,cross,out,units.map(u=>u.hp?u.p:-1),units.map(u=>u.hp)]);
           A.deepEqual(w.log.map(a=>[a.id,a.k,a.d,a.from,a.cells,a.hits.map(h=>[h.target,h.q,h.to,h.damage])]),
             v.events.map(a=>[a.actor,a.kind,a.d,a.from,a.cells,a.hits.map(h=>[h.id,h.p,h.to,h.damage])]));
           if(!out)next.set(JSON.stringify(v.s),{base:v.s,s:w.s});
@@ -27,8 +29,8 @@ function compare(){
       layer=Array.from(next.values());
     }
   }
-  console.log('現行版と突き合わせた未決着局面・入力・行動',states,edges,actions);
-  A.deepEqual([states,edges,actions],[19182,180233,724037]);
+  console.log(group.map(l=>l.id).join(' '),'未決着局面・入力・行動',states,edges,actions);
+  A.deepEqual([states,edges,actions],expected);
 }
 function probes(){
   const test={cat:10,walls:[11],enemies:[['jump',15,'1'],['king',12,'',2]],limit:3};
@@ -69,4 +71,5 @@ function probes(){
   console.log('跳ね針、重複と移動、記憶、王の反射を確認');
 }
 probes();
-compare();
+compare(levels.filter(l=>l.id.startsWith('O')),[19182,180233,724037]);
+compare(levels.filter(l=>l.id==='N04'),[6,44,143]);

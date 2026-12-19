@@ -3,7 +3,7 @@
   'use strict';
   const H = 900, tau = Math.PI * 2;
   const sheet = document.createElement('canvas');
-  const c = sheet.getContext('2d', {alpha:false});
+  let c = sheet.getContext('2d', {alpha:false});
   const glows = new Map(), petals = new Map();
   let W, seed, key, sparks;
   const rnd = () => (seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 4294967296;
@@ -101,7 +101,7 @@
     c.restore();
   }
 
-  function sky(p,zone,title,end,narrow) {
+  function sky(p,zone,title,end,narrow,card) {
     seed=571;
     rect(0,0,W,H,wash(0,709,p[0],[.34,p[1]],[.62,p[2]],[.84,end?'#ffccaa':'#9d83c1'],p[3]));
     // 夜の帯。星は斜めに連なる淡い靄に集まる。
@@ -144,7 +144,11 @@
         c.restore();
       }
     }
-    if (title) {
+    if(card){
+      // 黒月は森では梢の向こうに小さく、王城で最も大きく見せる。
+      const [mx,my,r]=[null,[.62,330,87],[.69,306,107],[.59,292,122],[.64,360,190]][zone];
+      eclipse(W*mx,my,r);
+    } else if (title) {
       if (narrow) eclipse(W*.52,H*.265,Math.min(W*.42,H*.24));
       else eclipse(W*.73,H*.385,Math.min(W*.217,H*.37));
     } else if (end) {
@@ -346,7 +350,7 @@
   }
 
   // 星の湖。細長い横の筆跡に対岸の灯りが映る。
-  function lake(y,p,zone,end) {
+  function lake(y,p,zone,end,card) {
     rect(0,y,W,H-y,wash(y,H-y,p[5],end?'#6185b0':'#254888',end?'#2f4e76':'#101939'));
     haze(W*.27,y,W*.37,98,p[3]+'cb');
     for (let x=-25;x<W;x+=16+rnd()*32) {
@@ -364,8 +368,9 @@
     if(zone===2 || end) {
       // 水辺の場面だけは岸を上げ、風をはらんだ帆とその波紋を見せる。
       const shipSize=Math.min(1.18,W/1560);
-      for(const x of [W*.057,W*.943]) {
-        place(x,y+(end?58:86),shipSize);
+      for(const x of card?[W*.58,W*.76]:[W*.057,W*.943]) {
+        const close=card&&x>W*.7;
+        place(x,y+(end?58:close?114:86),close?3.7:shipSize);
         for(let j=0;j<4;j++) {
           c.beginPath();
           c.ellipse(0,7,35+j*17,4+j*5,0,0,tau);
@@ -493,7 +498,7 @@
     const shore=narrow&&title?498:zone===2?588:712;
     const ink=end?'#454472':'#161846';
     sparks=[];
-    sky(p,zone,title,end,narrow);
+    sky(p,zone,title,end,narrow,mode==='card');
     seed=120;
     bank(shore-83,p,end);
     ridge(shore-50,131,p[4]+'6b',false);
@@ -511,7 +516,31 @@
       bank(shore-145,p,end);
       haze(W*.5,shore-134,W*.71,108,'#ffc99781');
       viaduct(shore-66,221,171,ink);
+
       bank(shore+23,p,end);
+      if(mode==='card'){
+        // 花園と風にたなびく吹き流し。橋の街から手前に浮かぶ小島。
+        place(W*.79,536,1);
+        haze(0,68,340,134,'#ffd99291');
+        shape('M-205 -6 L-127 87 -102 70 -39 201 4 139 51 166 117 52 147 69 201 -13Z','#2a214f');
+        shape('M-177 0 L-116 76 -126 31 -79 48 -39 188 0 24 45 137 65 37 96 63 139 4Z','#523274');
+        shape('M-206 -8 Q-100 -106 206 -16 Q80 65 -206 -8Z','#396081','#ffdb92',5);
+        for(let i=0;i<25;i++)pine(-145+i*12,-12,50+rnd()*114,'#273056');
+        turret(30,-13,76,107,2,false);
+        cottage(-59,-8,1.45,false);
+        for(let i=0;i<32;i++){
+          const x=i*12-183,y=-8+Math.sin(i*.11)*21;
+          orb(x,y,6+rnd()*22,pick(['#e27d9d','#eda8b3','#9c6ca9','#ec8864']));
+          star(x,y,10,'#fff6ce')
+        }
+        for(const dir of [-1,1]){
+          place(dir*132,0,1);
+          rect(0,-192,4,189,'#36285f');
+          shape('M2 -190Q-35 -225 -135 -199Q-58 -194 -101 -166Q-20 -197 1 -145Z','#ffd67d');
+          star(2,-190,17,'#fffde6');c.restore()
+        }
+        c.restore()
+      }
     } else {
       if (zone===1) {
         woods(s,shore,p,end,0);
@@ -538,7 +567,24 @@
       if(zone===1) {
         for (const x of [W*.057,W*.944]) cottage(x,shore-3,s*1.18,end);
       }
-      lake(shore,p,zone,end);
+      if(mode==='card'){
+        if(zone===1){
+          pine(W*.89,shore,578,ink);
+          cottage(W*.76,shore,2.27,end);
+          cottage(W*.62,shore,1.44,end);
+          pendant(W*.84,260,1.6);
+          pendant(W*.91,146,.99);
+          for(let i=0;i<24;i++){
+            const x=W*(.48+.5*rnd()),y=687-rnd()*235;
+            haze(x,y,31,29,'#ffc14097');star(x,y,6+rnd()*5,'#fff585')
+          }
+        }else if(zone===2){
+          viaduct(shore-91,236,130,ink);
+          turret(W*.81,shore-88,100,184,1,end);
+          turret(W*.57,shore-88,55,109,2,end);
+        }else castle(W*.78,shore-9,1.37,end);
+      }
+      lake(shore,p,zone,end,mode==='card');
     }
     if(title) {
       if(narrow) rect(0,H*.43,W,H*.57,wash(H*.43,H*.57,'#0e144200','#0b1239ba','#091134ba'));
@@ -547,7 +593,7 @@
         haze(W*.271,H*.442,W*.35,347,'#060e37d7');
       }
     }
-    if(!title&&!end) {
+    if(mode==='play') {
       rect(0,0,W,H,sweep(0,W,'#070c2940',[.12,'#070c298c'],[.39,'#0a1038b9'],[.87,'#070c298c'],'#070c2940'));
       rect(0,0,W,H,wash(0,H,'#050a267d',[.21,'#070c2900'],[.82,'#0a103800'],'#070c2975'));
     }
@@ -563,11 +609,26 @@
     }
   }
 
-  function draw(ctx,w,h,t=0,floor=1,mode='title') {
+  // 地図は同じ絵筆で別構図に描き、背景の寸法と瞬く星は元に戻す。
+  const cards=new Map();
+  function postcard(canvas,chapter){
+    if(!cards.has(chapter)){
+      const image=document.createElement('canvas');
+      image.width=canvas.width;image.height=canvas.height;
+      const prev={c,W,seed,sparks};
+      try{
+        c=image.getContext('2d');W=H*image.width/image.height;
+        c.scale(image.width/W,image.height/H);
+        render(chapter,'card');
+        cards.set(chapter,image)
+      }finally{({c,W,seed,sparks}=prev)}
+    }
+    canvas.getContext('2d').drawImage(cards.get(chapter),0,0)
+  }
+  function draw(ctx,w,h,t=0,chapter=1,mode='title',position=0) {
     if(!(w>0&&h>0))return;
     const ratio=Math.min(2,Math.abs(ctx.getTransform().a)||1,2600/w,1800/h);
-    const stage=Math.min(12,Math.max(1,floor));
-    const zone=mode==='end'?5:mode==='title'?0:Math.ceil(stage/3);
+    const zone=mode==='end'?5:mode==='title'?0:chapter;
     const id=[w,h,ratio,mode,zone].join('/');
     if(key!==id) {
       W=H*w/h;
@@ -585,7 +646,7 @@
       ctx.fillStyle='#ffface'; ctx.fill(glint); ctx.restore();
     }
     // 茂みから吹き上がる蛍。中央のプレイ領域は避ける。
-    const count=mode==='play'?42+((stage-1)%3)*15:54;
+    const count=mode==='play'?42+position*15:54;
     for(let i=0;i<count;i++){
       const life=(i*.618+t*(.025+.003*(i%6)))%1;
       const x=W*((i*.741)%1)+17*Math.sin(i*3+t*.73);
@@ -598,5 +659,5 @@
     }
     ctx.restore();
   }
-  window.Scenery={draw};
+  window.Scenery={draw,postcard};
 })();

@@ -130,6 +130,77 @@ function fireball(c,a,m,end){
   }
 }
 
+// 月兎の三日月針。穴を囲う金の弧と、ひと振りの細い針を接線に沿わせる。
+const moon=new Path2D('M-8 -13C-15 3 -2 16 12 5C6 23 -24 16 -17 -5Q-15 -10 -8 -13Z');
+const pin=new Path2D('M0 0Q-19 -4 -36 -6C-50 -6 -50 6 -36 6Q-19 4 0 0Z');
+// 横からは番号札の下へ。打撃光と針の終点を同じ位置にする。
+const pinInset=22,pinHeight=13;
+function jump(c,a,m,x,y,needle){
+  // cells は着地できる1マスだけ。飛距離や中間点をマス数から推定しない。
+  const [tx,ty]=Art.xy(a.cells[0]),dx=Math.sign(tx-x),dy=Math.sign(ty-y);
+  const hit=a.hits.length>0,f=m.flight,age=m.ms-m.impact;
+  const edge=a.actor?'#8c2e56':'#422365',light=a.actor?'#ff9587':mint;
+  const side=a.from%5===4?-1:1,face=dx||side;
+  const sx=x+face*(a.actor?29:dx?45:dy<0?35:52),sy=y+(a.actor?-25:dx?-6:dy<0?-13:3);
+  const ex=tx-dx*(hit?pinInset:0),ey=ty+(hit?(dx?pinHeight:-dy*pinInset):0);
+  // 通常は上・右へ張り出す。上段と右端だけ予告に合わせて内側に返す。
+  const bowX=dy?side*126-(sx-x):0;
+  const bowY=dx?(a.from<5?126:-126)-(sy-y)-(ey-ty):0;
+  const px=t=>mix(sx,ex,t)+2*t*(1-t)*bowX;
+  const py=t=>mix(sy,ey,t)+2*t*(1-t)*bowY;
+  const angle=t=>Math.atan2(ey-sy+2*(1-2*t)*bowY,ex-sx+2*(1-2*t)*bowX);
+  if(f===0){
+    const k=span(m.charge,.28,1);
+    if(!k)return;
+    // 分身の技はリラの針穴、敵自身の技はたわんだ耳から。
+    c.save();c.translate(needle?needle[0]:sx,needle?needle[1]:sy);
+    c.scale(k,k);c.rotate(angle(0)-1+k);
+    glow(c,0,0,23,light);gem(c,0,0,11,ivory);
+    c.strokeStyle=edge;c.lineWidth=2.5;c.stroke(moon);c.fillStyle=gold;c.fill(moon);
+    c.restore();return
+  }
+  const fade=clamp(age/Math.min(98,m.total-m.impact));
+  if(fade<1){
+    // 二次曲線の一部をたどる。途中の駒には打撃光や着地点を出さない。
+    const start=mix(f*.17,1,fade*fade),h=(f-start)/2;
+    c.save();c.globalAlpha=1-fade;
+    c.beginPath();c.moveTo(px(start),py(start));
+    c.quadraticCurveTo(px(start)+h*(ex-sx+2*(1-2*start)*bowX),
+                       py(start)+h*(ey-sy+2*(1-2*start)*bowY),px(f),py(f));
+    paint(c,null,edge,6);paint(c,null,light,3.5);paint(c,null,ivory,1.4);
+    for(let i=1;i<=6;i++){
+      const u=i/7;
+      if(u<=start||u>=f)continue;
+      const radius=sin(pi*(f-u))*(i%2?7:9);
+      c.save();c.translate(px(u),py(u));c.rotate(angle(u));
+      gem(c,0,i%2?-9:9,radius+2,edge);
+      gem(c,0,i%2?-9:9,radius,ivory);c.restore()
+    }
+    c.restore()
+  }
+  if(age<0){
+    c.save();c.translate(px(f),py(f));c.rotate(angle(f));
+    const scale=.42+.58*ease(clamp(f*3))+.16*sin(pi*f);
+    c.scale(scale,scale);glow(c,-25,0,27,light);
+    c.strokeStyle=edge;c.lineWidth=4;c.stroke(pin);c.fillStyle=gold;c.fill(pin);
+    line(c,-35,-2,-3,0,ivory,2);oval(c,-37,0,5,2,edge);
+    c.translate(-27,0);c.stroke(moon);c.fillStyle=light;c.fill(moon);
+    c.strokeStyle=ivory;c.lineWidth=1.5;c.stroke(moon);
+    gem(c,26,0,7,ivory,11);c.restore()
+  }else{
+    // 命中時は二つに割れた月、空振り時は足元でほどける小さな月だけ。
+    const k=clamp(age/Math.min(hit?152:113,m.total-m.impact));
+    if(k===1)return;
+    c.save();c.translate(ex,ey);c.rotate(angle(1));c.globalAlpha=1-k*k;
+    for(let i=0;i<(hit?2:1);i++){
+      c.save();c.rotate(i*pi+.86*ease(k));c.translate(0,(hit?34:9)*ease(k));
+      c.scale(1-k*.5,1-k*.5);c.lineWidth=3;c.strokeStyle=edge;c.stroke(moon);
+      c.fillStyle=hit?gold:light;c.fill(moon);gem(c,12,5,8,ivory);c.restore()
+    }
+    c.restore()
+  }
+}
+
 // 蜘蛛の糸は白銀の二重線。標的に接続して張力がかかった後だけ糸の長さが変わる。
 const web=new Path2D();
 for(let i=0;i<8;i++){
@@ -299,7 +370,9 @@ function impact(c,a,m,unit,h,friendly){
   const fire=a.kind==='gun',spear=a.kind==='push';
   const col=friendly?gold:!unit.id?'#ff7578':fire?'#ff9a37':mint;
   const rim=fire?'#b93135':friendly?'#99265a':!unit.id?'#872939':'#433267';
-  c.save();c.translate(fire?-26:-14,spear?(a.d%2===0?16:4)*(a.d>1?-1:1):0);
+  c.save();
+  if(a.kind==='jump')c.translate(-pinInset,(a.d===1?1:a.d===3?-1:0)*pinHeight);
+  else c.translate(fire?-26:-14,spear?(a.d%2===0?16:4)*(a.d>1?-1:1):0);
   c.globalAlpha=1-k*k;
   if(spear&&unit.hp){
     if(unit.p!==h.p){
@@ -419,7 +492,9 @@ function draw(c,vm){
   if(!a||!a.cells.length||a.kind==='cat')return;
   const [x,y]=Art.xy(a.from);
   c.save();c.lineJoin=c.lineCap='round';
-  if(a.kind==='king'){
+  if(a.kind==='jump'){
+    jump(c,a,m,x,y,vm.needle)
+  }else if(a.kind==='king'){
     for(const p of a.cells){
       rotated(c,x,y,direction(a.from,p));slash(c,a,m);c.restore()
     }

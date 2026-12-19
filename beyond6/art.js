@@ -54,7 +54,7 @@ function gem(c,x,y,r,lit){
   c.restore()
 }
 // 解放した場所を縫い継ぐ、小さな刺繍枠。
-function dial(canvas,hour,won=0){
+function dial(canvas,hour,marks){
   const c=canvas.getContext('2d'),size=canvas.width;
   c.save();c.clearRect(0,0,size,size);c.translate(size/2,size/2);c.scale(size/160,size/160);
   c.lineCap=c.lineJoin='round';
@@ -66,13 +66,13 @@ function dial(canvas,hour,won=0){
   c.save();
   c.rotate(-pi/2);c.strokeStyle='#ffe29b';c.lineWidth=2.3;
   c.setLineDash([4.5,6.2]);c.beginPath();c.arc(0,0,61,0,tau);c.stroke();
-  c.setLineDash([]);c.strokeStyle='#84ffdd';c.beginPath();c.arc(0,0,61,0,hour*tau/12);c.stroke();
+  c.setLineDash([]);c.strokeStyle='#84ffdd';c.beginPath();c.arc(0,0,61,0,hour*tau/marks.length);c.stroke();
   c.restore();
-  for(let i=1;i<=12;i++){
-    c.save();c.rotate(i*tau/12);
-    gem(c,0,-62,11, i<=won);c.restore()
+  for(let i=1;i<=marks.length;i++){
+    c.save();c.rotate(i*tau/marks.length);
+    gem(c,0,-62,11, marks[i-1]);c.restore()
   }
-  c.save();c.rotate(hour*tau/12);
+  c.save();c.rotate(hour*tau/marks.length);
   star(c,0,-61,11,'#fff9c1','#b7734a',1.4);c.restore();
   curve(c,'M18 -35 C-16 -35 -28 -7 -12 12 Q2 29 29 18 C12 45 -28 38 -36 8 C-45 -25 -11 -47 18 -35Z',
     grad(c,-34,69,'#fff6bc','#efb659','#fff6be'),'#d19054',1.6);
@@ -283,6 +283,22 @@ function direction(from,to){
 }
 function route(c,s,a,hot,selected,t,lanes){
   const color=selected?'#62fff2':hot?'#ff6241':'#f74639',edge=selected?'#024d55':'#701934';
+  if(a.kind==='jump'){
+    if(!a.cells.length)return;
+    // 通過点には塗りも矢印も置かない。端では盤の内側へ弓なりに曲げる。
+    const [x,y]=xy(a.from),q=a.cells[0],[tx,ty]=xy(q),d=a.d;
+    const bx=dx[d]?0:x>550?-1:1,by=dy[d]?0:y<110?1:-1;
+    const occupied=R.at(s,q),pad=occupied?44:0;
+    const ex=tx-dx[d]*pad,ey=ty-dy[d]*pad;
+    c.save();c.lineCap='round';
+    c.beginPath();c.moveTo(x+dx[d]*40+bx*32,y+dy[d]*40+by*32);
+    c.quadraticCurveTo((x+tx)/2+bx*93,(y+ty)/2+by*93,ex,ey);
+    c.setLineDash([6,10]);paint(c,null,edge,7);paint(c,null,color,3.8);c.setLineDash([]);
+    const r=(selected||hot?14:11)+(hot?Math.sin(t*6)*2:0);
+    path(c,[ex,ey-r,ex+r,ey,ex,ey+r,ex-r,ey],edge,color,3,true);
+    star(c,ex,ey,r*.68,color);
+    c.restore();return
+  }
   for(const q of a.cells){
     const [tx,ty]=xy(q);
     const d=direction(a.from,q);
@@ -347,7 +363,8 @@ function draw(board,vm,t){
   const m=vm.motion,cast=active?.source>0;
   const [cx,cy]=xy(cat.p);
   const source=s.units[select||steal];
-  const facing=(aim?.d??vm.spell?.d??(cast?active.d:null))===3?-1:1;
+  const faceOf=a=>a?.d===3||a?.kind==='jump'&&a.d%2===0&&a.from%5===4?-1:1;
+  const facing=faceOf(aim??vm.spell??(cast?active:null));
   let needle;
   // 照準中の糸は駒と矢印より奥。確定した瞬間から、足元を滑る影に視線を渡す。
   if(select)Weave.link(c,cx,cy,...xy(source.p),t,aim,facing);
@@ -408,7 +425,7 @@ function draw(board,vm,t){
       if(fade>0)shadow(c,t+u.id,sel,!active&&!steal&&u.id===s.stolen,fade);
       if(fade<1)ellipse(c,0,37,38,9,'#394c5d44')
     }
-    const face=me?facing:hi&&active?(active.d===3?-1:1):((R.bearing(s,u)===3||R.bearing(s,u)!==1&&u.p%5>cat.p%5)?-1:1);
+    const face=me?facing:hi&&active?faceOf(active):((R.bearing(s,u)===3||R.bearing(s,u)!==1&&u.p%5>cat.p%5)?-1:1);
     const tuck=me&&cast?poses.rise:0;
     const size=(me||u.kind==='king'?106:99)+(hi&&!active?5:0)-tuck*12;
     const point=Actors.draw(c,u.kind,0,me?-6+8*tuck:-7,size,t+u.id*.42,{face,hit,power,pose:pose||undefined});
@@ -419,6 +436,7 @@ function draw(board,vm,t){
   for(let i=1;i<s.units.length;i++)drawUnit(s.units[i]);
   if(cast)Weave.echo(c,vm,cx,cy,poses,facing);
   drawUnit(cat);
+  if(cast&&active.kind==='jump')vm.needle=needle;
   if(select||cast)Weave.knot(c,vm,needle,poses,t,cx,cy,facing);
   if(!active){
     // 射線を進行方向の右へずらしたので、時計回り90度の射線だけが矢じりの手前を横切る。
@@ -448,7 +466,10 @@ function draw(board,vm,t){
       c.save();
       c.globalAlpha=ease((Math.hypot(x-44-peer[0],y-33-peer[1])-28)/40)
     }
-    badge(c,x-44,y-45,u.id,u.id===select||hot===u.id);
+    // 右端から上に跳ねる針と重なる札だけ、発射姿勢に追従した座標で残光の手前に描く。
+    if(active?.kind==='jump'&&active.actor===u.id&&active.d===0&&active.from%5===4){
+      vm.jumpBadge={x:x-44,y:y-45,id:u.id}
+    }else badge(c,x-44,y-45,u.id,u.id===select||hot===u.id);
     if(peer)c.restore();
     if(u.kind==='king'&&future.units[u.id].p===u.p){
       const hp=active&&m.ms>=m.impact?active.after.units[u.id].hp:u.hp;
@@ -513,6 +534,9 @@ function effects(canvas,vm,t,health){
  dirty=true;
  c.save();c.setTransform(2,0,0,2,90,90);c.lineJoin='round';c.lineCap='round';
  Strikes.draw(c,vm);
+ if(vm.jumpBadge){
+   const {x,y,id}=vm.jumpBadge;badge(c,x,y,id,false)
+ }
  // 射線が下から来ても主の残り体力が読めるよう、同じ座標で最後に載せる。
  if(health)hpBar(c,health.x,health.y,health.u,health.hp);
  c.restore()

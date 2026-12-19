@@ -30,7 +30,7 @@ function checkTurn(s, source, d) {
   assert(action, '非合法手');
   const result = R.play(s, source, d);
   const {events, s: next} = result;
-  assert.deepEqual(R.preview(s,action),events[0].after,'怪盗の操作直後の予告と実行');
+  assert.deepEqual(R.preview(s,action),events[0].after,'リラの操作直後の予告と実行');
   assert.deepEqual(R.play(s, source, d, false), {s: next, events: []});
   let prev = s, j = 0, cross = s.cross;
   for (const {id} of s.units) {
@@ -55,12 +55,31 @@ function checkTurn(s, source, d) {
   return result;
 }
 
-// 実際の階の配置と独立した回帰用の局面。
+// 実際の面とは独立した回帰用の局面。跳ね針の期待値は step を使わず座標から求める。
 for (let p = 0; p < 25; p++) {
   const x = p % 5, y = Math.floor(p / 5);
   [[0,-1],[1,0],[0,1],[-1,0]].forEach(([dx,dy], d) => {
     const a = x + dx, b = y + dy;
     assert.equal(R.step(p, d), a < 0 || a > 4 || b < 0 || b > 4 ? -1 : a + b * 5);
+    const tx = a + dx, ty = b + dy;
+    const cells = tx < 0 || tx > 4 || ty < 0 || ty > 4 ? [] : [tx + 5 * ty];
+    // リラと兎を入れ替え、同じ場所からの合法手、予告、空振りを調べる。
+    const spare = [0,4,20,24].filter(q => q !== p && !cells.includes(q));
+    const start = (cat, rabbit, walls) => board(cat, [['jump',rabbit,String(d)], ['king',spare[1]]], walls);
+    const borrowed = walls => R.moves(start(p,spare[0],walls)).find(m => m.source === 1 && m.d === d);
+    const enemy = walls => R.forecast(start(spare[0],p,walls),1);
+    assert.deepEqual(enemy().cells, cells);
+    assert.deepEqual(enemy().hits, []);
+    if (!cells.length) {
+      assert.equal(borrowed(), undefined);
+      return;
+    }
+    const middle = [a + 5 * b];
+    assert.deepEqual(borrowed().cells, cells);
+    assert.deepEqual(borrowed(middle).cells, cells);
+    assert.deepEqual(enemy(middle).cells, cells);
+    assert.equal(borrowed(cells), undefined);
+    assert.deepEqual(enemy(cells).cells, []);
   });
 }
 {
@@ -146,7 +165,57 @@ for (let p = 0; p < 25; p++) {
   assert.equal(time.out, 'time');
   assert.throws(() => R.play(time, 0, 1));
 }
-console.log('局面別の確認', checks, '手、盤端100方向を通過');
+console.log('既存の独立局面', checks, '手。一歩と跳ね針は各25マス×4方向を通過');
+
+// 跳ね針は途中の駒を攻撃せず、隣や3マス先にも当たらない。
+{
+  const s = board(10, [['jump',4,'0'], ['gun',11,'0'], ['king',13]]);
+  const {events} = checkTurn(s,1,1);
+  assert.deepEqual([events[0].cells,events[0].hits], [[12],[]]);
+  assert.deepEqual(events.map(e => e.actor), [0,2,3]);
+  assert.deepEqual(events[1].cells, [6,1]); // 飛び越した魔女はその場で行動する
+}
+{
+  const s = board(10, [['jump',11,'0'], ['king',12]], [], 1);
+  const {s:next,events} = checkTurn(s,1,1);
+  assert.deepEqual(events[0].hits, [{id:2,p:12,to:12,damage:1}]);
+  assert.deepEqual([next.out,next.cross,next.units[1].hp,events.length], ['win',0,1,1]);
+  // 提供者が着地点にいれば自身にも命中。ほかの月兎は行動できる。
+  const self = checkTurn(board(10,[['jump',12,'0'],['jump',14,'3'],['king',24]],[11]),1,1);
+  assert.deepEqual(self.events.map(e => e.actor), [0,2,3]);
+  assert.deepEqual([self.s.units[1].hp,self.events[1].cells,self.events[1].hits], [0,[12],[]]);
+}
+{
+  // 空振りでも提供者は休み、鍵のついた次の手でリラを撃つ。歩いた後は解錠。
+  const s = board(7, [['jump',10,'1'], ['king',24]], [11]);
+  const a = checkTurn(s,1,1);
+  assert.deepEqual([a.events[0].hits,a.events.map(e => e.actor),a.s.stolen], [[],[0,2],1]);
+  assert.throws(() => R.play(a.s,1,0));
+  const b = checkTurn(a.s,0,2);
+  assert.deepEqual(b.events[1].hits, [{id:0,p:12,to:12,damage:1}]);
+  assert.equal(b.s.units[0].hp,1);
+  assert(R.moves(b.s).some(m => m.source === 1));
+  // 着地点が封晶または盤外のとき、敵は方向を変えず不発。
+  for (const d of ['1','3']) {
+    const miss = checkTurn(board(7,[['jump',10,d],['king',24]],[12]),0,0).events[1];
+    assert.deepEqual([miss.d,miss.cells,miss.hits], [+d,[],[]]);
+  }
+}
+{
+  // リラのいるマスを飛び越して主を倒す。同士討ちは主への1回だけ。
+  const a = checkTurn(board(6,[['jump',10,'1'],['king',12]],[],1),0,2);
+  assert.deepEqual([a.s.out,a.s.cross,a.s.units[0].hp], ['win',1,2]);
+  // 鏡渡りの直後に発動位置だけを取り直す。元の着地点はリラ、交換後は主。
+  const s = board(12,[['swap',0,'0'],['jump',14,'3'],['king',10,'',2]]);
+  assert.deepEqual(R.forecast(s,2).cells,[12]);
+  const b = checkTurn(s,1,1);
+  const jump = b.events[1];
+  assert.deepEqual([jump.from,jump.d,jump.cells,b.s.cross],[12,3,[10],1]);
+  // 別の敵が倒れた場合はその後の行動なし、主への同士討ちにも数えない。
+  const c = checkTurn(board(5,[['jump',10,'1'],['gun',12,'1'],['king',24]]),0,0);
+  assert.deepEqual([c.events.map(e => e.actor),c.s.units[2].hp,c.s.cross],[[0,1,3],0,0]);
+}
+console.log('跳ね針の独立局面を含む確認', checks, '手');
 
 // 最短解の発見後も上限まで進め、失敗に向かう途中でも手を選べることを調べる。
 // 各手数内で生存駒の位置・体力・直前の盗み元が一致すれば合法手は同じ。
@@ -173,19 +242,38 @@ function checkReachable(initial) {
 }
 
 const paths = [];
+assert.equal(new Set(levels.map(l=>l.id)).size, levels.length);
+assert.deepEqual(levels.map(l=>l.chapter).filter((v,i,a)=>!i||a[i-1]!==v), [1,2,3,4]);
+assert.deepEqual(levels.slice(2,5).map(l=>l.id), ['O03','N04','O04']);
+assert.equal(levels.at(-1).id, 'O12');
 for (const [i, l] of levels.entries()) {
+  assert(/^[ON]\d{2}$/.test(l.id) && l.name && l.scene && l.note, l.id);
+  assert(Number.isInteger(l.par) && Number.isInteger(l.limit) && 1<=l.par && l.par<=l.limit && l.limit<=7);
+  const slots=[l.cat,...l.walls,...l.enemies.map(e=>e[1])];
+  assert(slots.every(p=>Number.isInteger(p) && p>=0 && p<25));
+  assert.equal(new Set(slots).size,slots.length);
+  assert(l.enemies.length<=5 && l.enemies.at(-1)[0]==='king');
+  for (const [j,[k,,pattern,hp=1]] of l.enemies.entries()) {
+    assert(R.info[k] && k!=='cat' && (k==='king')===(j===l.enemies.length-1));
+    assert(Number.isInteger(hp) && (k==='king' ? hp>0 && pattern==='' : hp===1 && /^[0-3]{1,2}$/.test(pattern)));
+  }
   const initial = R.start(l);
   for (const m of R.moves(initial)) checkTurn(initial, m.source, m.d);
   const {fast} = search(l);
-  assert(fast, (i + 1) + '階で解が見つからない');
-  let s = initial;
-  for (let k = 0; k < fast.path.length; k += 2) s = checkTurn(s, +fast.path[k], +fast.path[k + 1]).s;
-  assert.deepEqual([s.out, s.turn, s.cross, s.units[0].hp], ['win',fast.steps,fast.ff,fast.hp]);
+  const gold = search(l,{gold:true}).fast;
+  for(const sol of [fast,gold]){
+    assert(sol, l.id+' で通常または金の解が見つからない');
+    let s = initial;
+    for (let k = 0; k < sol.path.length; k += 2) s = checkTurn(s, +sol.path[k], +sol.path[k + 1]).s;
+    assert.deepEqual([s.out, s.turn, s.cross, s.units[0].hp], ['win',sol.steps,sol.ff,sol.hp]);
+  }
+  assert(gold.ff>0 && gold.steps<=l.par);
   assert.deepEqual(initial, R.start(l));
-  paths.push({階:i + 1, 名称:l.name, 最短手数:s.turn, 上限:l.limit, 同士討ち:s.cross,
-    残り体力:s.units[0].hp, 未決着盤面:checkReachable(initial)});
+  paths.push({面:i + 1, ID:l.id, 名称:l.name, 最短手数:fast.steps, 上限:l.limit, 最短:fast.path,
+    金:gold.path, 同士討ち:gold.ff, 残り体力:gold.hp, 未決着盤面:checkReachable(initial)});
 }
 console.table(paths);
+console.log('全'+paths.length+'面で金、最短合計', paths.reduce((sum,p)=>sum+p.最短手数,0), '手');
 console.log('初手全候補・探索解の再生を含む確認合計', checks, '手');
 console.log('未決着盤面', paths.reduce((sum, p) => sum + p.未決着盤面, 0), '件に行動不能なし');
 

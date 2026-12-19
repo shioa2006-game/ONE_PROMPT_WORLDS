@@ -457,6 +457,112 @@
     pop();
   }
 
+  // 月兎。右耳の月に針を留める。耳の根元は頬の後ろに隠し、片耳だけ少し遅れて揺らす。
+  function moonPin(wind,launch) {
+    put(0,0,.48-.34*wind);
+    if(launch<1){
+      c.save();
+      c.globalAlpha*=1-launch;
+      put(0,0,.42);
+      p('M0 -36Q11 12 5 23Q0 29 -5 23Q-11 12 0 -36Z',foil(-4,0,5,0),2.8);
+      l('M0 -25L1 6',light,1.8);
+      oval(0,20,1.8,4,ink);
+      pop();
+      pop();
+    }
+    p('M9 -17C-1 -6 5 7 19 7C7 28 -23 14 -15 -7Q-10 -18 9 -17Z',
+      foil(-17,-15,15,13),3.8);
+    l('M-10 -5Q-12 7 1 12',light,2.8);
+    glint(10,-5,7+6*wind,white);
+    pop();
+  }
+  function hareEar(side,t,wind,drive,launch,react) {
+    const near=side===1;
+    const ripple=sin(t*3+side*.8);
+    const twitch=Math.max(0,sin(t*1.65+side*.52))**18;
+    const angle=(near?.18:.32)+ripple*.04+.12*twitch+.62*wind-.14*drive+.28*react;
+    put(98+side*19,88,angle*side,side*.83,1.09-.12*wind-.12*react);
+    p('M-12 11C-29 -23 -23 -74 0 -77C28 -80 25 -28 12 7Z',ivory(-71,4),5.6);
+    p('M-9 -4C-19 -28 -13 -64 1 -64Q18 -62 8 -8Z',
+      grad(0,-61,0,-7,'#ff648a','#ff9ea8','#ffe4cd'),2.9,'#ae5591');
+    l('M-6 -42Q-5 -54 0 -55','#fff3e2',3.8);
+    p('M-14 -29L-2 -17L7 -31L11 -22L20 -36L15 -10L-13 0Z',white);
+    if(near){
+      p('M-18 -53Q-4 -39 21 -41L20 -30Q-6 -27 -19 -43Z',velvet(-54,-29),3.5);
+      l('M-16 -49Q-2 -37 19 -38',gold,3);
+      put(20,-36,-.38,1.15,.91);
+      moonPin(wind,launch);
+      pop();
+    }else{
+      l('M-18 -38Q-4 -25 18 -29',ink,8);
+      l('M-18 -38Q-4 -25 18 -29',gold,4);
+    }
+    pop();
+  }
+  function hareEye(x,y,side,blink) {
+    put(x,y,-.07*side,side,blink);
+    p('M-14 5Q-16 -18 3 -18Q15 -14 20 -20L16 -12L21 -13L15 -5Q16 14 3 16Q-11 18 -14 5Z',ink);
+    oval(0,1,11.5,13.8,grad(0,-10,0,15,'#5b154c','#d71169','#ff8b7a'));
+    oval(-1,-2,6.8,10,ink);
+    l('M-6 9Q0 15 7 9','#ffdfa8',2.8);
+    dot(-5*side,-7,5,white);
+    dot(5*side,4,2.4,'#fff2bd');
+    pop();
+  }
+  function hare(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0,d}) {
+    const hop=drive*(d===2?1:-1);
+    const sway=sin(t*2.8+.4);
+    // 踏み込む前に腰を落とす。白い尾とマントの裾は耳の動きと逆に持ち上がる。
+    put(40,155+3*sway-7*wind-5*drive);
+    p('M-6 -17Q-22 -24 -21 -6Q-34 2 -21 13Q-19 28 0 20Q18 24 22 6Q30 -8 13 -15Q8 -27 -6 -17Z',
+      ivory(-16,23),4.7);
+    pop();
+    oval(96,150,49,34,ivory(120,183),5);
+    for(const side of [-1,1]){
+      put(99+side*30,175,.34*side,side,1);
+      oval(0,0,18,15,ivory(-10,17),4.5);
+      l('M0 6L2 11M7 4L10 9','#c87e95',2.8);
+      pop();
+    }
+    put(0,bob+5*wind+6*hop);
+    put(80,134,-.14*sway+.22*wind+.16*drive);
+    p('M0 -18Q-32 16 -63 -6Q-51 26 -27 24L-38 31Q-6 39 10 13Z',velvet(-12,32),4.7);
+    l('M-52 6Q-39 20 -12 20',gold,3.6);
+    glint(-34,10,6);
+    pop();
+    p('M49 115Q44 150 63 170L80 161L101 173L124 160L140 169Q154 148 151 116Z',
+      grad(40,152,148,124,'#3d2e88','#8368d9','#524499','#302869'),5);
+    l('M57 150L64 164L79 155L101 167L125 154L139 162L142 154',gold,3.6);
+    put(98,109,-.046*sway-.12*wind+.06*hop-.11*react);
+    c.translate(-98,-109);
+    hareEar(-1,t,wind,drive,launch,react);
+    hareEar(1,t,wind,drive,launch,react);
+    // まんまるの頬と小さな口。耳と顔を別々に動かしても目線は技の先に残す。
+    put(3,16,0,.97,.91);
+    p('M37 101Q39 67 79 62L71 53Q87 51 99 59Q107 47 123 51L116 61Q159 67 161 101Q181 123 151 139Q134 151 99 149Q60 151 41 137Q17 119 37 101Z',
+      grad(0,57,0,150,'#e9dcff','#fffcf1','#fffcee','#dfccf2'),5.5);
+    p('M43 92Q48 74 79 68L87 69Q53 79 43 92M85 57L101 64L111 55L107 67L91 76Z',white);
+    mirror(100,()=>{
+      oval(45,121,11,5.5,'#ffabba');
+      l('M40 123L42 119M47 123L49 119','#df6681',2.4);
+    });
+    hareEye(70,102,-1,blink);
+    hareEye(134,102,1,blink);
+    p('M96 117Q103 113 109 117Q104 128 96 117Z','#72344f',2);
+    l('M90 123Q96 132 103 122Q109 131 116 123',ink,3);
+    p('M89 72Q100 80 115 70Q109 86 102 88Q95 85 89 72Z','#9071d5');
+    glint(102,73,8,light);
+    pop();
+    pop();
+    for(const side of [-1,1]){
+      put(100+side*(39+wind*6)+drive*9,151+drive*(d===0?-12:d===2?13:-5),side*.45);
+      oval(0,0,13,15,ivory(-10,16),4);
+      l('M-4 -10L-4 -6M2 -11L2 -7','#ca84a1',2.6);
+      pop();
+    }
+    gem(101,151,11.5);
+    pop();
+  }
   function lord(t,bob,power,hit,blink,{wind=0,drive=0}) {
     // 影の主は左右対称。冠、角、合わせた両手、四方向の刃を持つ紋。
     const wave=sin(2.3*t);
@@ -533,7 +639,7 @@
   }
 
   const still = {};
-  const pieces = {cat:lila, push:knight, gun:witch, hook:spider, swap:fox, king:lord};
+  const pieces = {cat:lila, push:knight, gun:witch, hook:spider, swap:fox, jump:hare, king:lord};
   function draw(ctx,kind,x,y,size,t=0,opt={}) {
     c=ctx;
     const drawPiece=pieces[kind];
@@ -672,6 +778,37 @@
     glint(-6,-11,11+wind*6,white);
     pop();
   }
+  function hareEcho(t,wind,drive,launch){
+    // 影は耳の内側を細い白糸で縫い取り、伏せる拍と弾く拍を本体にそろえる。
+    for(const side of [-1,1]){
+      put(18*side,-46,side*((side>0?.19:.33)+.65*wind-.17*drive+.04*sin(3*t+side)),side,1-.12*wind);
+      rim('M-10 8C-21 -14 -14 -64 4 -64C24 -64 16 -19 9 4Z',-65,5);
+      p('M-6 -5C-11 -26 -3 -58 6 -55Q17 -50 3 -13L1 -31Z',grad(0,-58,0,-8,glow,'#8263ed','#d285ff'));
+      l('M-14 -22L11 -14L18 -24',thread,3.4);
+      if(side>0){
+        put(13,-27,-.35,.85);
+        moonPin(wind,launch);
+        pop();
+      }
+      pop();
+    }
+    rim('M-49 -28Q-51 -56 -19 -58L-23 -66Q-7 -66 0 -61Q10 -70 19 -66L15 -60Q44 -56 46 -30Q61 -11 38 -4Q8 6 -21 2Q-67 -3 -49 -28Z',-63,0);
+    for(const side of [-1,1]){
+      put(24*side,-30,.15*side,side,1);
+      p('M-12 3Q-8 -16 11 -11L18 -16L13 -4Q13 14 -2 13Z','#9760f7');
+      oval(1,-1,8.1,11.4,glow);
+      oval(1,-2,5.7,9.5,white);
+      l('M5 15L16 10',thread,3.2);
+      pop();
+      put(side*(47+9*wind)+6*drive,-1-9*drive,.24*side);
+      oval(0,0,12,14,shade(-12,16),5,dusk);
+      oval(0,0,12,14,null,2.4,lilac);
+      glint(0,-1,6,thread);
+      pop();
+    }
+    glint(0,-48,10+4*wind,thread);
+    l('M-9 -18Q-4 -11 0 -17Q4 -11 9 -18',white,3.1);
+  }
   function lordEcho(t,wind,drive){
     mirror(0,()=>{
       put(51,-20,-.14*wind+.3*drive);
@@ -694,7 +831,7 @@
     glint(-6,-32,9+wind*5,white);
     pop();
   }
-  const echoes={push:knightEcho,gun:witchEcho,hook:spiderEcho,swap:foxEcho,king:lordEcho};
+  const echoes={push:knightEcho,gun:witchEcho,hook:spiderEcho,swap:foxEcho,jump:hareEcho,king:lordEcho};
   function echo(ctx,kind,x,y,size,t=0,opt={}) {
     c=ctx;
     const piece=echoes[kind];
@@ -710,7 +847,7 @@
       l('M34 14Q84 32 87 7Q88 31 44 47',lilac,3);
       l('M5 70Q36 47 65 45',thread,2);
     });
-    piece(t,wind,drive);
+    piece(t,wind,drive,opt.pose?.launch||0);
     pop();
   }
 

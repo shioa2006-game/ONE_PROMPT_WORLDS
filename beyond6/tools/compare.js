@@ -14,14 +14,19 @@ function load(dir) {
 if (!process.argv[2]) throw Error('引数に比較元のゲームのフォルダーを指定してください');
 const original = load(path.resolve(process.argv[2]));
 const port = load(path.resolve(__dirname, '..'));
-assert.equal(port.levels.length, 12);
-// 世界観に合わせたステージ名だけを除外。配列順、配置、HP、行動方向、上限は照合する。
-const layout = ({name, ...data}) => data;
-assert.deepEqual(port.levels.map(layout), original.levels.map(layout));
+// 追加面を挟んでも旧12面の相対順、配置、HP、行動方向、上限を原型と照合する。
+const ids = original.levels.map((_, i) => 'O' + String(i + 1).padStart(2, '0'));
+assert.equal(ids.length, 12);
+const old = port.levels.filter(l => l.id.startsWith('O'));
+assert.deepEqual(old.map(l => l.id), ids);
+// v0.3.1 の game.js にあった金の印の目標は盤面の比較とは別に確認。
+assert.deepEqual(old.map(l => l.par), [1,2,2,4,3,5,1,4,4,6,5,5]);
+const layout = ({id, chapter, bgm, name, par, tip, note, scene, ...data}) => data;
+assert.deepEqual(old.map(layout), original.levels.map(layout));
 
 let turns = 0, events = 0;
 for (const [i, level] of original.levels.entries()) {
-  const other = port.levels[i];
+  const other = old[i];
   const solution = original.search(level).fast;
   assert(solution, (i + 1) + '面に解がない');
   assert.deepEqual(port.search(other).fast, solution);
@@ -40,9 +45,10 @@ for (const [i, level] of original.levels.entries()) {
   }
   assert.equal(b.out, 'win');
   assert.equal(b.turn, solution.steps);
-  console.log(i + 1, other.name, '最短', b.turn, '同士討ち', b.cross, '残り体力', b.units[0].hp);
+  console.log(other.id, other.name, '最短', b.turn, '同士討ち', b.cross, '残り体力', b.units[0].hp);
 }
-console.log('一致', turns, '手、行動記録', events, '件');
+assert.deepEqual([turns,events], [42,152]);
+console.log('旧12面一致', turns, '手、行動記録', events, '件');
 
 // 途中の寄り道、手数切れ、同士討ち回数が異なる局面も含めて照合する。
 // 初期状態は上で比較済み。両方の出力が一致したら次の入力は一方だけを保持する。
@@ -67,5 +73,6 @@ if (process.argv.includes('--all')) {
       layer = Array.from(next.values());
     }
   }
-  console.log('全状態で一致', states, '局面、', choices, '手、行動記録', actions, '件');
+  assert.deepEqual([states,choices,actions], [19182,180233,724037]);
+  console.log('旧12面の全状態で一致', states, '局面、', choices, '手、行動記録', actions, '件');
 }

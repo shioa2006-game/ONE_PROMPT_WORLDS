@@ -1,6 +1,7 @@
-"""過去3版の記録を現行版で再開する。旧版はリポジトリの Git 履歴から取得。"""
+"""過去4版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
 import json
 import subprocess
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -10,9 +11,12 @@ from playwright.sync_api import sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BASES = {'0.1.0': '1213b2c:beyond6', '0.2.0': 'e47d6ea:beyond6', '0.3.0': '420a10d:beyond6'}
-SAVE = 'onePromptWorlds.beyond6.v1'
+BASES = {'0.1.0': '1213b2c:beyond6', '0.2.0': 'e47d6ea:beyond6',
+         '0.3.0': '420a10d:beyond6', '0.3.1': 'db71f6b:beyond6'}
+OLD = 'onePromptWorlds.beyond6.v1'
+SAVE = 'onePromptWorlds.beyond6.v2'
 TYPES = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript'}
+CURRENT_FILES = {p.name: p.read_bytes() for p in ROOT.iterdir() if p.suffix in TYPES}
 
 
 def git(*args):
@@ -36,17 +40,55 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+@contextmanager
+def session(browser):
+    page = browser.new_page(viewport={'width': 1366, 'height': 768})
+    page.set_default_timeout(6000)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    try:
+        yield page
+        assert not errors, errors
+    finally:
+        page.close()
+
+
+def raw(page, key=SAVE):
+    return page.evaluate('key => localStorage.getItem(key)', key)
+
+
+def current(page):
+    return json.loads(raw(page))
+
+
+def click_button(page, name):
+    page.locator(f'[data-cmd="{name}"]:visible').last.click()
+
+
+def migrated(page, previous):
+    old = json.loads(previous)
+    data = current(page)
+    assert data['id'] == f'O{old["index"]+1:02d}'
+    assert data['record'] == {f'O{int(k)+1:02d}': v for k, v in old['record'].items()}
+    for k in ['started', 'ended', 'path', 'sound', 'fast']:
+        assert data[k] == old[k], k
+    # 移行元を温存し、起動を繰り返しても新しい保存先を再変換しない。
+    converted = raw(page)
+    for _ in range(2):
+        page.reload()
+        assert raw(page, OLD) == previous and raw(page) == converted
+    return data
+
+
 def verify(server, page, version):
     def click(name):
-        page.locator(f'[data-cmd="{name}"]:visible').last.click()
+        click_button(page, name)
 
     def play(*keys):
         for key in keys:
             page.keyboard.press(key)
         page.keyboard.press('Space')
-
-    def save():
-        return json.loads(page.evaluate('key => localStorage.getItem(key)', SAVE))
 
     # 旧版を実際に操作して第2面の途中を保存。手順を直接注入しない。
     page.goto(f'http://127.0.0.1:{server.server_port}/beyond6/')
@@ -58,31 +100,35 @@ def verify(server, page, version):
     play('1', 'ArrowRight')
     click('next')
     play('ArrowDown')
-    old = save()
+    previous = raw(page, OLD)
+    old = json.loads(previous)
+    assert raw(page) is None
     assert old == dict(record={'0': dict(steps=1, gold=True)}, index=1, path=[[0, 2]],
                        started=True, ended=False, sound=False, fast=True)
 
     # URL もブラウザの保存領域も変えずに配信内容を更新。
-    server.files = {p.name: p.read_bytes() for p in ROOT.iterdir() if p.suffix in TYPES}
+    server.files = CURRENT_FILES
     page.reload()
     assert page.title() == '影縫いの少女'
-    assert page.locator('html').get_attribute('data-version') == '0.3.1'
-    assert save() == old
+    assert page.locator('html').get_attribute('data-version') == '0.4.0'
+    data = migrated(page, previous)
+    assert set(data['unlocked']) == {'O01', 'O02'}
+    assert not data['ending']
     click('begin')
-    assert save() == old
+    assert current(page) == data
     assert '02' in page.locator('#floorNo').inner_text()
     assert '×2' in page.locator('[data-cmd="speed"]').inner_text()
     assert '音を出す' in page.locator('nav .sound').get_attribute('title')
     assert 'リラ' in page.locator('[data-p="17"]').get_attribute('aria-label')
     click('undo')
-    assert save() == dict(old, path=[])
+    assert current(page) == dict(data, path=[])
     assert 'リラ' in page.locator('[data-p="12"]').get_attribute('aria-label')
     play('ArrowDown')
-    assert save() == old
+    assert current(page) == data
     play('ArrowLeft')
     assert '金の印を獲得' in page.locator('#dialog').inner_text()
-    best = {'0': dict(steps=1, gold=True), '1': dict(steps=2, gold=True)}
-    assert save()['record'] == best
+    best = {'O01': dict(steps=1, gold=True), 'O02': dict(steps=2, gold=True)}
+    assert current(page)['record'] == best
 
     # 目標手数を超えて再挑戦しても、以前の最短記録・金の印は維持する。
     click('retry')
@@ -92,7 +138,154 @@ def verify(server, page, version):
     click('next')
     page.reload()
     click('begin')
-    assert save() == dict(old, index=2, path=[], record=best)
+    after = current(page)
+    assert after['id'] == 'O03' and after['path'] == [] and after['record'] == best
+    assert set(after['unlocked']) == {'O01', 'O02', 'O03'}
+    assert raw(page, OLD) == previous
+
+
+def checkpoints(server, page):
+    """v0.3.1 を実操作で完走し、移行境界の旧記録を採取する。"""
+    # 旧4面は奪った相手が生き残り、鍵を画面で確かめられる③の火球で始める。
+    paths = ['11', '0203', '1044', '32021333', '112300', '1333214421',
+             '11', '03205401', '32015441', '230131542202', '4020541020', '2033430143']
+    page.goto(f'http://127.0.0.1:{server.server_port}/beyond6/')
+    assert page.locator('html').get_attribute('data-version') == '0.3.1'
+    for cmd in ['begin', 'first', 'sound', 'speed']:
+        click_button(page, cmd)
+    for stage, path in enumerate(paths, 1):
+        for turn, (src, d) in enumerate(zip(path[::2], path[1::2]), 1):
+            if src != '0':
+                page.keyboard.press(src)
+            page.keyboard.press(['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'][int(d)])
+            page.keyboard.press('Space')
+            if stage == 4 and turn == 1:
+                middle = raw(page, OLD)
+        assert '金の印を獲得' in page.locator('#dialog').inner_text(), stage
+        if stage == 12:
+            won = raw(page, OLD)
+        click_button(page, 'next')
+    ended = raw(page, OLD)
+    assert '12 / 12' in page.locator('#dialog').inner_text()
+    click_button(page, 'map')
+    click_button(page, 'floor-11')
+    return middle, won, ended, raw(page, OLD)
+
+
+def seed(server, page, previous, v2=None):
+    # 新規コンテキストの空ページで保存値だけを復元。移行後は二度と注入しない。
+    server.files = {**CURRENT_FILES, 'seed.html': b'<!doctype html>'}
+    url = f'http://127.0.0.1:{server.server_port}/beyond6/'
+    page.goto(url + 'seed.html')
+    assert raw(page) is None and raw(page, OLD) is None
+    page.evaluate('([k,v]) => localStorage.setItem(k,v)', [OLD, previous])
+    if v2 is not None:
+        page.evaluate('([k,v]) => localStorage.setItem(k,v)', [SAVE, v2])
+    return url
+
+
+def verify_insert(server, page, previous):
+    page.goto(seed(server, page, previous))
+    data = migrated(page, previous)
+    assert data['id'] == 'O04' and data['path'] == [[3, 2]]
+    assert set(data['unlocked']) == {'O01', 'O02', 'O03', 'N04', 'O04'}
+    for cmd in ['begin', 'menu', 'map', 'chapter-2']:
+        click_button(page, cmd)
+    assert page.locator('[data-stage="O04"]').is_enabled()
+    assert page.locator('[data-stage="O05"]').is_disabled()
+    for cmd in ['chapter-0', 'chapter-1']:
+        click_button(page, cmd)
+    assert page.locator('[data-stage="N04"]').is_enabled()
+    # 章の閲覧だけなら途中の手順も鍵も変わらない。
+    for _ in range(2):
+        click_button(page, 'close')
+    assert current(page) == data
+    assert page.locator('#floorName').inner_text() == '水車の河原'
+    assert '05 / 13' in page.locator('#floorNo').inner_text()
+    assert page.locator('.row.locked').get_attribute('data-id') == '3'
+    click_button(page, 'undo')
+    assert current(page) == dict(data, path=[])
+    for key in ['3', 'ArrowDown', 'Space']:
+        page.keyboard.press(key)
+    assert current(page) == data
+    assert raw(page, OLD) == previous
+
+
+def verify_last(server, page, previous):
+    page.goto(seed(server, page, previous))
+    data = migrated(page, previous)
+    assert data['id'] == 'O12' and data['ending']
+    assert len(data['record']) == 12 and 'N04' not in data['record']
+    assert data['honors'] == {'clear': [12], 'gold': [12]}
+    assert len(data['unlocked']) == 13
+    if data['ended']:
+        assert page.locator('#title .gold').inner_text().strip() == '新しい面へ'
+        page.keyboard.press('Enter')
+        assert page.locator('[data-stage=N04]').is_enabled()
+        page.keyboard.press('Escape')
+        assert current(page) == data
+    click_button(page, 'map')
+    click_button(page, 'ending')
+    assert '12 / 13' in page.locator('#dialog').inner_text()
+    click_button(page, 'map')
+    click_button(page, 'chapter-1')
+    click_button(page, 'floor-3')
+    assert page.locator('#floorName').inner_text() == '兎の飛び石'
+    for key in ['1', 'ArrowRight', 'Space']:
+        page.keyboard.press(key)
+    page.reload()
+    after = current(page)
+    assert after['honors'] == {'clear': [12, 13], 'gold': [12, 13]}
+    assert after['record'] == dict(data['record'], N04=dict(steps=1, gold=True))
+    assert raw(page, OLD) == previous
+
+
+def verify_partial(server, browser, retry):
+    # 達成履歴と閲覧権を別々に調べるため、旧版の実記録の一部を変えた標本も用意。
+    old = json.loads(retry)
+    old['record']['0']['gold'] = False
+    for complete in (True, False):
+        if not complete:
+            old['record'] = {'11': old['record']['11']}
+        previous = json.dumps(old)
+        with session(browser) as page:
+            page.goto(seed(server, page, previous))
+            data = migrated(page, previous)
+            assert data['honors'] == {'clear': [12] if complete else [], 'gold': []}
+            assert data['ending'] and not data['ended']
+            click_button(page, 'map')
+            click_button(page, 'ending')
+            assert 'ふたりの帰り道' in page.locator('#dialog').inner_text()
+            assert raw(page, OLD) == previous
+    print('旧全クリアで金が一部、旧最終面のみクリアの標本で終幕閲覧を確認')
+
+
+def verify_protection(server, browser, middle):
+    old = json.loads(middle)
+    damaged = [
+        ('{', None), (json.dumps(dict(old, index=12)), None),
+        (json.dumps(dict(old, path=[[5, 0]])), None),
+        (json.dumps(dict(old, record={'0': {'steps': 3, 'gold': False}})), None),
+        (middle, '{'), (middle, json.dumps({'id': 'N99', 'record': {}, 'path': []}))
+    ]
+    for i, (v1, v2) in enumerate(damaged):
+        with session(browser) as page:
+            page.goto(seed(server, page, v1, v2))
+            assert '保存できません' in page.locator('#notice').text_content(), i
+            page.keyboard.press('m')
+            assert raw(page, OLD) == v1 and raw(page) == v2
+    # 容量不足と、書き込んでも値が残らない場合。現在のタブでは続きを遊べる。
+    for failure in ["throw new DOMException('容量不足', 'QuotaExceededError')", 'return']:
+        with session(browser) as page:
+            url = seed(server, page, middle)
+            page.add_init_script('Storage.prototype.setItem = () => {' + failure + '}')
+            page.goto(url)
+            click_button(page, 'begin')
+            assert page.locator('#floorName').inner_text() == '水車の河原'
+            assert '保存できません' in page.locator('#notice').text_content()
+            click_button(page, 'undo')
+            assert raw(page, OLD) == middle and raw(page) is None
+    print(f'無効な記録{len(damaged)}種、容量不足と書き込み失敗の模擬を確認')
 
 
 if __name__ == '__main__':
@@ -102,16 +295,24 @@ if __name__ == '__main__':
         try:
             for version, base in BASES.items():
                 names = git('ls-tree', '--name-only', base).decode().splitlines()
-                server.files = {n: git('show', f'{base}/{n}') for n in names if Path(n).suffix in TYPES}
-                page = browser.new_page(viewport={'width': 1366, 'height': 768})
-                page.set_default_timeout(6000)
-                errors = []
-                page.on('pageerror', lambda e: errors.append(str(e)))
-                page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-                verify(server, page, version)
-                page.close()
-                assert not errors, errors
+                legacy = {n: git('show', f'{base}/{n}') for n in names if Path(n).suffix in TYPES}
+                server.files = legacy
+                with session(browser) as page:
+                    verify(server, page, version)
                 print(f'v{version} からの再開、設定、一手戻し、最短手数と金の印の保持を確認')
+                if version == '0.3.1':
+                    server.files = legacy
+                    with session(browser) as page:
+                        middle, won, ended, retry = checkpoints(server, page)
+                    with session(browser) as page:
+                        verify_insert(server, page, middle)
+                    print('旧4面の途中手順、章の閲覧、開放状態を確認')
+                    for previous in [won, ended, retry]:
+                        with session(browser) as page:
+                            verify_last(server, page, previous)
+                    print('旧12面の勝利直後・終幕後・再挑戦、終幕閲覧と全金の達成履歴を確認')
+                    verify_partial(server, browser, retry)
+                    verify_protection(server, browser, middle)
         finally:
             browser.close()
             server.shutdown()

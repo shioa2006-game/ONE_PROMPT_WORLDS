@@ -9,6 +9,7 @@
     gun:  ['火の魔女','火球','直線上の最初の相手に1ダメージ。'],
     hook: ['糸蜘蛛','糸引き','直線上の最初の相手を手前の隣まで引く。'],
     swap: ['鏡狐','鏡渡り','直線上の最初の相手と位置を交換する。'],
+    jump: ['月兎','跳ね針','駒や封晶を越え、2マス先だけに1ダメージ。'],
     king: ['影の主','影の刃','上下左右の隣すべてに1ダメージ。']
   };
   function step(p,d) {
@@ -27,7 +28,9 @@
   function trace(s,actor,kind,d) {
     const from=s.units[actor].p, cells=[],hits=[];
     for(const dir of (kind==='king'?[0,1,2,3]:[d])) {
-      let q=from;
+      // 跳ね針は途中の駒と封晶を飛び越す。盤外から折り返さず、着地点だけを記録する。
+      let q=kind==='jump'?step(from,dir):from;
+      if(q===-1)continue;
       while((q=step(q,dir))!==-1 && !s.walls.includes(q)) {
         cells.push(q);
         const target=at(s,q);
@@ -42,7 +45,7 @@
           hits.push({id:target.id,p:q,to,damage});
           break;
         }
-        if(['push','king','cat'].includes(kind)) break;
+        if(['push','king','cat','jump'].includes(kind)) break;
       }
     }
     return {actor,kind,d,from,cells,hits};

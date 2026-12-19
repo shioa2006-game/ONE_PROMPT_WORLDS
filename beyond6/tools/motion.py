@@ -24,8 +24,9 @@ PROBE = """() => {
         const c=document.querySelector('#effects');
         return !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)
     };
-    window.saved=()=>JSON.parse(localStorage.getItem('onePromptWorlds.beyond6.v1'));
-    window.expected=(i,src,d)=>ClockRules.play(ClockRules.start(Floors[i]),src,d).s;
+    window.saved=()=>JSON.parse(localStorage.getItem('onePromptWorlds.beyond6.v2'));
+    window.initial=id=>ClockRules.start(Floors.find(l=>l.id===id));
+    window.expected=(id,src,d)=>ClockRules.play(initial(id),src,d).s;
 }"""
 
 
@@ -81,8 +82,8 @@ def verify(p):
                 assert move == 0
         assert replay or not toggles
         check_idle([[1, 1]])
-        assert p.evaluate('board') == p.evaluate('expected(0,1,1)')
-        assert p.evaluate('saved().record[0]') == dict(gold=True, steps=1)
+        assert p.evaluate('board') == p.evaluate('expected("O01",1,1)')
+        assert p.evaluate('saved().record.O01') == dict(gold=True, steps=1)
         assert p.evaluate('saved().fast')
         assert p.evaluate('cues.filter(c=>c[0]!=="ready")') == [
             ['pluck', 0], ['pull', 0], ['take', 0], ['launch', 0], ['impact', 0], ['unravel', 0],
@@ -128,14 +129,14 @@ def verify(p):
         check_idle([])
         p.clock.fast_forward(1700)
         assert p.evaluate('!cues.length && !echoes.length && !busy && emptyFx()')
-        assert p.evaluate('board') == p.evaluate('ClockRules.start(Floors[0])')
+        assert p.evaluate('board') == p.evaluate('initial("O01")')
 
     # 空振りで行動を止め、次の手の提供元と鍵の対象を区別する。
     cast(1, 'Up')
     p.clock.fast_forward(490)
     p.keyboard.press('Space')
     check_idle([[1, 0]])
-    assert p.evaluate('board') == p.evaluate('expected(0,1,0)')
+    assert p.evaluate('board') == p.evaluate('expected("O01",1,0)')
     assert p.locator('.row.locked[data-id="1"]').count() == 1
     cast(2, 'Up')
     p.clock.fast_forward(120)
@@ -156,7 +157,7 @@ def verify(p):
         click('speed')
     p.clock.fast_forward(168)
     check_idle([[2, 1]])
-    assert p.evaluate('board') == p.evaluate('expected(0,2,1)')
+    assert p.evaluate('board') == p.evaluate('expected("O01",2,1)')
     assert p.evaluate('Array.from(new Set(framesSeen.map(f=>f[0])))') == [-1, 0, 1, 3]
     assert p.evaluate('cues.filter(c=>c[0]==="impact").map(c=>c[1])') == [0, 1]
     click('retry')
@@ -164,9 +165,10 @@ def verify(p):
     p.clock.fast_forward(180)
     click('menu')
     click('map')
+    click('chapter-1')
     click('floor-1')
     check_idle([])
-    assert p.evaluate('board') == p.evaluate('ClockRules.start(Floors[1])')
+    assert p.evaluate('board') == p.evaluate('initial("O02")')
     p.keyboard.press('ArrowDown')
     p.clock.fast_forward(64)
     click('menu')
@@ -174,26 +176,33 @@ def verify(p):
     assert p.locator('#title').is_visible()
     click('begin')
     check_idle([[0, 2]])
-    assert p.evaluate('board') == p.evaluate('expected(1,0,2)')
+    assert p.evaluate('board') == p.evaluate('expected("O02",0,2)')
     print('中断、スキップ、休みと鍵、敗北、一手戻し、再挑戦、連続行動、面変更と再開を確認')
 
 
+def resume(p, stage, path, speed):
+    # テスト用の v2 に面IDと途中手順を置く。局面はゲーム自身に復元させる。
+    p.evaluate("""([id,path,fast])=>localStorage.setItem('onePromptWorlds.beyond6.v2',
+        JSON.stringify({...saved(),id,path,fast,sound:false}))""", [stage, path, speed == 2])
+    p.reload()
+    p.evaluate(PROBE)
+    p.locator('[data-cmd=begin]').evaluate('el=>el.click()')
+    p.clock.fast_forward(80)
+    assert p.evaluate('saved().id') == stage
+
+
 def verify_casts(p, speed):
-    # 各面に対応する途中手順だけをテスト領域に置き、局面はゲーム自身に復元させる。
     for stage, path, src, direction, kind, hits, impact in [
-        (1, [], 1, 1, 'push', 1, 242),
-        (1, [], 1, 0, 'push', 0, 242),
-        (2, [], 1, 1, 'gun', 1, 303),
-        (3, [], 1, 0, 'hook', 1, 326),
-        (5, [], 1, 1, 'swap', 1, 281),
-        (10, [[1, 0], [3, 1]], 5, 4, 'king', 3, 291),
+        ('O01', [], 1, 1, 'push', 1, 242),
+        ('O01', [], 1, 0, 'push', 0, 242),
+        ('O02', [], 1, 1, 'gun', 1, 303),
+        ('O03', [], 1, 0, 'hook', 1, 326),
+        ('O05', [], 1, 1, 'swap', 1, 281),
+        ('O10', [[1, 0], [3, 1]], 5, 4, 'king', 3, 291),
+        ('N04', [], 1, 0, 'jump', 0, 265),
+        ('N04', [], 1, 1, 'jump', 1, 265),
     ]:
-        p.evaluate("""([index,path,fast])=>localStorage.setItem('onePromptWorlds.beyond6.v1',
-            JSON.stringify({...saved(),index,path,fast,sound:false}))""", [stage-1, path, speed == 2])
-        p.reload()
-        p.evaluate(PROBE)
-        p.locator('[data-cmd=begin]').evaluate('el=>el.click()')
-        p.clock.fast_forward(80)
+        resume(p, stage, path, speed)
         event, final = p.evaluate("""([src,d])=>{
             const {events,s}=ClockRules.play(board,src,d);
             return [events[0],s]
@@ -216,16 +225,22 @@ def verify_casts(p, speed):
             assert p.evaluate('cues.map(c=>c[0]).filter(k=>k!=="ready")') == expected
         # 倍速で奇数 ms の接触を通る場合は、接触を超えた最初の整数 ms に指示が出る。
         arrival = (impact + speed - 1) // speed
+        if kind == 'jump':
+            assert event['cells'] == ([12] if hits else [0])
+            assert p.evaluate('a=>Motion.plan(a).total', event) == (465 if hits else 419)
         p.clock.fast_forward(arrival - 16)
         assert p.evaluate('echoes') == [kind]
         assert p.evaluate('framesSeen.at(-1)[4]===0 && !cues.some(c=>c[0]==="impact")')
+        assert p.evaluate('cues.filter(c=>c[0]==="launch").length') == 1
         p.clock.fast_forward(16)
         assert p.evaluate('framesSeen.at(-1)[1]') == arrival * speed
         assert p.evaluate('cues.filter(c=>c[0]==="impact").length') == int(hits > 0)
         move = p.evaluate('framesSeen.at(-1)[4]')
-        if kind == 'swap' and arrival * speed > impact:
-            # 鏡渡りは接触後の停止がなく、倍速で281 msを越えた282 msには移動を始める。
+        if (kind == 'swap' or (kind == 'jump' and not hits)) and arrival * speed > impact:
+            # 停止なしで接触を1 ms越える。鏡は移動を始め、跳ね針の空振りは補間値だけ進む。
             assert 0 < move < .001
+            if kind == 'jump':
+                assert event['after']['units'] == p.evaluate('board.units')
         else:
             assert move == 0
         p.clock.fast_forward(110 // speed)
@@ -234,8 +249,73 @@ def verify_casts(p, speed):
         p.keyboard.press('Space')
         p.clock.fast_forward(80)
         assert p.evaluate('board') == final and p.evaluate('emptyFx()')
-    print(f'{speed}倍速、取得{THREAD // speed} ms。5種類の分身・空振り・3体同時命中で、'
+    print(f'{speed}倍速、取得{THREAD // speed} ms。6種類の分身・空振り・3体同時命中で、'
           '取得音・接触時刻と移動開始・確定結果を確認')
+
+
+def verify_jump(p):
+    # 兎の飛び石。B3 の封晶を越えて C3 の主に着弾し、残した魔女につなげる。
+    resume(p, 'N04', [], 1)
+    hp = p.locator('#stats .king svg[fill="currentColor"]')
+    speed = p.locator('[data-cmd=speed]')
+    p.keyboard.press('m')
+    assert p.evaluate('saved().sound')
+    p.keyboard.press('1')
+    p.keyboard.press('ArrowRight')
+    p.clock.fast_forward(448)
+    assert p.evaluate('framesSeen.at(-1).slice(0,2)') == [0, 108]
+    assert p.evaluate('!cues.some(c=>c[0]==="launch")')
+    speed.evaluate('el=>el.click()')
+    p.clock.fast_forward(16)  # 480 ms、射出
+    assert p.evaluate('framesSeen.at(-1).slice(0,2)') == [0, 140]
+    assert p.evaluate('cues.at(-1)') == ['launch', 0]
+    p.clock.fast_forward(46)
+    speed.evaluate('el=>el.click()')
+    p.clock.fast_forward(17)  # 589 ms、接触の1コマ前
+    assert hp.count() == 2 and p.evaluate('!emptyFx() && !cues.some(c=>c[0]==="impact")')
+    p.clock.fast_forward(16)  # 605 ms、着弾
+    assert hp.count() == 1 and p.evaluate('cues.at(-1)') == ['impact', 0]
+    p.clock.fast_forward(110)
+    p.clock.fast_forward(90)  # 805 ms、魔女に交代
+    assert p.evaluate('framesSeen.at(-1).slice(0,2)') == [2, 0]
+    assert p.evaluate('cues.filter(c=>c[0]==="impact").length') == 1
+    assert p.evaluate('Array.from(new Set(echoes))') == ['jump']
+    p.keyboard.press('Space')
+    p.clock.fast_forward(80)
+    assert p.evaluate('!busy && emptyFx() && board.out==="win"')
+    assert p.evaluate('saved().record.N04') == dict(steps=1, gold=True)
+
+    # 飛行中の一手戻しとスキップ。古い技の余韻や遅れた命中を残さない。
+    p.keyboard.press('r')
+    p.clock.fast_forward(80)
+    for key in ('z', 'Space'):
+        p.keyboard.press('1')
+        p.keyboard.press('ArrowRight')
+        p.clock.fast_forward(550)
+        assert p.evaluate('busy && !emptyFx()')
+        p.keyboard.press(key)
+        p.evaluate('clearLog()')
+        p.clock.fast_forward(1600)
+        assert p.evaluate('!busy && emptyFx() && !cues.length && !echoes.length')
+        assert p.evaluate('saved().path') == ([] if key == 'z' else [[1, 1]])
+        assert p.evaluate('board') == p.evaluate('initial("N04")' if key == 'z' else 'expected("N04",1,1)')
+
+    # 上へ一歩。兎本人は右端から空マスへ飛ばす。分身と打撃音は出ない。
+    p.keyboard.press('r')
+    p.clock.fast_forward(80)
+    p.evaluate('clearLog()')
+    p.keyboard.press('ArrowUp')
+    p.clock.fast_forward(248)
+    p.clock.fast_forward(56)
+    assert p.evaluate('framesSeen.at(-1).slice(0,2)') == [1, 56]
+    assert p.evaluate('cues.at(-1)') == ['launch', 1]
+    p.clock.fast_forward(102)
+    assert p.evaluate('!echoes.length && !emptyFx() && !cues.some(c=>c[0]==="impact")')
+    p.keyboard.press('Space')
+    p.clock.fast_forward(80)
+    assert p.evaluate('!busy && emptyFx()')
+    assert p.evaluate('board') == p.evaluate('expected("N04",0,0)')
+    print('跳ね針の速度変更・射出と着弾・主の体力・魔女への交代・中断・兎本人の空振りを確認')
 
 
 if __name__ == '__main__':
@@ -250,6 +330,7 @@ if __name__ == '__main__':
             verify(page)
             verify_casts(page, 1)
             verify_casts(page, 2)
+            verify_jump(page)
             assert not errors, errors
         finally:
             browser.close()

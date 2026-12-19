@@ -3,7 +3,8 @@ const R=require('../rules.js');
 function search(level,opts={}) {
   const start=R.start(level);
   let pool=[{s:start,path:''}],best=null,fast=null,n=0;
-  for(let t=0;t<level.limit;t++){
+  const limit=opts.gold?level.par:level.limit;
+  for(let t=0;t<limit;t++){
     const seen=new Set(),next=[];
     for(const {s,path} of pool){
       const effects=new Set();
@@ -18,6 +19,8 @@ function search(level,opts={}) {
         if(opts.noCross&&state.cross)continue;
         if(opts.noHurt&&state.units[0].hp<2)continue;
         if(state.out==='win'){
+          // 通常の最短解が金を満たさなくても、目標手数までは他の経路を探索する。
+          if(opts.gold&&!state.cross)continue;
           const w={path:p,n,ff:state.cross,hp:state.units[0].hp,steps:t+1};
           if(!fast||fast.hp<w.hp||fast.hp===w.hp&&fast.ff<w.ff)fast=w;
           if(w.hp===2&&w.ff&&(!best||best.ff<w.ff))best=w;
@@ -47,10 +50,11 @@ module.exports={search,detail};
 if(require.main===module){
   const levels=require('../levels.js');
   for(let [i,l] of levels.entries()){
-    if(process.argv[2]&&+process.argv[2]!==i+1)continue;
+    if(process.argv[2]&&process.argv[2]!==l.id&&+process.argv[2]!==i+1)continue;
     const {fast,best,n}=search(l);
+    const gold=search(l,{gold:true}).fast;
     const a=search(l,{noCross:true}).fast, b=best||search(l,{noHurt:true}).fast;
-    console.log(i+1,l.name,fast?.path,fast?.ff,'無傷',b?.path,b?.ff,'直接',a?.path,n);
+    console.log(i+1,l.id,l.name,'最短',fast?.path,fast?.ff,'金',gold?.path,'無傷',b?.path,b?.ff,'直接',a?.path,n);
     if(process.argv[2]&&fast)detail(l,process.argv[3]||fast.path);
   }
 }

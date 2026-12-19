@@ -57,7 +57,7 @@ button:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
 header{height:85px;display:flex;align-items:center;gap:15px;color:#fffbe5;text-shadow:0 2px 5px #0a0c26,0 0 10px #161130}
 #clock{width:78px;height:78px;filter:drop-shadow(0 4px 5px #100c2699)}
 .floor{min-width:231px}
-#floorNo{font:700 15px/1.5 Georgia,serif;color:var(--gold);letter-spacing:.2em}
+#floorNo{font:700 15px/1.5 var(--serif);color:var(--gold);letter-spacing:.035em}
 #floorName{font-size:30px;line-height:1.36;letter-spacing:.085em}
 #hours{display:flex;gap:12px;align-items:center;position:relative}
 #hours:before{content:"";height:1px;position:absolute;left:0;right:0;background:#f2c6839c}
@@ -123,6 +123,7 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 .count3 .row .skill{font-size:19px}
 #guide{margin-top:auto;min-height:106px;padding:10px 13px;background:#100f2abf;border:1px solid #66557d;border-radius:12px}
 #guide h3{display:flex;align-items:center;gap:7px;color:var(--aqua);font-size:17px;line-height:1.55;margin:0 0 4px}
+#guide .noxTip .nox{width:34px}
 #guide p{font-size:15.5px;line-height:1.56;color:#fff5e6;font-weight:600}
 #guide strong{color:var(--gold)}
 #guide .cancel{font-size:14px;padding:0 8px;margin-left:auto;color:var(--cream);box-shadow:none}
@@ -163,11 +164,6 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 .advice{display:flex;align-items:center;gap:15px;padding:16px;margin:22px auto 8px;background:#100e2bcc;border-radius:14px;text-align:left;line-height:1.7;font-size:18px}
 .advice b{color:var(--aqua);display:block;letter-spacing:.075em}
 .advice .nox{width:91px;transform:rotate(-8deg)}
-.map{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px auto 19px}
-.map button{height:122px;flex-direction:column;gap:4px;font-size:16px}
-.map b{font:700 28px Georgia;color:var(--gold)}
-.map small{font-size:14px;color:#f5dbb1}
-.map .here{border-color:var(--aqua);background:linear-gradient(#246277,#193a53)}
 #dialog .medal{color:var(--gold);display:flex;justify-content:center;align-items:center;gap:9px;font-size:16px;margin-top:15px}
 #dialog .dim{color:#c8bed7}
 #dialog .tally{display:flex;justify-content:space-around;background:#100e2b95;padding:12px 3px;border-block:1px solid #947554;font-size:16px}
@@ -189,8 +185,6 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 }
 @media(max-width:790px){
  #dialog.wide,#dialog.help{width:555px;padding:22px 21px}
- .map{grid-template-columns:repeat(3,1fr);gap:9px;margin:12px auto}
- .map button{height:95px}
  .skilllist{padding:5px}
  .skilllist span{font-size:14px;gap:5px}
  .skilllist b,.skilllist em{min-width:56px}
@@ -244,4 +238,75 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  #tools kbd{display:none}
  #tools svg{width:26px;height:26px}
  #notice{width:max-content;max-width:94%;font-size:14px}
+}
+
+/* 旅の地図。小さな画面でも実寸のまま、章の風景を縦に連ねる。 */
+#dialog.atlas{transform:translate(-50%,-50%);width:min(900px,96vw);padding:21px 26px;max-height:calc(100dvh - 18px);overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.atlas .chartTitle,.atlas .stats,.atlas .stats span,.atlas .pin,#dialog.atlas h2,.thread,.seal{display:flex;align-items:center}
+.atlas .chartTitle{justify-content:space-between;margin:0 48px 17px 3px}
+#dialog.atlas h2{margin:0;font-size:26px;gap:10px}
+.atlas h2 svg,.atlas .stats span,.atlas .gilt,.horizon{color:var(--gold)}
+.atlas .stats{gap:18px;font-size:15px;font-variant-numeric:tabular-nums}
+.atlas .stats span{gap:5px}
+.lands,.stops{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.land,.horizon{position:relative;overflow:hidden;isolation:isolate;text-shadow:0 2px 4px #060a28,0 0 12px #0c1336;border-radius:15px;text-align:left}
+.land{height:clamp(155px,27vh,205px);justify-content:start;padding:0 5%;border:1px solid #d7b689}
+.land:after,.horizon:after{position:absolute;inset:0;content:'';background:linear-gradient(95deg,#0b1235e8,#130f38a8 41%,transparent 72%),linear-gradient(0deg,#06062870,transparent 54%);z-index:-1}
+.atlas [data-land]{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.landtext{display:grid;justify-items:start;gap:4px}
+.chapterNo,.horizon>div{font:700 16px var(--serif);letter-spacing:.16em;color:#ffdfa0}
+.land b,.horizon b{font:900 27px/1.5 var(--serif);letter-spacing:.08em;color:var(--cream)}
+.thread{height:22px;position:relative;margin:2px 6px 6px;gap:23px}
+.thread:before{content:'';position:absolute;width:100%;border-top:1px dashed #ffdb97}
+.thread i{width:11px;height:11px;transform:rotate(45deg);background:#191939;border:1.5px solid #efd092}
+.thread .gilt{background:#fff3ac;box-shadow:0 0 8px #ffb83a}
+.thread .done{background:#cecee8}
+.thread .beacon{background:var(--aqua);box-shadow:0 0 8px #6bffee;border-color:white}
+.atlas .pin{position:absolute;right:10px;top:10px;padding:3px 10px;border-radius:11px;gap:3px;background:#111838dc;font-size:13px;color:var(--aqua);border:1px solid #9be6ebad}
+.pin.sealed{color:#f0e3f1;border-color:#d2cbda6e}
+.atlas .here{border:2px solid var(--aqua)}
+.atlas .ahead:not(.here){border:2px solid var(--gold)}
+.atlas .ahead:not(.here) .pin{color:var(--gold);border-color:#edcc8f}
+.horizon{border:1px solid #caab71;margin-bottom:15px;height:clamp(110px,24vh,198px);display:flex;align-items:center;padding:0 5%}
+.horizon b{display:block;margin:5px 0}
+.horizon .stats{color:var(--cream);letter-spacing:0;font-family:var(--sans)}
+.horizon [data-land]{object-position:center 50%}
+.stop{justify-content:start;gap:8px;padding:8px 12px;min-height:90px}
+.stop.here{background:linear-gradient(145deg,#226272,#203357)}
+.stop:disabled{opacity:.75;background:#181936;color:#c2c1d7;border-color:#676686}
+.ordinal{font:700 22px Georgia;color:var(--gold)}
+.stop canvas{width:63px;height:63px}
+.stopText{text-align:left;display:grid;gap:4px}
+.stopText b{font:900 21px var(--serif);letter-spacing:.04em}
+.stopText small{font-size:13px;color:#c9d7ef}
+.here .stopText small,.ahead .stopText small{color:var(--aqua)}
+.seal{margin-left:auto;flex-direction:column;gap:5px;color:#d4d4e2;font-size:13px}
+.seal svg{width:23px;height:23px}
+.caution{font-size:14px;margin-top:16px;color:#dfdaef}
+#dialog.atlas .actions{margin-top:18px}
+#dialog.atlas .close{top:20px;right:20px}
+@media(max-width:785px){
+ #dialog.atlas{width:min(510px,96vw);padding:13px}
+ #dialog.atlas .close{right:9px;top:9px}
+ #dialog.atlas h2{font-size:21px;gap:7px}
+ .atlas .chartTitle{flex-direction:column;align-items:start;gap:4px;margin:0 0 11px 3px}
+ .lands,.stops{grid-template-columns:1fr;gap:9px}
+ .atlas .stats{font-size:13px;gap:13px}
+ .land,.horizon{height:clamp(98px,16.3dvh,154px);padding:0 4%}
+ .landtext{gap:0}
+ .land b,.horizon b{font-size:20px}
+ .chapterNo,.horizon>div{font-size:13px}
+ .atlas .pin{font-size:11px;right:6px;top:6px;padding:2px 6px}
+ .thread{height:15px;margin:0 4px 4px;gap:20px}
+ .thread i{height:8px;width:8px}
+ #dialog.atlas .actions{margin-top:12px;gap:9px}
+ #dialog.atlas .actions button{min-width:118px;height:43px;font-size:15px;padding:0 11px}
+ .stop{gap:6px;padding:5px 10px;min-height:clamp(60px,10.3dvh,82px)}
+ .stop canvas{width:48px;height:48px}
+ .ordinal{font-size:17px}
+ .stopText b{font-size:17px}
+ .stopText small,.seal,.caution{font-size:12px}
+ .seal svg{width:18px;height:18px}
+ .caution{margin-top:10px}
+ .horizon{margin-bottom:10px}
 }

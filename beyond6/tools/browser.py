@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 import sys
 
 root = Path(__file__).resolve().parents[1]
-paths = ['11','0203','1044','22021333','112300','1333214421','11','03205401','32015441','230131542202','4020541020','2033430143']
+paths = ['11','0203','1044','11','22021333','112300','1333214421','11','03205401','32015441','230131542202','4020541020','2033430143']
 dest = Path(os.environ.get('SHOTS_DIR', Path(__file__).parent/'shots'))
 url = sys.argv[1] if len(sys.argv)>1 else (root/'index.html').as_uri()
 def screen(name):
@@ -40,7 +40,7 @@ with sync_playwright() as pw:
     print('Chromium',b.version,url,flush=True)
     title = '影縫いの少女'
     assert page.title() == title
-    assert page.locator('#title .version').inner_text() == 'v0.3.1'
+    assert page.locator('#title .version').inner_text() == 'v0.4.0'
     assert page.locator('#marque h1').text_content() == title
     page.wait_for_timeout(250)
     screen('title')
@@ -105,17 +105,25 @@ with sync_playwright() as pw:
     screen('hint')
     button('close')
     for i,path in enumerate(paths):
-        assert page.locator('#floorNo').inner_text().startswith('STAGE %02d'%(i+1))
+        chapter = 1 if i<4 else 2+(i-4)//3
+        label = page.locator('#floorNo').inner_text()
+        assert label.startswith('第%d章'%chapter) and label.endswith('%02d / 13'%(i+1)), label
+        if i == 3:
+            assert 'ノクス' in page.locator('#guide').inner_text()
+            button('hint')
+            button('more')
+            assert '跳ね針' in page.locator('#dialog').inner_text()
+            button('close')
         page.mouse.move(1300,600)
         screen('floor%d'%(i+1))
         assert page.locator('#tools').evaluate('(el) => el.getBoundingClientRect().bottom < el.parentNode.getBoundingClientRect().bottom')
         assert page.locator('.row').evaluate_all('(els) => els.every(el => el.scrollWidth <= el.clientWidth + 1)')
-        if i in (5,7,9,11):
+        if i in (6,8,10,12):
             page.locator('.row[data-id="2"]').click()
             screen('select%d'%(i+1))
             press('Escape')
-        if i in (0,1,2,4,8,11):
-            a,cell_id=[(1,13),(0,17),(1,2),(1,24),(3,22),(2,7)][[0,1,2,4,8,11].index(i)]
+        if i in (0,1,2,3,5,9,12):
+            a,cell_id=[(1,13),(0,17),(1,2),(1,12),(1,24),(3,22),(2,7)][[0,1,2,3,5,9,12].index(i)]
             if a:press(str(a))
             page.locator('[data-p="'+str(cell_id)+'"]').hover()
             screen('preview%d'%(i+1))
@@ -134,19 +142,43 @@ with sync_playwright() as pw:
         button('next')
     page.wait_for_timeout(400)
     screen('end')
-    assert '12 / 12' in page.locator('#dialog').inner_text()
+    assert '13 / 13' in page.locator('#dialog').inner_text()
     button('backtitle')
     page.reload()
     button('map')
     button('ending')
     button('map')
     screen('map')
-    button('floor-6')
+    assert page.locator('.lands .gilt').count()==13
+    for chapter in range(1,5):
+        button('chapter-'+str(chapter))
+        assert page.locator('.stop .gilt').count()==(4 if chapter==1 else 3)
+        screen('chapter'+str(chapter))
+        button('chapter-0')
+    button('chapter-3')
+    button('floor-7')
     assert '風渡る丘' in page.locator('#floorName').inner_text()
     button('menu')
     button('backtitle')
     button('begin')
     assert '風渡る丘' in page.locator('#floorName').inner_text()
+    # 盤面を動かしたまま地図を往復。再選択しない限りは戻す履歴も維持する。
+    button('menu')
+    button('map')
+    button('chapter-2')
+    button('floor-4')
+    play('22')
+    snapshot = page.evaluate("localStorage.getItem('onePromptWorlds.beyond6.v2')")
+    labels = page.locator('#cells button').evaluate_all('els=>els.map(e=>e.ariaLabel)')
+    button('menu')
+    button('map')
+    button('chapter-4')
+    press('Escape')
+    press('Escape')
+    assert page.evaluate("localStorage.getItem('onePromptWorlds.beyond6.v2')")==snapshot
+    assert page.locator('#cells button').evaluate_all('els=>els.map(e=>e.ariaLabel)')==labels
+    button('undo')
+    assert '残り 4 手' in ' '.join(page.locator('#stats').inner_text().split())
     assert not errors,errors
     print('All OK')
     b.close()

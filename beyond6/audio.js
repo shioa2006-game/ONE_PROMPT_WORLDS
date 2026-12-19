@@ -314,6 +314,10 @@
       switch (a.kind) {
         case 'push': brush(650, 2680, prep, .146, 0, prep * .51); break;
         case 'gun': brush(280, 2020, prep, .274, 0, prep * .73); break;
+        case 'jump':
+          // 耳をたわめて弦を短く張る。発射の前に収まる音。
+          slide('pluck', 392, 587, hero ? .14 : .092, .080, 0, .032);
+          break;
         case 'hook': slide('silk', 439, 521, prep, .051); break;
         case 'swap': slide('sine', 547, 587, prep, .068, 0, prep * .73); break;
         case 'king': slide('iron', 132, 149, prep, .128, 0, prep * .64); break;
@@ -329,6 +333,13 @@
         case 'gun':
           brush(1660, 270, .249, .311, 0, .021);
           slide('bass', 156, 56, .207, .153);
+          break;
+        case 'jump':
+          // 盤外・封晶なら不発。飛べる時だけ、上って下りる笛を着点側に渡す。
+          if (!a.cells.length) break;
+          slide('sine', 783, 1175, .078, .075);
+          slide('sine', 1175, 881, .084, .049, .043, .009, panOf(a.cells[0]));
+          brush(1620, 3920, .115, .108, 0, .031);
           break;
         case 'hook':
           brush(790, 4730, .096, .118, 0, .017);
@@ -380,6 +391,11 @@
       brush(1670, 112, .212, .42);
       brush(2520, 530, .123, .241, .019);
       slide('triangle', 97, 52, .242, .142);
+    } else if (a.kind === 'jump') {
+      // 着地の一粒だけを澄ませる。同士討ちや解放の音が続くときは控えめに。
+      brush(3820, 1210, .052, .205);
+      slide('pluck', 443, 221, .145, .098);
+      ping(86, 0, .247, friendly || freed ? .051 : .085);
     } else {
       brush(3160, 520, .128, .256);
       slide('iron', 306, 144, .218, .124);
