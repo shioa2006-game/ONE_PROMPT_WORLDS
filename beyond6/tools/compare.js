@@ -15,13 +15,15 @@ if (!process.argv[2]) throw Error('引数に比較元のゲームのフォルダ
 const original = load(path.resolve(process.argv[2]));
 const port = load(path.resolve(__dirname, '..'));
 assert.equal(port.levels.length, 12);
-assert.deepEqual(port.levels, original.levels);
+// 世界観に合わせたステージ名だけを除外。配列順、配置、HP、行動方向、上限は照合する。
+const layout = ({name, ...data}) => data;
+assert.deepEqual(port.levels.map(layout), original.levels.map(layout));
 
 let turns = 0, events = 0;
 for (const [i, level] of original.levels.entries()) {
   const other = port.levels[i];
   const solution = original.search(level).fast;
-  assert(solution, (i + 1) + '階に解がない');
+  assert(solution, (i + 1) + '面に解がない');
   assert.deepEqual(port.search(other).fast, solution);
   let a = original.rules.start(level), b = port.rules.start(other);
   assert.deepEqual(b, a);
@@ -38,6 +40,32 @@ for (const [i, level] of original.levels.entries()) {
   }
   assert.equal(b.out, 'win');
   assert.equal(b.turn, solution.steps);
-  console.log(i + 1, level.name, '最短', b.turn, '同士討ち', b.cross, '残り体力', b.units[0].hp);
+  console.log(i + 1, other.name, '最短', b.turn, '同士討ち', b.cross, '残り体力', b.units[0].hp);
 }
 console.log('一致', turns, '手、行動記録', events, '件');
+
+// 途中の寄り道、手数切れ、同士討ち回数が異なる局面も含めて照合する。
+// 初期状態は上で比較済み。両方の出力が一致したら次の入力は一方だけを保持する。
+if (process.argv.includes('--all')) {
+  let states = 0, choices = 0, actions = 0;
+  for (const level of original.levels) {
+    let layer = [original.rules.start(level)];
+    while (layer.length) {
+      const next = new Map();
+      for (const s of layer) {
+        states++;
+        const moves = original.rules.moves(s);
+        assert.deepEqual(port.rules.moves(s), moves);
+        for (const m of moves) {
+          const result = original.rules.play(s, m.source, m.d);
+          assert.deepEqual(port.rules.play(s, m.source, m.d), result);
+          choices++;
+          actions += result.events.length;
+          if (!result.s.out) next.set(JSON.stringify(result.s), result.s);
+        }
+      }
+      layer = Array.from(next.values());
+    }
+  }
+  console.log('全状態で一致', states, '局面、', choices, '手、行動記録', actions, '件');
+}

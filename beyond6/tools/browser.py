@@ -6,11 +6,12 @@ import sys
 
 root = Path(__file__).resolve().parents[1]
 paths = ['11','0203','1044','22021333','112300','1333214421','11','03205401','32015441','230131542202','4020541020','2033430143']
-dest = Path(__file__).parent/'shots'
+dest = Path(os.environ.get('SHOTS_DIR', Path(__file__).parent/'shots'))
 url = sys.argv[1] if len(sys.argv)>1 else (root/'index.html').as_uri()
 def screen(name):
     if os.environ.get('CAPTURE'):
-        dest.mkdir(exist_ok=True)
+        dest.mkdir(exist_ok=True, parents=True)
+        page.wait_for_timeout(300)
         page.screenshot(path=dest/(name+'.png'))
 def button(cmd):
     page.locator('button[data-cmd="'+cmd+'"]').last.click()
@@ -25,7 +26,7 @@ def play(path):
         if os.environ.get('FAST'):
             press('Space')
         else:
-            page.wait_for_function("""() => document.querySelector('#dialog h2') || /次の一手|残り一手|一歩移動　|クリックで盗む|次の手で解錠/.test(document.querySelector('#guide h3').innerText)""")
+            page.wait_for_function("""() => document.querySelector('#dialog h2') || /次の一手|残り一手|一歩移動　|影を奪う|次の手で解錠/.test(document.querySelector('#guide h3').innerText)""")
 errors=[]
 with sync_playwright() as pw:
     b=pw.chromium.launch()
@@ -37,8 +38,9 @@ with sync_playwright() as pw:
     page.on('requestfailed',lambda req:errors.append(req.url))
     page.goto(url)
     print('Chromium',b.version,url,flush=True)
-    title = '一手泥棒 ― 黒猫は夜明けを盗み返す ―'
+    title = '影縫いの少女'
     assert page.title() == title
+    assert page.locator('#title .version').inner_text() == 'v0.2.0'
     assert page.locator('#marque h1').text_content() == title
     page.wait_for_timeout(250)
     screen('title')
@@ -46,10 +48,12 @@ with sync_playwright() as pw:
     screen('help')
     button('close')
     button('begin')
+    screen('intro')
     button('first')
     screen('play')
     tile(17)
     page.locator('[data-p="13"]').hover()
+    assert '右へ1マス押し出す' in page.locator('#guide').inner_text()
     screen('aim')
     page.mouse.click(500,420,button='right')
     assert '解除' not in page.locator('#guide').inner_text()
@@ -76,7 +80,7 @@ with sync_playwright() as pw:
     press('Space')
     tile(2)
     press('Space')
-    assert '鐘が鳴った' in page.locator('#dialog').inner_text()
+    assert '影が満ちた' in page.locator('#dialog').inner_text()
     screen('lose')
     button('undo')
     button('retry')
@@ -86,7 +90,7 @@ with sync_playwright() as pw:
     tile(4)
     tile(2)
     press('Space')
-    assert '捕まる' in page.locator('#dialog').inner_text()
+    assert 'リラ、ひと休み' in page.locator('#dialog').inner_text()
     screen('ko')
     button('replay')
     press('Space')
@@ -94,13 +98,18 @@ with sync_playwright() as pw:
     assert '残り 1 手' in ' '.join(page.locator('#stats').inner_text().split())
     press('r')
     button('hint')
+    assert 'ノクスのヒント' in page.locator('#dialog').inner_text()
+    screen('note')
     button('more')
+    assert '槍突き' in page.locator('#dialog').inner_text()
     screen('hint')
     button('close')
     for i,path in enumerate(paths):
-        assert page.locator('#floorNo').inner_text().startswith('第 %02d 階'%(i+1))
+        assert page.locator('#floorNo').inner_text().startswith('STAGE %02d'%(i+1))
         page.mouse.move(1300,600)
         screen('floor%d'%(i+1))
+        assert page.locator('#tools').evaluate('(el) => el.getBoundingClientRect().bottom < el.parentNode.getBoundingClientRect().bottom')
+        assert page.locator('.row').evaluate_all('(els) => els.every(el => el.scrollWidth <= el.clientWidth + 1)')
         if i in (5,7,9,11):
             page.locator('.row[data-id="2"]').click()
             screen('select%d'%(i+1))
@@ -133,11 +142,11 @@ with sync_playwright() as pw:
     button('map')
     screen('map')
     button('floor-6')
-    assert '踊る人形' in page.locator('#floorName').inner_text()
+    assert '風渡る丘' in page.locator('#floorName').inner_text()
     button('menu')
     button('backtitle')
     button('begin')
-    assert '踊る人形' in page.locator('#floorName').inner_text()
+    assert '風渡る丘' in page.locator('#floorName').inner_text()
     assert not errors,errors
     print('All OK')
     b.close()
