@@ -647,5 +647,19 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-19',
     accent: '#ffcf7b'
+  },
+  {
+    title: '家系樹',
+    subtitle: '― きみの木陰で、また会おう ―',
+    genre: '世代継承・荒野探索',
+    description: '旅から帰った子は木になり、その実から、面影を継いだ子が生まれる。三人の芽の子を送り出し、かつての仲間の木陰でひと休み。世代を重ねて、涸れた源泉をめざそう。',
+    path: 'game48/index.html',
+    thumbnail: 'assets/thumbs/game48.webp',
+    thumbnailSmall: 'assets/thumbs/game48-640.webp',
+    thumbnailAlt: '光る実を下げた大樹を、花や巻きひげ、綿毛をつけた三人の芽の子が見上げる『家系樹』のタイトル画面。',
+    controls: 'マウス',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-19',
+    accent: '#a8e494'
   }
 ];
