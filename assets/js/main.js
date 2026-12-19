@@ -52,7 +52,10 @@
 
   function toList(v) { return v == null ? [] : (Array.isArray(v) ? v : [v]); }
 
-  function fullTitle(game) { return game.title + (game.subtitle ? ' ― ' + game.subtitle : ''); }
+  function fullTitle(game) {
+    if (!game.subtitle) return game.title;
+    return game.title + (/^―/.test(game.subtitle) ? ' ' : ' ― ') + game.subtitle;
+  }
 
   function shortDate(iso) { return iso.slice(2).replace(/-/g, '/'); }
 

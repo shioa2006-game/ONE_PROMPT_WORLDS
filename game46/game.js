@@ -106,7 +106,7 @@ function title(){
  hide();anim=null;mode='title';$('game').hidden=true;$('title').hidden=false;
  $('title').innerHTML=soundButton()+
  '<div id="marque"><canvas id="crest" width="690" height="212"></canvas>'+eye('CLOCKWORK CAPER')+
- '<h1>一手泥棒</h1><p>敵の一手を盗み、時を取り戻せ。</p>'+
+ '<h1><span class="wordmark">一手泥棒</span> <span class="subtitle">― 黒猫は夜明けを盗み返す ―</span></h1>'+
  btn('begin',(data.ended?'最初から遊ぶ':data.started?'つづきから':'盗みに入る')+icon('next',25),'gold')+
  '<div class="sub">'+(data.started?btn('map',icon('tower')+'階を選ぶ','dark'):'')+
  btn('help',icon('help')+'遊び方','dark')+'</div></div>';

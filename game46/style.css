@@ -44,12 +44,17 @@ svg{vertical-align:middle}
 }
 #crest{margin:auto;width:345px;height:106px;margin-bottom:5px}
 #marque .eyebrow{width:410px;margin:auto;font-size:16px;letter-spacing:.36em}
-#marque h1{
- font-size:124px;letter-spacing:.015em;line-height:1.29;margin:6px -20px 9px;
+#marque h1{margin:6px -20px 39px}
+#marque .wordmark{
+ display:block;font-size:124px;letter-spacing:.015em;line-height:1.29;
  background:linear-gradient(#fffbe4 20%,#ffedb4 52%,#df964d 96%);background-clip:text;color:transparent;
  -webkit-text-stroke:1.4px #ffedba;filter:drop-shadow(0 3px #ac5937) drop-shadow(0 5px #54212a) drop-shadow(1px 4px 0 #100e23)
 }
-#marque p{font:700 22px/1.8 var(--serif);letter-spacing:.13em;color:#f6e8c6;margin-bottom:42px}
+#marque .subtitle{
+ display:block;white-space:nowrap;margin-top:10px;
+ font-size:31px;line-height:1.45;letter-spacing:.075em;color:#fff0c6;
+ text-shadow:0 2px 2px #050b22,0 0 12px #071332
+}
 #marque .gold{width:306px;height:64px;font:900 25px var(--serif);gap:24px}
 #marque .sub{display:flex;justify-content:center;margin:24px auto 0;gap:14px}
 .sub button{width:146px;height:45px;font-size:17px}
@@ -165,7 +170,7 @@ aside{right:0;width:416px;padding:19px 22px 20px;display:flex;flex-direction:col
 #notice:not(:empty){padding:7px 16px}
 @media(max-aspect-ratio:5/3){
  #marque{left:25%}
- #marque h1{font-size:115px}
+ #marque .wordmark{font-size:115px}
  #dialog.end{left:25.7%}
 }
 

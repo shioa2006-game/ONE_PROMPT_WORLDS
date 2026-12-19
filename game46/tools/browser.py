@@ -35,6 +35,9 @@ with sync_playwright() as pw:
     page.on('requestfailed',lambda req:errors.append(req.url))
     page.goto(url)
     print('Chromium',b.version,url,flush=True)
+    title = '一手泥棒 ― 黒猫は夜明けを盗み返す ―'
+    assert page.title() == title
+    assert page.locator('#marque h1').text_content() == title
     page.wait_for_timeout(250)
     screen('title')
     button('help')
