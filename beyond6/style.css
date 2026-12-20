@@ -53,6 +53,12 @@ button:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
 #marque .gold:before{content:"✦";position:absolute;left:26px;font-size:22px;color:#a44e3a}
 #marque .sub{display:flex;justify-content:center;margin-top:24px;gap:16px}
 .sub button{width:172px;height:47px;border-radius:28px;font-size:17px}
+#marque.choice p{margin:17px 0 23px}
+#marque .restart{
+ display:flex;margin:16px auto 0;width:318px;height:54px;border-radius:30px;
+ color:#ffecbd;font:900 22px var(--serif);letter-spacing:.12em;gap:13px
+}
+#marque.choice .sub{margin-top:19px}
 /* 盤とステータス */
 #game,#dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--scale))}
 #game{width:1100px;height:770px}
@@ -166,6 +172,9 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 .actions button{height:51px;padding:0 20px;font-size:18px;min-width:134px;border-radius:26px}
 #dialog .actions .gold{min-width:169px;font-size:19px}
 #dialog.menu .actions button{min-width:126px;padding:0 13px}
+#dialog.confirm h2{font-size:31px;letter-spacing:.04em}
+#dialog.confirm .erase{color:#ffe9e3;background:#722e46;border-color:var(--red)}
+#dialog.menu [data-cmd="reset"]{color:#ddd2e5;min-height:38px}
 #dialog .plain{box-shadow:none;border:none;background:none;font-size:16px;color:#ffe8bd;text-decoration:underline;text-underline-offset:6px;margin-top:20px}
 #dialog .plain+.plain{margin-left:38px}
 #dialog.wide,#dialog.help{transform:translate(-50%,-50%) scale(var(--wide))}
@@ -225,6 +234,7 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  #title:not([hidden])~#notice{left:3%;transform:none;max-width:calc(94% - 58px)}
  #marque .sub button{width:211px;height:61px;font-size:21px}
  #marque .gold{height:72px;width:344px;font-size:26px}
+ #marque .restart{width:344px;height:64px;font-size:24px}
  #marque p{margin:24px 0 33px}
  #dialog.help,#dialog.menu,#dialog:has(.advice),#dialog.win{
   transform:translate(-50%,-50%);width:min(96vw,490px);padding:20px;
@@ -251,6 +261,7 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  .tally b{font-size:20px}
 }
 @media(max-width:490px){
+ #dialog.confirm.plate .actions button{min-width:104px}
  #dialog:not(.story,.atlas,.album,.end) .actions button{font-size:14px;padding:0 9px}
  #dialog.menu.plate .actions button{padding:0 7px}
  #dialog.help{padding-inline:10px}
@@ -267,9 +278,15 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  .celebration .nox{top:46px;left:calc(50% + 41px);width:54px}
 }
 @media(max-width:360px){
+ #dialog.confirm.plate h2{font-size:20px}
+ #dialog.menu.confirm p{font-size:14px}
  #dialog.help.plate h2{font-size:20px}
  #dialog.help .nox{width:32px}
  .scrollHint{font-size:11px}
+}
+@media(orientation:portrait) and (max-height:720px){
+ #title .version{font-size:11px;bottom:1.4vh}
+ #marque.choice{top:72%}
 }
 @media(max-height:500px) and (orientation:landscape){
  #dialog.win,#dialog.lose{width:min(96vw,590px);padding:12px 16px}

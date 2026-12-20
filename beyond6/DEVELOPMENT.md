@@ -1,6 +1,6 @@
 # Beyond6『影縫いの少女』開発ガイド
 
-v1.0.0 の実装を対象とする。遊び方は [README](README.md)、全24面の仕様は [GAME_DESIGN.md](GAME_DESIGN.md)、絵作りは [ART_DIRECTION.md](ART_DIRECTION.md)、今後の構想は [ROADMAP.md](ROADMAP.md) を参照。
+v1.0.1 の実装を対象とする。遊び方は [README](README.md)、全24面の仕様は [GAME_DESIGN.md](GAME_DESIGN.md)、絵作りは [ART_DIRECTION.md](ART_DIRECTION.md)、今後の構想は [ROADMAP.md](ROADMAP.md) を参照。
 
 ## 起動と各ファイルの役割
 
@@ -92,7 +92,7 @@ v0.1.0 と同じ識別子で保存手順を再生できる。**`cat` はリラ�
 
 ### 旅の絵本（v0.9.0）
 
-- `openPage(id,review)` で `#dialog.story` を開く。実行中の面と結末の状態を保持し、戦闘中を表す `anim` や共闘の `visit` とは重ねない。`enter(i,path,route)` は先に入場・保存を完了し、`retry` と `resume` では絵本を開かない。章間は `next` から章の最初の面へ進んだ場合に直前の固定 ID を `after` と照合する。N24 では王の一枚絵を閉じたあとに従来の `welcome(false)` を呼ぶ。
+- `openPage(id,review,retell)` で `#dialog.story` を開く。実行中の面と結末の状態を保持し、戦闘中を表す `anim` や共闘の `visit` とは重ねない。`enter(i,path,route)` は先に入場・保存を完了し、`retry` と `resume` では絵本を開かない。章間は `next` から章の最初の面へ進んだ場合に直前の固定 ID を `after` と照合する。N24 では王の一枚絵を閉じたあとに`welcome(retell)` を呼ぶ。「はじめから」で順路を進むときだけ既読の登場も再生する。
 - `Tales.pages` のキーは `prologue`、`canal`、`sky`、`castle`、`epilogue` と章の主の固定 ID。動く挿絵では `time`、`lines` の先頭、`cues` の先頭がミリ秒。静止画は `actor` を指定。絵の説明は `alt`。Canvas は1200×840で、描画時は800×560の座標系に変換する。CSS は画面比11:10付近で縦に積む。文章とボタンは DOM で指定する。
 - `scene()` は絵本中には `advancePage()` だけを呼ぶ。非表示時は止め、復帰時に基準時刻を更新。倍速設定を掛けない。進んだ区間の音を `Music.fx()` に渡す。180ms以上過ぎた合図は捨てる。停止・中断時に `Music.cancel()` で残った効果音を切り、BGM は既存の曲を継続する。静止中は絵を描き直さない。
 - `turnPage()` は動いていれば `finishPage()` で末尾へ。静止中の送りと金色のボタンは `nextPage()` でページを閉じる。終章の送りと完走では従来の `ending()` に合流する。タイトルへ戻る閉じる操作と、絵本の見返し中の Esc は中止。初回の未読ページを閉じただけでは既読にしない。
@@ -203,7 +203,7 @@ v0.1.0 と同じ識別子で保存手順を再生できる。**`cat` はリラ�
 
 ## セーブと互換性
 
-[progress.js](progress.js) の `Progress.open(Floors,ClockRules)` が保存の窓口。表示版は v1.0.0、形式は v0.4.0 と共通の v2。O07・O08・O09 の記録でそれぞれ N14・N16・N18 が開く。O10・O11・O12 の記録でそれぞれ N20・N22・N24 が開く。以前に遊べた面は開いたまま。ローカルストレージは配信元ごとに独立する。
+[progress.js](progress.js) の `Progress.open(Floors,ClockRules)` が保存の窓口。表示版は v1.0.1、形式は v0.4.0 と共通の v2。O07・O08・O09 の記録でそれぞれ N14・N16・N18 が開く。O10・O11・O12 の記録でそれぞれ N20・N22・N24 が開く。以前に遊べた面は開いたまま。ローカルストレージは配信元ごとに独立する。
 
 1. `onePromptWorlds.beyond6.v2` があればそれだけを読む。無い場合のみ `onePromptWorlds.beyond6.v1` を読む。v1 は更新も削除もしない。
 2. v1 の `index` と `record` のキーは固定の旧順 O01〜O12 に従って変換する。旧3までのクリアなら、挿入された N04 に加えて開放済みの O04 も選べる。N04 に旧第4面の記録をコピーしない。
@@ -219,6 +219,15 @@ v0.1.0 と同じ識別子で保存手順を再生できる。**`cat` はリラ�
 | `started`、`ended`、`ending` | 開始済み、最終面から終幕に進んだ状態、永続的な終幕の閲覧権。面に入ると `ended` は解除される。旧版の終幕後に未攻略の追加面があればタイトルの「新しい面へ」でその章に進める。 |
 | `honors.clear`、`honors.gold` | 全クリア・全金を達成したときの収録面数の配列。旧12面の達成を残し、現在の達成率は毎回収録IDに絞って計算する。この方式は面数が増える現行計画向け。同じ総数で面を入れ替える場合は履歴の識別方法を再検討する。 |
 | `sound`、`fast` | 音あり、倍速。新規時は順に真、偽。 |
+| `retold`（任意） | 「はじめから」で出発した場合だけ存在する配列。今回の旅で物語や共闘を再生した入場先の固定ID。終幕到達で削除する。 |
+
+### 旅のやり直しと初期化（v1.0.1）
+
+- `title()` は途中なら「つづきから」を主ボタンにし、「はじめから」を別に置く。旧版クリア後に追加面があれば「新しい面へ」も残す。終幕後に続きがない場合は「はじめから」が主ボタン。
+- `restartPrompt()` の確認後に `openPage('prologue',false,true)` を呼ぶ。序章の送り・完走・再上映では移動しない。`nextPage()` で第1面へ進む時に `progress.restart()` が現在地と手順を切り替える。記録の更新を確認できなければ表紙に戻す。
+- `enter()` の `next` 経由で `retold` に未登録の場面だけを再生する。地図からの再挑戦、一手戻し、途中復帰は従来どおり。既存の `story.*` と `welcome.*` をやり直しのために消さない。
+- `menu()` → `resetPrompt(false)` → `resetPrompt(true)` の順に進んだときだけ初期化できる。どちらもフォーカス移動前の Enter は「やめる」。確定すると `progress.reset()` が新規状態の v2 を保存し、`Tales.pages` の9件と `visitLength` の3件だけを消す。残してある旧 v1 の再移行を防ぐため v2 自体は削除しない。
+- 置き換え前に別タブの変更を照合し、書き込みを読み返してから画面を切り替える。しおりの削除失敗時は、v2 がまだ自分の書いた値なら復元を試み、以降の保存を止める。複数キーの更新は不可分ではなく、処理中のブラウザ強制終了や復元時の書き込み拒否までは保証できない。
 
 ## 改修時に開く箇所
 
@@ -258,6 +267,8 @@ node beyond6/tools/check.js
 node beyond6/tools/search.js
 node beyond6/tools/compare.js game46 --all
 python beyond6/tools/port.py
+python beyond6/tools/restart.py
+python beyond6/tools/reset.py
 python beyond6/tools/motion.py
 python beyond6/tools/blessing.py
 python beyond6/tools/tales.py
@@ -278,7 +289,8 @@ python beyond6/tools/browser.py http://127.0.0.1:8000/beyond6/
 
 - [check.js](tools/check.js) は独立局面、初手と探索解の再生、未決着盤面の合法手、複数方針のシミュレーションを扱う。[search.js](tools/search.js) は幅優先で最短解を探索し、引数に面番号を指定するとその面の手順も出力する。
 - [compare.js](tools/compare.js) は game46 と比較する。旧12面を固定IDで選び、手数制限と配置、探索結果、同じ最短手順での合法手・各行動・盤面を照合する。`--all` を付けると、各面の初期状態から合法手をたどり、到達した未決着の全状態で合法手一覧と一手ごとの全行動・結果を比較する。同じ深さで盤面データ全体が等しい場合だけ次の探索をまとめる。
-- [port.py](tools/port.py) は引数不要。Git 履歴から v0.1.0、v0.2.0、v0.3.0、v0.3.1、v0.4.0、v0.5.0、v0.6.0、v0.7.0、v0.8.0、v0.8.1、v0.9.0 の実行ファイルを取り出し、一時 HTTP サーバーと専用の Chromium で各旧版を操作する。同じ URL の配信内容を現行版に差し替え、途中の手順・音・速度の復元、一手戻し、最短手数と金の印の保持を調べる。
+- [restart.py](tools/restart.py) は再出発の取消と確定、全章での再上映、記録と設定の保持を確認する。[reset.py](tools/reset.py) は二段階の確認、他作品の保護、保存の失敗と競合を検証専用のブラウザで試す。
+- [port.py](tools/port.py) は引数不要。Git 履歴から v0.1.0、v0.2.0、v0.3.0、v0.3.1、v0.4.0、v0.5.0、v0.6.0、v0.7.0、v0.8.0、v0.8.1、v0.9.0、v1.0.0 の実行ファイルを取り出し、一時 HTTP サーバーと専用の Chromium で各旧版を操作する。同じ URL の配信内容を現行版に差し替え、途中の手順・音・速度の復元、一手戻し、最短手数と金の印の保持を調べる。
 - [motion.py](tools/motion.py) は Playwright の仮想時計で第1面の影取得中と槍の接触直前などに速度を変え、進捗、分身の種類、発音指示、盤面と保存結果を照合する。7種類の実効技（従来10種に影の王と未解放時の刺繍2種を追加）と空振りは等速・倍速の両方で取得中間・分身出現・接触の境界を調べる。等速再生、中断、スキップ、連続する敵行動、面変更と再開も扱う。紋の水音、こだまの二音、解放の鐘は Web Audio の開始時刻と周波数を検査する。音の波形は測定しない。見た目は時刻ごとの連続画像で、手応えや音量は実際のプレイでも確認する。
 - [blessing.py](tools/blessing.py) は王城の短い登場、初回の水鏡、解放条件、記録と見返しを独立した Chromium で検査。`SHOTS_DIR` があれば4サイズ別に途中の画像を出力する。
 - [tales.py](tools/tales.py) は独立したタブで4サイズの絵本、全視聴と全送りのセーブ比較、消音・非表示、既読と見返し、手詰まりからの復帰を検査。環境変数 `SHOTS_DIR` があれば途中の画面を出力する。

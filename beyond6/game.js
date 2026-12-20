@@ -140,32 +140,43 @@ const nox=(mood='guide')=>'<canvas class="nox" data-mood="'+mood+'" width="192" 
 function title(){
  hide();cancelAction();mode='title';returnFromEnd=false;$('game').hidden=true;$('title').hidden=false;
  const pending=data.ended&&L.find(l=>!data.record[l.id]&&data.unlocked.includes(l.id));
+ const again=data.ended&&!pending,choice=data.started&&!again;
  const caption=!data.started?'敵の影を奪い、その技をわが手に。':
    pending?'新しい面　'+pending.name:
    data.ended?'金の印　'+count()+' / '+L.length:
    '第'+L[idx].chapter+'章　'+stageNo(idx)+'　'+L[idx].name;
  $('title').innerHTML=soundButton()+
  '<small class="version">v'+document.documentElement.dataset.version+'</small>'+
- '<div id="marque">'+crest+
+ '<div id="marque"'+(choice?' class="choice"':'')+'>'+crest+
  '<h1><span>影縫</span><span class="kana">いの</span><span>少女</span></h1>'+eye('SHADOW STITCH')+
  '<p>'+caption+'</p>'+
- btn(pending?'chapter-'+pending.chapter:'begin',(pending?'新しい面へ':data.ended?'最初から遊ぶ':data.started?'つづきから':'旅をはじめる')+icon('next',25),'gold')+
+ btn(pending?'chapter-'+pending.chapter:again?'restart':'begin',(pending?'新しい面へ':again?'はじめから':data.started?'つづきから':'旅をはじめる')+icon('next',25),'gold')+
+ (choice?btn('restart',icon('feather',21)+'はじめから','restart dark'):'')+
  '<div class="sub">'+(data.started?btn('map',icon('map')+'ステージ選択','dark'):'')+
  btn('help',icon('help')+'遊び方','dark')+'</div></div>';
  if(!progress.writable)toast(warning());
  Music.scene('title',L[idx].bgm)
 }
+function restartPrompt(){
+ show('restart',eye('PROLOGUE')+'<h2>はじめから遊びますか？</h2>'+
+   '<p>序章から、もう一度旅に出ます。<br>'+
+   (data.ended?'':'第1面に進むと今の手順は消えます。<br>')+
+   '<strong>クリア記録も金の印も残ります。</strong></p>'+
+   actions(btn('close','戻る'),btn('restart-confirm','はじめから','gold')),'menu confirm',true)
+}
 // 勝敗とは別に、実際に読んだ（または送った）ページだけにしおりを挟む。
 const readPages=new Set();
+const storyKey=id=>'onePromptWorlds.beyond6.story.'+id;
+const visitKey=id=>'onePromptWorlds.beyond6.welcome.'+id;
 let story=null;
 function read(id){
  if(readPages.has(id))return true;
- try{return localStorage.getItem('onePromptWorlds.beyond6.story.'+id)==='1'}catch{return false}
+ try{return localStorage.getItem(storyKey(id))==='1'}catch{return false}
 }
 function markPage(id){
  if(read(id))return;
  readPages.add(id);
- if(progress.writable)try{localStorage.setItem('onePromptWorlds.beyond6.story.'+id,'1')}catch{}
+ if(progress.current())try{localStorage.setItem(storyKey(id),'1')}catch{}
 }
 function mayRead(id){
  const page=Tales.pages[id];
@@ -184,7 +195,7 @@ function album(){
  show('album','<h2>'+icon('feather',25)+'旅の絵本</h2><div class="leaves">'+list+'</div>'+
    actions(btn('close','地図に戻る','gold')),'album',true)
 }
-function openPage(id,review=false){
+function openPage(id,review=false,retell=false){
  const page=Tales.pages[id],opening=id==='prologue',lastPage=id==='epilogue';
  const label=lastPage?'結末へ':review?'絵本に戻る':opening?'星灯りの村へ':page.actor?'挑戦する':L[idx].name+'へ';
  const name=opening&&!review?'first':'story-next';
@@ -198,7 +209,7 @@ function openPage(id,review=false){
   '<div class="leafControls">'+controls+'</div></div>','story',opening&&!review);
  const root=$('dialog');
  root.dataset.story=id;
- story={id,page,review,ms:0,last:performance.now(),still:false,canvas:root.querySelector('canvas'),
+ story={id,page,review,retell,ms:0,last:performance.now(),still:false,canvas:root.querySelector('canvas'),
    thread:root.querySelector('.strand>i'),lines:root.querySelectorAll('.words p')};
  paintPage();
  if(!page.time)root.classList.add('is-still')
@@ -222,7 +233,8 @@ function advancePage(now){
 }
 function finishPage(){
  if(story.id==='epilogue'){nextPage();return}
- Music.cancel();markPage(story.id);
+ Music.cancel();
+ if(!(story.retell&&story.id==='prologue'))markPage(story.id);
  story.ms=story.page.time;story.still=true;paintPage();
  $('dialog').classList.add('is-still');
  $('dialog').querySelector('.leafKey').textContent='もう一度'
@@ -234,18 +246,22 @@ function leavePage(){
  hide()
 }
 function nextPage(){
- const {id,review}=story;
+ const {id,review,retell}=story;
+ // 序章の途中で表紙に戻った場合は、前の冒険をそのまま続けられる。
+ if(id==='prologue'&&retell&&!progress.restart()){
+   leavePage();title();return
+ }
  markPage(id);leavePage();
  if(id==='epilogue'){ending();fx('final')}
  else if(review)album();
  else if(id==='prologue'){enter(0);fx('start')}
- else if(id==='N24')welcome(false)
+ else if(id==='N24')welcome(retell)
 }
 function turnPage(){
  if(story.page.time&&!story.still)finishPage();else nextPage()
 }
 function toEnding(completed=false){
- if(completed){data.ended=true;save()}
+ if(completed){data.ended=true;delete data.retold;save()}
  if(data.record.N24)openPage('epilogue');
  else{ending();fx('final')}
 }
@@ -323,9 +339,28 @@ function map(chapter=0){
 }
 function menu(){
  show('menu',eye('PAUSE')+'<h2>旅のひと休み</h2><p>'+(progress.writable?'今の一手まで自動保存しています。':warning())+'</p>'+
- actions(btn('backtitle','タイトル'),btn('map','ステージ選択'),btn('close','続ける','gold')),'menu',true)
+ actions(btn('backtitle','タイトル'),btn('map','ステージ選択'),btn('close','続ける','gold'))+
+ (progress.writable?btn('reset','記録を初期化する','plain'):''),'menu',true)
+}
+function resetPrompt(final){
+ // 連打で確定しないよう、次へ進むボタンと消去ボタンの位置を分ける。
+ const back=btn('close','やめる','gold');
+ show(final?'reset-final':'reset',eye(final?'RESET　2 / 2':'RESET　1 / 2')+
+   (final?'<h2>本当に消しますか？</h2><p>『影縫いの少女』の記録を消します。<br><strong>消した記録は元に戻せません。</strong></p>'+
+      actions(back,btn('reset-confirm','記録を消す','erase')):
+    '<h2>記録の初期化</h2><p>このブラウザのプレイ記録、金の印、<br>絵本のしおり、設定を消します。</p>'+
+    '<p>記録を残して遊び直すなら、<br>タイトルで<strong>「はじめから」</strong>を選べます。</p>'+
+      actions(btn('reset-next','次へ'),back)),'menu confirm',true)
+}
+function resetRecords(){
+ const keys=[...Object.keys(Tales.pages).map(storyKey),...Object.keys(visitLength).map(visitKey)];
+ if(!progress.reset(keys)){menu();return}
+ readPages.clear();seenVisits.clear();reunion();
+ idx=chapterPos=select=0;state=null;history=[];log=[];returnTo='';
+ title();Music.mute(!data.sound);toast('記録を初期化しました。')
 }
 function close(){
+ if(modal==='reset'||modal==='reset-final'){menu();return}
  if(modal==='album'){map();return}
  if(story){leavePage();return}
  const old=modal;hide();if((old==='map'||old==='help')&&returnTo){
@@ -368,23 +403,27 @@ function enter(i,path=[],route='map'){
  $('hours').innerHTML=ch.levels.map(l=>'<span class="'+(l===floor?'now':data.record[l.id]?'past':'')+'"></span>').join('');
  $('nav').innerHTML=btn('speed',icon('fast',18)+(data.fast?'×2':'×1'),'dark','演出速度を変更')+
  btn('help',icon('help',20)+'遊び方','dark')+soundButton()+btn('menu',icon('menu',23),'solo dark','メニュー');
+ // 「はじめから」の旅だけ、順路で出会う場面を一度ずつ再生する。
+ // 絵本の開放や以前のクリア記録とは別に、この旅で上映した面を覚える。
+ const pageId=route==='next'&&chapterPos===0?
+   Object.keys(Tales.pages).find(k=>Tales.pages[k].after===L[i-1]?.id):floor.id;
+ const retell=route==='next'&&data.retold!==undefined&&!data.retold.includes(floor.id)&&
+   !!(Tales.pages[pageId]||visitLength[floor.id]);
+ if(retell)data.retold.push(floor.id);
  dial('clock');updateUI();Music.scene('play',L[idx].bgm);save();
  if(!progress.writable)toast(warning());
  if(state.out){result();return}
  if(state.turn||route==='retry')return;
- if(route!=='resume'&&!cleared(i)){
-   // 章間は結果の「次へ進む」からだけ。初めて遊ぶ主の面は地図からでも開く。
-   const id=route==='next'&&chapterPos===0?
-     Object.keys(Tales.pages).find(k=>Tales.pages[k].after===L[i-1]?.id):floor.id;
-   if(Tales.pages[id]&&!read(id)){openPage(id);return}
+ if(Tales.pages[pageId]&&(retell||route!=='resume'&&!cleared(i)&&!read(pageId))){
+   openPage(pageId,false,retell);return
  }
- if(visitLength[floor.id])welcome(false)
+ if(visitLength[floor.id])welcome(retell)
 }
 // 旧版から王城へ直行した場合は、後で本人を救ったときにその姿も一度だけ見せる。
 function welcome(manual){
  const id=L[idx].id,total=visitLength[id];
  if(!total||state.turn||anim||modal)return;
- const key='onePromptWorlds.beyond6.welcome.'+id;
+ const key=visitKey(id);
  const cast=id==='N24'?['crown','mio','echo']:['mio'];
  const mark=cast.map(k=>Number(freed[k])).join('');
  if(!manual){
@@ -401,7 +440,7 @@ function welcome(manual){
 function finishVisit(skip){
  const {key,mark}=visit;
  seenVisits.add(key+mark);
- if(progress.writable)try{localStorage.setItem(key,mark)}catch{}
+ if(progress.current())try{localStorage.setItem(key,mark)}catch{}
  if(skip)Music.cancel();
  // 台詞を少し残す間も操作可能。自分に返る紋と王の予告の説明に自然に戻る。
  afterVisit=skip?0:performance.now()+1900;visit=null;
@@ -871,7 +910,7 @@ function command(a){
    if(a==='close')close();
    else if(a==='story-next'||a==='first')nextPage();
    else if(a==='finish-page'){
-     if(story.still)openPage(story.id,story.review);
+     if(story.still)openPage(story.id,story.review,story.retell);
      else finishPage()
    }
    return
@@ -885,6 +924,11 @@ function command(a){
  if(anim&&!['undo','retry'].includes(a)){skip();if(modal)return}
  if(a!=='undo')fx('select');
  switch(a){
+  case 'restart':restartPrompt();break;
+  case 'restart-confirm':openPage('prologue',false,true);break;
+  case 'reset':resetPrompt(false);break;
+  case 'reset-next':resetPrompt(true);break;
+  case 'reset-confirm':resetRecords();break;
   case 'begin':
     if(data.started&&!data.ended)enter(idx,data.path,'resume');
     else if(!data.ended&&!read('prologue'))openPage('prologue');

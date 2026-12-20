@@ -1,4 +1,4 @@
-"""過去11版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
+"""過去12版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
 import json
 import subprocess
 from contextlib import contextmanager
@@ -16,8 +16,8 @@ BASES = {'0.1.0': '1213b2c:beyond6', '0.2.0': 'e47d6ea:beyond6',
          '0.4.0': '431bcc0:beyond6', '0.5.0': '78e038f:beyond6',
          '0.6.0': 'a54e0f9:beyond6', '0.7.0': '5621952:beyond6',
          '0.8.0': 'c1af7be:beyond6', '0.8.1': '7a06e96:beyond6',
-         '0.9.0': 'b30746d:beyond6'}
-VERSION = '1.0.0'
+         '0.9.0': 'b30746d:beyond6', '1.0.0': '34377a0:beyond6'}
+VERSION = '1.0.1'
 SKY = ['N14', 'N16', 'N18']
 CASTLE = ['N20', 'N22', 'N24']
 OLD = 'onePromptWorlds.beyond6.v1'
@@ -190,7 +190,9 @@ def checkpoints(server, page, version):
     key = OLD if version == '0.3.1' else SAVE
     if key == SAVE:
         paths.insert(3, '11')
-    minor = int(version.split('.')[1])
+    major, minor, _ = map(int, version.split('.'))
+    if major >= 1:
+        minor = 9  # v1.0.0 の盤面構成は v0.9.0 と同じ。
     if minor >= 5:
         paths[4:4] = ['2001', '441044']
     if minor >= 6:
@@ -210,14 +212,14 @@ def checkpoints(server, page, version):
     for cmd in ['begin', 'first', 'sound', 'speed']:
         click_button(page, cmd)
     for stage, path in enumerate(paths, 1):
-        if version == '0.9.0':
+        if version in ('0.9.0', '1.0.0'):
             page_id = {6: 'N06', 7: 'canal', 12: 'N12', 13: 'sky', 18: 'N18',
                        19: 'castle', 24: 'N24'}.get(stage)
             if page_id:
                 story(page, page_id)
             else:
                 no_story(page)
-        if version in ('0.8.1', '0.9.0') and stage in (20, 22, 24):
+        if version in ('0.8.1', '0.9.0', '1.0.0') and stage in (20, 22, 24):
             page.locator('#game.visiting').wait_for(state='detached')
             assert raw(page, WELCOME + f'N{stage}') == ('111' if stage == 24 else '1')
         if stage == 20 and minor >= 8:
@@ -241,7 +243,7 @@ def checkpoints(server, page, version):
         if stage == len(paths):
             won = raw(page, key)
         click_button(page, 'next')
-    if version == '0.9.0':
+    if version in ('0.9.0', '1.0.0'):
         story(page, 'epilogue')
     ended = raw(page, key)
     assert f'{len(paths)} / {len(paths)}' in page.locator('#dialog').inner_text()
@@ -656,7 +658,7 @@ def verify_reunion(server, page, retry, version):
                              '.filter(k=>k.startsWith(prefix)).map(k=>[k.slice(prefix.length),localStorage[k]]))', STORY)
 
     pages = ['prologue', 'N06', 'canal', 'N12', 'sky', 'N18', 'castle', 'N24', 'epilogue']
-    expected = dict.fromkeys(pages, '1') if version == '0.9.0' else {}
+    expected = dict.fromkeys(pages, '1') if version in ('0.9.0', '1.0.0') else {}
     assert bookmarks() == expected
     seen = {stage: raw(page, WELCOME + stage) for stage in CASTLE}
     assert seen == dict(N20='1', N22='1', N24='111')
@@ -962,10 +964,10 @@ if __name__ == '__main__':
                 names = git('ls-tree', '--name-only', base).decode().splitlines()
                 legacy = {n: git('show', f'{base}/{n}') for n in names if Path(n).suffix in TYPES}
                 server.files = legacy
-                if version in ('0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.8.1', '0.9.0'):
+                if version in ('0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.8.1', '0.9.0', '1.0.0'):
                     with session(browser) as page:
                         middle, harbor, garden, throne, won, ended, retry, castle = checkpoints(server, page, version)
-                        if version in ('0.8.1', '0.9.0'):
+                        if version in ('0.8.1', '0.9.0', '1.0.0'):
                             verify_reunion(server, page, retry, version)
                     with session(browser) as page:
                         verify_insert(server, page, None, middle)
@@ -988,7 +990,7 @@ if __name__ == '__main__':
                     elif version == '0.7.0':
                         with session(browser) as page:
                             verify_chain(server, browser, page, ended12, forest_start, forest_end, canal_end, legacy)
-                    elif version in ('0.8.0', '0.8.1', '0.9.0'):
+                    elif version in ('0.8.0', '0.8.1', '0.9.0', '1.0.0'):
                         for stage in CASTLE:
                             with session(browser) as page:
                                 verify_castle_resume(server, page, stage, castle[stage])

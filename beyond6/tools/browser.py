@@ -56,7 +56,7 @@ with sync_playwright() as pw:
     print('Chromium',b.version,url,flush=True)
     title = '影縫いの少女'
     assert page.title() == title
-    assert page.locator('#title .version').inner_text() == 'v1.0.0'
+    assert page.locator('#title .version').inner_text() == 'v1.0.1'
     assert page.locator('#marque h1').text_content() == title
     page.wait_for_timeout(250)
     screen('title')
