@@ -19,6 +19,22 @@ def tile(pos):
     page.locator('[data-p="'+str(pos)+'"]').click()
 def press(k):
     page.keyboard.press(k)
+def story(scene, watch=False):
+    panel = page.locator(f'.story[data-story="{scene}"]')
+    assert panel.is_visible(), scene
+    key = 'onePromptWorlds.beyond6.story.' + scene
+    if watch and not os.environ.get('FAST'):
+        # 実時計で最後まで見る。章の主の一枚絵と終幕の再閲覧では即座に次へ。
+        page.wait_for_function('k=>localStorage.getItem(k)==="1"', arg=key, timeout=13500)
+        if scene != 'epilogue':
+            assert panel.is_visible() and 'is-still' in panel.get_attribute('class').split()
+    if scene != 'epilogue' or not watch or os.environ.get('FAST'):
+        screen('story-' + scene)
+        button('first' if scene == 'prologue' else 'story-next')
+    else:
+        assert page.locator('.end').is_visible()
+    assert not page.locator('.story:visible').count()
+    assert page.evaluate('k=>localStorage.getItem(k)', key) == '1', scene
 def play(path):
     for a,d in zip(path[::2],path[1::2]):
         if a!='0':page.locator('.row[data-id="'+a+'"]').click()
@@ -40,7 +56,7 @@ with sync_playwright() as pw:
     print('Chromium',b.version,url,flush=True)
     title = '影縫いの少女'
     assert page.title() == title
-    assert page.locator('#title .version').inner_text() == 'v0.8.1'
+    assert page.locator('#title .version').inner_text() == 'v0.9.0'
     assert page.locator('#marque h1').text_content() == title
     page.wait_for_timeout(250)
     screen('title')
@@ -49,7 +65,7 @@ with sync_playwright() as pw:
     button('close')
     button('begin')
     screen('intro')
-    button('first')
+    story('prologue', watch=True)
     screen('play')
     tile(17)
     page.locator('[data-p="13"]').hover()
@@ -73,6 +89,9 @@ with sync_playwright() as pw:
     assert page.locator('.row.locked').get_attribute('data-id')=='2'
     assert '×2' in page.locator('nav').inner_text()
     assert '音を出す' in page.locator('nav .sound').get_attribute('title')
+    if not os.environ.get('FAST'):
+        button('speed')
+        assert '×1' in page.locator('nav').inner_text()
     button('sound')
     button('undo')
     assert '残り 2 手' in ' '.join(page.locator('#stats').inner_text().split())
@@ -105,6 +124,10 @@ with sync_playwright() as pw:
     screen('hint')
     button('close')
     for i,path in enumerate(paths):
+        if i+1 in (6,12,18,24):
+            story(f'N{i+1:02d}')
+        if i in (6,12,18):
+            story({6:'canal',12:'sky',18:'castle'}[i], watch=True)
         if i+1 in (20,22,24):
             # 開幕を自然に見届け、最初の操作を演出送りに使わない。
             page.locator('#game.visiting').wait_for(state='detached')
@@ -203,6 +226,7 @@ with sync_playwright() as pw:
             page.locator('[data-cmd="next"]').wait_for()
         print('Clear',i+1,flush=True)
         button('next')
+    story('epilogue', watch=True)
     page.wait_for_timeout(400)
     screen('end')
     assert '24 / 24' in page.locator('#dialog').inner_text() and page.locator('.farewell').is_visible()
@@ -210,6 +234,7 @@ with sync_playwright() as pw:
     page.reload()
     button('map')
     button('ending')
+    story('epilogue')
     button('map')
     screen('map')
     assert page.locator('.lands .gilt').count()==24
@@ -236,6 +261,7 @@ with sync_playwright() as pw:
     button('menu')
     button('map')
     button('ending')
+    story('epilogue')
     button('resume')
     assert page.evaluate("localStorage.getItem('onePromptWorlds.beyond6.v2')")==snapshot
     assert page.locator('#cells button').evaluate_all('els=>els.map(e=>e.ariaLabel)')==labels

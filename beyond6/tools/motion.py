@@ -50,7 +50,9 @@ def verify(p):
     p.goto((ROOT / 'index.html').as_uri())
     p.evaluate(PROBE)
     click('begin')
+    assert p.locator('.story[data-story="prologue"]').is_visible()
     click('first')
+    assert not p.locator('.story:visible').count()
     p.clock.fast_forward(80)
     # 第1面。切替直前までの実時間を元の倍率で足し、切替後の予想時刻と照合する。
     for replay in (False, True):
@@ -190,6 +192,7 @@ def resume(p, stage, path, speed):
     p.locator('[data-cmd=begin]').evaluate('el=>el.click()')
     p.clock.fast_forward(80)
     assert p.evaluate('saved().id') == stage
+    assert not p.locator('.story:visible').count(), (stage, path)
     if p.locator('#game.visiting').count():
         p.keyboard.press('Space')
         assert not p.locator('#game.visiting').count() and p.evaluate('saved().path') == path
@@ -883,6 +886,42 @@ def verify_landings(p):
     print('ミオとアルクの仮盤面で、四方向の直撃と合わせ紋の5体同時命中を確認')
 
 
+def verify_touch_skip(browser):
+    """技を放つマスが、次の手で「一歩」の行き先になる2例。Space を離しても動かない。"""
+    p = browser.new_page(viewport={'width': 375, 'height': 667}, is_mobile=True,
+                         has_touch=True, device_scale_factor=2)
+    errors = []
+    p.on('pageerror', lambda e: errors.append(str(e)))
+    p.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    p.set_default_timeout(5000)
+    p.clock.install()
+    p.goto((ROOT / 'index.html').as_uri())
+    p.locator('[data-cmd=begin]').tap()
+    p.locator('[data-cmd=first]').tap()
+    p.evaluate(PROBE)
+    for stage, src, d, pos in [('O04', 2, 2, 13), ('O05', 1, 1, 23)]:
+        resume(p, stage, [], 1)
+        for repeat in (False, True):
+            p.locator(f'.row[data-id="{src}"]').tap()
+            box = p.locator(f'[data-p="{pos}"]').bounding_box()
+            p.touchscreen.tap(box['x'] + box['width']/2, box['y'] + box['height']/2)
+            p.wait_for_function('()=>saved().path.length===1')
+            p.keyboard.down('Space')
+            if repeat:
+                p.keyboard.down('Space')
+            assert not p.evaluate("document.activeElement.matches('#cells button')")
+            p.keyboard.up('Space')
+            p.wait_for_function('()=>!busy && board.turn===1')
+            assert p.evaluate('saved().path') == [[src, d]]
+            assert p.evaluate('board') == p.evaluate('a=>expected(...a)', [stage, src, d])
+            assert p.evaluate('q=>ClockRules.moves(board).some(a=>!a.source&&a.cells.includes(q))', pos)
+            p.keyboard.press('z')
+            assert p.evaluate('saved().path') == []
+    assert not errors, errors
+    p.close()
+    print('7・8面の同じ入力マスでタップ→Space の単押し・長押し後も追加の一歩なし')
+
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -902,5 +941,6 @@ if __name__ == '__main__':
             verify_castle(page)
             verify_landings(page)
             assert not errors, errors
+            verify_touch_skip(browser)
         finally:
             browser.close()

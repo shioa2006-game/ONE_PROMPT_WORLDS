@@ -505,6 +505,59 @@
     if (!ctx || silent()) return;
     const {ping, run, slide, brush} = voices();
     switch (name) {
+      // 絵本の針と糸。袖を縫う夜と、針をしまう朝には同じ音を置く。
+      case 'needle':
+        brush(450, 3640, .26, .106, 0, .064);
+        slide('silk', 1174, 1176, .32, .058, .086, .008);
+        break;
+      case 'darkMoon':
+        slide('reed', 147, 110, .85, .073, 0, .11);
+        brush(2700, 220, .63, .116, 0, .14);
+        break;
+      case 'tug':
+        slide('silk', 330, 220, .21, .06);
+        brush(340, 1700, .23, .1, .012, .08, .3);
+        break;
+      case 'loose':
+        brush(3340, 490, .57, .15, 0, .08);
+        slide('silk', 221, 294, .72, .066, 0, .103);
+        break;
+      case 'takeNeedle':
+        run([74,81,86], .103, .067, .73);
+        break;
+      case 'paws':
+        slide('pluck', 384, 235, .126, .063, 0, .006, -.19);
+        slide('pluck', 463, 288, .162, .051, .123, .008, .14);
+        break;
+      case 'finch':
+        slide('sine', 1750, 2650, .126, .034, 0, .018, .32);
+        slide('sine', 2230, 1610, .142, .031, .151, .016, .34);
+        break;
+      // 章を渡る足音。舟歌は水滴の音を受けて木管に渡す。
+      case 'splash':
+        brush(640, 4100, .32, .155, 0, .04, -.18);
+        slide('sine', 320, 880, .123, .067, .05);
+        break;
+      case 'water':
+        slide('sine', 578, 940, .112, .061, 0, .01, -.28);
+        slide('sine', 726, 1146, .091, .05, .169, .012, .28);
+        break;
+      case 'stairs':
+        run([62,69,74], .179, .072, .42);
+        break;
+      case 'wind':
+        brush(1600, 470, .63, .092, 0, .18);
+        slide('reed', 437, 440, .86, .062, 0, .169);
+        break;
+      case 'tower':
+        slide('sine', 294, 293.7, 1.59, .101, 0, .009);
+        slide('sine', 590, 587, 1.19, .077);
+        slide('sine', 1193, 1173, .52, .037);
+        break;
+      case 'stride':
+        brush(1400, 320, .186, .132, 0, .014, -.25);
+        slide('pluck', 285, 138, .158, .076, .014, .005, .25);
+        break;
       case 'spring':
         brush(380, 2350, .28, .135, 0, .095);
         slide('sine', 294, 588, .236, .069, 0, .075);

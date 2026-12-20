@@ -1,6 +1,6 @@
 # Beyond6『影縫いの少女』開発ガイド
 
-v0.8.1 の実装を対象とする。遊び方は [README](README.md)、全24面の仕様は [GAME_DESIGN.md](GAME_DESIGN.md)、絵作りは [ART_DIRECTION.md](ART_DIRECTION.md)、今後の構想は [ROADMAP.md](ROADMAP.md) を参照。
+v0.9.0 の実装を対象とする。遊び方は [README](README.md)、全24面の仕様は [GAME_DESIGN.md](GAME_DESIGN.md)、絵作りは [ART_DIRECTION.md](ART_DIRECTION.md)、今後の構想は [ROADMAP.md](ROADMAP.md) を参照。
 
 ## 起動と各ファイルの役割
 
@@ -18,6 +18,9 @@ v0.8.1 の実装を対象とする。遊び方は [README](README.md)、全24面
 | [illustration.js](illustration.js) | `Storybook`。表紙と終幕のリラとノクス、案内役のノクスの肖像 |
 | [reunion.js](reunion.js) | `Reunion.map()` が章の絵の前景、`farewell()` が終幕の三つの刺繍、`give()` が王城の盤から札へ届く金糸を描く |
 | [blessing.js](blessing.js) | `Blessing.draw()` が三人の登場と開花を描く。`gifts` はアルクとシラベが力を託す位置 |
+| [fable.js](fable.js) | `Fable.draw()`。序章と終章の4つのカットとそのつなぎ |
+| [crossing.js](crossing.js) | `Crossing.draw()`。運河、丘、城門へ向かう3つの章間の絵 |
+| [tales.js](tales.js) | `Tales.pages` に台詞・時刻・音・読み上げ用説明、`Tales.paint()` に描画の振り分け。章の主の一枚絵も描く |
 | [audio.js](audio.js) | `Music`。BGM と効果音の合成、消音、場面の切り替え |
 | [motion.js](motion.js) | `Motion`。行動ごとの時間配分、射出・接触の時刻と各動作の補間値 |
 | [weave.js](weave.js) | `Weave`。構え、金糸、影の移動、分身の配置と消滅、駒に渡す姿勢 |
@@ -43,7 +46,7 @@ v0.1.0 と同じ識別子で保存手順を再生できる。**`cat` はリラ�
 - 借りる手は `source=5`、`actor=0`。誰も休まず、次の一手だけ札に鍵が付く。敵のこだまと札は同じ記憶を読み、鍵は独立。予告・実行・ヒント・途中再開は同じ `moves()` と `play()` を使う。解放済みかどうかは合法手に影響しない。
 - `game.js` は N06・N12・N18 のクリア記録を `freed` に写し、肖像・台詞・地図を切り替える。未解放ならアルクとシラベの代わりに `horn`・`bell` の刺繍を使う。ミオの助けは合わせ紋の描画と音に重ねる。札も追加行動も生まない。
 - 盤外から借りるときは `Weave.edge()` で盤縁を求め、そこからリラまで従来の340 msで影を運ぶ。技はリラの現在地から発動。影の王は `skin='moon'` の主で、王自身への紋の打ち返しは同士討ちに数えない。
-- 終幕の閲覧権は従来の `ending`、新しい刺繍の表示条件は `record.N24`。最終面から進む `ending(true)` でのみ `ended` を記録する。挑戦中に地図から再閲覧したときは `resume` で盤面・戻し履歴を保つ。
+- 終幕の閲覧権は従来の `ending`、新しい刺繍の表示条件は `record.N24`。最終面から進む `toEnding(true)` でのみ `ended` を記録する。挑戦中に地図から再閲覧したときは `resume` で盤面・戻し履歴を保つ。
 
 ### 王城の冒頭と水鏡
 
@@ -74,11 +77,20 @@ v0.1.0 と同じ識別子で保存手順を再生できる。**`cat` はリラ�
 
 ### ヒント
 
-`hint()` はまず面別の `L[idx].note` を表示する。「一手だけ見る」では `suggest()` が現在の盤面から残り手数内を幅優先探索し、勝てる手順の初手を返す。金の印を条件にしていない。勝てる手順が見つからなければ手を戻すよう案内する。
+`hint()` はまず面別の `L[idx].note` を表示する。「一手だけ見る」では `suggest()` が現在の盤面から残り手数内を幅優先探索し、勝てる手順の初手を返す。金の印を条件にしていない。勝てる手順が見つからなければヒントの中に一手戻すボタンを出す。`hint(true)` の `clue` は面固有の着眼点。戻すときは通常の `back()` を通る。
 
 同じ深さの探索で生存駒の位置・HP と直前の影の持ち主が一致した局面をまとめる。こだまのある面ではさらに記憶した技と方向の一致が必要で、手を試す前の省略はしない。他の面では技の選択肢も影の持ち主・命中相手・その移動先が同じならまとめる。これで槍が直接押す手と、同じ駒を紋で打つ手を区別できる。`tools/search.js` も同じ区別を行い、金を探すため `cross` の有無も照合する。16面で位置・体力・鍵は同じでも向きが違う初手の検査を維持する。
 
 ## 描画・演出・音
+
+### 旅の絵本（v0.9.0）
+
+- `openPage(id,review)` で `#dialog.story` を開く。実行中の面と結末の状態を保持し、戦闘中を表す `anim` や共闘の `visit` とは重ねない。`enter(i,path,route)` は先に入場・保存を完了し、`retry` と `resume` では絵本を開かない。章間は `next` から章の最初の面へ進んだ場合に直前の固定 ID を `after` と照合する。N24 では王の一枚絵を閉じたあとに従来の `welcome(false)` を呼ぶ。
+- `Tales.pages` のキーは `prologue`、`canal`、`sky`、`castle`、`epilogue` と章の主の固定 ID。動く挿絵では `time`、`lines` の先頭、`cues` の先頭がミリ秒。静止画は `actor` を指定。絵の説明は `alt`。Canvas は1200×840で、描画時は800×560の座標系に変換する。CSS は画面比11:10付近で縦に積む。文章とボタンは DOM で指定する。
+- `scene()` は絵本中には `advancePage()` だけを呼ぶ。非表示時は止め、復帰時に基準時刻を更新。倍速設定を掛けない。進んだ区間の音を `Music.fx()` に渡す。180ms以上過ぎた合図は捨てる。停止・中断時に `Music.cancel()` で残った効果音を切り、BGM は既存の曲を継続する。静止中は絵を描き直さない。
+- `turnPage()` は動いていれば `finishPage()` で末尾へ。静止中の送りと金色のボタンは `nextPage()` でページを閉じる。終章の送りと完走では従来の `ending()` に合流する。タイトルへ戻る閉じる操作と、絵本の見返し中の Esc は中止。初回の未読ページを閉じただけでは既読にしない。
+- `onePromptWorlds.beyond6.story.<ID>` は完走または送りで `1`。保存に失敗してもページ内では Set に記憶する。v2 と `welcome.*` は独立したまま。地図で開く `album()` の `mayRead()` は主のクリア記録、既読、現在地に応じて一枚絵を開放する。章間・終章は対応する主のクリアで開放。旧終幕の閲覧権だけで N24 の内容を見せない。
+- Space はキーリピート時も既定動作を止める。戦闘・絵本・共闘を送るときは直前にタップしたボタンのフォーカスを外す。キーを離す瞬間に同じマスを押す事故を `tools/motion.py` で検査する。
 
 ### 画面と挿絵
 
@@ -181,7 +193,7 @@ v0.1.0 と同じ識別子で保存手順を再生できる。**`cat` はリラ�
 
 ## セーブと互換性
 
-[progress.js](progress.js) の `Progress.open(Floors,ClockRules)` が保存の窓口。表示版は v0.8.1、形式は v0.4.0 と共通の v2。O07・O08・O09 の記録でそれぞれ N14・N16・N18 が開く。O10・O11・O12 の記録でそれぞれ N20・N22・N24 が開く。以前に遊べた面は開いたまま。ローカルストレージは配信元ごとに独立する。
+[progress.js](progress.js) の `Progress.open(Floors,ClockRules)` が保存の窓口。表示版は v0.9.0、形式は v0.4.0 と共通の v2。O07・O08・O09 の記録でそれぞれ N14・N16・N18 が開く。O10・O11・O12 の記録でそれぞれ N20・N22・N24 が開く。以前に遊べた面は開いたまま。ローカルストレージは配信元ごとに独立する。
 
 1. `onePromptWorlds.beyond6.v2` があればそれだけを読む。無い場合のみ `onePromptWorlds.beyond6.v1` を読む。v1 は更新も削除もしない。
 2. v1 の `index` と `record` のキーは固定の旧順 O01〜O12 に従って変換する。旧3までのクリアなら、挿入された N04 に加えて開放済みの O04 も選べる。N04 に旧第4面の記録をコピーしない。
@@ -211,7 +223,7 @@ v0.1.0 と同じ識別子で保存手順を再生できる。**`cat` はリラ�
 | 6. 攻撃エフェクト | `motion.js` の `beats`・`plan()`・`sample()`、`game.js` の `tick()`・`contact()`、`Art.draw()`・`Art.effects()`、`Strikes.draw()`、`Actors.draw()` の `pose`・`hit`、`Music.battle()`。 |
 | 7. 敵や技の追加 | `rules.js` の `info`・`bearing()`・`trace()`・`moves()`・`apply()`、`levels.js` の `enemies`、`game.js` の `help()` の技一覧・`queue()` の `simple`・`refresh()`・`contact()`・`suggest()`。下記の追加手順も参照。 |
 | 8. ステージの追加 | `levels.js` の `levels` と前掲の「ステージ定義と章」を照合する。`available()` の順次開放、保存済みID、既存手順と金の印の達成可否を確認する。 |
-| 9. 会話・ムービー | `game.js` の `intro()`、`L[idx].scene`、`endText()`、`ending()` が現行の物語。`show()`・`close()`、`mode`・`modal`、`command()` とキー入力で遷移し、`scene()`、`Storybook.draw()` と `Music.scene()` が演出する。専用の会話・動画再生機構はない。 |
+| 9. 会話・ムービー | `tales.js` のページと台詞、`fable.js`・`crossing.js` の絵、`game.js` の `openPage()`・`advancePage()`・`L[idx].scene`・`endText()`・`ending()` を照合する。時間の変更は `audio.js` と `tools/tales.py` も確認。 |
 
 ### 敵・技を将来追加するときの確認順
 
@@ -228,7 +240,7 @@ v0.1.0 と同じ識別子で保存手順を再生できる。**`cat` はリラ�
 
 ## テストとバージョン更新
 
-リポジトリ直下で実行する。ロジックは `structuredClone` 対応の Node.js、ブラウザは Python、Playwright と対応する Chromium を使う。保存互換性の検証には Git 履歴の `1213b2c`、`e47d6ea`、`420a10d`、`db71f6b`、`431bcc0`、`78e038f`、`a54e0f9`、`5621952`、`c1af7be` が必要。
+リポジトリ直下で実行する。ロジックは `structuredClone` 対応の Node.js、ブラウザは Python、Playwright と対応する Chromium を使う。保存互換性の検証には Git 履歴の `1213b2c`、`e47d6ea`、`420a10d`、`db71f6b`、`431bcc0`、`78e038f`、`a54e0f9`、`5621952`、`c1af7be`、`7a06e96` が必要。
 
 ```powershell
 node beyond6/tools/check.js
@@ -237,6 +249,8 @@ node beyond6/tools/compare.js game46 --all
 python beyond6/tools/port.py
 python beyond6/tools/motion.py
 python beyond6/tools/blessing.py
+python beyond6/tools/tales.py
+node beyond6/tools/detours.js
 python beyond6/tools/journey.py
 node beyond6/tools/design/check.js
 python -m http.server 8000 --bind 127.0.0.1
@@ -250,13 +264,15 @@ python beyond6/tools/browser.py http://127.0.0.1:8000/beyond6/
 
 - [check.js](tools/check.js) は独立局面、初手と探索解の再生、未決着盤面の合法手、複数方針のシミュレーションを扱う。[search.js](tools/search.js) は幅優先で最短解を探索し、引数に面番号を指定するとその面の手順も出力する。
 - [compare.js](tools/compare.js) は game46 と比較する。旧12面を固定IDで選び、手数制限と配置、探索結果、同じ最短手順での合法手・各行動・盤面を照合する。`--all` を付けると、各面の初期状態から合法手をたどり、到達した未決着の全状態で合法手一覧と一手ごとの全行動・結果を比較する。同じ深さで盤面データ全体が等しい場合だけ次の探索をまとめる。
-- [port.py](tools/port.py) は引数不要。Git 履歴から v0.1.0、v0.2.0、v0.3.0、v0.3.1、v0.4.0、v0.5.0、v0.6.0、v0.7.0、v0.8.0 の実行ファイルを取り出し、一時 HTTP サーバーと専用の Chromium で各旧版を操作する。同じ URL の配信内容を現行版に差し替え、途中の手順・音・速度の復元、一手戻し、最短手数と金の印の保持を調べる。
+- [port.py](tools/port.py) は引数不要。Git 履歴から v0.1.0、v0.2.0、v0.3.0、v0.3.1、v0.4.0、v0.5.0、v0.6.0、v0.7.0、v0.8.0、v0.8.1 の実行ファイルを取り出し、一時 HTTP サーバーと専用の Chromium で各旧版を操作する。同じ URL の配信内容を現行版に差し替え、途中の手順・音・速度の復元、一手戻し、最短手数と金の印の保持を調べる。
 - [motion.py](tools/motion.py) は Playwright の仮想時計で第1面の影取得中と槍の接触直前などに速度を変え、進捗、分身の種類、発音指示、盤面と保存結果を照合する。7種類の実効技（従来10種に影の王と未解放時の刺繍2種を追加）と空振りは等速・倍速の両方で取得中間・分身出現・接触の境界を調べる。等速再生、中断、スキップ、連続する敵行動、面変更と再開も扱う。紋の水音、こだまの二音、解放の鐘は Web Audio の開始時刻と周波数を検査する。音の波形は測定しない。見た目は時刻ごとの連続画像で、手応えや音量は実際のプレイでも確認する。
 - [blessing.py](tools/blessing.py) は王城の短い登場、初回の水鏡、解放条件、記録と見返しを独立した Chromium で検査。`SHOTS_DIR` があれば4サイズ別に途中の画像を出力する。
+- [tales.py](tools/tales.py) は独立したタブで4サイズの絵本、全視聴と全送りのセーブ比較、消音・非表示、既読と見返し、手詰まりからの復帰を検査。環境変数 `SHOTS_DIR` があれば途中の画面を出力する。
+- [detours.js](tools/detours.js) はヒントの経路を一手ずつ分岐して、勝ち筋と手詰まり案内を省略なしの探索と比べる。実際のプレイヤーの操作は収集しない。
 - [journey.py](tools/journey.py) は4サイズで全24面、章メニュー、タップまたはマウス、月兎の空振り、アルクの同時命中、対の紋、ミオの攻撃と分身、こだまの反転・不発・鏡渡り・鐘、再開、金と終幕を確認。環境変数 `SHOTS_DIR` があれば各画面と再生途中の132コマ（月兎10、四方跳ねの分身12・本体5、合わせ紋10、交換と火球6、水門7、ミオの分身6、鳥の分身8・返事7・糸引き5、シラベの鏡渡り5・最終手12、アルクの助け13、シラベの助け9、王の返事7・解放10）を横幅別に出力する。プレイ中の演出スキップには Space を併用する。
 - [design/check.js](tools/design/check.js) は独立モデルと既存12面・N04〜N06・N09・N10・N12・N14・N16・N18・N20・N22・N24を別々に照合する。第4章の新3面は [castle_boards.js](tools/design/castle_boards.js) の改訂配置と [castle_moves.js](tools/design/castle_moves.js) の貸与モデルを参照する。設計時の [castle.js](tools/design/castle.js) は退場位置をまとめた比較用。[design/collision.js](tools/design/collision.js) は衝突加点を仮定する別検証で、ゲームには影響しない。
 - [browser.py](tools/browser.py) は既知の操作列で各面・勝敗・再開・終幕を確認する。URL 省略時はローカルファイル。環境変数 `FAST=1` で手順再生中の演出を送り、`CAPTURE=1` で画像を出力する。出力先は `SHOTS_DIR` で指定でき、省略時は `beyond6/tools/shots/`。今回の結果は [TEST_REPORT.md](TEST_REPORT.md)、移植元の資料は [origin_game46/](origin_game46/) を参照。
 
-表示バージョンの定義は `index.html` の `html` 要素の `data-version` 属性に集約した。更新時は属性値を `0.8.1` のように数字とドットで指定する。`game.js` の `title()` が `v` を付け、`style.css` の `#title .version` が右下に配置する。`tools/browser.py` と `tools/port.py` の現行版の期待値を合わせ、タイトルで表示を確認し、[README](README.md)、[CHANGELOG.md](CHANGELOG.md)、検証記録を更新する。
+表示バージョンの定義は `index.html` の `html` 要素の `data-version` 属性に集約した。更新時は属性値を `0.9.0` のように数字とドットで指定する。`game.js` の `title()` が `v` を付け、`style.css` の `#title .version` が右下に配置する。`tools/browser.py` と `tools/port.py` の現行版の期待値を合わせ、タイトルで表示を確認し、[README](README.md)、[CHANGELOG.md](CHANGELOG.md)、検証記録を更新する。
 
 **保存キー末尾の `v2` はデータ形式の版**。通常のゲーム更新では維持する。互換性を保てない変更がある場合は、旧形式からの変換と記録の引き継ぎを先に検討する。

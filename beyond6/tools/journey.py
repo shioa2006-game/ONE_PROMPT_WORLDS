@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY = "onePromptWorlds.beyond6.v2"
+STORY = "onePromptWorlds.beyond6.story."
 SIZES = [(375, 667), (390, 844), (1366, 768), (1920, 1080)]
 
 
@@ -44,6 +45,16 @@ def check(browser, width, height):
     def saved():
         return p.evaluate('k=>JSON.parse(localStorage.getItem(k))', KEY)
 
+    def story(scene):
+        panel = p.locator(f'.story[data-story="{scene}"]')
+        assert panel.is_visible(), (width, scene)
+        if scene.startswith('N'):
+            assert 'is-still' in panel.get_attribute('class').split()
+        screen('story-' + scene)
+        button('first' if scene == 'prologue' else 'story-next')
+        assert not p.locator('.story:visible').count()
+        assert p.evaluate('k=>localStorage.getItem(k)', STORY + scene) == '1'
+
     def screen(name):
         if not touch:
             p.mouse.move(2, 2)
@@ -65,7 +76,7 @@ def check(browser, width, height):
     screen('help')
     button('close')
     button('begin')
-    button('first')
+    story('prologue')
     screen('forest')
     button('menu')
     button('map')
@@ -145,6 +156,7 @@ def check(browser, width, height):
         p.evaluate('([k,v])=>localStorage.setItem(k,JSON.stringify(v))', [KEY, record])
         p.reload()
         p.locator('#title [data-cmd=begin]').evaluate('el=>el.click()')
+        assert not p.locator('.story:visible').count()
         p.clock.fast_forward(80)
         p.evaluate("""()=>{
             const draw=Art.draw;
@@ -175,6 +187,7 @@ def check(browser, width, height):
     assert saved()['record']['N05'] == dict(steps=2, gold=True)
     button('next')
     assert saved()['id'] == 'N06'
+    story('N06')
     screen('guardian')
     button('menu')
     button('map')
@@ -183,6 +196,7 @@ def check(browser, width, height):
     assert p.locator('.stop').count() == 6 and p.locator('.stop .gilt').count() == 5
     assert p.locator('.stop.boss.here.ahead').get_attribute('data-stage') == 'N06'
     button('floor-5')
+    assert not p.locator('.story:visible').count()
     tile(7)
     screen('aim')
     tile(19)  # 任意の有効な着地点から発動し、主と左右の2体に同時命中。
@@ -212,6 +226,7 @@ def check(browser, width, height):
     screen('liberation')
     button('next')
     assert saved()['id'] == 'O04'
+    story('canal')
     screen('play7')
     for path in ['22021333', '112300']:
         play(path)
@@ -242,6 +257,7 @@ def check(browser, width, height):
     play('1333214421')
     button('next')
     assert saved()['id'] == 'N12'
+    story('N12')
     screen('play12')
     assert p.locator('.row[data-id="4"] canvas[data-unit=mio]').is_visible()
     button('menu')
@@ -262,6 +278,7 @@ def check(browser, width, height):
     replay_frames('mio', [210, 485, 570, 632, 690, 808], [(0, -1), (340, 0)], '.win')
     assert saved()['record']['N12'] == dict(steps=4, gold=True)
     button('next')
+    story('sky')
     screen('play13')
     play('11')
     button('next')
@@ -308,6 +325,7 @@ def check(browser, width, height):
     play('32015441')
     button('next')
     assert saved()['id'] == 'N18'
+    story('N18')
     screen('play18')
     button('menu')
     button('map')
@@ -334,6 +352,7 @@ def check(browser, width, height):
                   [(0, -1), (340, 0), (817, 1), (1008, 2)], '.win')
     screen('liberation3')
     button('next')
+    story('castle')
     screen('play19')
     play('230131542202')
     button('next')
@@ -381,6 +400,7 @@ def check(browser, width, height):
     play('2033430143')
     assert not saved()['ending'] and '月の裏縫い' in p.locator('.next').inner_text()
     button('next')
+    story('N24')
     p.locator('#game.visiting').wait_for(state='detached')
     screen('play24')
     assert saved()['id'] == 'N24' and p.locator(row + ' canvas[data-unit=moon]').is_visible()
@@ -410,6 +430,7 @@ def check(browser, width, height):
     play('2340543020')
     assert p.locator('.tally b').nth(1).inner_text() == '3'
     button('next')
+    story('epilogue')
     p.locator('.end').wait_for()
     assert saved()['honors'] == dict(clear=[24], gold=[24])
     assert p.locator('.farewell').is_visible()
@@ -417,6 +438,8 @@ def check(browser, width, height):
     button('map')
     screen('complete')
     button('ending')
+    story('epilogue')
+    assert p.locator('.farewell').is_visible()
     assert saved()['ending'] and not errors, errors
     print(width, height, 'touch' if touch else 'mouse', 'OK', flush=True)
     p.close()

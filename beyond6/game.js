@@ -134,12 +134,99 @@ function title(){
  if(!progress.writable)toast(warning);
  Music.scene('title',L[idx].bgm)
 }
-function intro(){
- show('intro',eye('PROLOGUE')+'<h2>影のない少女</h2>'+
- '<p class="scene">黒い月が昇った夜、王国の影は暴れだし、<br>持ち主たちを操りはじめた。</p>'+
- '<p class="scene">影を持たない少女リラは、金の針を手にした。<br>「私の足元になら、みんなの影を縫える」</p>'+
- '<div class="advice">'+nox('wink')+'<div><b>ノクス</b>影には持ち主の技が宿るんだ。<br>きみの<strong>影縫い</strong>で借りちゃおう。<br>さあ、影の王がいる王城へ！</div></div>'+
- actions(btn('first','星灯りの村へ '+icon('next'),'gold')),'intro',true)
+// 勝敗とは別に、実際に読んだ（または送った）ページだけにしおりを挟む。
+const readPages=new Set();
+let story=null;
+function read(id){
+ if(readPages.has(id))return true;
+ try{return localStorage.getItem('onePromptWorlds.beyond6.story.'+id)==='1'}catch{return false}
+}
+function markPage(id){
+ if(read(id))return;
+ readPages.add(id);
+ if(progress.writable)try{localStorage.setItem('onePromptWorlds.beyond6.story.'+id,'1')}catch{}
+}
+function mayRead(id){
+ const page=Tales.pages[id];
+ if(id==='prologue')return true;
+ if(page.after)return !!data.record[page.after];
+ return read(id)||!!data.record[id]||data.started&&data.id===id
+}
+function album(){
+ const list=Object.entries(Tales.pages).map(([id,page])=>{
+  const open=mayRead(id);
+  const glyph=!open?icon('lock',22):page.actor?portrait(page.actor):icon('feather',26);
+  const caption=page.actor?'第'+page.chapter+'章の主':page.label;
+  return '<button '+(open?'data-cmd="read-'+id+'"':'disabled')+'><i>'+glyph+'</i><span><small>'+caption+'</small>'+
+    '<b>'+(open?page.title:'未開放')+'</b></span>'+(open?icon('next',17):'')+'</button>'
+ }).join('');
+ show('album','<h2>'+icon('feather',25)+'旅の絵本</h2><div class="leaves">'+list+'</div>'+
+   actions(btn('close','地図に戻る','gold')),'album',true)
+}
+function openPage(id,review=false){
+ const page=Tales.pages[id],opening=id==='prologue',lastPage=id==='epilogue';
+ const label=lastPage?'結末へ':review?'絵本に戻る':opening?'星灯りの村へ':page.actor?'挑戦する':L[idx].name+'へ';
+ const name=opening&&!review?'first':'story-next';
+ const text=page.lines.map(([,line,speaker])=>'<p>'+(speaker?'<b>'+speaker+'</b>':'')+line+'</p>').join('');
+ const art='<div class="print"><canvas width="1200" height="840" role="img" aria-label="'+page.alt+'"></canvas>'+
+   (page.time?'<i class="strand" aria-hidden="true"><i></i></i>':'')+'</div>';
+ const controls=soundButton()+(page.time&&!lastPage?btn('finish-page','絵を送る','leafKey dark'):'')+
+   btn(name,label+icon('next',19),'gold');
+ Music.cancel();
+ show('story',art+'<div class="verse">'+eye(page.label)+'<h2>'+page.title+'</h2><div class="words">'+text+'</div>'+
+  '<div class="leafControls">'+controls+'</div></div>','story',opening&&!review);
+ const root=$('dialog');
+ root.dataset.story=id;
+ story={id,page,review,ms:0,last:performance.now(),still:false,canvas:root.querySelector('canvas'),
+   thread:root.querySelector('.strand>i'),lines:root.querySelectorAll('.words p')};
+ paintPage();
+ if(!page.time)root.classList.add('is-still')
+}
+function paintPage(){
+ const {id,ms,page,canvas,thread,lines}=story;
+ Tales.paint(canvas,id,ms,freed);
+ if(!thread)return;
+ thread.style.width=100*ms/page.time+'%';
+ for(const [i,line] of lines.entries())line.classList.toggle('spoken',ms>=page.lines[i][0]&&ms<(page.lines[i+1]?.[0]??page.time))
+}
+function advancePage(now){
+ if(story.still||!story.page.time||document.hidden)return;
+ const v=story,prior=v.ms;
+ v.ms=Math.min(v.page.time,v.ms+Math.max(0,now-v.last));v.last=now;
+ if(v.ms===v.page.time){finishPage();return}
+ // 連続してフレームが抜けても、古い音をまとめて鳴らさない。
+ const cue=v.page.cues.find(([at])=>prior<at&&at<=v.ms&&v.ms-at<180);
+ if(cue)fx(cue[1]);
+ paintPage()
+}
+function finishPage(){
+ if(story.id==='epilogue'){nextPage();return}
+ Music.cancel();markPage(story.id);
+ story.ms=story.page.time;story.still=true;paintPage();
+ $('dialog').classList.add('is-still');
+ $('dialog').querySelector('.leafKey').textContent='もう一度'
+}
+function leavePage(){
+ Music.cancel();story=null;
+ $('dialog').removeAttribute('data-story');
+ $('dialog').classList.remove('story','is-still');
+ hide()
+}
+function nextPage(){
+ const {id,review}=story;
+ markPage(id);leavePage();
+ if(id==='epilogue'){ending();fx('final')}
+ else if(review)album();
+ else if(id==='prologue'){enter(0);fx('start')}
+ else if(id==='N24')welcome(false)
+}
+function turnPage(){
+ if(story.page.time&&!story.still)finishPage();else nextPage()
+}
+function toEnding(completed=false){
+ if(completed){data.ended=true;save()}
+ if(data.record.N24)openPage('epilogue');
+ else{ending();fx('final')}
 }
 function help(){
  returnTo=modal;
@@ -160,7 +247,7 @@ function help(){
 }
 // 地図の閲覧中は進行と盤面に触れない。戻る先は最初に開いた画面だけ。
 function map(chapter=0){
- if(modal!=='map')returnTo=modal;
+ if(modal!=='map'&&modal!=='album')returnTo=modal;
  const next=L.findIndex((l,i)=>available(i)&&!cleared(i));
  const total=L.filter((_,i)=>cleared(i)).length;
  const current=data.ended?-1:idx;
@@ -197,7 +284,7 @@ function map(chapter=0){
    '<div class="stops">'+ch.levels.map(place).join('')+'</div><div class="caution">選んだ面を最初から遊びます。今の手順は消えます。</div>':
    '<div class="lands">'+chapters.map(panel).join('')+'</div>';
  show('map',heading+content+actions(ch?btn('chapter-0',icon('next',18,'none',2)+'章選択'):btn('close','戻る'),
-   !ch&&data.ending?btn('ending','結末を観る'):'',ch?btn('close','地図を閉じる','gold'):''),
+   ch?'':btn('album',icon('feather',18)+'旅の絵本'),!ch&&data.ending?btn('ending','結末を観る'):'',ch?btn('close','地図を閉じる','gold'):''),
    ch?.levels.length>4?'atlas full':'atlas',true);
  const dialog=$('dialog');
  for(const canvas of dialog.querySelectorAll('[data-land]'))Scenery.postcard(canvas,+canvas.dataset.land);
@@ -209,31 +296,33 @@ function menu(){
  actions(btn('backtitle','タイトル'),btn('map','ステージ選択'),btn('close','続ける','gold')),'menu',true)
 }
 function close(){
+ if(modal==='album'){map();return}
+ if(story){leavePage();return}
  const old=modal;hide();if((old==='map'||old==='help')&&returnTo){
   const key=returnTo;returnTo='';
   if(key==='menu')menu();else if(key==='end')ending();else if(key==='win'||key==='lose')result()
  }
  if(mode==='play'&&!modal)updateUI()
 }
-function endText(){
- return '<p class="scene">王国に朝が来た。\n人も、魔物も、自分の影と歩きだす。</p>'+
+function endText(home){
+ return '<p class="scene">'+(home?'王の手から糸がするりと抜けた。':'')+'王国に朝が来た。\n'+
+ (home?'村の子が手を振ると、あとから、影も手を振った。\n':'')+'人も、魔物も、自分の影と歩きだす。</p>'+
  '<p class="scene">「ねえ、ノクス。私にも影ができたみたい」\n「失礼な。ぼくは、きみの相棒だろ？」</p>'+
  '<p class="scene">リラの腕の中で、黒いしっぽが揺れた。</p>'
 }
-function ending(completed=false){
+function ending(){
  // 地図からの再閲覧では挑戦中の盤面・履歴や、旧版の終幕の記録を上書きしない。
  if(mode!=='end')returnFromEnd=mode==='play'&&!state.out;
- if(completed){data.ended=true;save()}
  cancelAction();mode='end';$('game').hidden=true;$('title').hidden=true;
  Music.scene('end',L[last].bgm);
  const home=data.record.N24;
  show('end',eye('EPILOGUE')+'<h2>ふたりの帰り道</h2>'+
-   (home?'<canvas class="farewell" width="960" height="240" aria-label="三つの土地をたどる帰り道"></canvas>':'')+endText()+
+   (home?'<canvas class="farewell" width="960" height="240" aria-label="三つの土地をたどる帰り道"></canvas>':'')+endText(home)+
  '<div class="medal">'+icon('star',23,'currentColor')+' 金の印　'+count()+' / '+L.length+(count()===L.length?'　星を縫う少女':'')+'</div>'+
    actions(returnFromEnd?btn('resume','盤面へ戻る'):btn('backtitle','タイトル'),btn('map','ステージ選択','gold')),'end'+(home?' home':''));
  if(home)Reunion.farewell($('dialog').querySelector('.farewell'),freed)
 }
-function enter(i,path=[],retry=false){
+function enter(i,path=[],route='map'){
  clearTimeout(noticeTimer);$('notice').textContent='';
  hide();mode='play';returnFromEnd=false;idx=i;data.id=L[i].id;data.started=true;data.ended=false;data.path=[];
  state=R.start(L[i]);history=[];log=[];cancelAction();select=0;hover=-1;rowHover=0;
@@ -251,8 +340,15 @@ function enter(i,path=[],retry=false){
  btn('help',icon('help',20)+'遊び方','dark')+soundButton()+btn('menu',icon('menu',23),'solo dark','メニュー');
  dial('clock');updateUI();Music.scene('play',L[idx].bgm);save();
  if(!progress.writable)toast(warning);
- if(state.out)result();
- else if(!retry&&!state.turn&&visitLength[floor.id])welcome(false)
+ if(state.out){result();return}
+ if(state.turn||route==='retry')return;
+ if(route!=='resume'&&!cleared(i)){
+   // 章間は結果の「次へ進む」からだけ。初めて遊ぶ主の面は地図からでも開く。
+   const id=route==='next'&&chapterPos===0?
+     Object.keys(Tales.pages).find(k=>Tales.pages[k].after===L[i-1]?.id):floor.id;
+   if(Tales.pages[id]&&!read(id)){openPage(id);return}
+ }
+ if(visitLength[floor.id])welcome(false)
 }
 // 旧版から王城へ直行した場合は、後で本人を救ったときにその姿も一度だけ見せる。
 function welcome(manual){
@@ -583,16 +679,24 @@ function suggest(){
  }
 }
 function hint(more=false){
- let msg=L[idx].note;
+ let msg=L[idx].note,stuck=false;
  if(L[idx].id==='N22'&&!data.record.N22?.gold&&data.record.N22)msg+=' <br>金の印かい？　三つ目の音、誰に歌ってもらおう？';
  if(more){
    const a=suggest();
+   stuck=!a;
+   const clue={
+     N16:'空振りでも、こだまには向きが残るよ。',
+     N18:'技を返す瞬間、シラベはどこにいるかな？',
+     N22:'同じ技でも、鳥から奪うか、助けを借りるかで、誰が休むか変わるよ。',
+     O12:'最初の一手で、誰と誰が隣り合うかな？',
+     N24:'紋の向こうに、撃った本人がいたら？'
+   }[L[idx].id];
    const who=a?.source&&(R.provider(state,a.source).loan?helper(state)+'の助けを借りて':a.source+'番の影を奪って');
    msg=a?(a.source?who+'「'+R.info[a.kind][1]+'」を'+(a.d===4?'水色のマスのどれかで':R.dirs[a.d]+'に向けて')+'発動してみよう。':R.dirs[a.d]+'へ一歩、移動してみよう。'):
-   '今の配置からは手数内に届かないよ。<br>一手ずつ戻して、別の作戦を試そう。'
+   '今の配置からは手数内に届かないよ。<br>'+(clue||'一手ずつ戻して、別の作戦を試そう。')
  }
- show('hint',eye('NOX')+'<h2>'+(more?'次の一手の例':'ノクスのヒント')+'</h2><div class="advice">'+nox(more?'wink':'guide')+'<div>'+msg+'</div></div>'+
- actions(more?'':btn('more','一手だけ見る'),btn('close','盤面へ戻る','gold')),'',true)
+ show('hint',eye('NOX')+'<h2>'+(stuck?'ひと目、ほどこう':more?'次の一手の例':'ノクスのヒント')+'</h2><div class="advice">'+nox(more?'wink':'guide')+'<div>'+msg+'</div></div>'+
+ actions(stuck&&history.length?btn('undo',icon('undo',18)+'一手戻す'):more?'':btn('more','一手だけ見る'),btn('close','盤面へ戻る','gold')),'',true)
 }
 function cancelAction(){
  afterVisit=0;
@@ -709,6 +813,7 @@ function tick(now){
  v.played=m.ms
 }
 document.addEventListener('visibilitychange',()=>{
+ if(story)story.last=performance.now();
  if(anim)anim.last=performance.now();
  if(visit)visit.last=performance.now()
 });
@@ -719,6 +824,16 @@ function skip(){
 
 function command(a){
  if(a==='sound'){toggle();return}
+ if(modal==='end'&&(a==='resume'||a==='map'))Music.cancel();
+ if(story){
+   if(a==='close')close();
+   else if(a==='story-next'||a==='first')nextPage();
+   else if(a==='finish-page'){
+     if(story.still)openPage(story.id,story.review);
+     else finishPage()
+   }
+   return
+ }
  if(a==='speed'){
    advance(performance.now());data.fast=!data.fast;save();fx('select');$('nav').firstElementChild.innerHTML=icon('fast',18)+(data.fast?'×2':'×1');return
  }
@@ -728,25 +843,30 @@ function command(a){
  if(anim&&!['undo','retry'].includes(a)){skip();if(modal)return}
  if(a!=='undo')fx('select');
  switch(a){
-  case 'begin':if(data.ended)intro();else if(data.started)enter(idx,data.path);else intro();break;
-  case 'first':enter(0);fx('start');break;
+  case 'begin':
+    if(data.started&&!data.ended)enter(idx,data.path,'resume');
+    else if(!data.ended&&!read('prologue'))openPage('prologue');
+    else{enter(0);fx('start')}
+    break;
   case 'help':help();break;
   case 'menu':menu();break;
   case 'hint':hint();break;
   case 'more':hint(true);break;
   case 'map':map();break;
+  case 'album':album();break;
   case 'close':close();break;
   case 'cancel':pick(0);break;
   case 'undo':back();break;
   case 'replay':replay();break;
-  case 'retry':enter(idx,[],true);fx('undo');break;
+  case 'retry':enter(idx,[],'retry');fx('undo');break;
   case 'backtitle':title();break;
-  case 'ending':ending();fx('final');break;
+  case 'ending':toEnding();break;
   case 'resume':
     hide();returnFromEnd=false;mode='play';$('game').hidden=false;
     Music.scene('play',L[idx].bgm);updateUI();break;
-  case 'next':if(idx===last){ending(true);fx('final')}else enter(idx+1);break;
+  case 'next':if(idx===last)toEnding(true);else enter(idx+1,[],'next');break;
   default:if(a.startsWith('chapter-'))map(+a.slice(8));
+     else if(a.startsWith('read-')&&mayRead(a.slice(5)))openPage(a.slice(5),true);
      else if(a.startsWith('floor-')&&available(+a.slice(6)))enter(+a.slice(6));
  }
 }
@@ -768,6 +888,7 @@ let pressedDuringVisit=false;
 document.addEventListener('pointerdown',()=>{pressedDuringVisit=!!visit;Music.unlock()});
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');
+ if(story&&!b){turnPage();return}
  if(!modal&&(visit||pressedDuringVisit&&e.detail)&&(!b?.dataset.cmd||b.dataset.cmd==='welcome')){
    pressedDuringVisit=false;
    if(visit)finishVisit(true);
@@ -784,10 +905,27 @@ document.addEventListener('contextmenu',e=>{
  if(mode==='play'&&!modal){e.preventDefault();if(select&&!anim)pick(0)}
 });
 document.addEventListener('keydown',e=>{
- if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ // タップ直後の Space は送りにだけ使う。キーを離す時に同じマスを再度押さない。
+ if(e.key===' '){
+   e.preventDefault();
+   if(anim||visit||story)document.activeElement?.closest('#cells button,#queue button,#dialog button')?.blur()
+ }
+ if(e.repeat)return;
  Music.unlock();
  const k=e.key.toLowerCase();
  if(k==='m'){toggle();return}
+ if(story&&k!=='tab'){
+   if(k==='enter'&&document.activeElement.matches('#dialog button:focus-visible'))return;
+   e.preventDefault();
+   if(k===' '||k==='enter')turnPage();
+   if(k==='escape'){
+     if(story.review){leavePage();album()}
+     else if(story.id==='prologue')close();
+     else nextPage()
+   }
+   return
+ }
  if(visit&&[' ','enter','escape','r','h','z','arrowleft','arrowright','arrowup','arrowdown','1','2','3','4','5'].includes(k)){
    e.preventDefault();finishVisit(true);
    if(k==='r')command('retry');
@@ -800,12 +938,12 @@ document.addEventListener('keydown',e=>{
   items[(j<0?0:(j+items.length+(e.shiftKey?-1:1))%items.length)].focus();return
  }
  if(k==='enter'&&document.activeElement.matches('button:focus-visible')&&(!modal||$('dialog').contains(document.activeElement)))return;
- if(k==='enter'||k===' ')e.preventDefault();
+ if(k==='enter')e.preventDefault();
  if(modal){
    if(k==='escape'&&$('dialog').querySelector('.close'))close();
    else if(k==='enter')$('dialog').querySelector('.gold')?.click();
    else if(k==='z'&&modal==='lose')back();
-   else if(k==='r'&&['win','lose'].includes(modal))enter(idx,[],true);
+   else if(k==='r'&&['win','lose'].includes(modal))enter(idx,[],'retry');
    return
  }
  if(mode==='title'){if(k==='enter')$('title').querySelector('.gold').click();return}
@@ -822,6 +960,7 @@ document.addEventListener('keydown',e=>{
  }
 });
 function scene(now){
+ if(story){advancePage(now);return}
  const w=innerWidth,h=innerHeight,t=now/1000;
  Scenery.draw($('sky').getContext('2d'),w,h,t,L[idx].chapter,mode,chapterPos);
  const c=$('cover').getContext('2d');c.clearRect(0,0,w,h);
@@ -846,7 +985,7 @@ function scene(now){
 }
 let lastFrame=0;
 function frame(now){
- if(now-lastFrame>(anim||visit?12:30)){
+ if(now-lastFrame>(anim||visit||story?12:30)){
    lastFrame=now;scene(now)
  }
  requestAnimationFrame(frame)

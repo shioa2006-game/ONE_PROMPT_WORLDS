@@ -389,3 +389,100 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  .row.loan.locked .pick{font-size:17px}
  .row.loan.locked .pick svg{width:18px;height:18px}
 }
+
+/* 旅の絵本。横では見開き、縦では挿絵を先頭に。金の縫い目をページの綴じにする。 */
+#shade:has(.story){background:radial-gradient(ellipse,#120d3678,#060723cf);animation:none}
+#dialog.story{
+ --paper:clamp(14px,min(1.56vw,2.98dvh),27px);
+ transform:translate(-50%,-50%);width:min(94vw,194dvh,1620px);padding:1.15em;
+ display:grid;grid-template-columns:1.75fr 1fr;gap:1.15em;align-items:center;
+ font-size:var(--paper);max-height:calc(100dvh - 12px);overflow:auto;overscroll-behavior:contain;
+ background:radial-gradient(circle at 90% 0%,#5a457880,transparent 45%),linear-gradient(110deg,#121735,#1b1f4a 56%,#171433 63%,#23254b 66%,#191837)
+}
+#dialog.story:before,#dialog.story:after{display:none}
+.story .print{
+ position:relative;border-radius:14px;isolation:isolate;box-shadow:0 0 0 2px #180f36,0 0 0 4px #dbaa65,0 10px 20px #0b082e7d;
+ overflow:hidden;cursor:pointer;touch-action:manipulation
+}
+.story .print canvas{width:100%;height:auto}
+.story .print,.verse{min-width:0}
+.story .print:before,.story .print:after{content:"";position:absolute;inset:6px;border:1px solid #ffdb95ad;border-radius:10px;box-shadow:0 0 0 8px #12112f54}
+.story .print:after{inset:0;border:0;border-radius:0;box-shadow:inset 0 0 2.5em #0b062978;z-index:0}
+.strand{position:absolute;bottom:6px;height:2px;left:13px;right:13px;background:#443153;z-index:1}
+.strand i{display:block;position:relative;height:100%;background:#ffdc89;box-shadow:0 0 8px #ffc356}
+.strand i:after{content:"✦";position:absolute;right:0;top:0;transform:translate(50%,-54%);font:1.15em/1 Georgia;color:#fff8bc;text-shadow:0 0 5px orange}
+.story.is-still .strand{display:none}
+.verse{border-left:1px dashed #c59b637d;padding:.6em .25em .6em 1.25em;align-self:stretch;display:flex;justify-content:center;flex-direction:column}
+#dialog.story .eyebrow{width:89%;font:700 .78em var(--serif);letter-spacing:.16em;gap:8px;margin:.18em auto}
+#dialog.story h2{font-size:1.68em;margin:.25em auto .48em;letter-spacing:.08em;text-shadow:0 3px #161333}
+.words{display:flex;flex-direction:column;justify-content:center;gap:.84em;flex:1;position:relative}
+#dialog .words p{
+ margin:0;line-height:1.7;font:700 .94em/1.68 var(--serif);color:#ede6f6;
+ transition:color .32s,text-shadow .32s;word-break:keep-all;overflow-wrap:anywhere
+}
+#dialog .words p.spoken{color:#ffedbc;text-shadow:0 0 12px #eca35160}
+.words b{display:block;font:800 .76em/1.3 var(--sans);color:var(--aqua);letter-spacing:.15em;margin-bottom:.12em}
+.words b:before,.words b:after{content:"✧";margin:0 .44em;color:#ffdc9a}
+.leafControls{display:flex;justify-content:center;gap:.52em;margin-top:1.35em;align-items:center}
+.leafControls button{font-size:.83em;height:2.8em;padding:0 .85em;border-radius:2em;min-height:36px}
+.leafControls .gold{padding:0 1.35em}
+.leafControls .sound{width:2.8em;min-width:36px;padding:0;color:var(--gold)}
+.leafControls .leafKey{min-width:6em}
+#dialog.story .close{top:9px;right:10px;color:var(--gold)}
+#dialog.album{width:min(96vw,680px);padding:22px 24px;transform:translate(-50%,-50%);max-height:96dvh;overflow:auto}
+#dialog.album h2{display:flex;align-items:center;gap:10px;justify-content:center;font-size:26px;margin:0 auto 17px}
+.album h2 svg,.leaves i{color:var(--gold)}
+.leaves{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.leaves button{padding:6px 14px 6px 6px;justify-content:start;gap:8px;min-height:72px}
+.leaves button:first-child{grid-column:1/-1;justify-content:center;background:linear-gradient(110deg,#563654,#35264b,#292650)}
+.leaves i{display:grid;place-items:center;width:56px}
+.leaves canvas{width:56px;height:56px}
+.leaves button span{text-align:left;display:grid;gap:3px}
+.leaves button small{font-size:13px;color:var(--gold)}
+.leaves button b{font:700 19px/1.35 var(--serif)}
+.leaves button:not(:first-child)>svg{margin-left:auto}
+.leaves button:disabled{background:#141430;opacity:.72}
+@media(max-aspect-ratio:11/10){
+ #dialog.story{
+  --paper:clamp(13px,min(4.36vw,2.17dvh),24px);
+  grid-template-columns:1fr;width:min(94vw,56dvh,700px);padding:.86em;gap:1.06em;
+  background:radial-gradient(ellipse at 50% 10%,#543862aa,transparent 80%),var(--velvet)
+ }
+ .verse{border:none;border-top:1px dashed #c59b637d;padding:.68em 0 .32em}
+ #dialog.story h2{font-size:1.51em;margin:.06em auto .37em}
+ .words{gap:.5em}
+ #dialog .words p{font-size:1em;line-height:1.51}
+ .leafControls{margin-top:.92em}
+ .leafControls button{font-size:.89em;min-height:40px}
+ #dialog.story .close{background:#100c2be0;border:1px solid #d6b27e}
+}
+@media(max-height:550px) and (min-aspect-ratio:11/10){
+ #dialog.story{padding:.87em;gap:.85em;grid-template-columns:1.4fr 1fr;width:min(96vw,213dvh);--paper:clamp(12px,min(2.18vw,3.8dvh),18px)}
+ .verse{padding:0 0 0 .82em}
+ .words{gap:.5em}
+ #dialog .words p{line-height:1.42}
+ .leafControls{margin-top:.65em}
+ .leafControls button{padding:0 .68em}
+ #dialog.story h2{margin:.15em auto .35em}
+}
+@media(min-aspect-ratio:11/10) and (max-width:940px){
+ #dialog.story{grid-template-columns:1.36fr 1fr;gap:.86em}
+ .leafControls{gap:.36em}
+ .leafControls button,.leafControls .gold{padding:0 .65em;gap:.3em}
+ .leafControls .leafKey{min-width:5.42em}
+ .leafControls .gold svg{display:none}
+ #dialog.story .close{top:5px;right:5px}
+}
+@media(max-height:600px) and (max-aspect-ratio:11/10){
+ .story .print{width:min(100%,45dvh);margin:auto}
+}
+@media(max-width:620px){
+ #dialog.atlas .actions:has([data-cmd=album]) button{min-width:0;flex:1;padding:0 6px;font-size:14px;gap:4px}
+ #dialog.album{padding:18px 12px}
+ .leaves{gap:9px}
+ .leaves button{padding:5px;gap:3px;min-height:66px;justify-content:center}
+ .leaves button small{font-size:12px}
+ .leaves i,.leaves canvas{width:36px;height:36px}
+ .leaves button b{font-size:clamp(13px,3.7vw,17px)}
+ .leaves button:not(:first-child)>svg{display:none}
+}
