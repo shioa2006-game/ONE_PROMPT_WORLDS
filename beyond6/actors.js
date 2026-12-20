@@ -673,7 +673,7 @@
     return points;
   }
 
-  function grove(t,bob,power,hit,blink,{wind=0,drive=0,launch=0},bow) {
+  function grove(t,bob,power,hit,blink,{wind=0,drive=0,launch=0},bow,skill,ally) {
     const leaf=(a,b)=>grad(0,a,0,b,'#b1ffd9','#37b795','#116767','#152f4a');
     const wave=sin(2.1*t);
     // 解放の冠が顔の前に上がるまでに目を閉じ、一礼する。
@@ -721,7 +721,7 @@
       p('M-3 18L4 -6Q29 -32 50 -16L44 -5L55 2L42 12L55 18Q49 31 -3 36Z',ivory(-12,40));
       put(28,3,.16,1,Math.max(.06,blink*(1-nod)));
       p('M-18 3Q-15 -13 13 -16L18 -20L16 -8Q16 11 0 15Q-11 17 -18 3Z','#411838');
-      oval(0,0,12,15,grad(0,-15,0,16,'#3b113a','#cd1863','#ff7a7e'),3);
+      oval(0,0,12,15,ally?grad(0,-15,0,16,'#173446','#0ea289','#bbffb2'):grad(0,-15,0,16,'#3b113a','#cd1863','#ff7a7e'),3);
       oval(-1,-1,5,11,'#2b1133');
       dot(-4,-6,4.3,white);dot(5,6,3,'#fff7b1');
       pop();
@@ -738,7 +738,7 @@
     pop();
     p('M-52 -38L-18 -35L0 -55L18 -35L52 -38L38 -19L0 -5L-38 -19Z',foil(0,-53,0,-7),5);
     p('M-41 -31L0 -22L41 -31L30 -21L0 -12L-30 -21Z','#432349',2.5);
-    gem(0,-28,16);
+    gem(0,-28,16,ally);
     glint(-6,-35,8+2*wave,white);
     pop();
     gem(0,143,11,true);
@@ -790,9 +790,9 @@
     glint(-6,1,7+3*sin(2*t),white);
     return drop;
   }
-  function mio(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0},bow) {
+  function mio(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0},bow,skill,ally) {
     const nod=sin(Math.min(1,bow*2.4)*Math.PI*.5);
-    const open=.55*drive+.45*launch+nod;
+    const open=ally?.72:.55*drive+.45*launch+nod;
     // 水鳥の羽衣と、小さな橙色の水かき。
     put(100,0);
     mirror(0,()=>{
@@ -829,7 +829,7 @@
       else{
         put(2.8*side*watch,0,-.09,1,blink);
         p('M-15 6Q-17 -22 11 -14L19 -20L16 -10L20 -12Q15 -2 15 -1Q11 15 0 16Q-10 16 -15 6Z',ink);
-        oval(-1,1,11.6,13.6,grad(0,-12,0,15,'#771148','#f01861','#ffaba0'));
+        oval(-1,1,11.6,13.6,ally?grad(0,-12,0,15,'#0a3861','#0eb6bc','#a3ffee'):grad(0,-12,0,15,'#771148','#f01861','#ffaba0'));
         oval(-2,-2,6.8,10,ink);
         dot(-5*side,-7,4.6,white);
         dot(5*side,5,2.6,light);
@@ -873,6 +873,13 @@
     }else if(skill==='jump'){
       l('M-13 10Q-2 -26 13 4',line,4);
       p('M13 -4L19 7L10 12L5 4Z',gold,3,line);
+    }else if(skill==='crown'){
+      // 四方跳ねは独立した四粒。隣を狙う影の刃のひと続きの星と区別。
+      for(let i=0;i<4;i++){
+        put(0,0,i*Math.PI/2);
+        p('M0 -20L6 -12L0 -4L-6 -12Z',spirit?glow:'#16c790',2.6,line);
+        pop();
+      }
     }else{
       p('M0 -17L5 -5L17 0L5 5L0 17L-5 5L-17 0L-5 -5Z',spirit?lilac:'#8055d2',3.7,line);
       glint(0,0,8,white);
@@ -991,7 +998,7 @@
       pop();
     }
   }
-  function shirabe(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0,d},bow,skill){
+  function shirabe(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0,d},bow,skill,ally){
     const nod=sin(Math.min(1,bow*2)*Math.PI*.5),swing=.17*sin(3*t);
     put(100,0);
     mirror(0,()=>{
@@ -1023,7 +1030,7 @@
       else{
         put(0,(d===0?-3:d===2?3:0)*drive,.08,1,blink);
         p('M-14 5Q-18 -19 12 -14L20 -19L17 -13L23 -15L13 -5Q8 19 -3 16Z',ink);
-        oval(0,1,12,14,grad(0,-7,0,14,'#810d65','#f43866','#ffb55b'),2.7);
+        oval(0,1,12,14,ally?grad(0,-7,0,14,'#712548','#ef8417','#fff494'):grad(0,-7,0,14,'#810d65','#f43866','#ffb55b'),2.7);
         oval(-1,-1,6.7,10,'#3e164b');
         dot(-5*side,-6,4.6,white);
         glint(5*side,6,5,light);
@@ -1051,8 +1058,136 @@
     pop();
     pop();
   }
+  // 影の王。四方跳ねの光は上下が冠の星、左右が外套の星から来る。
+  // 四隅のどこに立っても、実際の射程外には飛ばさない（射出は strikes.js）。
+  function royalStar(points,index,x,y,power,spirit){
+    put(x,y);
+    dot(0,0,7,spirit?lilac:gold,3);
+    glint(0,0,8,white);
+    if(points){
+      const m=c.getTransform(), unit=660/c.canvas.width;
+      points[index]=[m.e*unit,m.f*unit];
+      glint(0,0,24*power,spirit?glow:'#ff9e98');
+      glint(0,0,16*power,white);
+    }
+    pop();
+  }
+  function eclipse(points,power,spirit){
+    const frame='M-63 0L-40 16L-31 -12L0 9L31 -12L40 16L63 0L51 42L0 56L-51 42Z';
+    if(spirit)rim(frame,-10,56);
+    else p(frame,foil(-52,6,39,54),5);
+    p('M-53 14L-38 26L-26 12L0 21L26 12L38 26L53 14L46 34L0 47L-46 34Z',spirit?'#331569':'#91274e',3);
+    for(const side of [-1,1]){
+      royalStar(points,side<0?0:2,side*31,-10,power,spirit);
+      glint(43*side,30,7);
+    }
+    // 月の内側は黒。縁の光だけが星図の上に浮かぶ。
+    dot(0,9,25,spirit?lilac:foil(-18,-4,13,30),5);
+    dot(0,8,20,grad(0,-11,0,26,'#3e276a','#090b2a','#161432'),2);
+    p('M-18 6Q-12 30 10 20Q-15 40 -18 6Z',light);
+    glint(16,-6,12,white);
+    p('M-51 36Q0 48 51 36L47 48Q17 48 0 65Q-17 48 -47 48Z',spirit?thread:foil(-26,36,22,57),4);
+    gem(0,46,11,spirit);
+  }
+  function nightCape(t,wind,drive,launch,points,spirit){
+    const swing=.035*sin(t*2.4)+.17*wind-.32*drive;
+    for(const side of [-1,1]){
+      put(0,0,0,side,1);
+      put(26,-6,swing);
+      const fold='M-15 6Q15 -14 50 -32Q35 11 68 43L42 38L53 52L-6 42Z';
+      if(spirit)rim(fold,-27,43);
+      else p(fold,grad(14,-14,35,44,'#723876','#382967','#403099','#24183f'),5);
+      l('M44 -21Q32 9 56 37L33 31L43 46L-1 37',thread,3.1);
+      l('M7 24L28 12L38 27L47 20',spirit?glow:'#e7a0ff',2.2);
+      glint(39,28,6);dot(9,23,3,light);
+      const n=points&&c.getTransform().a<0?3:1;
+      royalStar(points,n,28,12,wind+.55*launch,spirit);
+      pop();pop();
+    }
+  }
+  function regent(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0,d},bow,skill){
+    const points=skill==='crown'&&(wind||drive||launch)?[]:null;
+    const freed=Math.min(1,2.5*bow);
+    const sway=sin(1.7*t);
+    put(100,bob+4*wind-4*drive);
+    mirror(0,()=>{
+      p('M12 168Q54 154 56 181Q30 192 7 185Z',velvet(158,184),5);
+      l('M17 178L37 174',gold,3.6);
+    });
+    put(0,128);
+    nightCape(t,wind,drive,launch,points,false);
+    pop();
+    p('M-43 105Q-34 148 -45 170Q0 187 45 170Q34 148 43 105Z',velvet(121,176),5);
+    l('M-37 164Q0 181 37 164',gold,3.3);
+    put(0,95+8*wind+9*freed-5*drive,.025*sway+.08*react-.04*wind,1,1-.1*freed);
+    // 白い横髪を覗かせた藍色の仮面。手を離す瞬間だけ目を閉じる。
+    mirror(0,()=>{
+      put(40,0,.05*sway+.19*drive-.1*wind);
+      p('M-4 -34Q32 -36 22 -4Q21 4 35 11L21 14Q21 28 31 36Q6 40 -6 27Z',ivory(-32,37),5);
+      l('M16 -14Q9 8 19 10L14 13L16 25','#9a6bae',3.5);
+      pop();
+    });
+    p('M-52 -15Q-47 -44 0 -44Q47 -44 52 -15L43 17L0 46L-43 17Z',
+      grad(0,-29,0,41,'#673b88','#1a1039','#261e4e','#5f3376'),5.5);
+    mirror(0,()=>{
+      p('M2 0Q24 -22 49 -28L39 9L0 30Z','#130929');
+      l('M6 33L37 14L42 4',gold,3);
+      if(freed>.35||blink<.27)l('M10 3Q21 12 33 2',light,3.8);
+      else{
+        put(22,1+(d===0?-3:d===2?3:0)*drive,.15,1,blink);
+        oval(0,0,11,14,grad(0,-11,0,13,'#c11f62','#ff529f','#ffc589'),2.6);
+        oval(0,0,5,11,light);
+        dot(-4,-7,3.7,white);
+        pop();
+        l('M11 -14Q18 -9 35 -10','#dfcbfd',3);
+      }
+      glint(32,15,5,light);
+    });
+    put(0,-75,0,.98);
+    eclipse(points,wind+.55*launch,false);
+    pop();
+    pop();
+    // 絡みついた黒糸。技を放つと張り、解放されると左右の指が開く。
+    const spread=37-10*wind+17*drive+14*freed;
+    const wrist=148-8*wind-14*drive+12*freed;
+    mirror(0,()=>{
+      put(spread,wrist,.11+.38*drive+.51*freed);
+      p('M-12 14Q-24 -15 -7 -15L-2 -10Q12 -19 16 -4Q20 8 7 14Z',ivory(-13,15),4.3);
+      l('M-9 0L10 -5M-6 7L13 1',ink,3);
+      pop();
+    });
+    put(0,wrist,0,spread/40,1-freed*.5);
+    l('M-48 -10Q-5 6 47 -9M-50 7Q0 -13 50 6',dusk,5);
+    l('M-45 -10L-32 -7M31 4L46 6',lilac,2);
+    pop();
+    put(0,148-6*drive,0,.94+.13*wind);
+    dot(0,0,25,foil(-12,-13,11,17),4.7);
+    dot(0,0,20,'#fffbdf',3);
+    refrain(skill,false);
+    pop();
+    pop();
+    return points;
+  }
+  // 未解放なら肖像を出さず、刺繍枠に浮かぶ角と鐘の意匠で伝える。
+  function stitch(horn){
+    put(100,101);
+    dot(0,0,80,velvet(-77,80),6);
+    dot(0,0,75,null,gold,4);
+    c.setLineDash([7,7]);dot(0,0,67,null,light,2.5);c.setLineDash([]);
+    if(horn){
+      put(0,20);
+      antlers(0,0,0,0);
+      p('M-45 3L-19 -5L0 -24L19 -5L45 3L0 24Z',foil(-26,-16,23,8),5);
+      gem(0,0,15,true);pop();
+    }else{
+      put(0,9,0,.93);bellCrown(0,0,-.14,false);pop();
+    }
+    glint(0,53,10);glint(-42,-37,9);glint(49,-32,8);
+    pop();
+  }
   const still = {};
-  const pieces = {cat:lila, push:knight, gun:witch, hook:spider, swap:fox, jump:hare, king:lord, crown:grove, mio, echo:songbird, shirabe};
+  const pieces = {cat:lila, push:knight, gun:witch, hook:spider, swap:fox, jump:hare, king:lord, crown:grove,
+    mio, echo:songbird, shirabe, moon:regent, horn:()=>stitch(true), bell:()=>stitch(false)};
   function draw(ctx,kind,x,y,size,t=0,opt={}) {
     c=ctx;
     const drawPiece=pieces[kind];
@@ -1068,7 +1203,7 @@
     c.rotate(.04*power-.11*hit-.08*wind+.05*drive-.13*pull+.07*cast-.1*react);
     c.scale(1+.04*hit+power*.02+.05*wind-.05*react,1-.09*hit-.035*power-.07*wind+.09*react);
     c.translate(-100,-188);
-    const anchor=drawPiece(t,bob,power,hit,blink,pose,opt.bow||0,opt.skill);
+    const anchor=drawPiece(t,bob,power,hit,blink,pose,opt.bow||0,opt.skill,opt.ally);
     pop();
     return anchor;
   }
@@ -1081,10 +1216,10 @@
     p(shape,shade(top,bottom),9,dusk);
     l(shape,lilac,3);
   }
-  function sparkEye(x,y,angle=0,w=1){
+  function sparkEye(x,y,angle=0,w=1,color=glow){
     put(x,y,angle,w,1);
     oval(0,0,10,14,'#8c55ff6b');
-    oval(0,0,6.4,10.5,glow);
+    oval(0,0,6.4,10.5,color);
     oval(0,-1,2.8,8,white);
     dot(-3,-6,2.7,white);
     pop();
@@ -1244,7 +1379,7 @@
     glint(-6,-32,9+wind*5,white);
     pop();
   }
-  function groveEcho(t,wind,drive,launch){
+  function groveEcho(t,wind,drive,launch,skill,side,ally){
     // 肩の葉と長い耳は持ち上げ、リラの頭巾の左右に出す。
     mirror(0,()=>{
       put(36,-14,.12*wind-.22*drive);
@@ -1260,8 +1395,8 @@
     rim('M-53 1Q-52 -39 0 -39Q52 -39 53 1L60 14L48 11L53 24Q0 47 -53 24L-48 11L-60 14Z',-38,31);
     mirror(0,()=>{
       p('M10 0Q24 -9 39 -8L43 -14Q44 15 24 17Q13 17 10 0Z','#824cd5');
-      sparkEye(26,4,.17,1.37);
-      l('M28 21L40 16',thread,3.4);
+      sparkEye(26,4,.17,1.37,ally?'#adff7d':glow);
+      l('M28 21L40 16',ally?'#afff91':thread,3.4);
     });
     p('M-8 17Q0 13 8 17Q0 28 -8 17Z',thread);
     put(0,-31);
@@ -1326,7 +1461,7 @@
     pop();
     return refrainEcho(skill,wind,drive,launch,side);
   }
-  function shirabeEcho(t,wind,drive,launch,skill,side){
+  function shirabeEcho(t,wind,drive,launch,skill,side,ally){
     // 翼を振り下ろしたときも外套の襟と肩の縫い目がつながる。
     rim('M-37 -15Q0 6 37 -15L52 17L0 42L-52 17Z',-15,41);
     l('M-38 7L0 24L38 7',thread,4);
@@ -1342,7 +1477,7 @@
     rim('M-46 -7Q-49 -41 0 -39Q49 -41 46 -7Q48 30 0 36Q-48 30 -46 -7Z',-39,34);
     mirror(0,()=>{
       p('M4 -11L14 -4Q19 -1 32 -10L44 9L49 -17L43 -24L4 -21Z',lilac);
-      sparkEye(20,8,.08,1.25);
+      sparkEye(20,8,.08,1.25,ally?'#ffcc60':glow);
       l('M11 1Q18 -5 32 -2',thread,3);
     });
     oval(0,22,4,2+drive*4,glow);
@@ -1352,8 +1487,43 @@
     pop();
     return refrainEcho(skill,wind,drive,launch,side);
   }
+  function regentEcho(t,wind,drive,launch,skill,side){
+    const points=skill==='crown'?[]:null;
+    put(0,-23,0,.93);
+    nightCape(t,wind,drive,launch,points,true);
+    pop();
+    put(0,-36+5*wind-4*drive,0,.94);
+    mirror(0,()=>{
+      rim('M36 -22Q66 -27 57 -1L66 14L54 12L60 32Q35 29 30 20Z',-22,32);
+    });
+    rim('M-49 -24Q0 -53 49 -24L38 15L0 41L-38 15Z',-24,42);
+    mirror(0,()=>{
+      p('M3 4L42 -20L34 10L0 28Z',dusk);
+      l('M9 24L33 13',thread,3.1);
+      sparkEye(21,3,.13,1.37);
+    });
+    put(0,-64,0,.88);
+    eclipse(points,wind+.55*launch,true);
+    pop();pop();
+    const bud=refrainEcho(skill,wind,drive,launch,side);
+    return points||bud;
+  }
+  function hornEcho(t,wind,drive,launch){
+    put(0,-38+8*wind-4*drive,0,1.19);
+    const points=antlers(t,wind,drive,launch,true);
+    rim('M-46 -4L-18 -9L0 -28L18 -9L46 -4L0 22Z',-24,22);
+    gem(0,0,14,true);
+    pop();
+    return points;
+  }
+  function bellEcho(t,wind,drive,launch,skill,side){
+    put(0,-48+5*wind-3*drive,0,.97);
+    bellCrown(wind,drive,.12*sin(t*3),true);
+    pop();
+    return refrainEcho(skill,wind,drive,launch,side);
+  }
   const echoes={push:knightEcho,gun:witchEcho,hook:spiderEcho,swap:foxEcho,jump:hareEcho,king:lordEcho,crown:groveEcho,
-    mio:mioEcho,echo:songbirdEcho,shirabe:shirabeEcho};
+    mio:mioEcho,echo:songbirdEcho,shirabe:shirabeEcho,moon:regentEcho,horn:hornEcho,bell:bellEcho};
   function echo(ctx,kind,x,y,size,t=0,opt={}) {
     c=ctx;
     const piece=echoes[kind];
@@ -1369,7 +1539,7 @@
       l('M34 14Q84 32 87 7Q88 31 44 47',lilac,3);
       l('M5 70Q36 47 65 45',thread,2);
     });
-    const anchor=piece(t,wind,drive,opt.pose?.launch||0,opt.skill,opt.side||-1);
+    const anchor=piece(t,wind,drive,opt.pose?.launch||0,opt.skill,opt.side||-1,opt.ally);
     pop();
     return anchor;
   }

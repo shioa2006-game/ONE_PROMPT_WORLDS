@@ -283,6 +283,14 @@
     const {ping, slide, brush} = voices(length, fast ? level * .84 : level, pos);
 
     if (cue === 'bell') {
+      if (ClockRules.king(a.after).skin === 'moon') {
+        // 絡んだ弦がほどける低音から、角の笛と水滴と鐘が一つの和音へ。
+        slide('silk', 220, 294, .304, .083, 0, .028);
+        slide('reed', 438, 440, .389, .058, 0, .039, -.28);
+        ping(74, .047, .416, .073, .29);
+        slide('sine', 881, 880, .477, .068, .111, .008);
+        return;
+      }
       // 解放されたシラベが鳴らす最初の一音。低いニと、少しずつずれた倍音。
       slide('sine', 294, 293.7, .59, .094, 0, .011);
       slide('sine', 590, 587, .485, .089);
@@ -296,8 +304,17 @@
       return;
     }
     if (cue === 'pluck') {
+      const owner = ClockRules.provider(a.after, a.source);
+      if (owner.loan) {
+        // 盤の縁からリラに届く合図。角と鐘は同じ弦に別々の音色で応える。
+        const horn = owner.kind === 'crown';
+        slide('silk', 564, 590, .184, .083);
+        slide(horn ? 'reed' : 'sine', horn ? 392 : 784, horn ? 440 : 880, .192, .086, .023, .024);
+        ping(86, .063, .233, .057);
+        return;
+      }
       // 影の持ち主を技で動かす場合も、弦の響きは移動前の足元からリラへ。
-      const origin = panOf(a.hits.find(h => h.id === a.source)?.p ?? a.after.units[a.source].p);
+      const origin = panOf(a.hits.find(h => h.id === a.source)?.p ?? owner.p);
       slide('silk', 564, 590, .215, .097, 0, .004, origin);
       slide('sine', 2192, 2210, .071, .031, 0, .004, origin);
       slide('silk', 879, 886, .227, .063, .041, .004, (origin + pos) / 2);
@@ -316,12 +333,17 @@
       return;
     }
     if (cue === 'take' || cue === 'charge') {
-      const holder = a.after.units[a.source || a.actor];
+      const holder = ClockRules.provider(a.after, a.source || a.actor);
       const echo = holder.kind === 'echo';
       if (echo && a.cells.length) {
         // 構えの中で完結する呼び声と返事。二音の間隔は波と同じ、尾だけを少し長く残す。
         const gap = Motion.reply(a) / ((fast ? 2000 : 1000) * length);
-        if (holder.skin === 'shirabe') {
+        if (holder.skin === 'moon') {
+          // 影の王は鐘と同じ音程を一オクターブ低く返す。
+          slide('silk', 294, 293.7, .168, .088);
+          slide('sine', 588, 587, .119, .061);
+          slide('reed', 441, 440, .171, .073, gap);
+        } else if (holder.skin === 'shirabe' || holder.loan) {
           slide('sine', 589, 587, .145, .083);
           slide('sine', 1238, 1224, .067, .024);
           slide('sine', 882, 880, .165, .072, gap);
@@ -463,7 +485,7 @@
     }
     if (win) {
       slide('bass', 102, 42, .379, .114);
-      if (ClockRules.king(a.after).skin !== 'shirabe') {
+      if (!['shirabe', 'moon'].includes(ClockRules.king(a.after).skin)) {
         ping(69, .084, .412, .083);
         ping(86, .159, .355, .062);
       }

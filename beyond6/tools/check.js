@@ -412,6 +412,58 @@ console.log('こだまを含む独立局面合計',checks,'手');
   assert.deepEqual([last.s.out,R.king(last.s).hp,last.s.cross],['win',0,2]);
 }
 
+// 助けの札は盤外。旧面の5番を奪うと従来どおり休み、札を借りても敵は休まない。
+{
+  const l=levels.find(l=>l.id==='N20'), s=R.start(l);
+  assert.throws(()=>R.start({...l,loan:'gun'}));
+  assert.throws(()=>R.start({...l,enemies:l.enemies.slice(1)}));
+  assert.throws(()=>R.start({...l,enemies:l.enemies.slice().reverse()}));
+  const a=checkTurn(s,5,4);
+  assert.deepEqual(a.events.map(e=>e.actor),[0,1,2,3]);
+  assert.deepEqual(a.events.map(e=>R.king(e.after).hp),[3,2,1,0]);
+  assert.deepEqual([a.events[0].source,a.events[0].from,a.s.out,a.s.cross],[5,21,'win',3]);
+  const rabbit=checkTurn(s,2,0);
+  assert.deepEqual(rabbit.events.map(e=>e.actor),[0,1,3,4]);
+  assert.equal(R.king(rabbit.s).hp,1);
+}
+{
+  // 同じ技でも、こだま鳥と助けの札では休みと鍵が変わる。
+  const s=R.start(levels.find(l=>l.id==='N22')), step=checkTurn(s,2,1).s;
+  assert.deepEqual(step.memory,['gun',1]);
+  const bell=checkTurn(step,5,0), bird=checkTurn(step,1,0);
+  assert.deepEqual(bell.events.map(e=>e.actor),[0,1,4]);
+  assert.deepEqual(bird.events.map(e=>e.actor),[0,4]);
+  assert.deepEqual({...bell.s,stolen:1},bird.s);
+  assert.deepEqual(bell.s.memory,['gun',0]);
+  for(const [state,locked,free] of [[bird.s,1,5],[bell.s,5,1]]){
+    assert.equal(state.stolen,locked);
+    assert.throws(()=>R.play(state,locked,0));
+    const own=checkTurn(state,free,0).s, other=checkTurn(state,0,1).s;
+    assert.deepEqual([own.out,own.cross,other.out,other.cross],['win',0,'win',1]);
+  }
+  // 鳥が消えた後も、札のこだまは前の手の記憶を使える。
+  const sample=R.start({cat:12,loan:'echo',limit:3,
+    enemies:[['echo',2],['gun',0,'1'],['push',20,'1'],['king',24,'',2]]});
+  const alone=checkTurn(sample,2,0).s;
+  assert.equal(alone.units[1].hp,0);
+  assert.equal(checkTurn(alone,5,1).events[0].kind,'gun');
+}
+{
+  let s=R.start(levels.at(-1));
+  for(const [i,d] of [[2,3],[4,0],[5,4]])s=checkTurn(s,i,d).s;
+  assert.deepEqual([s.memory,s.stolen,s.cross,s.units[0].hp],[['crown',4],5,2,1]);
+  assert.throws(()=>R.play(s,5,4));
+  assert.equal(checkTurn(s,4,4).events[0].kind,'crown');
+  const {s:next,events}=checkTurn(s,3,0), last=events.at(-1);
+  assert.deepEqual([last.kind,last.actor,last.from,last.cells],['crown',4,0,[2,10]]);
+  assert.deepEqual(last.hits,[{id:4,p:0,to:0,damage:1,via:true}]);
+  assert.deepEqual([R.king(next).hp,next.cross,next.memory],[1,2,['gun',0]]);
+  for(const [i,ff] of [[4,2],[2,3]]){
+    const win=checkTurn(next,i,0).s;
+    assert.deepEqual([win.out,win.left,win.cross],['win',0,ff]);
+  }
+}
+
 // 最短解の発見後も上限まで進め、失敗に向かう途中でも手を選べることを調べる。
 // 各手数内で生存駒の位置・体力・直前の影の持ち主・こだまの記憶が一致すれば合法手は同じ。
 function checkReachable(initial) {
@@ -442,11 +494,12 @@ assert.deepEqual(levels.map(l=>l.chapter).filter((v,i,a)=>!i||a[i-1]!==v), [1,2,
 assert.deepEqual(levels.slice(2,7).map(l=>l.id), ['O03','N04','N05','N06','O04']);
 assert.deepEqual(levels.slice(6,13).map(l=>l.id), ['O04','O05','N09','N10','O06','N12','O07']);
 assert.deepEqual(levels.slice(12,19).map(l=>l.id), ['O07','N14','O08','N16','O09','N18','O10']);
-assert.deepEqual([1,2,3,4].map(c=>levels.filter(l=>l.chapter===c).length), [6,6,6,3]);
-assert.deepEqual(levels.filter(l=>l.pair).map(l=>l.id),['N09','N10','N12']);
-assert.deepEqual(levels.filter(l=>l.boss).map(l=>[l.id,l.boss]),[['N12','mio'],['N18','shirabe']]);
-assert.deepEqual(levels.filter(l=>l.enemies.some(([k])=>k==='echo')).map(l=>l.id),['N14','N16','N18']);
-assert.equal(levels.at(-1).id, 'O12');
+assert.deepEqual(levels.slice(18).map(l=>l.id), ['O10','N20','O11','N22','O12','N24']);
+assert.deepEqual([1,2,3,4].map(c=>levels.filter(l=>l.chapter===c).length), [6,6,6,6]);
+assert.deepEqual(levels.filter(l=>l.pair).map(l=>l.id),['N09','N10','N12','N20','N22','N24']);
+assert.deepEqual(levels.filter(l=>l.boss).map(l=>[l.id,l.boss]),[['N12','mio'],['N18','shirabe'],['N24','moon']]);
+assert.deepEqual(levels.filter(l=>l.enemies.some(([k])=>k==='echo')).map(l=>l.id),['N14','N16','N18','N22','N24']);
+assert.deepEqual(levels.filter(l=>l.loan).map(l=>[l.id,l.loan]),[['N20','crown'],['N22','echo'],['N24','crown']]);
 for (const [i, l] of levels.entries()) {
   assert(/^[ON]\d{2}$/.test(l.id) && l.name && l.scene && l.note, l.id);
   assert(Number.isInteger(l.par) && Number.isInteger(l.limit) && 1<=l.par && l.par<=l.limit && l.limit<=7);
@@ -464,6 +517,12 @@ for (const [i, l] of levels.entries()) {
   assert.equal(new Set(slots).size,slots.length);
   const initial = R.start(l);
   assert(l.enemies.length<=5 && R.isLord(initial.units.at(-1)));
+  if(l.loan){
+    assert.equal(initial.units.length,5);
+    assert.equal(R.king(initial).id,4);
+    assert.deepEqual(R.provider(initial,5),{id:5,kind:l.loan,loan:true});
+    assert.equal(R.isLord(R.provider(initial,5)),false);
+  }else assert.equal(R.provider(initial,5),initial.units[5]);
   for (const [j,[k,,pattern,hp=1]] of l.enemies.entries()) {
     const lord=R.isLord(initial.units[j+1]);
     assert(R.info[k] && k!=='cat' && lord===(j===l.enemies.length-1));
@@ -479,6 +538,7 @@ for (const [i, l] of levels.entries()) {
     for (let k = 0; k < sol.path.length; k += 2) s = checkTurn(s, +sol.path[k], +sol.path[k + 1]).s;
     assert.deepEqual([s.out, s.turn, s.cross, s.units[0].hp], ['win',sol.steps,sol.ff,sol.hp]);
   }
+  assert.equal(fast.steps,l.par);
   assert(gold.ff>0 && gold.steps<=l.par);
   assert.deepEqual(initial, R.start(l));
   paths.push({面:i + 1, ID:l.id, 名称:l.name, 最短手数:fast.steps, 上限:l.limit, 最短:fast.path,
@@ -507,7 +567,7 @@ function decide(s, rank) {
     const a = {
       m, next, current, reach: strikes(next), hp: next.units[0].hp,
       direct: direct(s, m), cross: next.cross - s.cross,
-      intercept: m.source && R.forecast(s, m.source).hits.some(h => !h.id && h.damage)
+      intercept: m.source && !!s.units[m.source] && R.forecast(s, m.source).hits.some(h => !h.id && h.damage)
     };
     a.rank = [...rank(a), next.out === 'win', -R.king(next).hp, a.hp, a.reach];
     return a;

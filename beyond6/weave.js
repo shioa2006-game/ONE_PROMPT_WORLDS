@@ -38,27 +38,47 @@ function poses({select,active:a,steal,progress:q,motion:m,spell}){
  return {rise:rise*(1-fall),fall,lila:{...pose,ready:.5*(1-smooth(ms,0,launch)),cast:drive}}
 }
 // 予告の下を通す縫い糸。方向を狙っている間は強さを落とす。
-function link(c,x,y,sx,sy,t,aim,face){
+function link(c,x,y,sx,sy,t,aim,face,ally){
  c.save();
- c.globalAlpha=aim?.26:.69;
+ c.globalAlpha=ally?.79:aim?.26:.69;
  const tx=x+face*39,ty=y-29;
  c.beginPath();c.moveTo(tx,ty);
- c.bezierCurveTo(tx+face*61,ty-27,sx+face*72,sy+54,sx,sy+42);
+ c.bezierCurveTo(tx+face*61,ty-27,sx+(ally?(x-sx)*.14:face*72),sy+54,sx,sy+42);
  line(c,3.7,'#54273b94');line(c,2.4,'#ffa42b');
  c.setLineDash([5,6]);c.lineDashOffset=t*10;line(c,1.7,ivory);
  c.restore()
 }
-function knot(c,vm,point,poses,t,cx,cy,face){
+// 札の結び目と同じ印をリラに近い盤縁に出す。角では内側へずらして影の走る長さを残す。
+// 影の出発点は駒の中心より41下なので、盤外からも同じ基準で返す。
+function edge(x,y){
+ const side=Math.abs(x-330)>=Math.abs(y-330);
+ if(side)return [x>=330?639:21,y+(y>330?-96:96)-41];
+ return [x+(x>330?-116:116),(y>330?639:21)-41]
+}
+function knotMark(c,vm,x,y,t){
+ const q=vm.steal?vm.progress:0;
+ if(q>.72)return;
+ c.save();c.translate(x,y+41);c.globalAlpha=1-smooth(q,.18,.72);
+ const size=.95+.05*sin(t*4)+.10*sin(Math.PI*smooth(q,0,.54));
+ c.scale(size,size);
+ oval(c,0,0,18,18,'#231941',gold);
+ c.beginPath();c.moveTo(0,0);
+ for(const d of [1,-1])c.bezierCurveTo(21*d,-27,21*d,27,0,0);
+ filament(c,1.1);
+ glint(c,0,0,10,vm.s.loan==='echo'?ivory:teal);
+ c.restore()
+}
+function knot(c,vm,point,poses,t,cx,cy,face,origin){
  if(!point)return;
  const [x,y]=point;
  c.save();
  if(vm.select){
-   const [sx,sy]=Art.xy(vm.s.units[vm.select].p);
+   const [sx,sy]=origin;
    c.globalAlpha=vm.aim?.45:.9;
    c.beginPath();c.moveTo(x,y);
    c.quadraticCurveTo(x+face*6,y-10,cx+face*49,cy-33);
    filament(c,.78);
-   glint(c,sx-28,sy+44,5+sin(t*4)*2,ivory)
+   if(!(vm.s.loan&&vm.select===5))glint(c,sx-28,sy+44,5+sin(t*4)*2,ivory)
  }else{
    c.globalAlpha=poses.rise*.95;
    // 振り抜くと同時に結び目が解ける。交換後の目的地まで糸を伸ばさない。
@@ -80,12 +100,12 @@ function knot(c,vm,point,poses,t,cx,cy,face){
  c.restore()
 }
 // 同じ黒紫の布が足元でほどけ、金糸に沿って絞られ、目を光らせたまま着く。
-function gather(c,vm,sx,sy,x,y,needle,face){
+function gather(c,vm,sx,sy,x,y,needle,face,ally){
  const q=vm.progress,dx=x-sx,dy=y-sy,dist=Math.hypot(dx,dy);
  const vertical=Math.abs(dy)>Math.abs(dx);
  const edge=x>515?-1:x<120?1:face;
  const side=vertical?(dy<0?1:-1)*edge:(dx<0?-1:1)*(sy+y>1060?-1:1);
- const bend=side*Math.min(78,dist*.19+26);
+ const bend=side*Math.min(ally?39:78,dist*.19+26);
  const k=smooth(q,.1,.92),peel=smooth(q,.035,.31),land=smooth(q,.69,1);
  const nx=-dy/dist,ny=dx/dist;
  const px=v=>sx+dx*v+nx*bend*sin(pi*v);
@@ -136,7 +156,28 @@ function gather(c,vm,sx,sy,x,y,needle,face){
    c.fillStyle='#391864';c.fill();line(c,2,'#ac78ff');
    oval(c,hx,hy,rx,ry,'#1b0a3a','#9f6bed');
    c.save();c.translate(hx,hy);c.scale(1-land*.9,1-land*.94);
-   c.fillStyle='#ffef9c';c.fill(eyes);c.restore();
+   if(ally){
+     const color=vm.s.loan==='echo'?ivory:'#82ffd2';
+     if(vm.freed?.[vm.s.loan]){
+       for(const d of [-1,1]){
+         c.beginPath();c.moveTo(d*5,1);c.quadraticCurveTo(d*9,-8,d*14,0);
+         line(c,3,color)
+       }
+     }else glint(c,0,0,11,color)
+     // 目印は糸をくぐる小さな影にも残す。解放前は顔を出す代わりに刺繍だけを送る。
+     if(vm.s.loan==='crown'){
+       for(const d of [-1,1]){
+         c.beginPath();c.moveTo(d*5,-ry+2);c.quadraticCurveTo(d*14,-ry-1,d*13,-ry-11);
+         c.moveTo(d*11,-ry-3);c.lineTo(d*19,-ry-6);line(c,5,'#2a1338');line(c,2.6,gold)
+       }
+     }else{
+       c.beginPath();c.moveTo(-8,-ry+3);c.bezierCurveTo(-3,-ry+1,-9,-ry-9,0,-ry-9);
+       c.bezierCurveTo(9,-ry-9,3,-ry+1,8,-ry+3);c.closePath();
+       c.fillStyle=gold;c.fill();line(c,2,'#46183a')
+     }
+     glint(c,0,-ry,7,color)
+   }else{c.fillStyle='#ffef9c';c.fill(eyes)}
+   c.restore();
    glint(c,hx+rx*.72,hy-ry*.67,13,ivory);
    if(land){
      c.globalAlpha=land;
@@ -153,9 +194,12 @@ function echo(c,vm,x,y,p,face){
  const top=a.from<5;
  const crowded=!top&&ClockRules.at(s,a.from-5);
  // こだまが返すのは技と向き。分身には影の持ち主の姿を残す。
- const owner=s.units[a.source],skin=owner.skin||owner.kind;
+ const owner=ClockRules.provider(s,a.source);
+ const known=vm.freed?.[owner.kind];
+ const skin=!owner.loan?owner.skin||owner.kind:
+   owner.kind==='echo'?(known?'shirabe':'bell'):(known?'crown':'horn');
  const song=owner.kind==='echo',spider=skin==='hook';
- const tall=skin==='jump'||skin==='crown'||skin==='mio'||song;
+ const tall=skin==='jump'||skin==='crown'||skin==='horn'||skin==='mio'||song;
  let side=-face;
  const open=d=>a.from%5+d>=0&&a.from%5+d<=4&&!ClockRules.at(s,a.from+d);
  if((top||crowded||spider)&&!open(side)&&open(-side))side=-side;
@@ -168,7 +212,7 @@ function echo(c,vm,x,y,p,face){
  const shoulder=Math.max(82,Math.min(578,x+side*offset));
  const vx=mix(x,shoulder,k);
  // 糸蜘蛛の目と前脚をフードの上に出す。上に駒がいるときは高さを抑える。
- const lift=spider?(top?4:crowded?5:12):(skin==='mio'||skin==='crown')&&top?-11:0;
+ const lift=spider?(top?4:crowded?5:12):(skin==='mio'||skin==='crown'||skin==='horn'||skin==='moon')&&top?-11:0;
  const vy=y+40-k*((top?51:crowded?71:82)+lift);
  const radius=tall&&top?106:top||crowded?118:132;
  const z=m.ms/1000;
@@ -190,9 +234,9 @@ function echo(c,vm,x,y,p,face){
    }
    c.save();c.translate(vx,vy);
    c.scale(.55+.45*k,k);
-   const points=Actors.echo(c,skin,0,0,radius,z,{face,pose:p.lila,skill:a.kind,side:side*face});
+   const points=Actors.echo(c,skin,0,0,radius,z,{face,pose:p.lila,skill:a.kind,side:side*face,ally:owner.loan});
    if(skin==='mio'||song)p.bud=points;
-   if(skin==='crown'){
+   if(a.kind==='crown'&&Array.isArray(points?.[0])){
      vm.antlers=points;
      if(top||crowded)p.bud=points?.[face>0?1:3];
      else p.leaf=[vx+face*radius*.32*(.55+.45*k),vy+k*radius*.05];
@@ -211,5 +255,5 @@ function echo(c,vm,x,y,p,face){
  }
  c.restore()
 }
-return {poses,link,gather,echo,knot};
+return {poses,link,gather,echo,knot,edge,knotMark};
 })();

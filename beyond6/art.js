@@ -173,9 +173,34 @@ function resonance(c,q,enemy,t,focus){
   }
   c.restore()
 }
+// 王城の盤縁。王の外套の星図を両脇に縫い込み、対になる雫を水門の印にする。
+// 解放履歴を参照せず、未解放の土地でも刺繍だけが同じ働きをする。
+function embroidery(c,royal){
+  for(const side of [1,-1]){
+    c.save();c.translate(330,330);c.scale(side,1);c.translate(-330,-330);
+    if(royal){
+      for(const y of [96,456]){
+        c.save();c.translate(12,y);
+        curve(c,'M7 -34C0 -22 -4 4 1 23L-3 46L6 83L2 108L9 144L7 -34Z','#351c53','#a38cc9',1.5);
+        path(c,[4,-9,-3,23,5,48,-2,86,4,109],null,'#ffd2ad',1.5);
+        star(c,5,48,8,'#ffc786','#451635',1.3);
+        star(c,-2,86,5,'#fffecc');
+        circle(c,4,-9,3,'#a6fff0');
+        c.restore()
+      }
+      circle(c,13,330,10,'#ffdb92','#151130',1);
+      circle(c,15,327,8,'#181436');
+      star(c,18,323,5,'#fffbc9');
+    }
+    c.translate(275,14);
+    curve(c,'M0 -11C-3 -4 -15 0 0 10C15 0 3 -4 0 -11Z','#3bbfe1','#321336',4);
+    curve(c,'M0 -11C-3 -4 -15 0 0 10C15 0 3 -4 0 -11Z',null,'#ffdf90',2);
+    circle(c,-2,0,2,'#fff');c.restore()
+  }
+}
 let cache,tileKey;
-function tiles(walls,pair){
-  const key=walls.join()+'|'+(pair?.join()||'');
+function tiles(walls,pair,loan,royal){
+  const key=walls.join()+'|'+(pair?.join()||'')+(royal?'|moon':loan?'|loan':'');
   if(cache&&tileKey===key)return cache;
   tileKey=key;cache=document.createElement('canvas');cache.width=cache.height=1320;
   const c=cache.getContext('2d');c.scale(2,2);c.lineJoin=c.lineCap='round';
@@ -255,6 +280,7 @@ function tiles(walls,pair){
     circle(c,16.5,16.5,10,'#16254b','#ffedb3',1);
     gem(c,16.5,16.5,9.6,true);c.restore()
   }
+  if(loan)embroidery(c,royal);
   return cache;
 }
 function arrow(c,x,y,d,len,color,width=6,cap=14,outline='#4e1821'){
@@ -340,6 +366,10 @@ function direction(from,to){
   if(from%5===to%5)return to>from?2:0;
   return to>from?1:3
 }
+// 角から同時に飛ぶ四方跳ね。手前で二発が重ならないよう、外周側へ開く。
+function alongRim(s,a){
+  return s.loan&&a.kind==='crown'&&(a.from===0||a.from===4||a.from===20||a.from===24)
+}
 function route(c,s,a,hot,selected,t,lanes){
   const color=selected?'#62fff2':hot?'#ff6241':'#f74639',edge=selected?'#024d55':'#701934';
   if(R.isLeap(a.kind)){
@@ -350,8 +380,10 @@ function route(c,s,a,hot,selected,t,lanes){
       const [tx,ty]=xy(q),d=direction(a.from,q),dest=R.at(s,q);
       // 月兎と角冠が互いを狙うときは弧を上下（左右）に分ける。
       const counter=a.kind==='crown'&&dest?.kind==='jump'&&(lanes[a.from]&(1<<((d+2)%4)));
-      const bx=dx[d]?0:x>550||counter&&x>110?-1:1;
-      const by=dy[d]?0:y<110||counter&&y<550?1:-1;
+      const rim=alongRim(s,a);
+      // リラの側では分身の肩が盤の内側に出る。縦の針をそのまま内側に逃がし、顔を避ける。
+      const bx=dx[d]?0:rim&&a.actor?(x<110?-1:1):x>550||counter&&x>110?-1:1;
+      const by=dy[d]?0:rim?(y<110?-1:1):y<110||counter&&y<550?1:-1;
       // 下から主を狙う印は体力の横へ。手前の封晶に着弾するように見せない。
       const beside=d===0&&dest&&R.isLord(dest),pad=dest?44:0;
       const ex=beside?tx+bx*42:tx-dx[d]*pad,ey=beside?ty+25:ty-dy[d]*pad;
@@ -394,7 +426,7 @@ function halo(c,p,color,edge,weight=4){
 function draw(board,vm,t){
   const {s,select,hover,hot,actions,aim,active,progress,off,steal}=vm;
   const c=board.getContext('2d');c.save();c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,660,660);
-  c.lineJoin='round';c.drawImage(tiles(s.walls,s.pair),0,0,660,660);
+  c.lineJoin='round';c.drawImage(tiles(s.walls,s.pair,s.loan,s.units.at(-1).skin==='moon'),0,0,660,660);
 
   const lines=[];
   const future=aim?R.preview(s,aim):s;
@@ -427,14 +459,16 @@ function draw(board,vm,t){
   }
   const m=vm.motion,cast=active?.source>0;
   const [cx,cy]=xy(cat.p);
-  const source=s.units[select||steal];
+  const source=(select||steal)&&R.provider(s,select||steal);
   // 左端では角冠の分身が右へ現れる。針で顔を隠さないようリラは左を向く。
   const faceOf=a=>a?.d===3||a?.kind==='jump'&&a.d%2===0&&a.from%5===4||
     (a?.kind==='crown'||s.units[a?.source]?.skin==='mio')&&a.from%5===0?-1:1;
   const facing=faceOf(aim??vm.spell??(cast?active:null));
+  const origin=source?.loan?Weave.edge(cx,cy):source&&xy(source.p);
   let needle;
   // 照準中の糸は駒と矢印より奥。確定した瞬間から、足元を滑る影に視線を渡す。
-  if(select)Weave.link(c,cx,cy,...xy(source.p),t,aim,facing);
+  if(select)Weave.link(c,cx,cy,...origin,t,aim,facing,source.loan);
+  if(source?.loan)Weave.knotMark(c,vm,...origin,t);
   const poses=Weave.poses(vm);
   const place=active?new Array(s.units.length):null;
   let health;
@@ -510,7 +544,7 @@ function draw(board,vm,t){
   if(cast)Weave.echo(c,vm,cx,cy,poses,facing);
   drawUnit(cat);
   if(cast&&active.kind==='jump')vm.needle=needle;
-  if(select||cast)Weave.knot(c,vm,needle,poses,t,cx,cy,facing);
+  if(select||cast)Weave.knot(c,vm,needle,poses,t,cx,cy,facing,origin);
   if(!active){
     // 射線を進行方向の右へずらしたので、時計回り90度の射線だけが矢じりの手前を横切る。
     // 位置を動かす技を狙うときは、通常の射線に代えて後段で移動矢印を描く。
@@ -562,8 +596,8 @@ function draw(board,vm,t){
     }
     else if(u.id===s.stolen&&!active&&!steal)lock(c,x,y)
   }
-  if(steal)Weave.gather(c,vm,...xy(source.p),cx,cy,needle,facing);
-  if(!active&&hover>=0&&aim){
+  if(steal)Weave.gather(c,vm,...origin,cx,cy,needle,facing,source.loan);
+  if(!active&&aim){
     // 投影は一手後の移動先だけ。元の駒と番号は選択のため残す。
     for(const v of future.units){
       if(!v.hp||v.p===s.units[v.id].p)continue;
@@ -593,8 +627,10 @@ function draw(board,vm,t){
         text(c,x+corner,y-37,'−1','bold 26px Georgia','#fff9cf','#81222b',5)
       }
     }
-    const [x,y]=xy(hover);
-    box(c,x-56,y-57,112,110,6,null,'#fffcd0',3)
+    if(aim.cells.includes(hover)){
+      const [x,y]=xy(hover);
+      box(c,x-56,y-57,112,110,6,null,'#fffcd0',3)
+    }
   }
   // 交換・押し出し先の投影と移動矢印の上に、床を示す小さな花を一度だけ置く。
   if(!active&&s.pair)for(const q of s.pair){
@@ -625,5 +661,5 @@ function effects(canvas,vm,t,health){
  if(health)hpBar(c,health.x,health.y,health.u,health.hp);
  c.restore()
 }
-return {draw,effects,clearEffects,dial,xy,exchange,ease,pairIcon};
+return {draw,effects,clearEffects,dial,xy,exchange,ease,pairIcon,alongRim};
 })();

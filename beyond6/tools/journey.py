@@ -31,7 +31,15 @@ def check(browser, width, height):
         press(f'[data-cmd="{cmd}"]')
 
     def tile(pos):
-        press(f'[data-p="{pos}"]')
+        selector = f'[data-p="{pos}"]'
+        if not touch:
+            press(selector)
+            return
+        # 同じ位置が次手の合法手にもなる。再試行を含まない1回のタップで手順を検査する。
+        box = p.locator(selector).bounding_box()
+        x, y = box['x'] + box['width']/2, box['y'] + box['height']/2
+        assert p.evaluate('([x,y])=>document.elementFromPoint(x,y)?.dataset.p', [x,y]) == str(pos)
+        p.touchscreen.tap(x,y)
 
     def saved():
         return p.evaluate('k=>JSON.parse(localStorage.getItem(k))', KEY)
@@ -63,7 +71,7 @@ def check(browser, width, height):
     button('map')
     screen('locked')
     button('chapter-4')
-    assert p.locator('.stop:disabled').count() == 3
+    assert p.locator('.stop:disabled').count() == 6
     button('chapter-0')
     button('close')
     button('close')
@@ -324,13 +332,82 @@ def check(browser, width, height):
                   [(0, -1), (340, 0), (817, 1), (1008, 2)], '.win')
     screen('liberation3')
     button('next')
-    for i, path in enumerate(['230131542202', '4020541020', '2033430143'], 19):
-        if i in (19, 21):
-            screen(f'play{i}')
-        play(path)
-        button('next')
+    screen('play19')
+    play('230131542202')
+    button('next')
+    assert saved()['id'] == 'N20'
+    screen('play20')
+    button('menu')
+    button('map')
+    screen('guardians')
+    button('chapter-4')
+    screen('castle')
+    assert p.locator('.stop.boss').get_attribute('data-stage') == 'N24'
+    button('floor-19')
+    press('.loan')
+    screen('lend')
+    assert 'アルク' in p.locator('#guide').inner_text() and '休み' not in p.locator('.order').inner_text()
+    tile(11)
+    p.locator('.win').wait_for()
+    assert saved()['record']['N20'] == dict(steps=1, gold=True)
+    assert p.locator('.tally b').nth(1).inner_text() == '3'
+    replay_frames('arc', [95, 196, 285, 407, 493, 580, 660, 753, 956, 1140, 1500, 1670, 2150],
+                  [(0, -1), (340, 0), (864, 1), (1317, 2), (1776, 3)], '.win')
+    button('next')
+    screen('play21')
+    play('4020541020')
+    button('next')
+    screen('play22')
+    assert saved()['id'] == 'N22'
+    play('21', clear=False)
+    screen('duet')
+    assert '火球' in p.locator('.loan').inner_text() and '右へ火球' in p.locator(row).get_attribute('aria-label')
+    play('50', clear=False)
+    snapshot = saved()
+    p.reload()
+    button('begin')
+    assert snapshot == saved() and p.locator('.loan.locked').is_visible()
+    assert '上へ火球' in p.locator(row).get_attribute('aria-label')
+    replay_frames('voice', [158, 279, 450, 515, 600, 666, 782, 960, 1100],
+                  [(0, -1), (340, 0), (885, 1), (1094, 4)], '.loan.locked')
+    play('01')
+    assert saved()['record']['N22'] == dict(steps=3, gold=True)
+    button('next')
+    screen('play23')
+    play('2033430143')
+    assert not saved()['ending'] and '月の裏縫い' in p.locator('.next').inner_text()
+    button('next')
+    screen('play24')
+    assert saved()['id'] == 'N24' and p.locator(row + ' canvas[data-unit=moon]').is_visible()
+    play('2340', clear=False)
+    press('.loan')
+    assert 'リラ自身' in p.locator('#guide').inner_text() and '四方跳ね' in p.locator('.reply').inner_text()
+    screen('return')
+    tile(2)
+    p.locator('.loan.locked').wait_for()
+    screen('royal')
+    assert '四方跳ね' in p.locator('.echoNow').inner_text()
+    snapshot = saved()
+    button('undo')
+    assert p.locator(row+'.locked').is_visible() and not p.locator('.loan.locked').count()
+    play('54', clear=False)
+    assert snapshot == saved()
+    play('30', clear=False)
+    replay_frames('king', [1100, 1160, 1220, 1294, 1358, 1416, 1490],
+                  [(909, 2), (1118, 4)], '.row.locked[data-id="3"]')
+    play('40')
+    assert saved()['record']['N24'] == dict(steps=5, gold=True)
+    assert p.locator('.tally b').nth(1).inner_text() == '2'
+    replay_frames('release', [191, 290, 461, 507, 590, 703, 790, 880, 990, 1085],
+                  [(0, -1), (340, 0)], '.win')
+    screen('liberation4')
+    button('retry')
+    play('2340543020')
+    assert p.locator('.tally b').nth(1).inner_text() == '3'
+    button('next')
     p.locator('.end').wait_for()
-    assert saved()['honors'] == dict(clear=[21], gold=[21])
+    assert saved()['honors'] == dict(clear=[24], gold=[24])
+    assert p.locator('.farewell').is_visible()
     screen('ending')
     button('map')
     screen('complete')

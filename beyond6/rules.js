@@ -23,20 +23,27 @@
       units:[['cat',level.cat,'',2],...level.enemies].map(([kind,p,pattern='',hp=1],id)=>
         ({id,kind,p,hp,pattern,max:hp})),cross:0};
     if(level.pair)s.pair=level.pair;
-    if(s.units.some(u=>u.kind==='echo')){
+    if(level.loan==='echo'||s.units.some(u=>u.kind==='echo')){
       s.memory=['king',4];
       // 章の主もこだま鳥と同じ技を使う。行動順の末尾なら主として扱う。
       const last=s.units.at(-1);
       if(last.kind==='echo')last.lord=true;
     }
+    // 助けの札は最後の敵とは別の入力。既存面では5番も従来どおり敵。
+    if(level.loan){
+      if(s.units.length!==5||king(s)?.id!==4||!['crown','echo'].includes(level.loan))
+        throw Error('助けの札には敵4体、4番の主、角か鐘の影が必要です');
+      s.loan=level.loan;
+    }
     if(level.boss)king(s).skin=level.boss;
     return s;
   }
   const at=(s,p)=>s.units.find(u=>u.hp>0&&u.p===p);
+  const provider=(s,id)=>id===5&&s.loan?{id,kind:s.loan,loan:true}:s.units[id];
   // 勝敗を決める「主」と、技の向き・射程は別々に判定する。
   function isLord(u){
     const kind=u?.kind??u;
-    return kind==='king'||kind==='crown'||u?.lord===true;
+    return !u?.loan&&(kind==='king'||kind==='crown'||u?.lord===true);
   }
   const isFour=kind=>kind==='king'||kind==='crown';
   const isLeap=kind=>kind==='jump'||kind==='crown';
@@ -92,8 +99,10 @@
   function moves(s) {
     if(s.out)return [];
     const list=[];
-    for(const u of s.units) {
-      if(!u.hp||u.id===s.stolen)continue;
+    // 盤外の札にはHPも位置もない。敵を休ませず、同じ札を続けて使うことだけを防ぐ。
+    for(let id=0;id<s.units.length+(s.loan?1:0);id++) {
+      const u=provider(s,id);
+      if(u.hp===0||id===s.stolen)continue;
       const kind=skill(s,u);
       for(const d of isFour(kind)?[4]:[0,1,2,3]) {
         const a=trace(s,0,kind,d);
@@ -142,7 +151,7 @@
     if(!s.left&&!s.out)s.out='time';
     return {s,events};
   }
-  const api={dirs,info,start,at,isLord,isFour,isLeap,king,friendly,step,remember,skill,bearing,trace,forecast,moves,preview,play};
+  const api={dirs,info,start,at,provider,isLord,isFour,isLeap,king,friendly,step,remember,skill,bearing,trace,forecast,moves,preview,play};
   if(typeof module!=='undefined')module.exports=api;
   else root.ClockRules=api;
 })(globalThis);

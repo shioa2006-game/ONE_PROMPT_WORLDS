@@ -3,22 +3,72 @@
 const M=require('./model.js'),R=require('../../rules.js'),A=require('node:assert/strict');
 const levels=require('./boards.js'), real=require('../../levels.js');
 const {search}=require('../search.js');
+const castle=require('./castle_boards.js'), {choices}=require('./castle_moves.js');
+
+// ブラウザの suggest() 本体を使う。テスト用の公開APIはゲームに増やさない。
+const game=require('node:fs').readFileSync(require.resolve('../../game.js'),'utf8');
+const hint=game.match(/^function suggest\(\)\s*\{[\s\S]*?^\}/m);
+A.ok(hint,'game.js 内の suggest() が見つかりません');
+const suggest=new Function('R','state',"'use strict';\n"+hint[0]+'\nreturn suggest()');
+
+// 独立モデルは途中の空振りも省略せず、金に関係なく最短で勝てる初手をすべて残す。
+function inspectHints(l){
+  const cache=new Map();
+  let solvable=0,stuck=0;
+  function best(s){
+    const key=M.key(l,s);
+    if(cache.has(key))return cache.get(key);
+    const answer={steps:Infinity,first:[]};
+    for(const m of choices(l,s)){
+      const t=M.play(l,s,m).s;
+      const steps=t.out==='win'?1:t.out?Infinity:1+best(t).steps;
+      if(!Number.isFinite(steps)||steps>answer.steps)continue;
+      if(steps<answer.steps){answer.steps=steps;answer.first=[]}
+      answer.first.push(m.code);
+    }
+    cache.set(key,answer);
+    return answer;
+  }
+  return {
+    check(base,s){
+      const {first}=best(s),a=suggest(R,base);
+      if(first.length){
+        A.ok(a&&first.includes(''+a.source+a.d),l.id+' '+M.key(l,s)+' 最短の候補 '+first);
+        solvable++;
+      }else{
+        A.equal(a,undefined);
+        stuck++;
+      }
+    },
+    report(){
+      console.log(l.id,'ヒント一致。勝利可能・手詰まり・設計上の局面数',solvable,stuck,cache.size);
+    }
+  };
+}
 function compare(group,expected){
   let states=0,edges=0,actions=0;
   for(const l of group){
     const level=real.find(f=>f.id===l.id);
     const echo=l.enemies.some(([kind])=>kind==='echo');
-    for(const k of ['name','cat','walls','enemies','limit','par','pair'])A.deepEqual(level[k],l[k],l.id+' '+k);
+    for(const k of ['name','cat','walls','enemies','limit','par','pair','loan'])A.deepEqual(level[k],l[k],l.id+' '+k);
+    if(l.loan)A.equal(level.boss,l.boss);
+    const hints=(l.loan||echo)?inspectHints(l):null;
     let layer=[{base:R.start(level),s:M.start(l)}];
     A.deepEqual(layer[0].base.memory,echo?layer[0].s.memory:undefined);
     while(layer.length){
       const next=new Map();
       for(const {base,s} of layer){
         states++;
-        const list=M.moves(l,s);
+        hints?.check(base,s);
+        const list=choices(l,s);
         A.deepEqual(list.map(m=>[m.code,m.k,m.cells]),R.moves(base).map(a=>[''+a.source+a.d,a.kind,a.cells]));
         for(const m of list){
           const v=R.play(base,m.i,m.d),w=M.play(l,s,m);
+          if(l.loan){
+            A.equal(v.events[0].source,m.i);
+            A.deepEqual(R.play(base,m.i,m.d,false).s,v.s);
+            A.deepEqual(R.preview(base,v.events[0]),v.events[0].after);
+          }
           edges++;
           actions+=w.log.length;
           const {units,turn,stolen,cross,out}=v.s;
@@ -32,6 +82,7 @@ function compare(group,expected){
       }
       layer=Array.from(next.values());
     }
+    hints?.report();
   }
   console.log(group.map(l=>l.id).join(' '),'未決着局面・入力・行動',states,edges,actions);
   A.deepEqual([states,edges,actions],expected);
@@ -80,9 +131,10 @@ compare(levels.filter(l=>l.id.startsWith('O')),[19182,180233,724037]);
 for(const [id,expected] of [
   ['N04',[6,44,143]],['N05',[42,305,926]],['N06',[153,855,2047]],
   ['N09',[5,21,52]],['N10',[239,1722,5361]],['N12',[310,2369,7562]],
-  ['N14',[30,188,628]],['N16',[1183,7890,23616]],['N18',[964,10809,42589]]
+  ['N14',[30,188,628]],['N16',[1183,7890,23616]],['N18',[964,10809,42589]],
+  ['N20',[8,72,293]],['N22',[88,749,2421]],['N24',[975,6917,20648]]
 ]){
-  const plan=levels.find(l=>l.id===id),level=real.find(l=>l.id===id);
+  const plan=castle.find(l=>l.id===id)??levels.find(l=>l.id===id),level=real.find(l=>l.id===id);
   compare([plan],expected);
   A.equal(search(level).fast.steps,plan.par);
   A.equal(search(level,{gold:true}).fast.steps,plan.par);

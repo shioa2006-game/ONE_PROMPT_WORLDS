@@ -35,7 +35,7 @@ function plan(a){
   if(friendly)finish+=42;
   if(a.after.out==='win')finish+=176;
   if(a.after.out==='ko')finish+=104;
-  const bell=a.after.out==='win'&&ClockRules.king(a.after).skin==='shirabe'?
+  const bell=a.after.out==='win'&&['shirabe','moon'].includes(ClockRules.king(a.after).skin)?
     impact+Math.round(finish*.4):undefined;
   return {kind:a.kind,launch,impact,stop,bell,total:impact+finish};
 }

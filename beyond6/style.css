@@ -339,3 +339,49 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  .full .horizon b{margin:0}
  .stopText em{font-size:11px;margin-left:5px}
 }
+
+/* 王城で差し出された影。敵の番号と行動順から、結び目一つ分離して置く。 */
+.aided .order{height:286px;gap:6px}
+.row.loan{
+ margin-top:auto;height:59px;border-color:#ffe4a2;gap:9px;
+ background:radial-gradient(ellipse at 20% 90%,#81613d73,transparent 58%),linear-gradient(125deg,#49385e,#382944 60%,#584357);
+ box-shadow:inset 0 0 0 2px #352541,inset 0 0 0 3px #ca9c54a3,0 3px 8px #09062466;
+}
+.row.loan:before{content:"";position:absolute;top:-8px;left:0;right:0;border-top:1px dashed #f1cc8f9c}
+.row.loan .knot{font-size:13px;display:flex;flex-direction:column;align-items:center;color:#ffdf99}
+.row.loan canvas{width:53px;height:53px}
+.row.loan .skill{color:#ffe2a2;gap:1px}
+.row.loan .skill small{color:#fff0dd}
+.row.loan kbd{margin-left:auto;width:20px;height:21px;color:var(--gold);font:700 15px/19px Georgia;border:1px solid #efca89ac;border-radius:4px}
+.row.loan .pick{color:#372345;background:linear-gradient(#fff2b7,#efba72);border-color:#ffeca7}
+.row.loan.locked .pick{background:#2a213e;color:#fff1ce}
+.row.loan.chosen,.row.loan.over{border-color:var(--aqua);box-shadow:inset 0 0 12px #61ffe254,0 0 8px #60f9eb66;background:linear-gradient(120deg,#23556a,#213551)}
+.row.loan.chosen .pick{color:#142340;background:var(--aqua);border-color:#bdfff6}
+.loan.sending .knot,.loan.sending canvas{filter:drop-shadow(0 0 5px #ffe069)}
+.chime svg{color:var(--gold);transform-origin:50% 10%}
+.chime:has(.lit) svg{animation:reply .5s ease-out}
+@keyframes reply{25%{rotate:-21deg}60%{rotate:15deg}}
+#guide .noxTip [data-unit]{width:37px;height:37px}
+#dialog .promise{color:var(--aqua);font-family:var(--serif)}
+.atlas [data-guardian]{position:absolute;right:2%;bottom:0;height:69%;width:auto;max-width:39%;object-fit:contain;object-position:right bottom;z-index:0}
+.landtext,.horizon>div{position:relative}
+.atlas .horizon [data-guardian]{height:93%;right:6%}
+.farewell{margin:0 auto;width:min(100%,380px);height:auto}
+#dialog.home{padding-block:23px}
+#dialog.home h2{margin:6px auto}
+#dialog.home .scene{line-height:1.65;margin:10px auto}
+#dialog.home .actions{margin-top:18px}
+@media(max-aspect-ratio:21/25){
+ .aided .order{height:181px;gap:7px}
+ .row.loan{margin:0 0 0 6px;flex:0 0 116px;height:181px;gap:0}
+ .row.loan:before{top:0;bottom:0;left:-8px;right:auto;border:0;border-left:1px dashed #f1cc8f9c}
+ .row.loan .knot{height:64px;position:absolute;top:5px;left:5px;line-height:1.2;font-size:17px}
+ .row.loan canvas{margin-left:16px;width:65px;height:65px}
+ .row.loan kbd{display:none}
+ .row.loan .skill{height:64px;align-items:center}
+ .row.loan .skill small{display:block;font-size:17px}
+ .row.loan .skill small span{display:none}
+ .row.loan .pick{letter-spacing:0;padding-inline:4px}
+ .row.loan.locked .pick{font-size:17px}
+ .row.loan.locked .pick svg{width:18px;height:18px}
+}

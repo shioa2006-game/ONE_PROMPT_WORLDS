@@ -698,6 +698,131 @@ def verify_echo(p):
     print('こだまの向き・不発・空振り・歩いた後の記憶、鏡と糸、鐘の二音と解放音、倍速・再生・取り消しを確認')
 
 
+def verify_castle(p):
+    """王城の助けと王自身の返事。既存の面の5番と盤外の5番は同じキーを使う。"""
+    advance = p.clock.fast_forward
+
+    def start(stage, path, speed, met=True):
+        p.evaluate("""met=>{
+          const d=saved();
+          d.record=met?{N06:{steps:3,gold:true},N12:{steps:4,gold:true},N18:{steps:5,gold:false}}:{};
+          d.ended=false;
+          localStorage.setItem('onePromptWorlds.beyond6.v2',JSON.stringify(d))
+        }""", met)
+        resume(p, stage, path, speed)
+        p.keyboard.press('m')
+        p.evaluate("""()=>{
+          const battle=Music.battle,set=AudioParam.prototype.setValueAtTime;
+          let cue; window.tones=[];
+          Music.battle=(key,...rest)=>{
+            cue=key;
+            try{return battle(key,...rest)}finally{cue=null}
+          };
+          AudioParam.prototype.setValueAtTime=function(f,t){
+            if(cue&&f>1)tones.push([cue,f,t]);
+            return set.call(this,f,t)
+          };
+          clearLog()
+        }""")
+
+    def note(cue, hz):
+        assert p.evaluate('([key,hz])=>tones.some(([k,f])=>k===key&&f===hz)', [cue,hz]), (cue,hz)
+
+    for speed in (1, 2):
+        for stage, path, met, face, skill, impact, hz in [
+            ('N20', [], False, 'horn', 'crown', 320, 392),
+            ('N20', [], True, 'crown', 'crown', 320, 392),
+            ('N22', [[2, 1]], False, 'bell', 'gun', 303, 784),
+            ('N22', [[2, 1]], True, 'shirabe', 'gun', 303, 784),
+        ]:
+            start(stage, path, speed, met)
+            assert p.locator('.loan canvas').get_attribute('data-unit') == face
+            p.keyboard.press('5')
+            assert '休み' not in p.locator('.order').inner_text()
+            assert '敵は全員行動' in p.locator('#guide').inner_text()
+            p.keyboard.press('Enter' if skill=='crown' else 'ArrowUp')
+            note('pluck', hz)
+            advance(170//speed)
+            assert p.evaluate('framesSeen.at(-1).slice(0,3)') == [-1,170,5]
+            assert p.evaluate('cues.at(-1)') == ['pull',0]
+            advance(170//speed)
+            assert p.evaluate('framesSeen.at(-1).slice(0,3)') == [0,0,5]
+            assert p.evaluate('[strike.kind,strike.from,board.units.length]') == [skill,21 if stage=='N20' else 12,5]
+            if skill=='gun':
+                note('take',589)
+                note('take',882)
+            advance((impact+speed-1)//speed-16)
+            assert p.evaluate('echoes.at(-1)') == face
+            assert p.evaluate('!cues.some(c=>c[0]==="impact")')
+            advance(16)
+            assert p.evaluate('cues.at(-1)') == ['impact',0]
+            p.keyboard.press('Space')
+            advance(80)
+            assert p.evaluate('emptyFx() && !busy && board.stolen===5 && board.units.length===5')
+            assert p.evaluate('board.cross') == (3 if stage=='N20' else 0)
+            if stage=='N22':
+                assert p.locator('.loan.locked').is_visible()
+                assert not p.locator('.row[data-echo].locked').count()
+                p.keyboard.press('5')
+                assert not p.locator('.row.chosen').count()
+                p.keyboard.press('z')
+                advance(80)
+                assert not p.locator('.loan.locked').count() and p.evaluate('saved().path') == path
+
+        prior = [[2,3],[4,0],[5,4]]
+        start('N24', prior, speed)
+        # 同じ四方跳ねを王からも借りられる。姿と起点は角冠や王本人の攻撃と別。
+        p.keyboard.press('4')
+        p.keyboard.press('Enter')
+        advance(340//speed)
+        note('take',294)
+        note('take',441)
+        advance(320//speed)
+        assert p.evaluate('[echoes.at(-1),strike.kind,strike.from,strike.actor]') == ['moon','crown',20,0]
+        p.keyboard.press('z')
+        advance(2000)
+        assert p.evaluate('!busy && emptyFx() && board.stolen===5 && board.cross===2')
+        p.keyboard.press('3')
+        p.keyboard.press('ArrowUp')
+        advance(1118//speed)
+        assert p.evaluate('[strike.actor,strike.kind,strike.from,strike.cells]') == [4,'crown',0,[2,10]]
+        note('charge',294)
+        note('charge',441)
+        advance(240//speed)
+        assert p.evaluate('strike.hits[0].via && strike.hits[0].id===4 && strike.after.cross===2')
+        advance(300)
+        assert p.evaluate('!busy && board.units[4].hp===1 && emptyFx()')
+        p.keyboard.press('4')
+        p.keyboard.press('ArrowUp')
+        advance(340//speed)
+        advance((530+speed-1)//speed-16)
+        assert p.evaluate('strike.after.out==="win" && !cues.some(c=>c[0]==="bell")')
+        advance(16)
+        assert p.evaluate('cues.at(-1)') == ['bell',0]
+        for hz in (220,438,881):
+            note('bell',hz)
+        advance(600)
+        assert p.evaluate('!busy && emptyFx() && cues.filter(c=>c[0]==="bell").length===1')
+        assert p.evaluate('saved().record.N24') == dict(steps=5,gold=True)
+
+    # 盤外の影を引いている途中で倍速にし、取得後に等速へ。中断時の予約音も点検。
+    start('N20', [], 1)
+    p.keyboard.press('5')
+    p.keyboard.press('Enter')
+    advance(120)
+    p.locator('[data-cmd=speed]').evaluate('e=>e.click()')
+    advance(110)
+    p.locator('[data-cmd=speed]').evaluate('e=>e.click()')
+    advance(320)
+    assert p.evaluate('framesSeen.map(f=>f.slice(0,2))') == [[-1,120],[0,0],[0,320]]
+    assert p.evaluate('cues.filter(c=>c[0]==="impact").length===1')
+    p.keyboard.press('r')
+    p.evaluate('clearLog()')
+    advance(2600)
+    assert p.evaluate('!busy && emptyFx() && !cues.length && !saved().path.length')
+    print('盤外の影と未解放の刺繍、王の四方跳ね・分身・反射・解放音、等倍と倍速・切替・中断を確認')
+
+
 def verify_landings(p):
     # 架空の盤面だけを別の Canvas に描き、打撃光の中心と封晶の中心の不透明度を調べる。
     p.reload()
@@ -771,6 +896,7 @@ if __name__ == '__main__':
             verify_crown(page)
             verify_pairs(page)
             verify_echo(page)
+            verify_castle(page)
             verify_landings(page)
             assert not errors, errors
         finally:

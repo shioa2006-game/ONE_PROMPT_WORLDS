@@ -15,6 +15,8 @@ const icons={
  star:'M12 1l3.1 7.6L23 12l-7.9 3.3L12 23l-3-7.7L1 12l8-3.4z',
  heart:'M12 21C10 19 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-8 11-10 13z',
  feather:'M3 21 16 8M6 18C4 10 11 2 22 2Q22 10 17 14L12 15 14 17Q9 20 6 18Z',
+ bell:'M9 4a3 3 0 0 1 6 0M3 17q3-2 3-8a6 6 0 1 1 12 0q0 6 3 8zM10 20q2 3 4 0',
+ knot:'M4 20Q13 6 19 6C26 6 22 23 12 12S-2 6 3 13Q7 19 12 10L16 2M12 12L20 20',
  antlers:'M12 1l2.5 3L12 7 9.5 4ZM12 17l2.5 3-2.5 3-2.5-3ZM1 12l3-2.5L7 12l-3 2.5ZM17 12l3-2.5 3 2.5-3 2.5ZM12 12h.01',
  jump:'M12 21Q0 12 13 3M5 5L13 3L15 11M18 13L21 16L18 19L15 16Z',
  up:'M12 21V3m-7 7 7-7 7 7',all:'M12 22V2M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
@@ -28,14 +30,24 @@ const btn=(a,text,cl='',title='')=>'<button type="button" class="'+cl+'" data-cm
 // 表示する持ち主と、今使える技を分ける。シラベの技と方向は毎手変わる。
 const mio=['水門守ミオ',...R.info.king.slice(1)];
 const shirabe=['鐘守シラベ','こだま','初手と歩いた次は、鳥もシラベも影の刃。'];
-const identity=u=>u.skin==='shirabe'?shirabe:u.skin==='mio'?mio:R.info[u.kind];
+const moon=['影の王','こだま','前の手の技と向きを返す。奪えば向きを選べる。'];
+const identity=u=>u.skin==='moon'?moon:u.skin==='shirabe'?shirabe:u.skin==='mio'?mio:R.info[u.kind];
 const nameOf=u=>identity(u)[0];
-const portrait=(u,skill='king')=>'<canvas data-unit="'+u+'" data-skill="'+skill+'" width="108" height="108"></canvas>';
+const portrait=(u,skill='king',ally=false)=>'<canvas data-unit="'+u+'" data-skill="'+skill+'"'+(ally?' data-ally':'')+' width="108" height="108"></canvas>';
 function faces(parent){
  for(const c of parent.querySelectorAll('[data-mood]'))Storybook.nox(c.getContext('2d'),96,97,182,0,c.dataset.mood);
- for(const c of parent.querySelectorAll('[data-unit]'))Actors.draw(c.getContext('2d'),c.dataset.unit,54,55,101,.2,{idle:false,skill:c.dataset.skill})
+ for(const c of parent.querySelectorAll('[data-unit]'))Actors.draw(c.getContext('2d'),c.dataset.unit,54,55,101,.2,{idle:false,skill:c.dataset.skill,ally:c.hasAttribute('data-ally')})
 }
 const progress=Progress.open(L,R),data=progress.data,last=L.length-1;
+// 解放は絵と台詞だけに使う。旧版から王城に直行した人には同じ力の刺繍が応える。
+const freed={};
+function reunion(){
+ freed.crown=!!data.record.N06;freed.mio=!!data.record.N12;freed.echo=!!data.record.N18
+}
+reunion();
+const helper=s=>s.loan==='echo'?(freed.echo?'シラベ':'鐘の刺繍'):(freed.crown?'アルク':'角の刺繍');
+const allyFace=s=>s.loan==='echo'?(freed.echo?'shirabe':'bell'):(freed.crown?'crown':'horn');
+let returnFromEnd=false;
 let idx=L.findIndex(l=>l.id===data.id),state,history=[],select=0,hover=-1,rowHover=0;
 let mode='title',modal='',returnTo='',anim=null,log=[],noticeTimer,winTime=0;
 const count=()=>L.filter(l=>data.record[l.id]?.gold).length;
@@ -67,7 +79,7 @@ function resize(){
  const compact=w/h<=.84;
  style.setProperty('--scale',compact?Math.min((w-12)/660,(h-12)/1290):Math.min((w-32)/1100,(h-20)/770));
  style.setProperty('--ds',Math.min((w-20)/550,(h-24)/730));
- style.setProperty('--wide',Math.min((w-20)/(w<=790?555:760),(h-24)/(w<=790?975:862)));
+ style.setProperty('--wide',Math.min((w-20)/(w<=790?555:760),(h-24)/(w<=790?1015:895)));
  style.setProperty('--ts',w<h?Math.min(w/650,h/1190):Math.min(w/1250,h/715));
  style.setProperty('--end',w<h?Math.min((w-16)/550,h/1230):Math.min((w-20)/1130,(h-30)/550))
 }
@@ -104,7 +116,7 @@ const crest='<svg id="crest" viewBox="0 0 410 114" aria-hidden="true">'+
  '<path d="M207 85l9 12l-9 14l-9 -14Z" fill="#79fbd4" stroke="#fff4a8" stroke-width="2"/></svg>';
 const nox=(mood='guide')=>'<canvas class="nox" data-mood="'+mood+'" width="192" height="162" aria-label="ノクス"></canvas>';
 function title(){
- hide();cancelAction();mode='title';$('game').hidden=true;$('title').hidden=false;
+ hide();cancelAction();mode='title';returnFromEnd=false;$('game').hidden=true;$('title').hidden=false;
  const pending=data.ended&&L.find(l=>!data.record[l.id]&&data.unlocked.includes(l.id));
  $('title').innerHTML=soundButton()+
  '<small class="version">v'+document.documentElement.dataset.version+'</small>'+
@@ -136,7 +148,8 @@ function help(){
    return '<span>'+portrait(k)+'<em>'+info[0]+'</em><b>'+info[1]+'</b>'+info[2]+'</span>'
  }).join('')+'</div>'+
  '<div class="explain"><div><b>勝利条件</b>手数内に影の主を倒そう。相打ちも勝ち。ほかの敵は体力1。その攻撃を主に当て、目標手数内で勝てば金の印！</div>'+
- '<div>数字で敵を選び、矢印で発動・移動。四方攻撃は Enter でも発動。<br>右クリックか Esc で解除。Z で一手戻す、R でやり直す、Space で演出を送る。</div></div>'+
+ '<div><b>王城の助け</b>金の札から影を借りると、敵は誰も休まない。次の一手は同じ札を使えないよ。</div>'+
+ '<div>数字で敵や助けを選び、矢印で発動・移動。四方攻撃は Enter でも発動。<br>右クリックか Esc で解除。Z で一手戻す、R でやり直す、Space で演出を送る。</div></div>'+
  actions(btn('close','わかった','gold')),'help',true);
  Art.pairIcon($('dialog').querySelector('.pairHelp canvas'))
 }
@@ -146,7 +159,8 @@ function map(chapter=0){
  const next=L.findIndex((l,i)=>available(i)&&!cleared(i));
  const total=L.filter((_,i)=>cleared(i)).length;
  const current=data.ended?-1:idx;
- const picture=n=>'<canvas data-land="'+n+'" width="960" height="420" aria-hidden="true"></canvas>';
+ const picture=n=>'<canvas data-land="'+n+'" width="960" height="420" aria-hidden="true"></canvas>'+
+   (n<=3?'<canvas data-guardian="'+n+'" width="360" height="300" aria-hidden="true"></canvas>':'');
  const star=g=>icon('star',17,g?'currentColor':'none');
  const stats=levels=>'<span class="stats">クリア '+levels.filter(l=>data.record[l.id]).length+' / '+levels.length+
    '<span>'+star(true)+' 金の印 '+levels.filter(l=>data.record[l.id]?.gold).length+' / '+levels.length+'</span></span>';
@@ -182,6 +196,7 @@ function map(chapter=0){
    ch?.levels.length>4?'atlas full':'atlas',true);
  const dialog=$('dialog');
  for(const canvas of dialog.querySelectorAll('[data-land]'))Scenery.postcard(canvas,+canvas.dataset.land);
+ for(const canvas of dialog.querySelectorAll('[data-guardian]'))Reunion.map(canvas,+canvas.dataset.guardian,freed);
  dialog.scrollTop=0
 }
 function menu(){
@@ -200,16 +215,22 @@ function endText(){
  '<p class="scene">「ねえ、ノクス。私にも影ができたみたい」\n「失礼な。ぼくは、きみの相棒だろ？」</p>'+
  '<p class="scene">リラの腕の中で、黒いしっぽが揺れた。</p>'
 }
-function ending(){
- cancelAction();mode='end';if(idx===last&&state?.out==='win')data.ended=true;save();$('game').hidden=true;$('title').hidden=true;
+function ending(completed=false){
+ // 地図からの再閲覧では挑戦中の盤面・履歴や、旧版の終幕の記録を上書きしない。
+ if(mode!=='end')returnFromEnd=mode==='play'&&!state.out;
+ if(completed){data.ended=true;save()}
+ cancelAction();mode='end';$('game').hidden=true;$('title').hidden=true;
  Music.scene('end',L[last].bgm);
- show('end',eye('EPILOGUE')+'<h2>ふたりの帰り道</h2>'+endText()+
+ const home=data.record.N24;
+ show('end',eye('EPILOGUE')+'<h2>ふたりの帰り道</h2>'+
+   (home?'<canvas class="farewell" width="960" height="240" aria-label="三つの土地をたどる帰り道"></canvas>':'')+endText()+
  '<div class="medal">'+icon('star',23,'currentColor')+' 金の印　'+count()+' / '+L.length+(count()===L.length?'　星を縫う少女':'')+'</div>'+
- actions(btn('backtitle','タイトル'),btn('map','ステージ選択','gold')),'end')
+   actions(returnFromEnd?btn('resume','盤面へ戻る'):btn('backtitle','タイトル'),btn('map','ステージ選択','gold')),'end'+(home?' home':''));
+ if(home)Reunion.farewell($('dialog').querySelector('.farewell'),freed)
 }
 function enter(i,path=[]){
  clearTimeout(noticeTimer);$('notice').textContent='';
- hide();mode='play';idx=i;data.id=L[i].id;data.started=true;data.ended=false;data.path=[];
+ hide();mode='play';returnFromEnd=false;idx=i;data.id=L[i].id;data.started=true;data.ended=false;data.path=[];
  state=R.start(L[i]);history=[];log=[];cancelAction();select=0;hover=-1;rowHover=0;
  for(const [src,d] of path){
   if(!R.moves(state).some(a=>a.source===src&&a.d===d))break;
@@ -241,10 +262,11 @@ function result(){
  const won=state.out==='win',s=state;
  if(won){
   const old=data.record[L[idx].id]||{},gold=s.turn<=L[idx].par&&s.cross>0;
-  data.record[L[idx].id]={steps:Math.min(old.steps||Infinity,s.turn),gold:old.gold||gold};save();
+  data.record[L[idx].id]={steps:Math.min(old.steps||Infinity,s.turn),gold:old.gold||gold};save();reunion();
   winTime=performance.now();
   show('win',eye('STAGE '+stageNo(idx)+'  /  '+L.length)+'<div class="celebration"><canvas id="dial" width="320" height="320"></canvas>'+nox('joy')+'</div>'+
-   '<h2>'+(R.king(s).skin==='shirabe'?'鐘守シラベを解放した':R.king(s).skin==='mio'?'水門守ミオを解放した':R.king(s).kind==='crown'?'森の番人を解放した':'影の支配を解いた')+'</h2><p class="scene">'+L[idx].scene+'</p>'+
+   '<h2>'+(R.king(s).skin==='moon'?'影の王を解放した':R.king(s).skin==='shirabe'?'鐘守シラベを解放した':R.king(s).skin==='mio'?'水門守ミオを解放した':R.king(s).kind==='crown'?'森の番人を解放した':'影の支配を解いた')+'</h2>'+
+   (R.king(s).skin==='moon'?'<p class="promise">リラ「離しても、いっしょに歩けるよ」</p>':'')+'<p class="scene">'+L[idx].scene+'</p>'+
    '<div class="tally"><span>手数<b>'+s.turn+'</b></span><span>主への同士討ち<b>'+s.cross+'</b></span><span>被弾<b>'+(2-s.units[0].hp)+'</b></span></div>'+
    '<div class="medal '+(gold?'':'dim')+'">'+icon('star',21,gold?'currentColor':'none')+(gold?'金の印を獲得':'金の印の条件')+'　ほかの敵の攻撃を主に当て、'+L[idx].par+'手以内</div>'+
    '<p class="next">'+(idx===last?'黒い月の向こうへ':nextPlace())+'</p>'+
@@ -267,8 +289,9 @@ function result(){
 function status(s){
  const lord=R.king(s);
  const lives=(u,who)=>'<span class="'+u.kind+'"><label>'+who+'</label>'+Array.from({length:u.max},(_,i)=>icon('heart',18,i<u.hp?'currentColor':'none')).join('')+'</span>';
- $('stats').innerHTML='<div class="bar"><div class="goal">'+icon('crown',26)+'影の主を倒そう</div><span class="remain '+(s.left===1?'last':'')+'">残り <b>'+s.left+'</b> 手</span></div>'+
- '<div class="life">'+lives(s.units[0],'リラ')+lives(lord,lord.skin==='shirabe'?'シラベ':lord.skin==='mio'?'ミオ':lord.kind==='crown'?'アルク':'影の主')+'</div>'+
+ const royal=lord.skin==='moon';
+ $('stats').innerHTML='<div class="bar"><div class="goal">'+icon('crown',26)+(royal?'影の王を解放しよう':'影の主を倒そう')+'</div><span class="remain '+(s.left===1?'last':'')+'">残り <b>'+s.left+'</b> 手</span></div>'+
+ '<div class="life">'+lives(s.units[0],'リラ')+lives(lord,royal?'影の王':lord.skin==='shirabe'?'シラベ':lord.skin==='mio'?'ミオ':lord.kind==='crown'?'アルク':'影の主')+'</div>'+
  '<div class="contract">'+icon('star',14,data.record[L[idx].id]?.gold||s.cross&&s.turn<=L[idx].par?'currentColor':'none')+(data.record[L[idx].id]?.gold?' 金の印 取得済':' 金の印')+'　ほかの敵の攻撃を主に当て、'+L[idx].par+'手以内</div>'
 }
 function blocked(a){
@@ -298,42 +321,60 @@ function echoLabel(row,s,aim){
  next.classList.toggle('lit',!!pending&&s.left>1);
  row.setAttribute('aria-label',id+'番 '+nameOf(u)+' こだま　'+(off?'休み　借りる技 '+R.info[R.skill(s,u)][1]:'今回 '+forecastText(u,preview))+'　'+text)
 }
+function aidCard(s){
+ if(!s.loan)return '';
+ const kind=R.skill(s,R.provider(s,5));
+ const name=helper(s);
+ return '<button class="row loan" data-id="5" data-loan="'+s.loan+'">'+
+  '<span class="knot">'+icon('knot',21)+'助け</span>'+portrait(allyFace(s),kind,true)+
+  '<span class="skill">'+R.info[kind][1]+'<small>'+name+(R.isFour(kind)?'':'<span> ・ 向きを選ぶ</span>')+'</small></span>'+
+  '<kbd>5</kbd><span class="pick"></span></button>'
+}
 function queue(s){
  const alive=s.units.slice(1).filter(u=>u.hp);
  const simple={crown:'四方の2マス先に一撃',jump:'2マス先だけに一撃',push:'隣に一撃、奥へ押す',gun:'直線の先頭に一撃',hook:'直線の先頭を隣へ',swap:'直線の先頭と交換',king:'四方の隣に一撃'};
- $('queue').className='count'+alive.length;
+ const count=alive.length+Number(!!s.loan);
+ $('queue').className='count'+count+(s.loan?' aided':'');
  $('queue').innerHTML='<div class="qtitle"><span>敵の行動順</span><small>赤は今回の予告</small>'+(history.length&&!anim?btn('replay','一手を再生','review'):'')+'</div><div class="order">'+alive.map(u=>{
    const current=R.bearing(s,u),other=u.pattern.length>1;
    const kind=R.skill(s,u),echo=u.kind==='echo';
    const skill=R.info[kind][1],arrow=arrowIcon(kind,current);
-   const label=echo?'<span class="skill"><span class="echoNow">'+skill+arrow+'</span><span class="echoThen">'+icon('feather',14)+'<span class="reply"></span></span></span>':
-    '<span class="skill">'+skill+(alive.length<=4?'<small>'+simple[kind]+'</small>':'')+'</span>'+
+   const chime=u.skin==='moon';
+   const label=echo?'<span class="skill"><span class="echoNow">'+skill+arrow+'</span><span class="echoThen'+(chime?' chime':'')+'">'+icon(chime?'bell':'feather',14)+'<span class="reply"></span></span></span>':
+    '<span class="skill">'+skill+(count<=4?'<small>'+simple[kind]+'</small>':'')+'</span>'+
     '<span class="dir">'+arrow+(other?'<span class="then">次'+icon('up',17,'none',+u.pattern[(s.turn+1)%2])+'</span>':'')+'</span>';
    return '<button class="row" data-id="'+u.id+'"'+(echo?' data-echo="true"':'')+' aria-label="'+u.id+'番 '+nameOf(u)+' '+forecastText(u,s)+'">'+
     '<span class="num">'+u.id+'</span>'+portrait(u.skin||u.kind,kind)+label+
     '<span class="pick"></span></button>'
- }).join('')+'</div>';
+ }).join('')+aidCard(s)+'</div>';
  faces($('queue'))
 }
 function view(){
  const s=anim?anim.board:state;
  const actions=anim?[]:R.moves(s).filter(a=>a.source===select);
- const aim=actions.find(a=>a.cells.includes(hover));
+ // 王城で四方を選んだ時点で、タッチでも紋の戻りと王の次の技まで読める。
+ const aim=s.loan&&actions[0]?.d===4?actions[0]:actions.find(a=>a.cells.includes(hover));
  const hot=anim?0:rowHover||(!aim&&R.at(s,hover)?.id)||0;
- return {s,actions,aim,hot,hover,select,active:anim?.active,off:anim?.source,motion:anim?.motion,progress:anim?.motion.progress||0,spell:anim?.steal?anim.queue[0]:null,steal:anim?.steal,combo:anim?.combo||0}
+ return {s,freed,actions,aim,hot,hover,select,active:anim?.active,off:anim?.source,motion:anim?.motion,progress:anim?.motion.progress||0,spell:anim?.steal?anim.queue[0]:null,steal:anim?.steal,combo:anim?.combo||0}
 }
 function guide(title,body,cl='',cancel=false){
  const value='<h3 class="'+cl+'">'+title+(cancel?btn('cancel','解除  ×','cancel'):'')+'</h3><p>'+body+'</p>';
  if($('guide').innerHTML!==value){$('guide').innerHTML=value;if(cl==='noxTip')faces($('guide'))}
 }
 function reminder(){
+ if(L[idx].id==='N20'&&!state.turn)return freed.crown?'アルク「私の影も、連れてゆけ」<br>助けを借りると、敵はだれも休まないよ。':L[idx].tip;
+ if(L[idx].id==='N22'&&!state.turn)return (freed.mio?'「離れていても、波は届くわ」<br>':'')+L[idx].tip;
+ if(L[idx].id==='N24'&&!state.turn)return '影の王「手を離したら、はぐれてしまう」<br>'+L[idx].tip;
  if(!state.turn&&L[idx].tip)return L[idx].tip;
+ if(L[idx].id==='N22'&&state.turn===1&&state.stolen!==5&&freed.echo)
+  return 'シラベ「やあ！　今度は、私から」<br>「……やあ。ぼくがこだましてる」';
  if(L[idx].id==='N14'&&state.turn===1&&state.memory[1]!==4){
   const [k,d]=state.memory;
   return '今のこだまは「'+R.info[k][1]+'」を'+R.dirs[d]+'へ。<br>鳥の影を借りれば向きを選び直せるよ。'
  }
  if(state.turn===1&&['O01','O02','O03'].includes(L[idx].id)&&state.stolen>0)return '戻った影は、しばらく持ち主と強く結ばれるよ。次の一手で鍵が外れるんだ。';
  if(state.left===1)return '影の支配が完成する前に主を倒そう。<br>間に合わなくても一手戻せるよ。';
+ if(state.loan)return (state.stolen===5?'助けは次の手で解錠。敵の影を奪うか、一歩移動。':'敵の影を奪う、助けを借りる、一歩動く。')+'<br>敵を指すと技と狙いがわかるよ。';
  return '敵の影を奪うか、光る星で一歩移動。<br>敵を指すと技と狙いがわかるよ。'
 }
 // 術者へ戻る場合も、どこで当たったかを伝える。紋から来た槍は押し出さない。
@@ -349,6 +390,15 @@ function refresh(){
  $('queue').querySelector('.qtitle small').textContent=anim?'番号順に行動中':aim?'赤は操作直後の予告':'赤は今回の予告';
  for(const row of $('queue').querySelectorAll('.row')){
   const id=+row.dataset.id,lock=!anim&&id===s.stolen,off=id===(anim?.source||select);
+  if(row.dataset.loan){
+   const k=R.skill(s,R.provider(s,id)),verb=lock?'次で解錠':off?(anim?'共闘中':'選択中'):'影を借りる';
+   row.className='row loan'+(hot===id?' over':'')+(off?' chosen':'')+(lock?' locked':'')+(anim?.steal===id?' sending':'');
+   row.querySelector('.pick').innerHTML=lock?icon('lock',15)+' 解錠待ち':verb;
+   row.setAttribute('aria-label','助け '+helper(s)+' '+R.info[k][1]+' '+verb+(R.isFour(k)?'':'、向きを選べます')+'。敵は休みません。キー5');
+   row.setAttribute('aria-pressed',String(!!off));
+   row.setAttribute('aria-disabled',String(!!lock||!!anim));
+   continue
+  }
   row.className='row'+(id===hot?' over':'')+(off?' chosen':'')+(id===active?.actor?' current':'')+(lock?' locked':'')+(!s.units[id].hp?' spent':'');
   if(row.dataset.echo)echoLabel(row,s,aim);
   row.querySelector('.pick').textContent=!s.units[id].hp?'撃破':off?'休み':anim?(active?.actor===id?'発動':active?.actor>id?'完了':'待機'):lock?'奪えない':'影を奪う';
@@ -359,9 +409,10 @@ function refresh(){
  }
  if(anim)return;
  if(select){
-  const u=s.units[select],kind=R.skill(s,u),info=R.info[kind];
+  const u=R.provider(s,select),kind=R.skill(s,u),info=R.info[kind];
+  const owner=u.loan?helper(s):select+'番';
   let body=u.kind==='echo'&&!R.isFour(kind)?'こだまを借りたよ。向きは選び直せる。':info[2];
-  if(!actions.length){guide(select+'番の「'+info[1]+'」','今は有効な着地点がない。<br>別の影を選んでみよう。','',true);return}
+  if(!actions.length){guide(owner+'の「'+info[1]+'」','今は有効な着地点がない。<br>別の影を選んでみよう。','',true);return}
   if(!aim&&s.pair){
    const wave=actions.find(a=>a.other!=null&&a.hits.some(h=>h.via));
    if(wave){
@@ -372,7 +423,7 @@ function refresh(){
   if(aim){
    const hit=aim.hits[0];
    if(aim.hits.some(h=>h.via))body=pairDamage(s,aim);
-   else if(!hit)body=s.memory&&s.left>1&&s.units.some(e=>e.hp&&e.kind==='echo')?'空振りでも、次のこだまに残る。':'ここに撃つと空振り。相手の動きは止まる。';
+   else if(!hit)body=s.memory&&s.left>1&&(s.loan==='echo'||s.units.some(e=>e.hp&&e.kind==='echo'))?'空振りでも、次のこだまに残る。':u.loan?'ここに撃つと空振り。':'ここに撃つと空振り。相手の動きは止まる。';
    else{
     const v=s.units[hit.id];
     if(aim.kind==='push')body=nameOf(v)+'に1ダメージ。'+(v.hp===1?'この一撃で撃破。':hit.p===hit.to?'奥がふさがっているため押せない。':R.dirs[aim.d]+'へ1マス押し出す。');
@@ -386,10 +437,17 @@ function refresh(){
     else if(R.isFour(aim.kind))body=aim.hits.map(h=>nameOf(s.units[h.id])).join('・')+'に1ダメージ。';
    }
   }
-  guide(select+'番の「'+info[1]+'」を使う',body+'<br><strong>'+(kind==='crown'?'水色のどれかを押すと一斉に発動':'水色のマスを選んで発動')+'</strong>','',true);return
+  const how=u.loan?'敵は全員行動。水色で'+(R.isFour(kind)?'一斉に発動':'向きを選ぶ'):kind==='crown'?'水色のどれかを押すと一斉に発動':'水色のマスを選んで発動';
+  guide(owner+'の「'+info[1]+'」を使う',body+'<br><strong>'+how+'</strong>','',true);return
  }
  if(hot){
-  const u=s.units[hot],info=identity(u);
+  const u=R.provider(s,hot);
+  if(u.loan){
+   const k=R.skill(s,u);
+   guide('助け　'+helper(s)+'の「'+R.info[k][1]+'」',hot===s.stolen?'同じ相手の影は続けて借りられないよ。<br>もう一手で鍵が外れるよ。':
+    (R.isFour(k)?R.info[k][2]:'こだまの向きは選び直せるよ。')+'<br><strong>敵は誰も休まないよ。</strong>');return
+  }
+  const info=identity(u);
   guide(hot+'番 '+info[0]+'　'+(hot===s.stolen?'次の手で解錠':'影を奪う'),(u.kind==='echo'?'前の技を返す。奪えば向きを選び直せる。':info[2])+'<br><strong>予告　'+forecastText(u)+'</strong>');return
  }
  if(aim){
@@ -399,7 +457,11 @@ function refresh(){
   guide('一歩移動　'+R.dirs[aim.d]+'へ','影を奪わず、すべての敵が動く。<br>'+(threat.length?'このマスを狙うのは '+threat.map(a=>a.actor+'番'+(a.other===hover?'（紋経由）':'')).join('・')+'。':'選ぶと移動する。'));return
  }
  if(!state.turn&&L[idx].intro){
-  guide(nox('wink')+'ノクス　'+L[idx].intro,reminder(),'noxTip');return
+  const water=state.loan==='echo'&&freed.mio;
+  guide((water?portrait('mio','king',true)+'水門守ミオ':nox('wink')+'ノクス')+'　'+L[idx].intro,reminder(),'noxTip');return
+ }
+ if(state.loan==='echo'&&state.turn===1&&state.stolen!==5&&freed.echo){
+  guide(nox('wink')+'ノクス　'+(state.units[1].hp&&state.stolen!==1?'どっちのこだまを使う？':'鐘の返事'),reminder(),'noxTip');return
  }
  guide(state.left===1?'残り一手':state.turn?'次の一手を選ぼう':'影を奪うか、一歩動く',reminder(),state.left===1?'bad':'')
 }
@@ -415,9 +477,9 @@ function updateUI(){
  refresh()
 }
 function pick(id){
- const u=state.units[id];
- if(!u?.hp)return;
- if(id===state.stolen){toast('同じ敵の影は続けて奪えません。次の一手で解錠します。');return}
+ const u=R.provider(state,id);
+ if(!u?.hp&&!u?.loan)return;
+ if(id===state.stolen){toast(u.loan?'同じ助けは続けて借りられません。次の一手で解錠します。':'同じ敵の影は続けて奪えません。次の一手で解錠します。');return}
  select=select===id?0:id;if(select)Music.battle('ready',null,0,data.fast);else fx('cancel');hover=-1;refresh()
 }
 function clickCell(p){
@@ -458,9 +520,11 @@ function suggest(){
 }
 function hint(more=false){
  let msg=L[idx].note;
+ if(L[idx].id==='N22'&&!data.record.N22?.gold&&data.record.N22)msg+=' <br>金の印かい？　三つ目の音、誰に歌ってもらおう？';
  if(more){
    const a=suggest();
-   msg=a?(a.source?a.source+'番の影を奪って「'+R.info[a.kind][1]+'」を'+(a.d===4?'水色のマスのどれかで':R.dirs[a.d]+'に向けて')+'発動してみよう。':R.dirs[a.d]+'へ一歩、移動してみよう。'):
+   const who=a?.source&&(R.provider(state,a.source).loan?helper(state)+'の助けを借りて':a.source+'番の影を奪って');
+   msg=a?(a.source?who+'「'+R.info[a.kind][1]+'」を'+(a.d===4?'水色のマスのどれかで':R.dirs[a.d]+'に向けて')+'発動してみよう。':R.dirs[a.d]+'へ一歩、移動してみよう。'):
    '今の配置からは手数内に届かないよ。<br>一手ずつ戻して、別の作戦を試そう。'
  }
  show('hint',eye('NOX')+'<h2>'+(more?'次の一手の例':'ノクスのヒント')+'</h2><div class="advice">'+nox(more?'wink':'guide')+'<div>'+msg+'</div></div>'+
@@ -513,6 +577,9 @@ function phase(){
  status(v.board);refresh();
  if(!a){
    cue(v,'pluck');
+   if(R.provider(v.board,v.source).loan){
+     guide('影縫い！　'+helper(v.board)+'の助け','託された影で「'+R.info[v.queue[0].kind][1]+'」を使う。<br>敵は誰も休まない。');return
+   }
    guide('影縫い！',v.source+'番の影を奪い、「'+R.info[v.queue[0].kind][1]+'」を使う。<br>この敵は今回お休み。');return
  }
  if(a.kind==='cat'){
@@ -530,7 +597,7 @@ function contact(v,a){
  if(!a.hits.length){
    if(a.other!=null)cue(v,'ripple');
    const miss=a.other!=null?'波紋の先も空だった。':'空振り。';
-   guide(v.heading,miss+(a.actor?'':a.source+'番はこの手ではお休み。'));return
+   guide(v.heading,miss+(a.actor?'':R.provider(v.board,a.source).loan?'敵は誰も休まない。':a.source+'番はこの手ではお休み。'));return
  }
  const target=a.hits.map(h=>nameOf(v.board.units[h.id])).join('・');
  const ff=a.hits.some(h=>R.friendly(a,h));
@@ -600,7 +667,10 @@ function command(a){
   case 'retry':enter(idx);fx('undo');break;
   case 'backtitle':title();break;
   case 'ending':ending();fx('final');break;
-  case 'next':if(idx===last){ending();fx('final')}else enter(idx+1);break;
+  case 'resume':
+    hide();returnFromEnd=false;mode='play';$('game').hidden=false;
+    Music.scene('play',L[idx].bgm);updateUI();break;
+  case 'next':if(idx===last){ending(true);fx('final')}else enter(idx+1);break;
   default:if(a.startsWith('chapter-'))map(+a.slice(8));
      else if(a.startsWith('floor-')&&available(+a.slice(6)))enter(+a.slice(6));
  }
