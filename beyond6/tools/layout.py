@@ -78,11 +78,16 @@ def check(browser):
         scene('chapter', '#dialog,.stop,.stopText,.seal,.actions button')
         tap('chapter-0')
         tap('album')
-        if w >= 550 and h <= 580:
-            assert page.locator('.leaves button').count() == 9
-            scene('album', '#dialog,.leaves button,.actions button')
+        assert page.locator('.leaves button').count() == 15
+        scene('album', '#dialog,.leaves button,.actions button')
         tap('read-epilogue')
         tap('story-next')
+        assert page.locator('.album').is_visible()
+        tap('close')
+        tap('ending')
+        for name in ['release', 'epilogue']:
+            assert page.locator(f'.story[data-story="{name}"]').is_visible()
+            tap('story-next')
         scene('end', '#dialog,.scene,.medal,.actions button')
         tap('resume')
         assert ev('k=>JSON.parse(localStorage.getItem(k)).path.length', KEY) == 0

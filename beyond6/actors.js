@@ -790,7 +790,7 @@
     glint(-6,1,7+3*sin(2*t),white);
     return drop;
   }
-  function mio(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0,offer,smile},bow,skill,ally) {
+  function mio(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0,offer,smile,wave=0,reach=0},bow,skill,ally) {
     const nod=sin(Math.min(1,bow*2.4)*Math.PI*.5);
     // 王城では、水門を小さく閉じてから羽の先で両岸を指す。
     const visit=offer!=null;
@@ -809,7 +809,8 @@
     floodgate(t,wind,open);
     pop();
     mirror(0,()=>{
-      put(40,131,.32*wind-.71*open-(visit?.28*open:0));
+      // 絵本で手を振り返すときだけ、左右の翼を肩から大きく伸ばす。
+      put(40+12*reach,131-4*reach,.32*wind-.71*open-(visit?.28*open:0)-wave,1+.72*reach,1+.3*reach);
       p('M-15 -15Q17 -21 35 20L23 17L28 30Q2 31 -15 5Z',ivory(-11,35),4.8);
       l('M19 20L7 12M6 21L0 17','#7456a3',3);
       dot(2,7,10,foil(-3,-5,8,12),3);

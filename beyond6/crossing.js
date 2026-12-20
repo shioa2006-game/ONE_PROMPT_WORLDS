@@ -1,4 +1,4 @@
-/* 三つの章間。時計は外から受け取り、一枚絵に近景・人物・光を重ねる。 */
+/* 章をつなぐ旅と王城の助け。時計は外から受け取り、一枚絵に近景・人物・光を重ねる。 */
 window.Crossing=(()=>{
  'use strict';
  const {sin,cos,PI}=Math,ink='#141337',ivory='#fff7c0',gold='#ffcb78',aqua='#a2fff5';
@@ -219,38 +219,56 @@ window.Crossing=(()=>{
    line('M-93 -8L-71 -26L27 -32M65 -5L90 -12',aqua,3);pop()
  }
  function canal(t){
-   const dx=635*ease(t,.7,3.85);
+   const dx=136+499*ease(t,.25,2.14);
    at(-dx,0);
    backdrop('canal',1440,560,millBank);
    ripples(1440,372,181,t);
    if(dx>196)wheel(t);
    stone(521,420,93);stone(863,436,108);
    path('M0 559V376Q200 361 375 388L463 487L527 560Z',grad(374,526,'#17797c','#232955','#171437'),ink,6);
-   const bow=ease(t,.06,.8)-ease(t,1.44,2.05);
-   halo(204,210,224,'#fff58f77');oval(204,398,139,22,'#1318399b');
-   if(dx<397)Actors.draw(c,'crown',195,253,321,t,{ally:true,bow:bow*.4});
-   // 空中でも進行方向と耳の遅れが分かるよう、着地してから次の跳躍へ。
-   const a=clamp((t-.48)/.77),b=clamp((t-1.47)/.73);
-   const lift=4*a*(1-a)+4*b*(1-b);
-   const x=322+199*a+342*b,y=427-19*a+15*b-119*lift;
-   const crouch=sin(PI*ease(t,.19,.53))+sin(PI*ease(t,1.21,1.5))+sin(PI*ease(t,2.16,2.48));
-   for(const [start,cx,cy] of [[1.25,521,417],[2.2,863,437]]){
+   // 二跳び。水面をたどる影の耳も、少しだけ遅れて跳ねる。
+   const leap=u=>{
+     const a=clamp((u-.1)/.76),b=clamp((u-.99)/.73),h=4*(a*(1-a)+b*(1-b));
+     return [322+199*a+342*b,427-19*a+15*b-119*h,h]
+   };
+   const [x,y,lift]=leap(t),[sx,sy]=leap(t-.12);
+   const crouch=sin(PI*ease(t,0,.19))+sin(PI*ease(t,.8,1.07))+sin(PI*ease(t,1.66,1.97));
+   for(const [start,cx,cy] of [[.86,521,417],[1.72,863,437]]){
      const v=clamp((t-start)/.72);
      if(v===0||v===1)continue;
      at(cx,cy);c.globalAlpha=1-v*v;wave(0,0,85+80*v);
      for(let i=0;i<11;i++)oval((i-5)*(15+v*21),-v*(1-v)*(93+217*(i%4)/3),3,4,aqua);
      pop()
    }
+   at(sx-25,433+(sy-435)*.28,1,-.15*lift);
+   path('M27 -4Q71 22 -20 32C-120 105 -121 62 -56 31C-167 64 -141 11 -58 16Q-61 -13 27 -4Z','#121136db');
+   pop();
    at(x,y,1,.15*lift);halo(0,-70,108,'#d3ffeebb');
-   if(lift<.05)oval(0,2,39,7,'#12133d66');
    Actors.draw(c,'jump',0,-71,165,t+.82,{pose:{d:1,wind:crouch,drive:lift}});pop();
    pop();
    bough(0,0,.86,t);bough(800,0,-.56,t);
    bank(56,524,1.1,t);bank(722,535,1.2,t);
-   fireflies(t,ivory)
+   fireflies(t,ivory);
+   // 消灯。古い記憶だけを残した水鏡の枠を、二人が出会うまで広げる。
+   const night=ease(t,2.05,2.74);
+   if(night){
+     at();c.globalAlpha=night*(1-.42*ease(t,4.17,5.32));rect(0,0,800,560,'#0b0e31f5');pop();
+     at(400,269,.78+.22*night);
+     c.globalAlpha=night;
+     halo(0,0,411,'#447fdace',298);
+     oval(0,0,320,202,'#161435ab',gold,3);
+     oval(0,0,330,212,null,'#ffedbd8a',1.5);
+     c.beginPath();c.ellipse(0,0,320,202,0,0,2*PI);c.clip();
+     const warm=ease(t,3.91,5.2);
+     at();c.globalAlpha*=warm;halo(0,0,342,'#ffb46ebd');pop();
+     reflection(t);
+     pop();
+     for(let i=0;i<16;i++){
+       const a=PI*i/8;star(400+330*cos(a),269+212*sin(a),night*(6+4*sin(t*4+i)))
+     }
+     wave(407,493,177+41*sin(2*t),'#acfbffa5')
+   }
  }
-
- // 二　水面の二人を分けて、丘に届く石段が一段ずつ浮かぶ。
  function cloud(x,y,s){
    at(x,y,s);
    path('M-212 6Q-176 -1 -132 0Q-121 -32 -86 -25C-62 -72 24 -115 67 -39Q113 -62 145 -20Q163 -27 191 -5L241 6Z',grad(-82,7,'#fffcca','#ecaaba','#926fb7'));
@@ -302,18 +320,16 @@ window.Crossing=(()=>{
    }
  }
  function reflection(t){
-   // 俯く二人の向かいに水面を置き、さざ波の細い帯を重ねる。
-   const fade=1-ease(t,1.14,2.2);
-   if(!fade)return;
-   at(394,890);c.globalAlpha=fade;
+   // 水面に出会った夜の二人を映し、さざ波を重ねる。
+   at();
    halo(8,0,365,'#6bf6fdcf',251);
    wave(0,92,290+24*sin(t*2),'#97f6ffaf');
    at();c.globalAlpha*=.9;
    c.beginPath();c.ellipse(0,-16,333,188,0,0,PI*2);c.clip();
-   const part=ease(t,1.05,1.9);
-   at(-69-88*part,34+3*sin(4*t),1,.14);
+   const part=1-ease(t,3.45,4.53);
+   at(-103-10*part,44+3*sin(4*t),.91,-.08+.22*part);
    Actors.draw(c,'cat',0,0,363,t+.42);pop();
-   at(114+111*part,20+6*sin(3*t),1,-.21);
+   at(118+155*part,41+6*sin(3*t)-58*sin(part*PI),.85,-.21);c.globalAlpha*=1-part;
    oval(0,79,63,69,ink);oval(0,59,56,12,'#de3a6d');
    Storybook.nox(c,0,0,233,t+.3,'wink');pop();
    rect(-334,-209,668,399,grad(-203,173,'#5bd7fd8a','#0266bb15','#06a5b7a3'));
@@ -336,27 +352,32 @@ window.Crossing=(()=>{
    }
  }
  function sky(t){
-   const dy=600*(1-ease(t,1.53,3.88));
+   const dy=448*(1-ease(t,0,2.4));
    at(0,-dy);
    backdrop('sky',800,1160,valley);
    if(dy<543)grass(t);
    if(dy>36)ripples(800,600,555,t);
-   reflection(t);
    for(let i=0;i<14;i++){
-     const rise=ease(t,1.05+i*.125,1.52+i*.125);
-     if(!rise)continue;
      const s=1.66-i*.094,y=1085-i*66+i*i*.84,x=399+32*sin(i*.6);
-     at(x,y+39*(1-rise),s);c.globalAlpha=rise;
-     if(i<=8&&rise<1)wave(0,0,112+51*rise);
+     at(x,y,s);
      path('M-115 -7L-77 -27H81L115 -7V14Q0 32 -115 14Z',grad(-24,20,'#fffdd2','#8892cc','#344675'),ink,2);
      path('M-115 -7L-77 -27H81L115 -7Q0 10 -115 -7Z',grad(-27,6,'#ffffff','#94d4ef'));
      line('M-113 -7Q0 10 113 -7',ivory,3);
      star(0,11,9,ivory);pop()
    }
-   if(dy<553){
-     at(649,518);
-     halo(0,-100,162,'#71ffe4af');wave(0,0,136);
-     Actors.draw(c,'mio',0,-101,235,t,{ally:true,bow:.24*ease(t,3.34,3.9),pose:{offer:.85,smile:true}});pop()
+   if(dy<320){
+     at(505,181,1.15);
+     halo(0,0,141,'#fff9bfbd');
+     path('M-58 52V-29H58V54H42V6C42 -31 -42 -31 -42 6V54Z',grad(-31,50,'#2e245a','#763759'),ink,3);
+     for(const side of [-1,1]){
+       at(52*side,0);line('M0 -25V49','#eeb398',3);
+       rect(-10,30,20,9,gold);rect(-10,-24,20,7,gold);pop()
+     }
+     line('M0 -25V-15',ink,4);
+     path('M-74 -30Q-20 -44 0 -95Q14 -49 74 -30Z','#493162',gold,4);
+     path('M-30 15Q-19 7 -19 -9Q0 -36 19 -9Q19 7 30 15Z',gold,ink,3);
+     oval(0,18,7,6,gold,ink);line('M-18 5H18',ivory,3);star(0,-7,7);star(0,-92,15);
+     cloud(-8,61,.49);pop()
    }
    bank(25,510,1.26,t);bank(757,532,1.01,t);
    if(dy>426){
@@ -369,7 +390,7 @@ window.Crossing=(()=>{
      path('M-10 1Q-7 -12 13 -6Q6 6 -10 1',i%4?'#ff96b6':'#fff6bb');
      pop()
    }
-   fireflies(t,ivory)
+   fireflies(t,ivory);walkers(t+1.25)
  }
 
  // 三　鐘の音が伝わった順に、橋の両側の灯が揺れる。
@@ -454,8 +475,8 @@ window.Crossing=(()=>{
    line('M-41 -90L-40 -102L-22 -91M38 -89L37 -101L21 -92',gold,3);
    line('M-24 -38Q0 -31 23 -38','#ee425b',8);pop();pop()
  }
- function castle(t){
-   const zoom=ease(t,.86,3.85);
+ function castle(t,bridge=false){
+   const zoom=bridge?0:ease(t,0,3.85);
    at(490-90*zoom,275+53*zoom,1+.85*zoom);c.translate(-490,-275);
    backdrop('castle',800,560,palace);
    at(490,275);
@@ -471,7 +492,7 @@ window.Crossing=(()=>{
      line('M60 -34L431 239',gold,2);
      for(let i=0;i<=5;i++){
        const y=18+i*17+5.5*i*i;
-       light(63+y*1.18,y,.51+y*.0042,t-.9-(5-i)*.24)
+       light(63+y*1.18,y,.51+y*.0042,bridge?t-1.3-(5-i)*.25:t+2)
      }
      pop()
    }
@@ -490,29 +511,60 @@ window.Crossing=(()=>{
    pop();
    halo(0,-80,94,'#ffb44985');
    halo(0,-80,18+arrive*34,'#ffac66c7');star(0,-80,7+arrive*16);
-   pop();pop();
-   // 風見台が手前へ流れる。鐘の合図が風に乗る。
-   at(-407*ease(t,.68,2.1),97*zoom);
-   path('M-15 410L278 408L363 628H-16Z','#1b1838',ink,6);
-   path('M-31 386L275 386L305 438H-30Z','#8472ab',gold,5);
-   const voice=sin(PI*ease(t,.24,1.19));
-   halo(150,247,191,'#ffcd967d');
-   Actors.draw(c,'shirabe',153,273,305,t,{ally:true,pose:{drive:voice,launch:voice}});
-   for(let i=0;i<3;i++){
-     const f=clamp((t-.4-.13*i)/.93);
-     if(!f||f===1)continue;
-     at(200,160);c.globalAlpha=1-f;
-     c.beginPath();c.arc(0,0,95+285*f,-.65,.76);paint(null,ivory,4);
-     star(92+285*f,14,13);pop()
+   if(!bridge){
+     // 同じ三拍が近づいてくる。橋の糸も、最後の一拍で引き締まる。
+     const k=t%2.25,tension=sin(PI*ease(k,1.22,2.1));
+     const thread='M167 336C-226 118 '+(194-215*tension)+' 116 0 -80';
+     line(thread,'#05051d',7);line(thread,'#8d7ab2',1);
+     const glint=sin(PI*ease(k,.25,.63))+sin(PI*ease(k,.85,1.23));
+     at(0,-80);halo(0,0,80*glint+3,'#c0afffbe');
+     at(-19+21*glint,20-22*glint,1,.67);
+     path('M0 -50Q9 -34 0 31Q-9 -34 0 -50Z',ivory,ink,1);
+     oval(0,-32,1,6,ink);pop();star(0,0,6+18*glint);pop()
    }
-   bank(106,508,1.4,t);pop();
-   fireflies(t,gold);walkers(t)
+   pop();pop();
+   fireflies(t,gold);
+   if(!bridge)walkers(t+1.5)
  }
- const chapters={canal,sky,castle};
- function draw(ctx,id,ms){
+ // 角の影が二人を包み、助けの札へつながる。
+ function pathfinder(t,freed){
+   backdrop('castle',800,560,palace);
+   rect(0,0,800,560,grad(0,500,'#1610386a','#161035d0','#131038'));
+   for(const side of [-1,1]){
+     at(400,0);c.scale(side,1);
+     path('M245 0H406V560H308V113L245 58Z',grad(0,560,'#553965','#201735'),ink,5);
+     line('M269 0V46L330 100V550M337 106V550',gold,3);
+     for(let i=0;i<6;i++)star(367,100+71*i,12);
+     pop()
+   }
+   const reach=ease(t,0,1.45),rise=ease(t,1.08,2.06),give=ease(t,2.39,3.15);
+   at(305,482);oval(0,0,127,23,'#3d327c',aqua,2);
+   c.transform(1,0,-.42,reach,0,0);
+   for(const side of [-1,1]){
+     at();c.scale(side,1);
+     path('M0 0Q0 -84 77 -123Q162 -158 148 -307Q176 -268 170 -222Q213 -241 207 -313Q246 -217 166 -179Q146 -133 90 -102Q19 -65 0 0','#0b0b2b','#ad93e8',4);
+     pop()
+   }
+   pop();
+   at(542,217+88*(1-rise),.74+.26*rise);
+   c.globalAlpha=rise;
+   halo(0,0,260,'#ffc079aa');oval(0,0,156,174,'#281435b0',gold,3);
+   Actors.draw(c,freed.crown?'crown':'horn',0,0,327,t,{ally:true,bow:.26*sin(give*PI)});pop();
+   Actors.draw(c,'cat',225,361,273,t);
+   at(395,368+39*(1-give),.62+.38*give,.12);
+   c.globalAlpha=give;halo(0,0,131,'#ffdc78bb');
+   path('M-47 -65H47V65H-47Z','#ffda8d',ivory,5);
+   path('M-37 -55H37V55H-37Z','#492945','#ab6228',4);
+   for(const side of [-1,1]){
+     at();c.scale(side,1);line('M0 23Q5 -5 19 -7Q31 -14 26 -31M13 -4Q16 -17 11 -23',gold,6);pop()
+   }
+   star(0,30,10);pop();fireflies(t,ivory)
+ }
+ const chapters={canal,sky,castle:t=>castle(t),N20:pathfinder,bridge:t=>castle(t,true)};
+ function draw(ctx,id,ms,freed){
    c=ctx;
    at();c.lineCap=c.lineJoin='round';
-   chapters[id](4*clamp(ms/4000));
+   chapters[id](ms/1000,freed);
    pop()
  }
  return {draw}

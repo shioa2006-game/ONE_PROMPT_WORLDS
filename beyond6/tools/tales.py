@@ -13,12 +13,24 @@ CHAPTERS = [
     ('N18', '0033021242', 'castle', 'O10'),
     ('N24', '2340543040', 'epilogue', 'N24'),
 ]
+PAIRS = {'canal': 'grove', 'sky': 'gate', 'castle': 'bridge', 'epilogue': 'release'}
+# 音と動作の同期が意図せず変化しないよう、本文とは別に発音時刻を固定。
 NOTES = {
-    'prologue': [(650, 'needle'), (2200, 'darkMoon'), (3600, 'tug'), (5600, 'paws'), (6900, 'takeNeedle')],
-    'canal': [(1250, 'paws'), (2200, 'splash'), (3100, 'water')],
-    'sky': [(250, 'water'), (1100, 'stairs'), (2400, 'wind')],
-    'castle': [(400, 'tower'), (2800, 'stride'), (3450, 'stride')],
-    'epilogue': [(1200, 'loose'), (2200, 'takeNeedle'), (3500, 'finch'), (5500, 'needle'), (6700, 'paws')]
+    'prologue': (12000, [(420, 'needle'), (1660, 'seam'), (2650, 'darkMoon'), (3820, 'tug'), (5640, 'needle'), (7030, 'takeNeedle'), (7910, 'loose'), (9300, 'paws')]),
+    'N06': (4000, [(420, 'tug'), (1320, 'paws'), (2840, 'needle')]),
+    'grove': (3400, [(530, 'loose'), (1570, 'paws'), (2610, 'seam')]),
+    'canal': (5600, [(860, 'splash'), (1720, 'water'), (2250, 'dusk'), (3900, 'paws'), (4710, 'seam')]),
+    'N12': (4400, [(590, 'water'), (1320, 'tug'), (2270, 'call'), (3220, 'seam')]),
+    'gate': (4000, [(510, 'loose'), (1030, 'call'), (1860, 'splash'), (2630, 'stairs')]),
+    'sky': (4400, [(220, 'stride'), (760, 'stride'), (1870, 'wind')]),
+    'N18': (4900, [(1200, 'call'), (1800, 'answer'), (3400, 'paws')]),
+    'bridge': (3700, [(250, 'loose'), (1050, 'tower'), (2680, 'seam')]),
+    'castle': (4200, [(380, 'needle'), (980, 'needle'), (1450, 'drawSilk'), (2630, 'needle'), (3230, 'needle'), (3690, 'drawSilk')]),
+    'N20': (4100, [(360, 'wind'), (1420, 'spring'), (2810, 'takeNeedle')]),
+    'stitch': (4300, [(1120, 'needle'), (3000, 'call'), (3600, 'answer')]),
+    'N24': (7200, [(430, 'tug'), (1600, 'call'), (2200, 'answer'), (3410, 'dusk'), (5650, 'tug')]),
+    'release': (6900, [(460, 'unite'), (3550, 'loose'), (4640, 'call'), (5240, 'answer'), (5910, 'seam')]),
+    'epilogue': (10000, [(360, 'loose'), (1870, 'finch'), (2670, 'call'), (3270, 'answer'), (6550, 'paws'), (8700, 'seam')]),
 }
 
 
@@ -86,40 +98,44 @@ def run(browser, w, h, watch):
             dest.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=dest/(label+'.png'), scale='css')
 
-    def play(name):
+    def play(name, following=None):
         assert scene(name) and not seen(name)
         before = save()
-        total = 8000 if name in ('prologue', 'epilogue') else 4000
+        total, cues = NOTES[name]
+        ev('notes=[]')
         if watch:
             frame(name + '-start')
             t = 0
-            for when, sound in NOTES[name]:
+            for when, sound in cues:
                 advance(when-t)
                 t = when
                 assert ev('at') == t and ev('notes.at(-1)') == sound, (name, t, ev('notes'))
-                if when in (1250,1100,2800,3600,3500):
+                if when == cues[len(cues)//2][0]:
                     frame(name+'-mid')
             advance(total-40-t)
             assert scene(name) and not seen(name)
             frame(name+'-near')
-            assert ev('notes.filter(n=>!["select","clear"].includes(n))') == [n for _, n in NOTES[name]]
+            assert ev('notes.filter(n=>!["select","clear"].includes(n))') == [n for _, n in cues]
             advance(40)
         elif name == 'prologue':
             key('Space')
         else:
             press('.story .print')
         assert seen(name)=='1'
+        assert page.locator('.story.is-still').is_visible()
+        assert ev('at') == total
+        assert not page.locator('.words .unspoken').count()
+        count = ev('paintCount')
+        advance(3000)
+        assert ev('paintCount') == count
+        assert save() == before
+        press('.story .gold')
+        if following:
+            assert scene(following)
+        else:
+            assert not page.locator('.story').count()
         if name == 'epilogue':
             assert page.locator('.end.home').is_visible()
-        else:
-            assert page.locator('.story.is-still').is_visible()
-            assert ev('at') == total
-            count = ev('paintCount')
-            advance(3000)
-            assert ev('paintCount') == count
-            assert save() == before
-            press('.story .gold')
-        assert not page.locator('.story').count()
 
     # 初めの絵を閉じた時点では未読。音声が切れた状態で送っても一手を使わない。
     observe()
@@ -134,7 +150,7 @@ def run(browser, w, h, watch):
     click('menu')
     click('map')
     click('album')
-    assert page.locator('.leaves button:disabled').count()==8
+    assert page.locator('.leaves button:disabled').count()==14
     assert '影の王' not in page.locator('#dialog').inner_text()
     click('close')
     click('close')
@@ -147,10 +163,8 @@ def run(browser, w, h, watch):
         n = int(boss[1:])-1
         click('floor-'+str(n))
         assert scene(boss) and not seen(boss)
-        advance(270)
-        frame(boss)
         before = save()
-        key('Space')
+        play(boss)
         assert not scene(boss) and seen(boss)=='1' and save()==before
         if boss == 'N24':
             assert page.locator('#game.visiting').is_visible()
@@ -167,6 +181,7 @@ def run(browser, w, h, watch):
         assert page.locator('.win').is_visible() and not seen(name)
         click('next')
         assert save()['id']==target and save()['record'][boss]['gold']
+        play(PAIRS[name], name)
         play(name)
         states.append(save())
         if name!='epilogue':
@@ -176,7 +191,18 @@ def run(browser, w, h, watch):
             click('begin')
             click('next')
             assert save()==states[-1] and not page.locator('.story').count()
-    assert len(ev('k=>Object.keys(localStorage).filter(s=>s.startsWith(k))', PREFIX))==9
+    seed('N20')
+    click('map')
+    click('chapter-4')
+    click('floor-19')
+    play('N20')
+    assert page.locator('#game.visiting').is_visible()
+    key('Space')
+    seed('O12','2033430143')
+    click('begin')
+    click('next')
+    play('stitch')
+    assert len(ev('k=>Object.keys(localStorage).filter(s=>s.startsWith(k))', PREFIX))==15
 
     # 途中の盤面を失わず、地図から何度でも読める。非表示・消音・再表示の発音も検査。
     seed('N16','33',True)
@@ -185,7 +211,7 @@ def run(browser, w, h, watch):
     click('menu')
     click('map')
     click('album')
-    assert page.locator('.leaves button:enabled').count()==9
+    assert page.locator('.leaves button:enabled').count()==15
     click('read-prologue')
     advance(350)
     ev("""()=>{
@@ -200,20 +226,41 @@ def run(browser, w, h, watch):
     ev("""()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))}""")
     key('m')
     ev('started=0')
-    advance(300)
-    assert ev('at')==650 and ev('notes')==['needle'] and ev('started')==0
+    advance(70)
+    assert ev('at')==420 and ev('notes')==['needle'] and ev('started')==0
     key('m')
-    advance(1550)
-    assert ev('at')==2200
+    advance(2230)
+    assert ev('at')==2650
     assert ev('notes.filter(n=>n==="darkMoon").length')==1
     press('.leafKey')
-    assert ev('at')==8000
+    assert ev('at')==12000
     press('.leafKey')
     assert ev('at')==0
     key('Escape')
     assert page.locator('.album').is_visible()
     click('read-epilogue')
     key('Space')
+    key('Space')
+    assert page.locator('.album').is_visible()
+    click('read-all')
+    for name in NOTES:
+        assert scene(name), name
+        frame('review-' + name)
+        advance(220)
+        assert not ev('document.querySelector(".words p").classList.contains("unspoken")')
+        if name == 'N24':
+            advance(1680)
+            assert page.locator('.words p.unspoken').count() == 3
+            advance(500)
+            assert page.locator('.words p.unspoken').count() == 2
+        click('story-next')
+    assert page.locator('.album').is_visible() and save()==before
+    click('close')
+    click('ending')
+    assert scene('release')
+    click('story-next')
+    assert scene('epilogue')
+    click('story-next')
     click('resume')
     assert save()==before
     key('z')
@@ -234,7 +281,7 @@ def run(browser, w, h, watch):
 if __name__=='__main__':
     with sync_playwright() as pw:
         b=pw.chromium.launch()
-        for size in [(375,667),(390,844),(1366,768),(1920,1080)]:
+        for size in [(375,667),(390,844),(1366,768),(1920,1080),(960,720),(320,568),(568,320),(844,390)]:
             full=run(b,*size,True)
             assert run(b,*size,False)==full
             print(size, '全視聴・全送りで記録一致。章の主、既読、見返し、非表示、消音、手戻り合格', flush=True)

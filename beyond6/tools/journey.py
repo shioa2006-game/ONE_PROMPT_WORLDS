@@ -45,14 +45,23 @@ def check(browser, width, height):
     def saved():
         return p.evaluate('k=>JSON.parse(localStorage.getItem(k))', KEY)
 
-    def story(scene):
+    def story(scene, following=None):
         panel = p.locator(f'.story[data-story="{scene}"]')
         assert panel.is_visible(), (width, scene)
+        assert panel.locator('.leafKey').is_visible()
         if scene.startswith('N'):
+            # 以前の静止画に相当する終端も確認し、そこから一度見返す。
+            button('finish-page')
             assert 'is-still' in panel.get_attribute('class').split()
+            assert not panel.locator('.unspoken').count()
+            button('finish-page')
+            assert 'is-still' not in panel.get_attribute('class').split()
         screen('story-' + scene)
         button('first' if scene == 'prologue' else 'story-next')
-        assert not p.locator('.story:visible').count()
+        if following:
+            assert p.locator(f'.story[data-story="{following}"]').is_visible(), (width, scene, following)
+        else:
+            assert not p.locator('.story:visible').count()
         assert p.evaluate('k=>localStorage.getItem(k)', STORY + scene) == '1'
 
     def screen(name):
@@ -240,6 +249,7 @@ def check(browser, width, height):
     screen('liberation')
     button('next')
     assert saved()['id'] == 'O04'
+    story('grove', 'canal')
     story('canal')
     screen('play7')
     for path in ['22021333', '112300']:
@@ -292,6 +302,7 @@ def check(browser, width, height):
     replay_frames('mio', [210, 485, 570, 632, 690, 808], [(0, -1), (340, 0)], '.win')
     assert saved()['record']['N12'] == dict(steps=4, gold=True)
     button('next')
+    story('gate', 'sky')
     story('sky')
     screen('play13')
     play('11')
@@ -366,11 +377,13 @@ def check(browser, width, height):
                   [(0, -1), (340, 0), (817, 1), (1008, 2)], '.win')
     screen('liberation3')
     button('next')
+    story('bridge', 'castle')
     story('castle')
     screen('play19')
     play('230131542202')
     button('next')
     assert saved()['id'] == 'N20'
+    story('N20')
     p.locator('#game.visiting').wait_for(state='detached')
     screen('play20')
     button('menu')
@@ -414,6 +427,7 @@ def check(browser, width, height):
     play('2033430143')
     assert not saved()['ending'] and '月の裏縫い' in p.locator('.next').inner_text()
     button('next')
+    story('stitch', 'N24')
     story('N24')
     p.locator('#game.visiting').wait_for(state='detached')
     screen('play24')
@@ -444,6 +458,7 @@ def check(browser, width, height):
     play('2340543020')
     assert p.locator('.tally b').nth(1).inner_text() == '3'
     button('next')
+    story('release', 'epilogue')
     story('epilogue')
     p.locator('.end').wait_for()
     assert saved()['honors'] == dict(clear=[24], gold=[24])
@@ -451,7 +466,14 @@ def check(browser, width, height):
     screen('ending')
     button('map')
     screen('complete')
+    button('album')
+    assert p.locator('.leaves button:enabled').count() == 15
+    button('read-epilogue')
+    story('epilogue')
+    assert p.locator('.leaves').is_visible()
+    button('close')
     button('ending')
+    story('release', 'epilogue')
     story('epilogue')
     assert p.locator('.farewell').is_visible()
     assert saved()['ending'] and not errors, errors

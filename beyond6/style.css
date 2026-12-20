@@ -8,7 +8,8 @@
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden}
 /* 端末を回した直後、切り替え前の拡大率がページの実幅に残ることを防ぐ。 */
-body{position:fixed;inset:0;background:#12132d;color:var(--cream);font:600 17px/1.55 var(--sans);user-select:none;-webkit-tap-highlight-color:transparent}
+/* 絵本の再上映時、フォーカスで本体まで横スクロールさせない。手引きなどの中だけスクロール可能。 */
+body{position:fixed;inset:0;overflow:clip;background:#12132d;color:var(--cream);font:600 17px/1.55 var(--sans);user-select:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 h1,h2,h3,p{margin:0}
 h1,h2{font-family:var(--serif);font-weight:900}
@@ -294,7 +295,7 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  #dial{width:71px;height:71px}
  .celebration .nox{top:37px;left:56px;width:43px}
  .celebration:before{display:none}
- #dialog.win .scene,#dialog.win .promise,#dialog.lose p{line-height:1.4;font-size:13px;margin:3px auto}
+ #dialog.win .scene,#dialog.lose p{line-height:1.4;font-size:13px;margin:3px auto}
  #dialog.win .eyebrow{width:48%;margin:0 auto}
  #dialog.win .tally{margin-top:7px;padding:3px 0}
  #dialog.win .medal,#dialog.win .next{margin-top:6px;font-size:13px}
@@ -519,7 +520,6 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 .chime:has(.lit) svg{animation:reply .5s ease-out}
 @keyframes reply{25%{rotate:-21deg}60%{rotate:15deg}}
 #guide .noxTip [data-unit]{width:37px;height:37px}
-#dialog .promise{color:var(--aqua);font-family:var(--serif)}
 .atlas [data-guardian]{position:absolute;right:2%;bottom:0;height:69%;width:auto;max-width:39%;object-fit:contain;object-position:right bottom;z-index:0}
 .landtext,.horizon>div{position:relative}
 .atlas .horizon [data-guardian]{height:93%;right:6%}
@@ -563,9 +563,9 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 /* 旅の絵本。横では見開き、縦では挿絵を先頭に。金の縫い目をページの綴じにする。 */
 #shade:has(.story){background:radial-gradient(ellipse,#120d3678,#060723cf);animation:none}
 #dialog.story{
- --paper:clamp(14px,min(1.56vw,2.98dvh),27px);
+ --paper:clamp(13px,min(1.64vw,2.72dvh),26px);
  transform:translate(-50%,-50%);width:min(94vw,194dvh,1620px);padding:1.15em;
- display:grid;grid-template-columns:1.75fr 1fr;gap:1.15em;align-items:center;
+ display:grid;grid-template-columns:1.52fr 1fr;gap:1.15em;align-items:center;
  font-size:var(--paper);max-height:calc(100dvh - 12px);overflow:auto;overscroll-behavior:contain;
  background:radial-gradient(circle at 90% 0%,#5a457880,transparent 45%),linear-gradient(110deg,#121735,#1b1f4a 56%,#171433 63%,#23254b 66%,#191837)
 }
@@ -587,8 +587,8 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 #dialog.story h2{font-size:1.68em;margin:.25em auto .48em;letter-spacing:.08em;text-shadow:0 3px #161333}
 .words{display:flex;flex-direction:column;justify-content:center;gap:.84em;flex:1;position:relative}
 #dialog .words p{
- margin:0;line-height:1.7;font:700 .94em/1.68 var(--serif);color:#ede6f6;
- transition:color .32s,text-shadow .32s;word-break:keep-all;overflow-wrap:anywhere
+ margin:0;font:700 .94em/1.68 var(--serif);color:#ede6f6;
+ transition:opacity .18s,color .28s,text-shadow .28s;text-wrap:pretty;word-break:keep-all;overflow-wrap:anywhere
 }
 #dialog .words p.spoken{color:#ffedbc;text-shadow:0 0 12px #eca35160}
 .words b{display:block;font:800 .76em/1.3 var(--sans);color:var(--aqua);letter-spacing:.15em;margin-bottom:.12em}
@@ -598,19 +598,19 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 .leafControls .gold{padding:0 1.35em}
 .leafControls .sound{width:2.8em;min-width:36px;padding:0;color:var(--gold)}
 .leafControls .leafKey{min-width:6em}
-#dialog.story .close{top:9px;right:10px;color:var(--gold)}
-#dialog.album{width:min(96vw,680px);padding:22px 24px;transform:translate(-50%,-50%);max-height:96dvh;overflow:auto}
+#dialog.story .close{top:6px;right:auto;left:6px;color:var(--gold);background:#141334bd}
+#dialog.album{width:min(96vw,896px);padding:22px 24px;transform:translate(-50%,-50%);max-height:96dvh;overflow:auto}
 #dialog.album h2{display:flex;align-items:center;gap:10px;justify-content:center;font-size:26px;margin:0 auto 17px}
 .album h2 svg,.leaves i{color:var(--gold)}
-.leaves{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.leaves button{padding:6px 14px 6px 6px;justify-content:start;gap:8px;min-height:72px}
-.leaves button:first-child{grid-column:1/-1;justify-content:center;background:linear-gradient(110deg,#563654,#35264b,#292650)}
+.leaves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.leaves button{padding:6px 14px 6px 6px;justify-content:start;gap:8px;min-height:72px;min-width:0}
+.leaves button:first-child{background:linear-gradient(110deg,#563654,#35264b,#292650)}
 .leaves i{display:grid;place-items:center;width:56px}
 .leaves canvas{width:56px;height:56px}
-.leaves button span{text-align:left;display:grid;gap:3px}
+.leaves button span{text-align:left;display:grid;gap:1px}
 .leaves button small{font-size:13px;color:var(--gold)}
 .leaves button b{font:700 19px/1.35 var(--serif)}
-.leaves button:not(:first-child)>svg{margin-left:auto}
+.leaves button>svg{margin-left:auto}
 .leaves button:disabled{background:#141430;opacity:.72}
 @media(max-aspect-ratio:11/10){
  #dialog.story{
@@ -624,49 +624,68 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  #dialog .words p{font-size:1em;line-height:1.51}
  .leafControls{margin-top:.92em}
  .leafControls button{font-size:.89em;min-height:40px}
- #dialog.story .close{background:#100c2be0;border:1px solid #d6b27e}
-}
-@media(max-height:550px) and (min-aspect-ratio:11/10){
- #dialog.story{padding:.87em;gap:.85em;grid-template-columns:1.4fr 1fr;width:min(96vw,213dvh);--paper:clamp(12px,min(2.18vw,3.8dvh),18px)}
- .verse{padding:0 0 0 .82em}
- .words{gap:.5em}
- #dialog .words p{line-height:1.42}
- .leafControls{margin-top:.65em}
- .leafControls button{padding:0 .68em}
- #dialog.story h2{margin:.15em auto .35em}
+ #dialog.story .close{border:1px solid #d6b27e}
 }
 @media(min-aspect-ratio:11/10) and (max-width:940px){
- #dialog.story{grid-template-columns:1.36fr 1fr;gap:.86em}
+ #dialog.story{gap:.86em}
  .leafControls{gap:.36em}
  .leafControls button,.leafControls .gold{padding:0 .65em;gap:.3em}
  .leafControls .leafKey{min-width:5.42em}
  .leafControls .gold svg{display:none}
- #dialog.story .close{top:5px;right:5px}
 }
 @media(max-height:600px) and (max-aspect-ratio:11/10){
  .story .print{width:min(100%,45dvh);margin:auto}
 }
 @media(max-width:620px){
  #dialog.atlas .actions:has([data-cmd=album]) button{min-width:0;flex:1;padding:0 6px;font-size:14px;gap:4px}
- #dialog.album{padding:18px 12px}
- .leaves{gap:9px}
- .leaves button{padding:5px;gap:3px;min-height:66px;justify-content:center}
- .leaves button small{font-size:12px}
- .leaves i,.leaves canvas{width:36px;height:36px}
- .leaves button b{font-size:clamp(13px,3.7vw,17px)}
- .leaves button:not(:first-child)>svg{display:none}
 }
-/* 横持ちでは9枚を読み順に3列で並べ、下の章と戻り先まで見渡せるようにする。 */
-@media(min-width:550px) and (min-aspect-ratio:3/2) and (max-height:580px){
- #dialog.album{width:min(96vw,820px);padding:12px 14px}
- #dialog.album h2{font-size:20px;margin:0 auto 9px}
- .leaves{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
- .leaves button,.leaves button:first-child{grid-column:auto;justify-content:start;padding:4px 6px;gap:5px;min-height:clamp(50px,18dvh,72px)}
- .leaves button svg{flex-shrink:0}
+/* 台詞の場所を先に確保し、文字が絵を追い越さないようにする。 */
+#dialog .words p.unspoken{opacity:0}
+#dialog.story:is([data-story=prologue],[data-story=epilogue],[data-story=N24]) .words{gap:.38em}
+#dialog.story:is([data-story=prologue],[data-story=epilogue]) .words p{line-height:1.42}
+@media(min-aspect-ratio:11/10) and (max-height:550px){
+ .verse{padding:0 0 0 .82em}
+ .words{gap:.5em}
+ #dialog .words p{line-height:1.42}
+ #dialog.story{width:min(96vw,213dvh);grid-template-columns:1.15fr 1fr;--paper:clamp(12px,min(2.16vw,3.47dvh),18px);gap:.75em;padding:.74em}
+ #dialog.story h2{font-size:1.32em;margin:.08em auto .23em}
+ .leafControls{margin-top:.45em}
+ #dialog.story .eyebrow{margin:0 auto}
+ #dialog.story:is([data-story=prologue],[data-story=epilogue]) .words b{display:inline-block;margin:0 .36em 0 0;letter-spacing:0}
+ #dialog.story:is([data-story=prologue],[data-story=epilogue]) .words b:after{display:none}
+}
+@media(max-aspect-ratio:11/10) and (max-height:720px){
+ #dialog.story{gap:.72em;padding:.78em}
+ .verse{padding:.42em 0 0}
+ .leafControls{margin-top:.65em}
+}
+@media(max-width:860px){
+ .leaves button{padding:3px;gap:3px;min-height:56px;justify-content:center}
  .leaves button>svg{display:none}
- .leaves button small{font-size:12px}
- .leaves button b{font-size:clamp(14px,2.2vw,17px)}
- .leaves i,.leaves canvas{width:clamp(36px,6vw,52px);height:clamp(36px,6vw,52px)}
- #dialog.album .actions{margin-top:9px}
- #dialog.album .actions .gold{font-size:15px;height:38px}
+ .leaves i,.leaves canvas{width:35px;height:35px}
+ .leaves button b{font-size:clamp(13px,2vw,17px)}
+}
+@media(max-width:620px) and (max-aspect-ratio:11/10){
+ #dialog.album{padding:14px 10px}
+ #dialog.album h2{font-size:21px;margin-bottom:10px}
+ .leaves{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(4px,1dvh,9px)}
+ .leaves button:first-child{grid-column:1/-1}
+ .leaves button{min-height:clamp(45px,8.1dvh,67px)}
+ .leaves button b{font-size:clamp(13px,3.7vw,17px)}
+ .leaves button small{font-size:11px}
+ .leaves i,.leaves canvas{width:clamp(28px,9vw,40px);height:clamp(28px,9vw,40px)}
+ #dialog.album .actions{margin-top:10px;gap:7px}
+ #dialog.album .actions button{min-width:0;padding:0 12px;font-size:14px}
+}
+@media(min-aspect-ratio:11/10) and (max-height:580px){
+ #dialog.album{padding:8px 12px}
+ #dialog.album h2{height:38px;justify-content:start;font-size:18px;margin:0 0 6px}
+ .leaves{gap:clamp(3px,1.15dvh,7px)}
+ .leaves button>svg{display:none}
+ .leaves button{min-height:clamp(38px,12.3dvh,65px);padding:1px 6px}
+ .leaves button small{font-size:11px;line-height:1.1}
+ .leaves button b{font-size:clamp(13px,3.9dvh,17px)}
+ .leaves i,.leaves canvas{width:clamp(30px,9.8dvh,51px);height:clamp(30px,9.8dvh,51px)}
+ #dialog.album .actions{position:absolute;right:54px;top:8px;margin:0;gap:7px}
+ #dialog.album .actions button{min-width:110px;height:36px;padding:0 10px;font-size:14px}
 }

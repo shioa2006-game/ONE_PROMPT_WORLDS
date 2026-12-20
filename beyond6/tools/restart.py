@@ -12,7 +12,8 @@ PATHS = [
     '11', '2101', '03205401', '33234432', '32015441', '0033021242',
     '230131542202', '54', '4020541020', '215001', '2033430143', '2340543040',
 ]
-PAGES = {6: 'N06', 7: 'canal', 12: 'N12', 13: 'sky', 18: 'N18', 19: 'castle', 24: 'N24'}
+PAGES = {6: ['N06'], 7: ['grove', 'canal'], 12: ['N12'], 13: ['gate', 'sky'], 18: ['N18'],
+         19: ['bridge', 'castle'], 20: ['N20'], 24: ['stitch', 'N24']}
 VISITS = {20, 22, 24}
 
 
@@ -107,7 +108,7 @@ def check(browser, width, height):
     assert not p.locator('#shade').is_visible()
     assert p.evaluate('({...localStorage})') == before
     restart()
-    p.clock.fast_forward(8200)
+    p.clock.fast_forward(12200)
     scene('prologue')
     key('Escape')
     assert p.evaluate('({...localStorage})') == before
@@ -140,14 +141,14 @@ def check(browser, width, height):
     button('menu')
     button('map')
     button('album')
-    assert p.locator('.leaves button:enabled').count() == 9
+    assert p.locator('.leaves button:enabled').count() == 15
     for _ in range(3):
         button('close')
 
     # 初回進入だけ再生。再挑戦や一手戻しはすぐ盤面へ。途中で閉じても残りの挿絵を再生。
     for n, code in enumerate(PATHS, 1):
-        if n in PAGES:
-            scene(PAGES[n])
+        for name in PAGES.get(n, []):
+            scene(name)
             button('story-next')
         if n in VISITS:
             assert p.locator('#game.visiting').is_visible(), n
@@ -181,6 +182,8 @@ def check(browser, width, height):
         assert p.locator('.win .medal:not(.dim)').is_visible(), n
         retained()
         button('next')
+    scene('release')
+    button('story-next')
     scene('epilogue')
     button('story-next')
     assert p.locator('.end.home').is_visible() and save()['ended']
@@ -205,7 +208,7 @@ def check(browser, width, height):
     assert save() == partial
     assert not errors, errors
     p.close()
-    print(width, height, '取消・再開、全24面の再出発、全9場面・共闘3面、終幕後の再出発と記録保持に合格')
+    print(width, height, '取消・再開、全24面の再出発、全15場面・共闘3面、終幕後の再出発と記録保持に合格')
 
 
 if __name__ == '__main__':

@@ -12,7 +12,8 @@ LEGACY = json.dumps(dict(record={'0': dict(steps=1, gold=True)}, index=1, path=[
                          started=True, ended=False, sound=False, fast=True))
 KEEP = {OLD: LEGACY, 'onePromptWorlds.game46.v1': '原型の記録', 'another.game': '別の作品'}
 MARKS = {STORY + key: '1' for key in
-         ['prologue', 'N06', 'canal', 'N12', 'sky', 'N18', 'castle', 'N24', 'epilogue']}
+         ['prologue', 'N06', 'grove', 'canal', 'N12', 'gate', 'sky', 'N18', 'bridge', 'castle',
+          'N20', 'stitch', 'N24', 'release', 'epilogue']}
 MARKS.update({WELCOME + 'N20': '1', WELCOME + 'N22': '1', WELCOME + 'N24': '111'})
 
 

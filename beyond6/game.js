@@ -141,7 +141,7 @@ function title(){
  hide();cancelAction();mode='title';returnFromEnd=false;$('game').hidden=true;$('title').hidden=false;
  const pending=data.ended&&L.find(l=>!data.record[l.id]&&data.unlocked.includes(l.id));
  const again=data.ended&&!pending,choice=data.started&&!again;
- const caption=!data.started?'敵の影を奪い、その技をわが手に。':
+ const caption=!data.started?'敵の影を縫い、ひと技だけ借りよう。':
    pending?'新しい面　'+pending.name:
    data.ended?'金の印　'+count()+' / '+L.length:
    '第'+L[idx].chapter+'章　'+stageNo(idx)+'　'+L[idx].name;
@@ -185,31 +185,31 @@ function mayRead(id){
  return read(id)||!!data.record[id]||data.started&&data.id===id
 }
 function album(){
- const list=Object.entries(Tales.pages).map(([id,page])=>{
+ const list=Object.entries(Tales.pages).map(([id,page],index)=>{
   const open=mayRead(id);
   const glyph=!open?icon('lock',22):page.actor?portrait(page.actor):icon('feather',26);
-  const caption=page.actor?'第'+page.chapter+'章の主':page.label;
-  return '<button '+(open?'data-cmd="read-'+id+'"':'disabled')+'><i>'+glyph+'</i><span><small>'+caption+'</small>'+
+  const caption=page.label.startsWith('第')?'第'+page.chapter+'章':page.label;
+  return '<button '+(open?'data-cmd="read-'+id+'"':'disabled')+'><i>'+glyph+'</i><span><small>'+String(index+1).padStart(2,'0')+'　'+caption+'</small>'+
     '<b>'+(open?page.title:'未開放')+'</b></span>'+(open?icon('next',17):'')+'</button>'
  }).join('');
  show('album','<h2>'+icon('feather',25)+'旅の絵本</h2><div class="leaves">'+list+'</div>'+
-   actions(btn('close','地図に戻る','gold')),'album',true)
+   actions(btn('close','地図に戻る'),btn('read-all','通して読む','gold')),'album',true)
 }
-function openPage(id,review=false,retell=false){
- const page=Tales.pages[id],opening=id==='prologue',lastPage=id==='epilogue';
- const label=lastPage?'結末へ':review?'絵本に戻る':opening?'星灯りの村へ':page.actor?'挑戦する':L[idx].name+'へ';
+function openPage(id,review=false,retell=false,tail=[]){
+ const page=Tales.edition(id,freed),opening=id==='prologue',lastPage=id==='epilogue';
+ const label=tail.length?'次の頁へ':review?'絵本に戻る':lastPage?'結末へ':opening?'星灯りの村へ':page.actor?'挑戦する':L[idx].name+'へ';
  const name=opening&&!review?'first':'story-next';
  const text=page.lines.map(([,line,speaker])=>'<p>'+(speaker?'<b>'+speaker+'</b>':'')+line+'</p>').join('');
  const art='<div class="print"><canvas width="1200" height="840" role="img" aria-label="'+page.alt+'"></canvas>'+
    (page.time?'<i class="strand" aria-hidden="true"><i></i></i>':'')+'</div>';
- const controls=soundButton()+(page.time&&!lastPage?btn('finish-page','絵を送る','leafKey dark'):'')+
+ const controls=soundButton()+(page.time?btn('finish-page','絵を送る','leafKey dark'):'')+
    btn(name,label+icon('next',19),'gold');
  Music.cancel();
  show('story',art+'<div class="verse">'+eye(page.label)+'<h2>'+page.title+'</h2><div class="words">'+text+'</div>'+
-  '<div class="leafControls">'+controls+'</div></div>','story',opening&&!review);
+  '<div class="leafControls">'+controls+'</div></div>','story',opening||review);
  const root=$('dialog');
  root.dataset.story=id;
- story={id,page,review,retell,ms:0,last:performance.now(),still:false,canvas:root.querySelector('canvas'),
+ story={id,page,review,retell,tail,ms:0,last:performance.now(),still:false,canvas:root.querySelector('canvas'),
    thread:root.querySelector('.strand>i'),lines:root.querySelectorAll('.words p')};
  paintPage();
  if(!page.time)root.classList.add('is-still')
@@ -219,7 +219,12 @@ function paintPage(){
  Tales.paint(canvas,id,ms,freed);
  if(!thread)return;
  thread.style.width=100*ms/page.time+'%';
- for(const [i,line] of lines.entries())line.classList.toggle('spoken',ms>=page.lines[i][0]&&ms<(page.lines[i+1]?.[0]??page.time))
+ for(const [i,line] of lines.entries()){
+   const at=page.lines[i][0];
+   line.classList.toggle('spoken',ms>=at&&ms<(page.lines[i+1]?.[0]??page.time));
+   // こだまや答えを、先に文字で明かさない。送り操作では全行を表示する。
+   line.classList.toggle('unspoken',ms<at)
+ }
 }
 function advancePage(now){
  if(story.still||!story.page.time||document.hidden)return;
@@ -232,7 +237,6 @@ function advancePage(now){
  paintPage()
 }
 function finishPage(){
- if(story.id==='epilogue'){nextPage();return}
  Music.cancel();
  if(!(story.retell&&story.id==='prologue'))markPage(story.id);
  story.ms=story.page.time;story.still=true;paintPage();
@@ -246,23 +250,24 @@ function leavePage(){
  hide()
 }
 function nextPage(){
- const {id,review,retell}=story;
+ const {id,review,retell,tail}=story;
  // 序章の途中で表紙に戻った場合は、前の冒険をそのまま続けられる。
  if(id==='prologue'&&retell&&!progress.restart()){
    leavePage();title();return
  }
  markPage(id);leavePage();
- if(id==='epilogue'){ending();fx('final')}
- else if(review)album();
+ if(tail.length){openPage(tail[0],review,retell,tail.slice(1));return}
+ if(review)album();
+ else if(id==='epilogue'){ending();fx('final')}
  else if(id==='prologue'){enter(0);fx('start')}
- else if(id==='N24')welcome(retell)
+ else if(visitLength[id])welcome(retell)
 }
 function turnPage(){
  if(story.page.time&&!story.still)finishPage();else nextPage()
 }
 function toEnding(completed=false){
  if(completed){data.ended=true;delete data.retold;save()}
- if(data.record.N24)openPage('epilogue');
+ if(data.record.N24)openPage('release',false,false,['epilogue']);
  else{ending();fx('final')}
 }
 function help(){
@@ -362,7 +367,7 @@ function resetRecords(){
 function close(){
  if(modal==='reset'||modal==='reset-final'){menu();return}
  if(modal==='album'){map();return}
- if(story){leavePage();return}
+ if(story){const review=story.review;leavePage();if(review)album();return}
  const old=modal;hide();if((old==='map'||old==='help')&&returnTo){
   const key=returnTo;returnTo='';
   if(key==='menu')menu();else if(key==='end')ending();else if(key==='win'||key==='lose')result()
@@ -370,10 +375,8 @@ function close(){
  if(mode==='play'&&!modal)updateUI()
 }
 function endText(home){
- return '<p class="scene">'+(home?'王の手から糸がするりと抜けた。':'')+'王国に朝が来た。\n'+
- (home?'村の子が手を振ると、あとから、影も手を振った。\n':'')+'人も、魔物も、自分の影と歩きだす。</p>'+
- '<p class="scene">「ねえ、ノクス。私にも影ができたみたい」\n「失礼な。ぼくは、きみの相棒だろ？」</p>'+
- '<p class="scene">リラの腕の中で、黒いしっぽが揺れた。</p>'
+ return '<p class="scene">'+(home?'朝風に、黒いしっぽが揺れた。\n':'王国に朝が来た。\n')+
+ '人も、魔物も、自分の影と歩きだす。</p>'
 }
 function ending(){
  // 地図からの再閲覧では挑戦中の盤面・履歴や、旧版の終幕の記録を上書きしない。
@@ -405,18 +408,17 @@ function enter(i,path=[],route='map'){
  btn('help',icon('help',20)+'遊び方','dark')+soundButton()+btn('menu',icon('menu',23),'solo dark','メニュー');
  // 「はじめから」の旅だけ、順路で出会う場面を一度ずつ再生する。
  // 絵本の開放や以前のクリア記録とは別に、この旅で上映した面を覚える。
- const pageId=route==='next'&&chapterPos===0?
-   Object.keys(Tales.pages).find(k=>Tales.pages[k].after===L[i-1]?.id):floor.id;
+ const pages=Object.keys(Tales.pages).filter(id=>id===floor.id||
+   (route==='next'&&i>0&&Tales.pages[id].after===L[i-1].id));
  const retell=route==='next'&&data.retold!==undefined&&!data.retold.includes(floor.id)&&
-   !!(Tales.pages[pageId]||visitLength[floor.id]);
+   !!(pages.length||visitLength[floor.id]);
  if(retell)data.retold.push(floor.id);
  dial('clock');updateUI();Music.scene('play',L[idx].bgm);save();
  if(!progress.writable)toast(warning());
  if(state.out){result();return}
  if(state.turn||route==='retry')return;
- if(Tales.pages[pageId]&&(retell||route!=='resume'&&!cleared(i)&&!read(pageId))){
-   openPage(pageId,false,retell);return
- }
+ const queue=pages.filter(id=>retell||route!=='resume'&&!cleared(i)&&!read(id));
+ if(queue.length){openPage(queue[0],false,retell,queue.slice(1));return}
  if(visitLength[floor.id])welcome(retell)
 }
 // 旧版から王城へ直行した場合は、後で本人を救ったときにその姿も一度だけ見せる。
@@ -464,7 +466,7 @@ function advanceVisit(now){
 function greeting(){
  const id=L[idx].id;
  if(id==='N24'&&freed.mio&&freed.crown&&freed.echo){
-   guide(nox('wink')+'ノクス　番人たちの共闘','「……ずいぶん、にぎやかになったね」<br>リラ「うん。心強いね」','noxTip')
+   guide(nox('wink')+'ノクス　番人たちの共闘','「みんな、自分から来てくれたんだ！」<br>リラ「うん。力を貸してね」','noxTip')
  }else if(id==='N22'&&freed.mio){
    guide(portrait('mio','king',true)+'水門守ミオ　星図の間','「離れていても、波は届くわ」<br>リラ「ミオ……！　ありがとう」','noxTip')
  }else if(id==='N20'&&freed.mio&&visit){
@@ -489,8 +491,8 @@ function result(){
   data.record[L[idx].id]={steps:Math.min(old.steps||Infinity,s.turn),gold:old.gold||gold};save();reunion();
   winTime=performance.now();
   show('win',eye('STAGE '+stageNo(idx)+'  /  '+L.length)+'<div class="celebration"><canvas id="dial" width="320" height="320"></canvas>'+nox('joy')+'</div>'+
-   '<h2>'+(R.king(s).skin==='moon'?'影の王を解放した':R.king(s).skin==='shirabe'?'鐘守シラベを解放した':R.king(s).skin==='mio'?'水門守ミオを解放した':R.king(s).kind==='crown'?'森の番人を解放した':'影の支配を解いた')+'</h2>'+
-   (R.king(s).skin==='moon'?'<p class="promise">リラ「離しても、いっしょに歩けるよ」</p>':'')+'<p class="scene">'+L[idx].scene+'</p>'+
+   '<h2>'+(R.king(s).skin==='moon'?'王に届いた、最後の一手':R.king(s).skin==='shirabe'?'鐘守シラベを解放した':R.king(s).skin==='mio'?'水門守ミオを解放した':R.king(s).kind==='crown'?'森の番人を解放した':'影の支配を解いた')+'</h2>'+
+   '<p class="scene">'+L[idx].scene+'</p>'+
    '<div class="tally"><span>手数<b>'+s.turn+'</b></span><span>主への同士討ち<b>'+s.cross+'</b></span><span>被弾<b>'+(2-s.units[0].hp)+'</b></span></div>'+
    '<div class="medal '+(gold?'':'dim')+'">'+icon('star',21,gold?'currentColor':'none')+(gold?'金の印を獲得':'金の印の条件')+'　ほかの敵の攻撃を主に当て、'+L[idx].par+'手以内</div>'+
    '<p class="next">'+(idx===last?'黒い月の向こうへ':nextPlace())+'</p>'+
@@ -588,9 +590,9 @@ function guide(title,body,cl='',cancel=false){
  if($('guide').innerHTML!==value){$('guide').innerHTML=value;if(cl==='noxTip')faces($('guide'))}
 }
 function reminder(){
- if(L[idx].id==='N20'&&!state.turn)return freed.crown?'アルク「私の影も、連れてゆけ」<br>助けを借りると、敵はだれも休まないよ。':L[idx].tip;
+ if(L[idx].id==='N20'&&!state.turn)return freed.crown?'金の札でアルクの影も借りられるよ。<br>助けを借りると、敵はだれも休まないよ。':L[idx].tip;
  if(L[idx].id==='N22'&&!state.turn)return (freed.mio?'「離れていても、波は届くわ」<br>':'')+L[idx].tip;
- if(L[idx].id==='N24'&&!state.turn)return '影の王「手を離したら、はぐれてしまう」<br>'+L[idx].tip;
+ if(L[idx].id==='N24'&&!state.turn)return '王は前の手の技と向きを返すよ。<br>'+L[idx].tip;
  if(!state.turn&&L[idx].tip)return L[idx].tip;
  if(L[idx].id==='N22'&&state.turn===1&&state.stolen!==5&&freed.echo)
   return 'シラベ「やあ！　今度は、私から」<br>「……やあ。ぼくがこだましてる」';
@@ -910,7 +912,7 @@ function command(a){
    if(a==='close')close();
    else if(a==='story-next'||a==='first')nextPage();
    else if(a==='finish-page'){
-     if(story.still)openPage(story.id,story.review,story.retell);
+     if(story.still)openPage(story.id,story.review,story.retell,story.tail);
      else finishPage()
    }
    return
@@ -940,6 +942,10 @@ function command(a){
   case 'more':hint(true);break;
   case 'map':map();break;
   case 'album':album();break;
+   case 'read-all':{
+     const book=Object.keys(Tales.pages).filter(mayRead);
+     openPage(book[0],true,false,book.slice(1));break
+   }
   case 'close':close();break;
   case 'cancel':pick(0);break;
   case 'undo':back();break;
@@ -1097,7 +1103,8 @@ function scene(now){
    const vertical=w<h,end=mode==='end';
    const x=vertical?w*.51:w*.725, y=vertical?h*.288:h*.519;
    const size=vertical?Math.min(w*.91,h*(end?.468:.504)):Math.min(w*.474,h*(end?.804:.918));
-   Storybook.draw(c,x,y,size,t,end)
+   Storybook.draw(c,x,y,size,t,end);
+   if(end&&data.record.N24)Fable.companion(c,x,y,size,t)
  }else{
    tick(now);
    if(visit)advanceVisit(now);

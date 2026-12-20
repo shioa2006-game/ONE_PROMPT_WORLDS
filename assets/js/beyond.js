@@ -140,7 +140,7 @@ window.OPW_BEYOND = [
     path: 'beyond6/index.html',
     basedOn: ['game46'],
     status: 'released',
-    version: '1.0.1',
+    version: '1.1.0',
     updatedDate: '2026-12-20',
     changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond6/CHANGELOG.md',
     thumbnail: 'assets/thumbs/beyond6.webp',

@@ -1,4 +1,4 @@
-"""過去12版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
+"""過去13版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
 import json
 import subprocess
 from contextlib import contextmanager
@@ -16,8 +16,13 @@ BASES = {'0.1.0': '1213b2c:beyond6', '0.2.0': 'e47d6ea:beyond6',
          '0.4.0': '431bcc0:beyond6', '0.5.0': '78e038f:beyond6',
          '0.6.0': 'a54e0f9:beyond6', '0.7.0': '5621952:beyond6',
          '0.8.0': 'c1af7be:beyond6', '0.8.1': '7a06e96:beyond6',
-         '0.9.0': 'b30746d:beyond6', '1.0.0': '34377a0:beyond6'}
-VERSION = '1.0.1'
+         '0.9.0': 'b30746d:beyond6', '1.0.0': '34377a0:beyond6',
+         '1.0.1': '2dd39c8:beyond6'}
+VERSION = '1.1.0'
+OLD_BOOKS = ('0.9.0', '1.0.0', '1.0.1')
+OLD_PAGES = ['prologue', 'N06', 'canal', 'N12', 'sky', 'N18', 'castle', 'N24', 'epilogue']
+PAGES = ['prologue', 'N06', 'grove', 'canal', 'N12', 'gate', 'sky', 'N18', 'bridge',
+         'castle', 'N20', 'stitch', 'N24', 'release', 'epilogue']
 SKY = ['N14', 'N16', 'N18']
 CASTLE = ['N20', 'N22', 'N24']
 OLD = 'onePromptWorlds.beyond6.v1'
@@ -89,12 +94,13 @@ def no_story(page):
     assert not page.locator('.story:visible').count(), page.locator('.story:visible').inner_text()
 
 
-def story(page, scene):
-    """旧版で未攻略だった主の一枚絵と、24面版で明示的に選んだ結末。"""
-    assert page.locator(f'.story[data-story="{scene}"]').is_visible(), scene
-    click_button(page, 'story-next')
+def story(page, *scenes):
+    """頁の順序と、送った頁ごとの既読を確認。最後は絵本か盤面・結末に戻る。"""
+    for scene in scenes:
+        assert page.locator(f'.story[data-story="{scene}"]').is_visible(), scene
+        click_button(page, 'story-next')
+        assert raw(page, STORY + scene) == '1'
     no_story(page)
-    assert raw(page, STORY + scene) == '1'
 
 
 def migrated(page, previous):
@@ -212,14 +218,19 @@ def checkpoints(server, page, version):
     for cmd in ['begin', 'first', 'sound', 'speed']:
         click_button(page, cmd)
     for stage, path in enumerate(paths, 1):
-        if version in ('0.9.0', '1.0.0'):
+        if version == VERSION:
+            # 新規の旅。章をまたぐときは解放と次の土地、最終面の直前は刺繍と王。
+            story(page, *{6: ['N06'], 7: ['grove', 'canal'], 12: ['N12'], 13: ['gate', 'sky'],
+                          18: ['N18'], 19: ['bridge', 'castle'], 20: ['N20'],
+                          24: ['stitch', 'N24']}.get(stage, []))
+        elif version in OLD_BOOKS:
             page_id = {6: 'N06', 7: 'canal', 12: 'N12', 13: 'sky', 18: 'N18',
                        19: 'castle', 24: 'N24'}.get(stage)
             if page_id:
                 story(page, page_id)
             else:
                 no_story(page)
-        if version in ('0.8.1', '0.9.0', '1.0.0') and stage in (20, 22, 24):
+        if version in ('0.8.1', *OLD_BOOKS, VERSION) and stage in (20, 22, 24):
             page.locator('#game.visiting').wait_for(state='detached')
             assert raw(page, WELCOME + f'N{stage}') == ('111' if stage == 24 else '1')
         if stage == 20 and minor >= 8:
@@ -243,7 +254,9 @@ def checkpoints(server, page, version):
         if stage == len(paths):
             won = raw(page, key)
         click_button(page, 'next')
-    if version in ('0.9.0', '1.0.0'):
+    if version == VERSION:
+        story(page, 'release', 'epilogue')
+    elif version in OLD_BOOKS:
         story(page, 'epilogue')
     ended = raw(page, key)
     assert f'{len(paths)} / {len(paths)}' in page.locator('#dialog').inner_text()
@@ -391,7 +404,7 @@ def verify_throne(server, page, previous, v2=None):
     assert not current(page)['ending'] and 'N24' in current(page)['unlocked']
     click_button(page, 'next')
     assert current(page)['id'] == 'N24'
-    story(page, 'N24')
+    story(page, 'stitch', 'N24')
     page.locator('#game.visiting').wait_for(state='detached')
     label = page.locator('.row.loan').get_attribute('aria-label')
     assert ('アルク' if 'N06' in data['record'] else '角の刺繍') in label
@@ -401,7 +414,7 @@ def verify_throne(server, page, previous, v2=None):
     expected = [24] if 'N22' in data['record'] else []
     assert current(page)['honors'] == {'clear': expected, 'gold': expected}
     click_button(page, 'next')
-    story(page, 'epilogue')
+    story(page, 'release', 'epilogue')
     assert current(page)['ended'] and page.locator('canvas.farewell').is_visible()
     assert raw(page, OLD) == previous
 
@@ -550,6 +563,7 @@ def finish_castle(page, before):
     assert len(before['record']) == 21 and set(before['unlocked']) == set(before['record']) | set(CASTLE)
     for cmd in ['map', 'chapter-4', 'floor-19']:
         click_button(page, cmd)
+    story(page, 'N20')
     page.locator('#game.visiting').wait_for(state='detached')
     assert current(page)['id'] == 'N20'
     assert 'アルク' in page.locator('.row.loan').get_attribute('aria-label')
@@ -609,13 +623,13 @@ def finish_castle(page, before):
     assert after['honors'] == {key: counts + [24] for key, counts in before['honors'].items()}
     assert after['ending'] and not after['ended'] and after['fast'] and not after['sound']
     click_button(page, 'next')
-    story(page, 'epilogue')
+    story(page, 'release', 'epilogue')
     assert '24 / 24' in page.locator('#dialog').inner_text()
     assert current(page)['ended'] and page.locator('canvas.farewell').is_visible()
     page.reload()
     click_button(page, 'map')
     click_button(page, 'ending')
-    story(page, 'epilogue')
+    story(page, 'release', 'epilogue')
     assert page.locator('canvas.farewell').is_visible()
     assert current(page) == dict(after, ended=True)
 
@@ -657,8 +671,7 @@ def verify_reunion(server, page, retry, version):
         return page.evaluate('prefix => Object.fromEntries(Object.keys(localStorage)'
                              '.filter(k=>k.startsWith(prefix)).map(k=>[k.slice(prefix.length),localStorage[k]]))', STORY)
 
-    pages = ['prologue', 'N06', 'canal', 'N12', 'sky', 'N18', 'castle', 'N24', 'epilogue']
-    expected = dict.fromkeys(pages, '1') if version in ('0.9.0', '1.0.0') else {}
+    expected = dict.fromkeys(OLD_PAGES, '1') if version in OLD_BOOKS else {}
     assert bookmarks() == expected
     seen = {stage: raw(page, WELCOME + stage) for stage in CASTLE}
     assert seen == dict(N20='1', N22='1', N24='111')
@@ -685,13 +698,25 @@ def verify_reunion(server, page, retry, version):
     assert bookmarks() == expected
     for cmd in ['menu', 'map', 'album']:
         click_button(page, cmd)
-    assert page.locator('.leaves button:enabled').count() == len(pages)
+    assert page.locator('.leaves button:enabled').count() == len(PAGES)
     click_button(page, 'read-canal')
     story(page, 'canal')
     click_button(page, 'read-epilogue')
     story(page, 'epilogue')
-    click_button(page, 'resume')
+    assert page.locator('.leaves button:enabled').count() == len(PAGES)
     assert bookmarks() == {**expected, 'canal': '1', 'epilogue': '1'}
+    assert raw(page) == retry
+    # 以前の9頁の既読があっても新しい結びまで一括で読める。
+    click_button(page, 'read-all')
+    story(page, *PAGES)
+    assert bookmarks() == dict.fromkeys(PAGES, '1')
+    assert page.locator('.leaves button:enabled').count() == len(PAGES)
+    click_button(page, 'close')
+    click_button(page, 'ending')
+    story(page, 'release', 'epilogue')
+    assert page.locator('canvas.farewell').is_visible()
+    click_button(page, 'resume')
+    assert page.locator('#floorName').is_visible()
     assert raw(page) == retry
     print(f'v{version} 全金のタブで共闘と絵本の既読・見返し、主の再挑戦を確認')
 
@@ -718,7 +743,7 @@ def verify_last(server, page, previous, v2=None):
             click_button(page, 'menu')
         click_button(page, 'map')
         click_button(page, 'ending')
-        story(page, 'epilogue')
+        story(page, 'release', 'epilogue')
         assert '24 / 24' in page.locator('#dialog').inner_text()
         assert page.locator('canvas.farewell').is_visible() and raw(page) == v2
         return
@@ -960,14 +985,20 @@ if __name__ == '__main__':
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch()
         try:
+            server.files = CURRENT_FILES
+            with session(browser) as page:
+                checkpoints(server, page, VERSION)
+                assert all(raw(page, STORY + scene) == '1' for scene in PAGES)
+                assert current(page)['honors'] == {'clear': [24], 'gold': [24]}
+                print(f'v{VERSION} の新規プレイ、24面全金、15場面の順序・既読、共闘、終章後の地図を確認')
             for version, base in BASES.items():
                 names = git('ls-tree', '--name-only', base).decode().splitlines()
                 legacy = {n: git('show', f'{base}/{n}') for n in names if Path(n).suffix in TYPES}
                 server.files = legacy
-                if version in ('0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.8.1', '0.9.0', '1.0.0'):
+                if version in ('0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.8.1', *OLD_BOOKS):
                     with session(browser) as page:
                         middle, harbor, garden, throne, won, ended, retry, castle = checkpoints(server, page, version)
-                        if version in ('0.8.1', '0.9.0', '1.0.0'):
+                        if version in ('0.8.1', *OLD_BOOKS):
                             verify_reunion(server, page, retry, version)
                     with session(browser) as page:
                         verify_insert(server, page, None, middle)
@@ -990,7 +1021,7 @@ if __name__ == '__main__':
                     elif version == '0.7.0':
                         with session(browser) as page:
                             verify_chain(server, browser, page, ended12, forest_start, forest_end, canal_end, legacy)
-                    elif version in ('0.8.0', '0.8.1', '0.9.0', '1.0.0'):
+                    elif version in ('0.8.0', '0.8.1', *OLD_BOOKS):
                         for stage in CASTLE:
                             with session(browser) as page:
                                 verify_castle_resume(server, page, stage, castle[stage])

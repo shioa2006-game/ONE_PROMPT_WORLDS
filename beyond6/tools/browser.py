@@ -19,21 +19,21 @@ def tile(pos):
     page.locator('[data-p="'+str(pos)+'"]').click()
 def press(k):
     page.keyboard.press(k)
-def story(scene, watch=False):
+def story(scene, watch=False, following=None):
     panel = page.locator(f'.story[data-story="{scene}"]')
     assert panel.is_visible(), scene
     key = 'onePromptWorlds.beyond6.story.' + scene
     if watch and not os.environ.get('FAST'):
-        # 実時計で最後まで見る。章の主の一枚絵と終幕の再閲覧では即座に次へ。
+        # 全15場面を実時計で最後まで見る。終章も読み終えるまでその頁に残る。
         page.wait_for_function('k=>localStorage.getItem(k)==="1"', arg=key, timeout=13500)
-        if scene != 'epilogue':
-            assert panel.is_visible() and 'is-still' in panel.get_attribute('class').split()
-    if scene != 'epilogue' or not watch or os.environ.get('FAST'):
-        screen('story-' + scene)
-        button('first' if scene == 'prologue' else 'story-next')
+        assert panel.is_visible() and 'is-still' in panel.get_attribute('class').split()
+        assert not panel.locator('.unspoken').count(), scene
+    screen('story-' + scene)
+    button('first' if scene == 'prologue' else 'story-next')
+    if following:
+        assert page.locator(f'.story[data-story="{following}"]').is_visible(), (scene, following)
     else:
-        assert page.locator('.end').is_visible()
-    assert not page.locator('.story:visible').count()
+        assert not page.locator('.story:visible').count()
     assert page.evaluate('k=>localStorage.getItem(k)', key) == '1', scene
 def play(path):
     for a,d in zip(path[::2],path[1::2]):
@@ -56,7 +56,7 @@ with sync_playwright() as pw:
     print('Chromium',b.version,url,flush=True)
     title = '影縫いの少女'
     assert page.title() == title
-    assert page.locator('#title .version').inner_text() == 'v1.0.1'
+    assert page.locator('#title .version').inner_text() == 'v1.1.0'
     assert page.locator('#marque h1').text_content() == title
     page.wait_for_timeout(250)
     screen('title')
@@ -124,10 +124,12 @@ with sync_playwright() as pw:
     screen('hint')
     button('close')
     for i,path in enumerate(paths):
-        if i+1 in (6,12,18,24):
-            story(f'N{i+1:02d}')
-        if i in (6,12,18):
-            story({6:'canal',12:'sky',18:'castle'}[i], watch=True)
+        if i+1 in (6,12,18,20):
+            story(f'N{i+1:02d}', watch=True)
+        if i in (6,12,18,23):
+            before, after = {6:('grove','canal'),12:('gate','sky'),18:('bridge','castle'),23:('stitch','N24')}[i]
+            story(before, watch=True, following=after)
+            story(after, watch=True)
         if i+1 in (20,22,24):
             # 開幕を自然に見届け、最初の操作を演出送りに使わない。
             page.locator('#game.visiting').wait_for(state='detached')
@@ -226,6 +228,7 @@ with sync_playwright() as pw:
             page.locator('[data-cmd="next"]').wait_for()
         print('Clear',i+1,flush=True)
         button('next')
+    story('release', watch=True, following='epilogue')
     story('epilogue', watch=True)
     page.wait_for_timeout(400)
     screen('end')
@@ -233,7 +236,14 @@ with sync_playwright() as pw:
     button('backtitle')
     page.reload()
     button('map')
+    button('album')
+    assert page.locator('.leaves button:enabled').count() == 15
+    button('read-epilogue')
+    story('epilogue')
+    assert page.locator('.leaves').is_visible()
+    button('close')
     button('ending')
+    story('release', following='epilogue')
     story('epilogue')
     button('map')
     screen('map')
@@ -261,6 +271,7 @@ with sync_playwright() as pw:
     button('menu')
     button('map')
     button('ending')
+    story('release', following='epilogue')
     story('epilogue')
     button('resume')
     assert page.evaluate("localStorage.getItem('onePromptWorlds.beyond6.v2')")==snapshot

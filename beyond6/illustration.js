@@ -294,7 +294,7 @@ window.Storybook = (() => {
     pop()
   }
   // 帰り道。針をしまい、ノクスを抱えた肖像に切り替える。
-  function home(t){
+  function home(t,jump){
     const sway=sin(t*1.5);
     at(-5,8,.032*sway);
     at(-20,24,-.03,1.12,.93);cape(t);pop();
@@ -303,8 +303,16 @@ window.Storybook = (() => {
     p('M-69 77L-126 167L-89 130L-92 171L-33 100L-25 186L8 155L39 171L21 90Z','#a8a1ce99');
     p('M-73 -40Q-109 70 -169 123Q-123 150 -50 146C16 191 95 137 137 148Q122 119 115 36L79 -37Z',silk(18,170),5,ink);
     line('M-155 121Q-128 139 -48 138C26 180 93 124 126 140',foil(130,24),5);
-    at(33,-8,-.22,1.17);head(t,true);pop();
-    at(-22,57,-.03,1.13);spiritAtHeart(t);pop();
+    if(jump<1){
+      at(-18,43,-.11);c.globalAlpha*=1-jump;
+      p('M1 -7C-13 -25 -62 -45 -61 -20L-49 5Q-35 16 -4 2L-37 31L-22 26L-19 37L0 4L15 35L21 23L33 26L4 3Q51 19 54 -1L51 -27Q31 -35 1 -7Z',grad(0,-23,0,33,'#ec7891','#b52559','#70295a'),4,ink);
+      gem(0,0,16);pop()
+    }
+    at(33,-8,-.28+.06*jump,1.17);head(t,jump>.45);pop();
+    // 靴の横から跳ぶときも、抱き留める腕より奥、マントの手前に重ねる。
+    const arc=sin(PI*jump);
+    at(-22-229*(1-jump),57+117*(1-jump)-81*arc,-.03+.32*arc,1.13+.14*(1-jump));
+    spiritAtHeart(t,jump);pop();
     const fabric=grad(-35,61,11,152,'#5c63ad','#343577','#181436','#3c3a74');
     for(const s of [-1,1]){
       at(-20,17,s*.03,s,1);
@@ -324,22 +332,22 @@ window.Storybook = (() => {
       p('M0 -4Q-13 -20 -15 -7Q-18 3 0 12Q24 -13 5 -14Z','#ffaeb4',1,ivory);pop()
     }
   }
-  function spiritAtHeart(t){
+  function spiritAtHeart(t,jump){
     p('M-55 8Q-69 28 -27 71L42 73L62 1Z','#16102b',4,ink);
     p('M46 50Q125 56 153 3Q164 -18 153 -43Q204 -18 181 29Q161 75 96 73Z',grad(53,26,176,9,'#111028','#2b2357','#86e9e2'),4,ink);
     at(-7,-3,-.12+.04*sin(t*2));
     p('M-55 6L-45 49Q-14 62 41 46L48 10Z','#d13461',3,ink);
-    noxFace(t,'joy');
+    noxFace(t,jump<.15?'guide':'joy');
     for(const s of [-1,1]){
       at(35*s,45,-s*.3);oval(0,0,14,17,'#1c1435',3,ink);
       line('M-4 14L-4 10M2 15L2 10','#786cb5',1.6);pop()
     }
     pop()
   }
-  function draw(ctx,x,y,size,t,end=false){
+  function draw(ctx,x,y,size,t,end=false,jump=1){
     c=ctx;at(x,y+size*.009*sin(1.76*t),0,size/630);
     c.lineCap=c.lineJoin='round';
-    if(end){home(t);pop();return}
+    if(end){home(t,jump);pop();return}
     at(0,0,.04*sin(t*.88));
     thread('M-221 -122C-330 -230 -305 138 -5 178S390 -62 240 -151C179 -183 157 -156 201 -132',false);
     thread('M-289 174C-196 6 289 17 279 -111Q260 -167 226 -119',false);

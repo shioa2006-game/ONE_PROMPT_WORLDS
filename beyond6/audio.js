@@ -527,6 +527,27 @@
         brush(450, 3640, .26, .106, 0, .064);
         slide('silk', 1174, 1176, .32, .058, .086, .008);
         break;
+      // 呼び声の二音を、600ms 後に反対側の柔らかな音でなぞる。
+      // 二つを別の合図にし、送り・中断時は後ろの音を予約しない。
+      case 'call':
+      case 'answer': {
+        const reply = name === 'answer';
+        const side = reply ? .34 : -.34;
+        const voice = reply ? 'sine' : 'pluck';
+        slide(voice, 587, 587, .22, reply ? .047 : .063, 0, .012, side);
+        slide(voice, 784, 784, .35, reply ? .041 : .056, .115, .018, side);
+        break;
+      }
+      case 'seam':
+        slide('silk', 1175, 1175, .48, .047);
+        slide('sine', 1568, 1568, .39, .03, .095);
+        break;
+      case 'drawSilk':
+        brush(3100, 580, .46, .088, 0, .05);
+        break;
+      case 'dusk':
+        slide('reed', 294, 147, .69, .054, 0, .075);
+        break;
       case 'darkMoon':
         slide('reed', 147, 110, .85, .073, 0, .11);
         brush(2700, 220, .63, .116, 0, .14);
