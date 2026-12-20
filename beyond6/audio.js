@@ -5,6 +5,7 @@
   let ctx, bus, gate, orchestra, effects, noise, waves;
   let mode = 'title', floor = 1, muted = false, primed = false;
   let next = 0, lastReady = -1, lastSelect = -1, tick = 0;
+  let ticker = 0, pauseTimer = 0;
   const sounding = new Set();
   const cursor = {title: 0, play: 0, end: 0};
   const hz = note => 440 * 2 ** ((note - 69) / 12);
@@ -67,33 +68,49 @@
       silk: timbre(1, .43, .16, .04, .09, 0, .035, .006, .039),
       iron: timbre(.77, .045, .162, .012, .114, 0, .078, .063)
     };
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) cancel();
-      volume(gate, silent() ? 0 : 1, .012);
-      if (!silent()) unlock();
-    });
-    // 定期処理は発音時刻の先読みだけ。拍を刻むのは AudioContext の時計。
-    window.setInterval(schedule, 50);
+    document.addEventListener('visibilitychange', () => syncOutput(.012));
   }
 
   function unlock() {
     primed = true;
+    if (silent()) return;
     if (!ctx) {
       const Audio = window.AudioContext || window.webkitAudioContext;
-      if (!Audio || muted) return;
+      if (!Audio) return;
       try { ctx = new Audio({latencyHint: 'interactive'}); }
       catch { return; }
       init();
     }
+    // 定期処理は発音時刻の先読みだけ。拍を刻むのは AudioContext の時計。
+    if (!ticker) ticker = window.setInterval(schedule, 50);
     if (ctx.state !== 'running') ctx.resume().then(schedule).catch(() => {});
     else schedule();
   }
 
   function mute(value) {
     muted = !!value;
-    if (muted) cancel();
-    if (ctx) volume(gate, silent() ? 0 : 1, .009);
-    if (!muted && primed) unlock();
+    syncOutput(.009);
+  }
+
+  // 消音・非表示中は先読みを止める。余韻を絞ってから音声処理も曲の位置ごと休ませる。
+  function syncOutput(fade) {
+    clearTimeout(pauseTimer);
+    if (ctx) volume(gate, silent() ? 0 : 1, fade);
+    if (!silent()) {
+      if (primed) unlock();
+      return;
+    }
+    clearInterval(ticker);
+    ticker = 0;
+    cancel();
+    if (!ctx) return;
+    pauseTimer = setTimeout(() => {
+      if (!silent() || ctx.state !== 'running') return;
+      ctx.suspend().then(() => {
+        // 停止要求から完了までの間に表示が戻った場合も、音が止まったままにならない。
+        if (!silent()) unlock();
+      }).catch(() => {});
+    }, 120);
   }
 
   // 音を止めるときは効果音だけを数ミリ秒で絞り、未発音の音源も止める。

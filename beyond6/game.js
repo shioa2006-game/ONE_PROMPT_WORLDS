@@ -50,6 +50,9 @@ const allyFace=s=>s.loan==='echo'?(freed.echo?'shirabe':'bell'):(freed.crown?'cr
 let returnFromEnd=false;
 let idx=L.findIndex(l=>l.id===data.id),state,history=[],select=0,hover=-1,rowHover=0;
 let mode='title',modal='',returnTo='',anim=null,log=[],noticeTimer,winTime=0;
+let hold=null,redraw=true;
+// WebKitでは実際にタップできても maxTouchPoints が 0 の場合がある。
+const touch=navigator.maxTouchPoints>0||matchMedia('(any-pointer: coarse)').matches;
 // 王城の一幕は手番に数えず、戦闘の時計・セーブの手順から切り離す。
 const visitLength={N20:600,N22:1200,N24:1600};
 const seenVisits=new Set();
@@ -57,11 +60,13 @@ let visit=null,afterVisit=0;
 const count=()=>L.filter(l=>data.record[l.id]?.gold).length;
 const cleared=i=>!!data.record[L[i].id],available=i=>data.unlocked.includes(L[i].id);
 const fx=(name,n)=>Music.fx(name,n);
-const warning='保存できません。元の記録は保護されますが、閉じると今回の進行が失われます。';
+const warning=()=>progress.conflict?
+ '別のタブで記録が変わったため、このタブの保存を停止しました。最新の続きは再読み込みで開けます。':
+ '保存できません。元の記録は保護されますが、閉じると今回の進行が失われます。';
 function save(){
  const before=progress.writable;
  progress.save();
- if(before&&!progress.writable)toast(warning)
+ if(before&&!progress.writable)toast(warning())
 }
 const stageNo=i=>String(i+1).padStart(2,'0');
 const chapters=Chapters.map((name,k)=>({name,levels:L.filter(l=>l.chapter===k+1)}));
@@ -72,9 +77,11 @@ function dial(id,k=0){
 }
 function toast(msg){
  clearTimeout(noticeTimer);$('notice').textContent=msg;
- noticeTimer=setTimeout(()=>$('notice').textContent='',2400)
+ noticeTimer=setTimeout(()=>$('notice').textContent='',progress.writable?2400:6000)
 }
 function resize(){
+ redraw=true;
+ endHold();
  if(visit)visit.targets=null;
  const w=innerWidth,h=innerHeight,d=Math.min(2,devicePixelRatio||1);
  for(const id of ['sky','cover']){
@@ -83,27 +90,37 @@ function resize(){
  const style=document.documentElement.style;
  const compact=w/h<=.84;
  style.setProperty('--scale',compact?Math.min((w-12)/660,(h-12)/1290):Math.min((w-32)/1100,(h-20)/770));
+ style.setProperty('--pocket',Math.min((w-14)/1208,(h-12)/625));
  style.setProperty('--ds',Math.min((w-20)/550,(h-24)/730));
  style.setProperty('--wide',Math.min((w-20)/(w<=790?555:760),(h-24)/(w<=790?1015:895)));
  style.setProperty('--ts',w<h?Math.min(w/650,h/1190):Math.min(w/1250,h/715));
  style.setProperty('--end',w<h?Math.min((w-16)/550,h/1230):Math.min((w-20)/1130,(h-30)/550))
+ if(modal==='help')helpScroll()
 }
 function soundButton(){
  return btn('sound',icon(data.sound?'sound':'mute',23),'solo dark sound',data.sound?'音を消す（M）':'音を出す（M）')
 }
 function toggle(){
  data.sound=!data.sound;Music.mute(!data.sound);save();
- document.querySelectorAll('button.sound').forEach(b=>b.outerHTML=soundButton());
+ for(const b of document.querySelectorAll('button.sound')){
+   b.innerHTML=icon(data.sound?'sound':'mute',23);
+   b.title=data.sound?'音を消す（M）':'音を出す（M）';
+   b.setAttribute('aria-label',b.title)
+ }
  if(data.sound)fx('select')
 }
 function hide(){
  $('shade').hidden=true;modal='';$('dialog').innerHTML='';$('shade').className=''
 }
 function show(key,html,cls='',closable=false){
+ redraw=true;
  modal=key;$('shade').hidden=false;
  $('shade').className=key==='end'?'ending':'';
  const el=$('dialog');el.className='plate '+cls;
  el.innerHTML=html+(closable?btn('close',icon('close'),'close no-bg','閉じる'):'');
+ el.scrollTop=0;
+ el.setAttribute('aria-label',el.querySelector('h2')?.textContent||'影縫いの少女');
+ el.focus({preventScroll:true});
  faces(el);hover=-1;rowHover=0;
 }
 const eye=t=>'<div class="eyebrow">'+t+'</div>';
@@ -123,15 +140,19 @@ const nox=(mood='guide')=>'<canvas class="nox" data-mood="'+mood+'" width="192" 
 function title(){
  hide();cancelAction();mode='title';returnFromEnd=false;$('game').hidden=true;$('title').hidden=false;
  const pending=data.ended&&L.find(l=>!data.record[l.id]&&data.unlocked.includes(l.id));
+ const caption=!data.started?'敵の影を奪い、その技をわが手に。':
+   pending?'新しい面　'+pending.name:
+   data.ended?'金の印　'+count()+' / '+L.length:
+   '第'+L[idx].chapter+'章　'+stageNo(idx)+'　'+L[idx].name;
  $('title').innerHTML=soundButton()+
  '<small class="version">v'+document.documentElement.dataset.version+'</small>'+
  '<div id="marque">'+crest+
  '<h1><span>影縫</span><span class="kana">いの</span><span>少女</span></h1>'+eye('SHADOW STITCH')+
- '<p>敵の影を奪い、その技をわが手に。</p>'+
+ '<p>'+caption+'</p>'+
  btn(pending?'chapter-'+pending.chapter:'begin',(pending?'新しい面へ':data.ended?'最初から遊ぶ':data.started?'つづきから':'旅をはじめる')+icon('next',25),'gold')+
  '<div class="sub">'+(data.started?btn('map',icon('map')+'ステージ選択','dark'):'')+
  btn('help',icon('help')+'遊び方','dark')+'</div></div>';
- if(!progress.writable)toast(warning);
+ if(!progress.writable)toast(warning());
  Music.scene('title',L[idx].bgm)
 }
 // 勝敗とは別に、実際に読んだ（または送った）ページだけにしおりを挟む。
@@ -231,19 +252,29 @@ function toEnding(completed=false){
 function help(){
  returnTo=modal;
  show('help','<h2>'+nox('wink')+'ノクスの手引き</h2><div class="explain">'+
- '<div><b>影縫い</b>敵か技を選び、水色のマスを押そう。リラが技を使い、その敵は今回休む。次の一手だけ同じ敵の影は奪えないよ。</div>'+
- '<div><b>一歩動く</b>隣の光る星を押すと、影を使わずに動けるよ。</div>'+
- '<div><b>赤い予告</b>敵は番号順に、移動後も同じ向きで攻撃。狙うとリラの行動直後の予告に変わる。跳ね針と四方跳ねは封晶を越えるよ。</div>'+
+ '<div><b>勝利条件</b>手数内に影の主を倒そう。相打ちも勝ち。ほかの敵の攻撃を主に当て、目標手数内で勝てば金の印！</div>'+
+ '<div><b>影縫い</b>敵を選び、水色のマスを押すとリラの位置から技を放つよ。その敵は今回休み。次の一手は鍵がつき、影は奪えないけど攻撃は来るよ。</div>'+
+ '<div><b>一歩動く</b>影を選ばず、隣の光る星を押そう。</div>'+
+ '<div><b>赤い予告</b>敵は番号順。動かされても攻撃の向きは同じ。'+
+ (touch?'マスを長押しでリラの行動直後を予告。':'行き先を指すと、リラの行動直後の予告に変わるよ。')+'</div>'+
  '<div class="pairHelp"><canvas width="120" height="120" aria-hidden="true"></canvas><span><b>合わせ紋</b>攻撃が片方だけを通ると、空でももう片方の駒に1ダメージ。自分にも当たるよ。移動・糸引き・鏡渡りでは伝わらない。</span></div></div>'+
  '<div class="skilllist">'+['push','gun','hook','jump','swap','king','crown','mio','echo','shirabe'].map(k=>{
    const info=k==='mio'?mio:k==='shirabe'?shirabe:k==='echo'?['こだま鳥','こだま','前の技と向きを返す。奪えば向きを選び直せる。']:R.info[k];
    return '<span>'+portrait(k)+'<em>'+info[0]+'</em><b>'+info[1]+'</b>'+info[2]+'</span>'
  }).join('')+'</div>'+
- '<div class="explain"><div><b>勝利条件</b>手数内に影の主を倒そう。相打ちも勝ち。ほかの敵は体力1。その攻撃を主に当て、目標手数内で勝てば金の印！</div>'+
- '<div><b>王城の助け</b>金の札から影を借りると、敵は誰も休まない。次の一手は同じ札を使えないよ。</div>'+
- '<div>数字で敵や助けを選び、矢印で発動・移動。四方攻撃は Enter でも発動。<br>右クリックか Esc で解除。Z で一手戻す、R でやり直す、Space で演出を送る。</div></div>'+
+ '<div class="explain"><div><b>王城の助け</b>金の札から影を借りると、敵は誰も休まない。次の一手は同じ札を使えないよ。</div>'+
+ (touch?'<div>長押しの後は指を離し、タップで発動。「解除」で選び直せるよ。</div>':
+ '<div>数字で選び、矢印で発動・移動。四方攻撃は Enter でも発動。<br>右クリックか Esc で解除。Z で戻す、R でやり直す、H でヒント、Space で演出を送る。</div>')+'</div>'+
  actions(btn('close','わかった','gold')),'help',true);
  Art.pairIcon($('dialog').querySelector('.pairHelp canvas'))
+ helpScroll()
+}
+function helpScroll(){
+ const el=$('dialog');
+ el.querySelector('.scrollHint')?.remove();
+ if(el.scrollHeight>el.clientHeight+1&&getComputedStyle(el).overflowY==='auto'){
+   el.querySelector('h2').insertAdjacentHTML('beforeend','<small class="scrollHint">下へ ↓</small>')
+ }
 }
 // 地図の閲覧中は進行と盤面に触れない。戻る先は最初に開いた画面だけ。
 function map(chapter=0){
@@ -289,10 +320,9 @@ function map(chapter=0){
  const dialog=$('dialog');
  for(const canvas of dialog.querySelectorAll('[data-land]'))Scenery.postcard(canvas,+canvas.dataset.land);
  for(const canvas of dialog.querySelectorAll('[data-guardian]'))Reunion.map(canvas,+canvas.dataset.guardian,freed);
- dialog.scrollTop=0
 }
 function menu(){
- show('menu',eye('PAUSE')+'<h2>旅のひと休み</h2><p>'+(progress.writable?'今の一手まで自動保存しています。':warning)+'</p>'+
+ show('menu',eye('PAUSE')+'<h2>旅のひと休み</h2><p>'+(progress.writable?'今の一手まで自動保存しています。':warning())+'</p>'+
  actions(btn('backtitle','タイトル'),btn('map','ステージ選択'),btn('close','続ける','gold')),'menu',true)
 }
 function close(){
@@ -339,7 +369,7 @@ function enter(i,path=[],route='map'){
  $('nav').innerHTML=btn('speed',icon('fast',18)+(data.fast?'×2':'×1'),'dark','演出速度を変更')+
  btn('help',icon('help',20)+'遊び方','dark')+soundButton()+btn('menu',icon('menu',23),'solo dark','メニュー');
  dial('clock');updateUI();Music.scene('play',L[idx].bgm);save();
- if(!progress.writable)toast(warning);
+ if(!progress.writable)toast(warning());
  if(state.out){result();return}
  if(state.turn||route==='retry')return;
  if(route!=='resume'&&!cleared(i)){
@@ -460,11 +490,10 @@ function arrowIcon(kind,d){
  return icon(kind==='crown'?'antlers':d===4?'all':kind==='jump'?'jump':'up',22,'none',d)
 }
 // 札の上段はこの手の予告。下段だけに、次に記憶する技の候補を添える。
-function echoLabel(row,s,aim){
+function echoLabel(row,s,aim,preview){
  const next=row.querySelector('.reply');
  if(!next)return;
  const id=+row.dataset.id,u=s.units[id];
- const preview=aim?R.preview(s,aim):s;
  const off=id===(anim?.source||select);
  const noRange=!off&&preview.units[id].hp&&!R.forecast(preview,id).cells.length;
  const pending=anim?anim.final.memory:aim?R.remember(aim):null;
@@ -474,7 +503,7 @@ function echoLabel(row,s,aim){
  row.classList.toggle('noRange',!!noRange);
  next.textContent=text;
  next.classList.toggle('lit',!!pending&&s.left>1);
- row.setAttribute('aria-label',id+'番 '+nameOf(u)+' こだま　'+(off?'休み　借りる技 '+R.info[R.skill(s,u)][1]:'今回 '+forecastText(u,preview))+'　'+text)
+ return 'こだま　'+(off?'休み　借りる技 '+R.info[R.skill(s,u)][1]:'今回 '+forecastText(u,preview))+'　'+text
 }
 function aidCard(s){
  if(!s.loan)return '';
@@ -532,8 +561,9 @@ function reminder(){
  }
  if(state.turn===1&&['O01','O02','O03'].includes(L[idx].id)&&state.stolen>0)return '戻った影は、しばらく持ち主と強く結ばれるよ。次の一手で鍵が外れるんだ。';
  if(state.left===1)return '影の支配が完成する前に主を倒そう。<br>間に合わなくても一手戻せるよ。';
- if(state.loan)return (state.stolen===5?'助けは次の手で解錠。敵の影を奪うか、一歩移動。':'敵の影を奪う、助けを借りる、一歩動く。')+'<br>敵を指すと技と狙いがわかるよ。';
- return '敵の影を奪うか、光る星で一歩移動。<br>敵を指すと技と狙いがわかるよ。'
+ const check=touch?'敵を長押しすると技と狙いがわかるよ。':'敵を指すと技と狙いがわかるよ。';
+ if(state.loan)return (state.stolen===5?'助けは次の手で解錠。敵の影を奪うか、一歩移動。':'敵の影を奪う、助けを借りる、一歩動く。')+'<br>'+check;
+ return '敵の影を奪うか、光る星で一歩移動。<br>'+check
 }
 // 術者へ戻る場合も、どこで当たったかを伝える。紋から来た槍は押し出さない。
 function pairDamage(s,a){
@@ -545,7 +575,8 @@ function pairDamage(s,a){
 function refresh(){
  if(mode!=='play')return;
  const {s,actions,aim,hot,active}=view();
- $('queue').querySelector('.qtitle small').textContent=anim?'番号順に行動中':aim?'赤は操作直後の予告':'赤は今回の予告';
+ const preview=aim?R.preview(s,aim):s;
+ $('queue').querySelector('.qtitle small').textContent=anim?'番号順に行動中':aim?'赤は操作直後の予告':touch&&!hold?.show?'長押しで予告':'赤は今回の予告';
  for(const row of $('queue').querySelectorAll('.row')){
   const id=+row.dataset.id,lock=!anim&&id===s.stolen,off=id===(anim?.source||select);
   if(row.dataset.loan){
@@ -558,12 +589,22 @@ function refresh(){
    continue
   }
   row.className='row'+(id===hot?' over':'')+(off?' chosen':'')+(id===active?.actor?' current':'')+(lock?' locked':'')+(!s.units[id].hp?' spent':'');
-  if(row.dataset.echo)echoLabel(row,s,aim);
+  const u=s.units[id];
+  const label=row.dataset.echo?echoLabel(row,s,aim,preview):off?'休み':forecastText(u,preview);
+  const prediction=!preview.units[id].hp?'撃破':preview.out?'決着':label;
+  row.setAttribute('aria-label',id+'番 '+nameOf(u)+' '+prediction+(lock?'　影を奪えません':''));
+  row.setAttribute('aria-pressed',String(!!off));
+  row.setAttribute('aria-disabled',String(!!lock||!!anim));
   row.querySelector('.pick').textContent=!s.units[id].hp?'撃破':off?'休み':anim?(active?.actor===id?'発動':active?.actor>id?'完了':'待機'):lock?'奪えない':'影を奪う';
  }
  for(const cell of $('cells').children){
   const p=+cell.dataset.p,u=R.at(s,p);
-  cell.className=!anim&&(u?.id||actions.some(a=>a.cells.includes(p))||select&&p===s.units[0].p)?'go':''
+  const action=actions.find(a=>a.cells.includes(p));
+  cell.className=!anim&&(u?.id||action||select&&p===s.units[0].p)?'go':'';
+  const intent=action?(select?'　'+R.info[action.kind][1]+'を発動':'　移動'):
+    u?.id?(u.id===s.stolen?'　影を奪えません':u.id===select?'　選択解除':'　影を奪う'):'';
+  const label=cell.dataset.place+(!anim?intent:'');
+  if(cell.getAttribute('aria-label')!==label)cell.setAttribute('aria-label',label)
  }
  if(anim)return;
  if((visit||afterVisit)&&greeting())return;
@@ -596,7 +637,7 @@ function refresh(){
     else if(R.isFour(aim.kind))body=aim.hits.map(h=>nameOf(s.units[h.id])).join('・')+'に1ダメージ。';
    }
   }
-  const how=u.loan?'敵は全員行動。水色で'+(R.isFour(kind)?'一斉に発動':'向きを選ぶ'):kind==='crown'?'水色のどれかを押すと一斉に発動':'水色のマスを選んで発動';
+  const how=hold?.show&&aim?'予告中。離してからタップで発動':u.loan?'敵は全員行動。水色で'+(R.isFour(kind)?'一斉に発動':'向きを選ぶ'):R.isFour(kind)?'水色のどれかを押すと一斉に発動':touch?'水色を長押しで予告、タップで発動':'水色のマスを選んで発動';
   guide(owner+'の「'+info[1]+'」を使う',body+'<br><strong>'+how+'</strong>','',true);return
  }
  if(hot){
@@ -613,7 +654,7 @@ function refresh(){
   const after=R.preview(s,aim);
   const threat=after.units.slice(1).filter(u=>u.hp).map(u=>R.forecast(after,u.id))
    .filter(a=>a.cells.includes(hover)||a.other===hover);
-  guide('一歩移動　'+R.dirs[aim.d]+'へ','影を奪わず、すべての敵が動く。<br>'+(threat.length?'このマスを狙うのは '+threat.map(a=>a.actor+'番'+(a.other===hover?'（紋経由）':'')).join('・')+'。':'選ぶと移動する。'));return
+  guide('一歩移動　'+R.dirs[aim.d]+'へ','影を奪わず、すべての敵が動く。<br>'+(threat.length?'このマスを狙うのは '+threat.map(a=>a.actor+'番'+(a.other===hover?'（紋経由）':'')).join('・')+'。':hold?.show?'予告中。離してからタップで移動。':'選ぶと移動する。'));return
  }
  if(!state.turn&&L[idx].intro){
   const water=state.loan==='echo'&&freed.mio;
@@ -631,7 +672,7 @@ function updateUI(){
  $('tools').firstChild.disabled=!history.length;
  for(const el of $('cells').children){
   const p=+el.dataset.p,u=R.at(state,p);
-  el.setAttribute('aria-label',(Math.floor(p/5)+1)+'行'+(p%5+1)+'列 '+(state.pair?.includes(p)?'合わせ紋 ':'')+(u?(u.id?u.id+'番 ':'')+nameOf(u)+' 残り体力'+u.hp:state.walls.includes(p)?'封晶':'空き'))
+  el.dataset.place=(Math.floor(p/5)+1)+'行'+(p%5+1)+'列 '+(state.pair?.includes(p)?'合わせ紋 ':'')+(u?(u.id?u.id+'番 ':'')+nameOf(u)+' 残り体力'+u.hp:state.walls.includes(p)?'封晶':'空き')
  }
  refresh()
 }
@@ -813,6 +854,7 @@ function tick(now){
  v.played=m.ms
 }
 document.addEventListener('visibilitychange',()=>{
+ endHold();
  if(story)story.last=performance.now();
  if(anim)anim.last=performance.now();
  if(visit)visit.last=performance.now()
@@ -879,14 +921,50 @@ function hoverOn(el){
  if(q>=0||id)afterVisit=0;
  hover=q;rowHover=id;refresh()
 }
-// 画面を切り替えた時にボタンの裏にいた駒へ案内が飛ばないよう、実際の移動で更新する。
-document.addEventListener('pointermove',e=>hoverOn(e.target));
-document.addEventListener('pointerout',e=>{if(!e.relatedTarget)hoverOn(null)});
+// タッチで長押しした時だけ、マウスと同じ予告を出す。指を離しても一手を確定しない。
+let ignoreTap=false;
+function startHold(e){
+ if(hold){endHold();ignoreTap=true;return}
+ ignoreTap=false;
+ if(e.pointerType!=='touch'||!e.isPrimary||modal||anim||visit||mode!=='play')return;
+ const target=e.target.closest('[data-p],[data-id]');
+ if(!target)return;
+ hold={id:e.pointerId,x:e.clientX,y:e.clientY,show:false};
+ hold.timer=setTimeout(()=>{
+   if(modal||anim||visit||mode!=='play'){endHold();return}
+   hold.show=true;
+   hoverOn(target)
+ },320)
+}
+function endHold(e){
+ if(!hold||e&&e.pointerId!==hold.id)return;
+ clearTimeout(hold.timer);
+ const shown=hold.show;
+ hold=null;
+ // 一部のブラウザは pointerup 後にも click を合成する。次の押下・キー入力は通す。
+ ignoreTap=shown||!e||e.type==='pointercancel';
+ if(shown)hoverOn(null)
+}
+document.addEventListener('pointerup',endHold);
+document.addEventListener('pointercancel',endHold);
+window.addEventListener('blur',()=>endHold());
+document.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='touch'){hoverOn(e.target);return}
+ if(!hold||e.pointerId!==hold.id)return;
+ if(hold.show)hoverOn(document.elementFromPoint(e.clientX,e.clientY));
+ else if(Math.hypot(hold.x-e.clientX,hold.y-e.clientY)>14)endHold()
+});
+document.addEventListener('pointerout',e=>{if(e.pointerType!=='touch'&&!e.relatedTarget)hoverOn(null)});
 document.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))hoverOn(e.target)});
 // 押している間に一幕が終わっても、その指を離した時の入力を盤面に通さない。
 let pressedDuringVisit=false;
-document.addEventListener('pointerdown',()=>{pressedDuringVisit=!!visit;Music.unlock()});
+// 最初の入力が消音のときは、指を離すまでの間も曲を鳴らさない。
+function unlockSound(target){
+ if(!data.sound||!target.closest('[data-cmd="sound"]'))Music.unlock()
+}
+document.addEventListener('pointerdown',e=>{pressedDuringVisit=!!visit;unlockSound(e.target);startHold(e)});
 document.addEventListener('click',e=>{
+ if(ignoreTap&&e.detail){e.preventDefault();return}
  const b=e.target.closest('button');
  if(story&&!b){turnPage();return}
  if(!modal&&(visit||pressedDuringVisit&&e.detail)&&(!b?.dataset.cmd||b.dataset.cmd==='welcome')){
@@ -895,25 +973,28 @@ document.addEventListener('click',e=>{
    return
  }
  if(!b||modal&&!$('dialog').contains(b))return;
- Music.unlock();
+ unlockSound(b);
  if(b.dataset.cmd){command(b.dataset.cmd);return}
  if(mode!=='play'||anim||modal)return;
  if(b.dataset.p!=null)clickCell(+b.dataset.p);
  else if(b.dataset.id)pick(+b.dataset.id)
 });
 document.addEventListener('contextmenu',e=>{
+ if(hold){e.preventDefault();return}
  if(mode==='play'&&!modal){e.preventDefault();if(select&&!anim)pick(0)}
 });
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
+ endHold();
  // タップ直後の Space は送りにだけ使う。キーを離す時に同じマスを再度押さない。
- if(e.key===' '){
+ if(e.key===' '&&(anim||visit||story||!document.activeElement.matches('button:focus-visible'))){
    e.preventDefault();
    if(anim||visit||story)document.activeElement?.closest('#cells button,#queue button,#dialog button')?.blur()
  }
- if(e.repeat)return;
- Music.unlock();
+ if(e.repeat){if(e.key==='Enter')e.preventDefault();return}
  const k=e.key.toLowerCase();
+ if(k==='enter')unlockSound(document.activeElement);
+ else if(k!=='tab'&&k!=='shift'&&(k!=='m'||!data.sound))Music.unlock();
  if(k==='m'){toggle();return}
  if(story&&k!=='tab'){
    if(k==='enter'&&document.activeElement.matches('#dialog button:focus-visible'))return;
@@ -952,7 +1033,11 @@ document.addEventListener('keydown',e=>{
  if(anim){if(k===' ')skip();return}
  if(k==='escape'){if(select)pick(0);else menu();return}
  if(k==='h'){hint();return}
- if(/^[1-5]$/.test(k)){pick(+k);return}
+ if(/^[1-5]$/.test(k)){
+   // 数字で選んだ直後の Enter は、前にフォーカスしたボタンへ送らない。
+   document.activeElement.closest('button')?.blur();
+   pick(+k);return
+ }
  const d=['arrowup','arrowright','arrowdown','arrowleft'].indexOf(k);
  if(d>=0||k==='enter'){
    const a=R.moves(state).find(a=>a.source===select&&(a.d===d||a.d===4));
@@ -985,8 +1070,10 @@ function scene(now){
 }
 let lastFrame=0;
 function frame(now){
- if(now-lastFrame>(anim||visit||story?12:30)){
-   lastFrame=now;scene(now)
+ // 手引き・地図などの後ろの絵は、開いた時と画面の大きさが変わった時だけ描く。
+ const paused=story?story.still||!story.page.time:modal&&modal!=='end'&&modal!=='win'&&modal!=='lose';
+ if(!document.hidden&&(!paused||redraw)&&now-lastFrame>(anim||visit||story?12:30)){
+   redraw=false;lastFrame=now;scene(now)
  }
  requestAnimationFrame(frame)
 }

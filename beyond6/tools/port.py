@@ -1,4 +1,4 @@
-"""過去10版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
+"""過去11版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
 import json
 import subprocess
 from contextlib import contextmanager
@@ -15,8 +15,9 @@ BASES = {'0.1.0': '1213b2c:beyond6', '0.2.0': 'e47d6ea:beyond6',
          '0.3.0': '420a10d:beyond6', '0.3.1': 'db71f6b:beyond6',
          '0.4.0': '431bcc0:beyond6', '0.5.0': '78e038f:beyond6',
          '0.6.0': 'a54e0f9:beyond6', '0.7.0': '5621952:beyond6',
-         '0.8.0': 'c1af7be:beyond6', '0.8.1': '7a06e96:beyond6'}
-VERSION = '0.9.0'
+         '0.8.0': 'c1af7be:beyond6', '0.8.1': '7a06e96:beyond6',
+         '0.9.0': 'b30746d:beyond6'}
+VERSION = '1.0.0'
 SKY = ['N14', 'N16', 'N18']
 CASTLE = ['N20', 'N22', 'N24']
 OLD = 'onePromptWorlds.beyond6.v1'
@@ -31,7 +32,15 @@ def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT.parent)
 
 
+class TestServer(ThreadingHTTPServer):
+    # 全素材を再読込するたびに同時接続数が既定の待ち行列（5本）を超えないようにする。
+    request_queue_size = 32
+
+
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+    disable_nagle_algorithm = True
+
     def do_GET(self):
         name = urlsplit(self.path).path.removeprefix('/beyond6/') or 'index.html'
         data = self.server.files.get(name)
@@ -40,6 +49,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header('Content-Type', TYPES[Path(name).suffix] + '; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()
         self.wfile.write(data)
@@ -50,7 +60,8 @@ class Handler(BaseHTTPRequestHandler):
 
 @contextmanager
 def session(browser):
-    page = browser.new_page(viewport={'width': 1366, 'height': 768})
+    context = browser.new_context(viewport={'width': 1366, 'height': 768})
+    page = context.new_page()
     page.set_default_timeout(6000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -59,7 +70,7 @@ def session(browser):
         yield page
         assert not errors, errors
     finally:
-        page.close()
+        context.close()
 
 
 def raw(page, key=SAVE):
@@ -199,7 +210,14 @@ def checkpoints(server, page, version):
     for cmd in ['begin', 'first', 'sound', 'speed']:
         click_button(page, cmd)
     for stage, path in enumerate(paths, 1):
-        if version == '0.8.1' and stage in (20, 22, 24):
+        if version == '0.9.0':
+            page_id = {6: 'N06', 7: 'canal', 12: 'N12', 13: 'sky', 18: 'N18',
+                       19: 'castle', 24: 'N24'}.get(stage)
+            if page_id:
+                story(page, page_id)
+            else:
+                no_story(page)
+        if version in ('0.8.1', '0.9.0') and stage in (20, 22, 24):
             page.locator('#game.visiting').wait_for(state='detached')
             assert raw(page, WELCOME + f'N{stage}') == ('111' if stage == 24 else '1')
         if stage == 20 and minor >= 8:
@@ -223,6 +241,8 @@ def checkpoints(server, page, version):
         if stage == len(paths):
             won = raw(page, key)
         click_button(page, 'next')
+    if version == '0.9.0':
+        story(page, 'epilogue')
     ended = raw(page, key)
     assert f'{len(paths)} / {len(paths)}' in page.locator('#dialog').inner_text()
     click_button(page, 'map')
@@ -629,8 +649,15 @@ def verify_castle_resume(server, page, stage, sample):
     assert current(page)['ending'] == (stage == 'N24')
 
 
-def verify_reunion(server, page, retry):
-    """v0.8.1を実際に完走したタブで、進行と共闘の既読を両方維持して更新する。"""
+def verify_reunion(server, page, retry, version):
+    """実際に完走したタブで進行・共闘・旅の絵本の既読を維持して更新する。"""
+    def bookmarks():
+        return page.evaluate('prefix => Object.fromEntries(Object.keys(localStorage)'
+                             '.filter(k=>k.startsWith(prefix)).map(k=>[k.slice(prefix.length),localStorage[k]]))', STORY)
+
+    pages = ['prologue', 'N06', 'canal', 'N12', 'sky', 'N18', 'castle', 'N24', 'epilogue']
+    expected = dict.fromkeys(pages, '1') if version == '0.9.0' else {}
+    assert bookmarks() == expected
     seen = {stage: raw(page, WELCOME + stage) for stage in CASTLE}
     assert seen == dict(N20='1', N22='1', N24='111')
     assert raw(page) == retry and current(page)['path'] == []
@@ -653,7 +680,18 @@ def verify_reunion(server, page, retry):
     page.keyboard.press('Space')
     assert not page.locator('#game.visiting').count()
     assert raw(page) == retry and {stage: raw(page, WELCOME + stage) for stage in CASTLE} == seen
-    print('v0.8.1 全金のタブで共闘の既読・見返しと主の再挑戦を確認')
+    assert bookmarks() == expected
+    for cmd in ['menu', 'map', 'album']:
+        click_button(page, cmd)
+    assert page.locator('.leaves button:enabled').count() == len(pages)
+    click_button(page, 'read-canal')
+    story(page, 'canal')
+    click_button(page, 'read-epilogue')
+    story(page, 'epilogue')
+    click_button(page, 'resume')
+    assert bookmarks() == {**expected, 'canal': '1', 'epilogue': '1'}
+    assert raw(page) == retry
+    print(f'v{version} 全金のタブで共闘と絵本の既読・見返し、主の再挑戦を確認')
 
 
 def verify_last(server, page, previous, v2=None):
@@ -833,7 +871,9 @@ def verify_protection(server, browser, middle):
         ('{', None), (json.dumps(dict(old, index=12)), None),
         (json.dumps(dict(old, path=[[5, 0]])), None),
         (json.dumps(dict(old, record={'0': {'steps': 3, 'gold': False}})), None),
-        (middle, '{'), (middle, json.dumps({'id': 'N99', 'record': {}, 'path': []}))
+        (middle, '{'), (middle, json.dumps({'id': 'N99', 'record': {}, 'path': []})),
+        (middle, json.dumps(dict(id='O01', record=[], path=[], unlocked=['O01'],
+                                 honors=dict(clear=[], gold=[]))))
     ]
     for i, (v1, v2) in enumerate(damaged):
         with session(browser) as page:
@@ -852,11 +892,69 @@ def verify_protection(server, browser, middle):
             assert '保存できません' in page.locator('#notice').text_content()
             click_button(page, 'undo')
             assert raw(page, OLD) == middle and raw(page) is None
-    print(f'無効な記録{len(damaged)}種、容量不足と書き込み失敗の模擬を確認')
+    # ストレージ自体を利用できない環境でも、次の面への開放はタブ内で進む。
+    with session(browser) as page:
+        url = seed(server, page, None)
+        page.add_init_script("""Object.defineProperty(window,'localStorage',{
+            get(){throw new DOMException('利用不可','SecurityError')}
+        })""")
+        page.goto(url)
+        assert '保存できません' in page.locator('#notice').text_content()
+        for cmd in ['begin', 'first']:
+            click_button(page, cmd)
+        turn(page, '1', '1')
+        click_button(page, 'next')
+        assert '02 / 24' in page.locator('#floorNo').inner_text()
+        click_button(page, 'menu')
+        assert '保存できません' in page.locator('#dialog').inner_text()
+    print(f'無効な記録{len(damaged)}種、容量不足・書き込み失敗・取得拒否の模擬を確認')
+
+
+def verify_tabs(server, browser, middle):
+    """同じ保存領域を使う2枚のタブ。古いタブの操作が新しい金の印を消さない。"""
+    with session(browser) as page:
+        url = seed(server, page, middle)
+        page.goto(url)
+        # 読み込んだだけでは、旧版のキー順や空白を含む記録を書き直さない。
+        before = json.dumps(current(page), sort_keys=True)
+        page.evaluate('([k,v])=>localStorage.setItem(k,v)', [SAVE, before])
+        page.reload()
+        click_button(page, 'begin')
+        assert raw(page) == before
+        other = page.context.new_page()
+        other.set_default_timeout(6000)
+        try:
+            errors = []
+            other.on('pageerror', lambda e: errors.append(str(e)))
+            other.goto(url)
+            click_button(other, 'begin')
+            assert raw(other) == before
+            for src, d in ['02', '13', '33']:
+                turn(page, src, d)
+            click_button(page, 'next')
+            recent = raw(page)
+            assert current(page)['record']['O04'] == dict(steps=4, gold=True)
+            assert current(page)['id'] == 'O05'
+            other.keyboard.press('m')
+            assert '別のタブ' in other.locator('#notice').text_content()
+            click_button(other, 'undo')
+            click_button(other, 'menu')
+            assert '再読み込み' in other.locator('#dialog').inner_text()
+            assert raw(other) == recent and raw(page) == recent
+            other.reload()
+            click_button(other, 'begin')
+            assert other.locator('#floorName').inner_text() == '鏡の湖'
+            assert raw(other) == recent and raw(other, OLD) == middle
+            other.keyboard.press('m')
+            assert current(other) == dict(json.loads(recent), sound=not json.loads(recent)['sound'])
+            assert not errors, errors
+        finally:
+            other.close()
+    print('未変更なら保存文字列を維持。別タブの更新後は上書きを止め、再読み込みで金と現在地を復元')
 
 
 if __name__ == '__main__':
-    with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright() as pw:
+    with TestServer(('127.0.0.1', 0), Handler) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch()
         try:
@@ -864,11 +962,11 @@ if __name__ == '__main__':
                 names = git('ls-tree', '--name-only', base).decode().splitlines()
                 legacy = {n: git('show', f'{base}/{n}') for n in names if Path(n).suffix in TYPES}
                 server.files = legacy
-                if version in ('0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.8.1'):
+                if version in ('0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.8.1', '0.9.0'):
                     with session(browser) as page:
                         middle, harbor, garden, throne, won, ended, retry, castle = checkpoints(server, page, version)
-                        if version == '0.8.1':
-                            verify_reunion(server, page, retry)
+                        if version in ('0.8.1', '0.9.0'):
+                            verify_reunion(server, page, retry, version)
                     with session(browser) as page:
                         verify_insert(server, page, None, middle)
                     with session(browser) as page:
@@ -890,7 +988,7 @@ if __name__ == '__main__':
                     elif version == '0.7.0':
                         with session(browser) as page:
                             verify_chain(server, browser, page, ended12, forest_start, forest_end, canal_end, legacy)
-                    elif version in ('0.8.0', '0.8.1'):
+                    elif version in ('0.8.0', '0.8.1', '0.9.0'):
                         for stage in CASTLE:
                             with session(browser) as page:
                                 verify_castle_resume(server, page, stage, castle[stage])
@@ -919,6 +1017,7 @@ if __name__ == '__main__':
                     print('旧12面の勝利直後・終幕後・再挑戦、終幕閲覧と全金の達成履歴を確認')
                     verify_partial(server, browser, retry)
                     verify_protection(server, browser, middle)
+                    verify_tabs(server, browser, middle)
         finally:
             browser.close()
             server.shutdown()

@@ -7,7 +7,8 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden}
-body{background:#12132d;color:var(--cream);font:600 17px/1.55 var(--sans);user-select:none;-webkit-tap-highlight-color:transparent}
+/* 端末を回した直後、切り替え前の拡大率がページの実幅に残ることを防ぐ。 */
+body{position:fixed;inset:0;background:#12132d;color:var(--cream);font:600 17px/1.55 var(--sans);user-select:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 h1,h2,h3,p{margin:0}
 h1,h2{font-family:var(--serif);font-weight:900}
@@ -73,7 +74,8 @@ nav button.solo{height:44px}
 #board,#cells,#effects{position:absolute}
 #board{filter:drop-shadow(0 10px 14px #0b0d25aa)}
 #effects{width:750px;height:750px;left:-45px;top:-45px}
-#cells{display:grid;grid-template-columns:repeat(5,1fr);padding:25px;touch-action:none}
+#cells{display:grid;grid-template-columns:repeat(5,1fr);padding:25px}
+#cells,.row{touch-action:none;-webkit-touch-callout:none}
 #cells button{background:none;box-shadow:none;border:0;cursor:default;transition:none}
 #cells button.go{cursor:pointer}
 #cells button:focus-visible{outline-offset:-6px;outline-color:#1e627c}
@@ -97,7 +99,7 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 .life label{margin-right:4px}
 .life .cat{color:var(--aqua)}
 .life .king,.life .crown,.life .echo{color:#ff9aac}
-.contract{display:flex;align-items:center;gap:6px;justify-content:center;color:#ffd892;letter-spacing:.015em;font-size:14.5px;line-height:1.5;margin:7px 0}
+.contract{display:flex;align-items:center;gap:6px;justify-content:center;color:#ffd892;letter-spacing:.01em;font-size:14px;line-height:1.5;margin:7px 0}
 #queue{margin-top:2px}
 .qtitle{font-size:16px;color:#ffdf9c;margin:0 2px 8px}
 .qtitle small{color:#ede4f6;font-size:14px}
@@ -151,6 +153,9 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 #shade{background:#090920ab;backdrop-filter:blur(4px);z-index:10;animation:appear .22s both}
 @keyframes appear{from{opacity:0}to{opacity:1}}
 #dialog{width:550px;text-align:center;padding:35px 38px;transform:translate(-50%,-50%) scale(var(--ds))}
+#dialog[tabindex="-1"]:focus{outline:none}
+/* スクロール領域に下枠の星のはみ出しだけが残らないよう、内側の半分を描く。 */
+#dialog:is(.atlas,.album):after{top:auto;bottom:0;transform:translateX(-50%);height:13px;overflow:hidden;line-height:24px}
 #dialog h2{font-size:36px;letter-spacing:.09em;line-height:1.4;margin:12px auto 18px}
 #dialog p{line-height:1.84;font-size:18px}
 #dialog p+p{margin-top:12px}
@@ -168,6 +173,7 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 #dialog.help{width:760px;padding:18px 41px}
 #dialog.help .actions{margin-top:10px}
 #dialog.help h2{margin:0 auto 10px;font-size:30px;display:flex;align-items:center;gap:9px;justify-content:center}
+.scrollHint{position:absolute;left:1.1em;color:var(--gold);font:700 12px/1.5 var(--sans);letter-spacing:0}
 #dialog .explain{text-align:left;line-height:1.6;font-size:16px}
 .explain div{margin-bottom:6px}
 .explain b{color:var(--aqua);margin-right:12px}
@@ -195,7 +201,10 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 #dialog.end{left:26%;transform:translate(-50%,-50%) scale(var(--end))}
 #shade.ending{background:linear-gradient(90deg,#11172b4a,transparent);backdrop-filter:none}
 #notice{position:fixed;z-index:20;bottom:3%;left:50%;transform:translateX(-50%);border-radius:12px;color:white;background:#161334f7;box-shadow:0 3px 15px #0005;pointer-events:none}
-#notice:not(:empty){padding:7px 16px}
+#notice:not(:empty){padding:7px 16px;width:max-content;max-width:94%;font-size:clamp(14px,1.7vw,17px);text-wrap:balance;text-align:center}
+/* 保存の警告は表紙の操作を隠さず、同じ案内のあるメニューでは重ねない。 */
+#title:not([hidden])~#notice{top:3%;bottom:auto;max-width:calc(94% - 116px)}
+#shade:has(.menu)~#notice{display:none}
 @media(orientation:portrait) and (aspect-ratio < 1/1){
  #marque{top:73%;left:50%}
  #title{background:linear-gradient(transparent 49%,#10103695 68%,#0b0e2970)}
@@ -210,7 +219,77 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  .skilllist canvas{width:33px;height:33px}
  #dialog .explain{font-size:17px}
 }
-@media(max-aspect-ratio:21/25){
+/* 補助画面は盤の縮尺に合わせず、長い説明はダイアログの中で読む。 */
+@media(max-width:620px),(max-height:690px){
+ #dialog:is(.menu,.help,.win,.lose,:has(.advice)):after{top:auto;bottom:0;transform:translateX(-50%);height:13px;overflow:hidden;line-height:24px}
+ #title:not([hidden])~#notice{left:3%;transform:none;max-width:calc(94% - 58px)}
+ #marque .sub button{width:211px;height:61px;font-size:21px}
+ #marque .gold{height:72px;width:344px;font-size:26px}
+ #marque p{margin:24px 0 33px}
+ #dialog.help,#dialog.menu,#dialog:has(.advice),#dialog.win{
+  transform:translate(-50%,-50%);width:min(96vw,490px);padding:20px;
+  max-height:calc(100dvh - 14px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin
+ }
+ #dialog .close{right:9px;top:9px}
+ #dialog.help{width:min(96vw,675px);padding:11px 15px}
+ #dialog.help .nox{width:40px}
+ #dialog .explain{font-size:14px;line-height:1.55}
+ .skilllist{padding:5px}
+ .skilllist span{display:grid;grid-template-columns:2.2em 6em 4em 1fr;min-height:33px;height:auto;line-height:1.3;font-size:14px;gap:5px;padding:2px 0}
+ .skilllist b,.skilllist em{min-width:0}
+ .skilllist canvas{width:2.2em;height:2.2em}
+ #dialog:not(.story,.atlas,.album,.end) h2{font-size:23px;margin:4px auto 8px}
+ #dialog:not(.story,.atlas,.album,.end) .eyebrow{font-size:12px}
+ #dialog:not(.story,.atlas,.album,.end) .actions{gap:8px;margin-top:15px}
+ #dialog:not(.story,.atlas,.album,.end) .actions button{height:41px;font-size:15px;min-width:0;padding:0 18px}
+ #dialog:not(.story,.end) p{font-size:15px}
+ .advice{font-size:15px;gap:10px;margin:14px auto 8px;padding:11px}
+ .advice .nox{width:66px}
+ #dialog .plain{font-size:14px;height:33px;margin-top:10px}
+ #dialog .medal{font-size:13px;gap:4px}
+ #dialog .tally{font-size:14px;padding:7px 2px}
+ .tally b{font-size:20px}
+}
+@media(max-width:490px){
+ #dialog:not(.story,.atlas,.album,.end) .actions button{font-size:14px;padding:0 9px}
+ #dialog.menu.plate .actions button{padding:0 7px}
+ #dialog.help{padding-inline:10px}
+ #dialog.help .explain{font-size:13px;line-height:1.48}
+ #dialog.help .explain div{margin-bottom:4px}
+ .skilllist span{font-size:12px;gap:3px}
+ #dialog.menu,#dialog:has(.advice),#dialog.win{padding:17px 11px}
+ .advice{font-size:14px}
+ .advice .nox{width:54px}
+ #dialog .medal{font-size:clamp(11px,3.25vw,13px);text-wrap:balance}
+ #dialog .medal svg{width:1.35em;height:auto}
+ #dialog.win .scene{font-size:14px;line-height:1.6}
+ #dial{width:94px;height:94px}
+ .celebration .nox{top:46px;left:calc(50% + 41px);width:54px}
+}
+@media(max-width:360px){
+ #dialog.help.plate h2{font-size:20px}
+ #dialog.help .nox{width:32px}
+ .scrollHint{font-size:11px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #dialog.win,#dialog.lose{width:min(96vw,590px);padding:12px 16px}
+ #dialog.win .celebration{position:absolute;top:17px;left:20px}
+ #dial{width:71px;height:71px}
+ .celebration .nox{top:37px;left:56px;width:43px}
+ .celebration:before{display:none}
+ #dialog.win .scene,#dialog.win .promise,#dialog.lose p{line-height:1.4;font-size:13px;margin:3px auto}
+ #dialog.win .eyebrow{width:48%;margin:0 auto}
+ #dialog.win .tally{margin-top:7px;padding:3px 0}
+ #dialog.win .medal,#dialog.win .next{margin-top:6px;font-size:13px}
+ #dialog:is(.win,.lose) .actions{margin-top:6px}
+ #dialog .plain{margin-top:3px;height:26px}
+}
+/* 縦持ち・小型横持ち共通。行動札を横に並べ、下の案内と操作に十分な幅を渡す。 */
+@media(max-aspect-ratio:21/25),(min-aspect-ratio:3/2) and (max-height:580px){
+ #game:not([hidden])~#notice:not(:empty){
+  bottom:calc(50% - 540px * var(--scale));width:calc(616px * var(--scale));
+  padding:6px 8px;font-size:clamp(12px,calc(24px * var(--scale)),17px)
+ }
  #game{width:660px;height:1290px}
  header{height:78px;gap:8px}
  #clock{width:64px;height:64px}
@@ -261,7 +340,25 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  #tools .hint{flex:1}
  #tools kbd{display:none}
  #tools svg{width:26px;height:26px}
- #notice{width:max-content;max-width:94%;font-size:14px}
+}
+@media(min-aspect-ratio:3/2) and (max-height:580px){
+ #game:not([hidden])~#notice:not(:empty){
+  bottom:calc(50% - 209px * var(--pocket));left:calc(50% + 274px * var(--pocket));
+  width:calc(616px * var(--pocket));font-size:clamp(12px,calc(24px * var(--pocket)),17px)
+ }
+ /* 盤は左、札は右。盤の外枠は25/660、演出は各辺45/660だけ外に出す。 */
+ #game{transform:translate(-50%,-50%) scale(var(--pocket));width:1208px;height:625px}
+ header{gap:15px}
+ #hours{display:flex;margin-left:48px}
+ nav{gap:13px}
+ nav button,nav button.solo{height:65px;font-size:23px;padding:0 17px}
+ nav button.solo{width:65px}
+ #floorNo{font-size:20px}
+ #field,aside{top:89px;height:528px}
+ #field{width:528px}
+ #board,#cells{width:100%;height:100%}
+ #cells{padding:20px}
+ #effects{width:600px;height:600px;left:-36px;top:-36px}
 }
 
 /* 旅の地図。小さな画面でも実寸のまま、章の風景を縦に連ねる。 */
@@ -311,7 +408,7 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 .caution{font-size:14px;margin-top:16px;color:#dfdaef}
 #dialog.atlas .actions{margin-top:18px}
 #dialog.atlas .close{top:20px;right:20px}
-@media(max-width:785px){
+@media(max-width:785px),(min-aspect-ratio:3/2) and (max-height:500px){
  #dialog.atlas{width:min(510px,96vw);padding:13px}
  #dialog.atlas .close{right:9px;top:9px}
  #dialog.atlas h2{font-size:21px;gap:7px}
@@ -342,6 +439,45 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  .full .horizon{height:clamp(74px,12dvh,146px)}
  .full .horizon b{margin:0}
  .stopText em{font-size:11px;margin-left:5px}
+}
+@media(max-width:360px){
+ .land{height:90px}
+ .full .stop{min-height:clamp(46px,8dvh,68px);padding:1px 6px;gap:4px}
+ .full .stop canvas{width:39px}
+ .full .stopText b{font-size:15px}
+ .full .stopText{gap:1px}
+ .full .seal{font-size:11px;gap:2px}
+ .full .horizon{margin-bottom:5px}
+ .full .caution{margin-top:5px;font-size:11px}
+ .atlas.full .chartTitle{margin-bottom:5px}
+ #dialog.atlas.full .actions{margin-top:6px}
+}
+/* 小型端末を横にしたときも、地図の下の「旅の絵本」まで一望できるように。 */
+@media(min-aspect-ratio:3/2) and (min-width:550px) and (max-height:500px){
+ #dialog.atlas{width:min(96vw,840px);padding:12px}
+ #dialog.atlas h2{font-size:18px}
+ .atlas .chartTitle{flex-direction:row;align-items:center;margin:0 39px 7px 1px}
+ .atlas .stats{font-size:12px;gap:8px}
+ .atlas .stats span{gap:2px}
+ .lands,.stops{grid-template-columns:repeat(2,1fr);gap:6px}
+ .land{height:clamp(84px,27dvh,136px)}
+ .thread{margin:0 4px 1px}
+ #dialog.atlas .close{top:6px;right:8px}
+ #dialog.atlas .actions{margin-top:8px}
+ #dialog.atlas .actions button{height:37px}
+ .full .horizon{height:clamp(36px,25dvh - 43px,78px);margin-bottom:5px}
+ .horizon>div{display:flex;align-items:center;gap:13px}
+ .horizon b{font-size:18px}
+ .full .stops{gap:4px 6px}
+ .full .stop{min-height:13dvh;padding:1px 6px;gap:4px}
+ .full .stop canvas{width:min(10dvh,47px)}
+ .ordinal{font-size:14px}
+ .stopText{gap:0}
+ .stopText b{font-size:15px}
+ .stopText small,.seal,.caution{font-size:11px}
+ .seal{gap:1px}
+ .full .caution{margin-top:4px}
+ #dialog.atlas.full .actions{margin-top:4px}
 }
 
 /* 王城で差し出された影。敵の番号と行動順から、結び目一つ分離して置く。 */
@@ -375,7 +511,24 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
 #dialog.home h2{margin:6px auto}
 #dialog.home .scene{line-height:1.65;margin:10px auto}
 #dialog.home .actions{margin-top:18px}
-@media(max-aspect-ratio:21/25){
+/* 終幕の下半分（横画面では左半分）に帰り道と文章を残す。 */
+@media(max-width:500px) and (orientation:portrait),(max-height:420px) and (orientation:landscape){
+ #dialog.end{
+  transform:translate(-50%,-50%);font-size:clamp(10px,min(3.4vw,1.81dvh),15px);
+  width:min(96vw,58dvh);padding:.87em .65em;max-height:49dvh;overflow:auto
+ }
+ #dialog.end .eyebrow{font-size:1em;margin:0 auto}
+ #dialog.end h2{font-size:1.7em;margin:.16em auto}
+ #dialog.end .farewell{width:17.5em}
+ #dialog.end .scene{font-size:1em;margin:.42em auto;line-height:1.45}
+ #dialog.end .medal{font-size:1em;margin:.6em auto}
+ #dialog.end .actions{margin-top:.8em;gap:1em}
+ #dialog.end .actions button{font-size:1.13em;min-width:9em;height:2.55em;padding:0 .75em}
+}
+@media(max-height:420px) and (orientation:landscape){
+ #dialog.end{font-size:clamp(10px,min(1.84vw,3.46dvh),14px);width:min(49vw,94dvh);max-height:96dvh}
+}
+@media(max-aspect-ratio:21/25),(min-aspect-ratio:3/2) and (max-height:580px){
  .aided .order{height:181px;gap:7px}
  .row.loan{margin:0 0 0 6px;flex:0 0 116px;height:181px;gap:0}
  .row.loan:before{top:0;bottom:0;left:-8px;right:auto;border:0;border-left:1px dashed #f1cc8f9c}
@@ -485,4 +638,18 @@ aside{right:0;width:416px;padding:17px 21px 20px;display:flex;flex-direction:col
  .leaves i,.leaves canvas{width:36px;height:36px}
  .leaves button b{font-size:clamp(13px,3.7vw,17px)}
  .leaves button:not(:first-child)>svg{display:none}
+}
+/* 横持ちでは9枚を読み順に3列で並べ、下の章と戻り先まで見渡せるようにする。 */
+@media(min-width:550px) and (min-aspect-ratio:3/2) and (max-height:580px){
+ #dialog.album{width:min(96vw,820px);padding:12px 14px}
+ #dialog.album h2{font-size:20px;margin:0 auto 9px}
+ .leaves{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .leaves button,.leaves button:first-child{grid-column:auto;justify-content:start;padding:4px 6px;gap:5px;min-height:clamp(50px,18dvh,72px)}
+ .leaves button svg{flex-shrink:0}
+ .leaves button>svg{display:none}
+ .leaves button small{font-size:12px}
+ .leaves button b{font-size:clamp(14px,2.2vw,17px)}
+ .leaves i,.leaves canvas{width:clamp(36px,6vw,52px);height:clamp(36px,6vw,52px)}
+ #dialog.album .actions{margin-top:9px}
+ #dialog.album .actions .gold{font-size:15px;height:38px}
 }

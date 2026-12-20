@@ -60,7 +60,7 @@ def check(browser, width, height):
             p.mouse.move(2, 2)
         p.wait_for_timeout(115)
         assert p.evaluate("""() => [...document.querySelectorAll(
-            '#dialog,#floorNo,#floorName,#nav,#tools,.row,#guide,.stop,.land,.chartTitle,.atlas .actions,.skilllist span,#marque h1,#marque .sub,#board'
+            '#dialog,#floorNo,#floorName,#nav,#tools,.row,#guide,.stop,.land,.chartTitle,.atlas .actions,#marque h1,#marque .sub,#board'
         )].every(e=>{
             const r=e.getBoundingClientRect();
             return !r.width || (r.left>=-1 && r.right<=innerWidth+1 &&
@@ -74,6 +74,20 @@ def check(browser, width, height):
     screen('title')
     button('help')
     screen('help')
+    # 小さい画面では文字を縮めずに本文をスクロール。各行と末尾のボタンまで読めること。
+    assert p.locator('.skilllist span').count() == 10
+    assert p.locator('#dialog').evaluate("""d=>{
+        const r=d.getBoundingClientRect();
+        const ok=d.scrollTop===0 && d.scrollWidth<=d.clientWidth+1 &&
+          [...d.querySelectorAll('.explain>div,.skilllist span,.actions button')].every(el=>{
+            el.scrollIntoView({block:'nearest',behavior:'instant'});
+            const t=el.getBoundingClientRect();
+            return t.left>=r.left-1 && t.top>=r.top-1 && t.bottom<=r.bottom+1 &&
+              t.right<=r.right+1 && el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1
+          });
+        d.scrollTop=0;
+        return ok;
+    }"""), (width, '手引きの各行と操作')
     button('close')
     button('begin')
     story('prologue')

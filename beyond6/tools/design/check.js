@@ -52,22 +52,27 @@ function compare(group,expected){
     const echo=l.enemies.some(([kind])=>kind==='echo');
     for(const k of ['name','cat','walls','enemies','limit','par','pair','loan'])A.deepEqual(level[k],l[k],l.id+' '+k);
     if(l.loan)A.equal(level.boss,l.boss);
-    const hints=(l.loan||echo)?inspectHints(l):null;
+    const hints=inspectHints(l);
     let layer=[{base:R.start(level),s:M.start(l)}];
     A.deepEqual(layer[0].base.memory,echo?layer[0].s.memory:undefined);
     while(layer.length){
       const next=new Map();
       for(const {base,s} of layer){
         states++;
-        hints?.check(base,s);
+        hints.check(base,s);
         const list=choices(l,s);
-        A.deepEqual(list.map(m=>[m.code,m.k,m.cells]),R.moves(base).map(a=>[''+a.source+a.d,a.kind,a.cells]));
-        for(const m of list){
+        const offered=R.moves(base);
+        A.ok(offered.length,l.id+' 未決着で操作できない');
+        A.deepEqual(list.map(m=>[m.code,m.k,m.cells]),offered.map(a=>[''+a.source+a.d,a.kind,a.cells]));
+        for(const [i,m] of list.entries()){
           const v=R.play(base,m.i,m.d),w=M.play(l,s,m);
-          if(l.loan){
-            A.equal(v.events[0].source,m.i);
-            A.deepEqual(R.play(base,m.i,m.d,false).s,v.s);
-            A.deepEqual(R.preview(base,v.events[0]),v.events[0].after);
+          // 確定前の予告はリラの行動直後。敵は直前までの移動・退場を受けて順に狙い直す。
+          A.equal(v.events[0].source,m.i);
+          A.deepEqual(R.play(base,m.i,m.d,false).s,v.s);
+          A.deepEqual(R.preview(base,offered[i]),v.events[0].after);
+          for(let j=1;j<v.events.length;j++){
+            const {after,...action}=v.events[j];
+            A.deepEqual(R.forecast(v.events[j-1].after,action.actor),action);
           }
           edges++;
           actions+=w.log.length;
@@ -82,7 +87,7 @@ function compare(group,expected){
       }
       layer=Array.from(next.values());
     }
-    hints?.report();
+    hints.report();
   }
   console.log(group.map(l=>l.id).join(' '),'未決着局面・入力・行動',states,edges,actions);
   A.deepEqual([states,edges,actions],expected);
