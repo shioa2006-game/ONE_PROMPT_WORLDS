@@ -95,6 +95,8 @@ button.big { font-size: 20px; padding: 10px 26px; min-width: 220px; }
 .tip b { color: #ffd98a; }
 .tip .ng { color: #ff9a80; font-weight: bold; }
 .tip .okc { color: #a8f0a0; font-weight: bold; }
+.tip .wn { color: #ffc080; font-size: calc(13 * var(--u)); }
+#lanTip .lh { padding: 0 calc(7 * var(--u)); font-size: calc(12.5 * var(--u)); line-height: 1.5; margin-left: calc(2 * var(--u)); }
 .tip .sm { font-size: calc(12.5 * var(--u)); opacity: .9; }
 .tip .hd { display: block; margin-top: calc(5 * var(--u)); color: #d8b878; font-size: calc(12.5 * var(--u)); }
 .tip .lg { display: flex; justify-content: space-between; gap: calc(12 * var(--u)); }
@@ -180,6 +182,8 @@ button.big { font-size: 20px; padding: 10px 26px; min-width: 220px; }
 .mbody { font-size: calc(15 * var(--u)); line-height: 1.7; }
 .mbody table { border-collapse: collapse; }
 .mbody td { padding: 2px calc(10 * var(--u)) 2px 0; vertical-align: top; }
+/* 遊び方の見出しの列は折り返さない（「つなが／り方」のように切れないように） */
+.mbody table.kv td:first-child { white-space: nowrap; }
 .mbody kbd { background: #fff8e8; border: 1px solid #8a6a3e; border-radius: 3px; padding: 0 calc(5 * var(--u)); font-size: calc(13 * var(--u)); }
 .book { display: flex; flex-direction: column; gap: calc(6 * var(--u)); }
 .be { display: flex; gap: calc(10 * var(--u)); padding: calc(6 * var(--u)) calc(8 * var(--u)); background: rgba(255,255,255,.35); border: 1px solid #c8a878; border-radius: 4px; cursor: pointer; }

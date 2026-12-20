@@ -645,6 +645,18 @@
         else res.ends.push({ x: ex, y: ey, st: 'bad' });
       }
       if (!connected) { res.reason = 'どちらの端も、歩ける場所につながっていません'; return finish(res, def); }
+      // 途中の段の横に橋や踊り場があっても、そこからは乗り移れない（下の端の先の一マスだけがつながる）
+      const midPlat = [];
+      res.cells.forEach(([cx, cy], k) => {
+        for (const d of [-1, 1]) {
+          const nx = cx + d;
+          if (!inb(nx, cy) || !(w.F[idx(nx, cy)] & PLAT)) continue;
+          if (k === 0 && nx === B[0] - dir) continue;
+          if (solidAt(w, cx, cy + 1)) continue;   // 段の下がすぐ地面なら、横から歩いて乗れる
+          midPlat.push([nx, cy]);
+        }
+      });
+      if (midPlat.length) res.midPlat = midPlat;
       res.ok = true;
       return finish(res, def);
     }
@@ -664,6 +676,13 @@
       res.ends.push({ x: top[0], y: top[1], st: topOK ? 'ok' : 'bad' }, { x: bot[0], y: bot[1], st: botOK ? 'ok' : 'bad' });
       if (kind === 'lift') {
         if (!topOK || !botOK) { res.reason = '滑車は上と下の両方に乗り場（歩ける場所）が必要です'; return finish(res, def); }
+        // 途中で横を通りすぎる足場（そこでは止まらない）。下の端が地面に立っていれば、そのひとつ上の足場からは一段下りて乗れる
+        const mf = [], grounded = inb(bot[0], bot[1] + 1) && solidAt(w, bot[0], bot[1] + 1);
+        for (const [cx, cy] of res.cells.slice(1, -1)) {
+          if (grounded && cy === bot[1] - 1) continue;
+          for (const d of [-1, 1]) if (inb(cx + d, cy) && (w.F[idx(cx + d, cy)] & STAND)) mf.push([cx + d, cy]);
+        }
+        if (mf.length) res.midFloor = mf;
       } else {
         let mid = false;
         for (const [cx, cy] of res.cells) if (hconn(cx, cy)) mid = true;
@@ -683,7 +702,11 @@
       const grounded = res.cells.some(([cx, cy]) => solidAt(w, cx, cy + 1));
       const n = res.cells.length;
       const maxBoth = w.longBridge ? 28 : 16;
-      res.ends.push({ x: xa - 1, y, st: la ? 'ok' : 'bad' }, { x: xb + 1, y, st: ra ? 'ok' : 'bad' });
+      const jl = sideJoin(w, xa, y, xa - 1, y), jr = sideJoin(w, xb, y, xb + 1, y);
+      const endSt = (j, a) => (j && !j.joined) ? 'mid' : a ? 'ok' : 'bad';
+      res.ends.push({ x: xa - 1, y, st: endSt(jl, la) }, { x: xb + 1, y, st: endSt(jr, ra) });
+      const mids = [jl, jr].filter(j => j && !j.joined).map(j => j.kind);
+      if (mids.length) res.midJoin = mids;
       let max;
       if (la && ra) max = maxBoth; else if (la || ra || grounded) max = 6; else max = 3;
       res.span = (la && ra) ? 'bridge' : (la || ra) ? 'terrace' : 'landing';
@@ -725,6 +748,30 @@
     res.cost = (def.base || 0) + def.cost * (res.cells.length + (res.land ? res.land.length : 0));
     return res;
   }
+  // 足場 (px,py) から、横どなり (nx,ny) の階段・滑車へ、歩いて乗り移れるか（経路の作り buildLinks と同じ決まり）
+  // 階段は下の端の先の一マスからしか、滑車は上と下の端からしか、横にはつながらない。
+  // 階段・滑車のマスでなければ null。支えとして使えるかどうか（橋の長さの決まり）とは別。
+  function sideJoin(w, px, py, nx, ny) {
+    if (!inb(nx, ny)) return null;
+    const i = idx(nx, ny), sid = w.sOcc[i];
+    if (sid < 0) return null;
+    const s = w.structs.get(sid);
+    if (!s || !s.cells) return null;
+    const k = s.cellKind ? s.cellKind.get(i) : s.kind;
+    if (k === 'stairs') {
+      const B = s.cells[0];
+      // 段の下がすぐ地面なら、横から歩いて乗れる
+      return { kind: 'stairs', joined: (w.F[i] & STAND) !== 0 || (nx === B[0] && ny === B[1] && px === B[0] - s.dir && py === B[1]) };
+    }
+    if (k === 'lift') {
+      const top = s.cells[0], bot = s.cells[s.cells.length - 1];
+      // 下の端のひとつ上の高さなら、一段下りて下の端から乗れる（下の端が地面に立っているとき）
+      const stepOn = nx === bot[0] && ny + 1 === bot[1] && (w.F[idx(bot[0], bot[1])] & STAND) !== 0;
+      return { kind: 'lift', joined: (nx === top[0] && ny === top[1]) || (nx === bot[0] && ny === bot[1]) || stepOn };
+    }
+    return null;
+  }
+
   function blockReason(w, c) {
     const [x, y] = c;
     if (!inb(x, y)) return 'マップの外です';
@@ -818,7 +865,7 @@
     PASS, STAND, CLIMB, LADDER, STAIR, LIFT, PLAT, BFLOOR, M, CLIMBISH, PROF,
     idx, inb, create, recompute, solidAt, climbFaceAt, passAt, isNode,
     findPath, nearest, costField, search, snapNode, profFor,
-    addStruct, removeStruct, checkBuilding, checkConnector, findSite, windAt,
+    addStruct, removeStruct, checkBuilding, checkConnector, sideJoin, findSite, windAt,
     plumeCellsFor, chimneyOf, zoneAt, freeAir, platCell, isSolidTer,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

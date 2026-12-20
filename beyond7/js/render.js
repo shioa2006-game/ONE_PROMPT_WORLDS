@@ -1708,8 +1708,16 @@
       const X = e.x * CS + 8, Y = e.y * CS + 8;
       if (e.st === 'ok') { g.fillStyle = 'rgba(120,255,150,0.95)'; ringPix(g, X, Y, 5); }
       else if (e.st === 'land') { g.fillStyle = 'rgba(255,220,120,0.95)'; g.fillRect(X - 4, Y - 4, 8, 1); g.fillRect(X - 4, Y + 3, 8, 1); g.fillRect(X - 4, Y - 4, 1, 8); g.fillRect(X + 3, Y - 4, 1, 8); }
+      else if (e.st === 'mid') noJoinMark(g, X, Y);   // 支えにはなるが、乗り移れない（階段・滑車の途中）
       else crossCell(g, e.x, e.y);
     }
+    for (const [x, y] of (chk.midPlat || []).concat(chk.midFloor || [])) noJoinMark(g, x * CS + 8, y * CS + 8);
+  }
+  // 橙の輪にななめの線：「ふれているが、ここからは乗り移れない」
+  function noJoinMark(g, X, Y) {
+    g.fillStyle = 'rgba(255,170,80,0.95)';
+    ringPix(g, X, Y, 5);
+    for (let k = -3; k <= 3; k++) g.fillRect(X + k, Y - k, 1, 1);
   }
   function ringPix(g, cx, cy, r) {
     for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1); }
@@ -2352,7 +2360,27 @@
     drawWishes(g, S, opts);
     if (opts.gaze) drawGaze(g, S, opts.gaze);
     drawLabels(g, S, opts);
+    if (opts.lanHub) drawLanHub(g, opts.lanHub);
     R.firstFrame = false;
+  }
+  // 夜市の灯の〈道〉を確かめている場所（灯のくわしい表示を開いている間だけ出す）
+  function drawLanHub(g, h) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const ui = R.ui || 1, z = R.zd;
+    const sx = ((h.cell % W) * CS + 8 - R.cam.x) * z, sy = (((h.cell / W) | 0) * CS + 8 - R.cam.y) * z;
+    if (sx < -120 || sy < -80 || sx > R.vw + 120 || sy > R.vh + 80) return;
+    const col = 'rgba(255,226,140,' + (0.75 + 0.25 * Math.sin(R.t * 3)).toFixed(2) + ')';
+    g.strokeStyle = col; g.lineWidth = Math.max(2, z);
+    g.beginPath(); g.arc(sx, sy, 11 * R.dpr * ui, 0, Math.PI * 2); g.stroke();
+    const fs = Math.round(13 * R.dpr * ui);
+    g.font = 'bold ' + fs + 'px "Yu Gothic UI","Meiryo","Hiragino Sans",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'bottom';
+    const tw = g.measureText(h.label).width, th = fs + 6 * R.dpr, top = sy + 14 * R.dpr * ui;
+    const m = tw / 2 + 7 * R.dpr, cx = U.clamp(sx, m, Math.max(m, R.vw - m));
+    g.fillStyle = 'rgba(30,24,18,0.85)';
+    g.fillRect(cx - tw / 2 - 5 * R.dpr, top, tw + 10 * R.dpr, th);
+    g.fillStyle = '#ffe08a';
+    g.fillText(h.label, cx, top + th - 3 * R.dpr);
   }
   // 思い出帳の絵：その場所を小さく描いて残す
   function snapshot(S, cell, w, h) {

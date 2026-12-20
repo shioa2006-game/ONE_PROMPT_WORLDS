@@ -97,7 +97,10 @@
     });
     $('resBox').addEventListener('pointerenter', () => { UI.resTip = true; showResTip(); });
     $('resBox').addEventListener('pointerleave', () => { UI.resTip = false; $('tip').classList.add('hidden'); });
-    $('lanTip').addEventListener('click', (e) => { if (e.target.closest('[data-act="lanclose"]')) { UI.lanPinned = null; renderLanTip(); FM.Audio.sfx('click'); } });
+    $('lanTip').addEventListener('click', (e) => {
+      if (e.target.closest('[data-act="lanclose"]')) { UI.lanPinned = null; renderLanTip(); FM.Audio.sfx('click'); }
+      else if (e.target.closest('[data-act="lanhub"]') && UI.lanPinned) { glideToCell(Sim.comHub(UI.lanPinned)); FM.Audio.sfx('click'); }
+    });
     $('hint').addEventListener('click', (e) => {
       if (!e.target.closest('.hfind')) return;
       const st = S(), a = st && st.hint && st.hint.agent ? Sim.agentById(st, st.hint.agent) : null;
@@ -866,6 +869,10 @@
         else h = '<b>' + esc(def.name) + '</b>　<span class="ng">' + esc(g.chk.reason || '置けません') + '</span>';
         if (g.chk.ok && g.chk.span) h += '<br><span class="sm">' + ({ bridge: '両はしが支えられた橋', terrace: '片側で支えるテラス', landing: '小さな踊り場' }[g.chk.span]) + '・' + g.chk.cells.length + 'マス</span>';
         if (g.chk.ok && g.kind === 'stairs') h += '<br><span class="sm">' + g.chk.cells.length + '段' + (g.chk.land.length ? '・端に踊り場 ' + g.chk.land.length : '') + '</span>';
+        // 支えにはなっていても、歩いてはつながらない所（橙の印）
+        if (g.chk.ok && g.chk.midJoin) h += '<br><span class="wn">' + (g.chk.midJoin.includes('stairs') ? '端が階段の途中の段にかかっています。階段は上と下の端でしかつながらないので、ここからは乗り移れません' : '端が滑車の途中にかかっています。滑車は上と下の端でしか乗り降りできません') + '</span>';
+        if (g.chk.ok && g.chk.midPlat) h += '<br><span class="wn">途中の段が橋や踊り場にふれていますが、階段は上と下の端でしかつながりません（途中からは乗り移れません）</span>';
+        if (g.chk.ok && g.kind === 'lift' && g.chk.midFloor) h += '<br><span class="sm">乗り降りできるのは、上と下の端だけです（途中の足場には止まりません）</span>';
         if (g.warmHere) h += '<br><span style="color:#ffb070">♨ ここには下から温かい煙が届く</span>';
         if (g.chk.ok && k === 'bench' && !UI.moving && Sim.isViewSpot(st, { x: g.x, y: g.y })) h += '<br><span style="color:#a8e0ff">海の見える、眺めのよい場所</span>';
         if (g.chk.wind !== undefined) h += '<br><span class="sm">風 ' + Math.round(g.chk.wind * 100) + '%</span>';
@@ -993,7 +1000,7 @@
     const spec = Object.keys(D.B).filter(k => D.B[k].special === c).map(k => D.B[k].name).join('・');
     const ok = (b) => b ? '<span class="okc">◯</span>' : '<span class="ng">×</span>';
     let h = '<b>' + esc(CN(c)) + 'の灯</b>　' + (L.lit ? '<span class="okc">ともっている</span>' : 'まだ暗い') + (c === 'bee' ? '<span class="sm">（夜市に必須ではない）</span>' : '') + '<br>';
-    h += ok(L.road) + ' <b>道</b>：お年寄りも歩いて風見の広場へ行ける' + (L.road && L.roadCost ? '<span class="sm">（約' + Math.round(L.roadCost) + '秒）</span>' : '<br><span class="sm">はしごやよじ登りでは、お年寄りは通れない</span>') + '<br>';
+    h += ok(L.road) + ' <b>道</b>：お年寄りも、<b>' + esc(hubPlace(st, c)) + '</b>から歩いて風見の広場へ行ける <button class="lh" data-act="lanhub" title="その場所を見る">見る</button>' + (L.road && L.roadCost ? '<span class="sm">（約' + Math.round(L.roadCost) + '秒）</span>' : '<br><span class="sm">はしごやよじ登りでは、お年寄りは通れない</span>') + '<br>';
     h += ok(L.bond) + ' <b>縁</b>：' + (c === 'bee' ? 'ほかの一族に' : 'ほかの一族それぞれに') + '「仲よし」がいる<span class="sm">（3回以上会った相手）</span><br><span class="sm">　' + others.map(o => esc(CN(o)) + ((L.friends || []).includes(o) ? '◯' : '×')).join('　') + '</span><br>';
     h += ok(L.goods) + ' <b>品</b>：自慢の工房の品が、ほかの一族に2回以上売れる<br><span class="sm">　自慢の工房：' + esc(spec) + '　売れた数：' + (L.sales || 0) + '</span>';
     if (st.market.state === 'prep') h += '<br><b>夜市</b>：' + (st.market.day === Sim.dayOf(st) ? '今日' : 'あした') + 'の夕方、風見の広場で！';
@@ -1002,6 +1009,15 @@
     if (t.dataset.h !== h) { t.innerHTML = h; t.dataset.h = h; }
     t.classList.remove('hidden');
     positionLanTip();
+  }
+  // 灯の〈道〉を確かめる場所の名前（その一族の集まり場所。家なら、住んでいる人の名前も添える）
+  function hubPlace(st, c) {
+    const hub = Sim.comHub(c);
+    let t = Story.placeName(st, hub);
+    const b = st.w.bOcc[hub], s = b >= 0 ? st.w.structs.get(b) : null;
+    const ns = s && s.residents ? s.residents.map(id => Sim.agentById(st, id)).filter(Boolean).map(a => a.name) : [];
+    if (ns.length) t += '（' + ns.join('・') + 'の家）';
+    return t;
   }
   // 灯の詳細は、住民などの板が出ているときは、その左どなりに並べて、両方を同時に読めるようにする
   function positionLanTip() {
@@ -1147,11 +1163,11 @@
   function openHelp() {
     openModal('<h2>遊び方</h2>' +
       '<p>あなたは〈風の大工〉。海に面した大きな崖の断面に、三つの一族が別々に暮らしています。住民の暮らしを見守り、どこに何を建てるかを考えて、崖のてっぺん〈風見の広場〉で、はじめての夜市をひらきましょう。</p>' +
-      '<h3>見る</h3><table><tr><td>見渡す</td><td>ドラッグ（右・中ドラッグでも）／ <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>・矢印キー／ 右下の地図をクリック</td></tr><tr><td>拡大・縮小</td><td>マウスホイール ／ <kbd>+</kbd> <kbd>-</kbd></td></tr><tr><td>時間</td><td><kbd>スペース</kbd> とめる・再開 ／ <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 速さ（とめている間は、左上に「一時停止中」と出ます）</td></tr><tr><td>ふみあと表示</td><td><kbd>T</kbd>　一族ごとの人の流れを色で見る</td></tr></table>' +
+      '<h3>見る</h3><table class="kv"><tr><td>見渡す</td><td>ドラッグ（右・中ドラッグでも）／ <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>・矢印キー／ 右下の地図をクリック</td></tr><tr><td>拡大・縮小</td><td>マウスホイール ／ <kbd>+</kbd> <kbd>-</kbd></td></tr><tr><td>時間</td><td><kbd>スペース</kbd> とめる・再開 ／ <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 速さ（とめている間は、左上に「一時停止中」と出ます）</td></tr><tr><td>ふみあと表示</td><td><kbd>T</kbd>　一族ごとの人の流れを色で見る</td></tr></table>' +
       '<h3>住民の願いと目線</h3><p>頭の上のチョークの吹き出しは、住民の願いです（絵は願いの種類：道・建物・居場所・会いに行く・夜市）。吹き出しか住民をクリックすると、その人の〈目線〉をのぞけます。【願い】に叶う条件、【お礼】にもらえる資材が書いてあります。チョークの絵は想像のひとつなので、そのとおりに建てても、別のやり方で叶えてもかまいません。絵のうち点線のところは、いまのままでは岩などにぶつかって建てられない部分です。吹き出しが重なっているときは、板の <b>◀ ▶</b> で、集まった人の願いを順に見られます。吹き出しは <kbd>I</kbd> でしまえます。白いすじ〈ふみあと〉は、住民が何度もよじ登った跡です。朝になると、よく登られた場所に〈ふみあとの札〉が立ちます。</p>' +
       '<h3>資材</h3><p>住民が働くと少しずつ増え、願いを叶える・ちがう一族が出会う・発見があると、まとまって増えます。左上の資材の数にマウスを乗せると、内訳が見られます。撤去すると資材は全額もどります。</p>' +
-      '<h3>建てる</h3><table><tr><td>道</td><td>階段＝斜めにドラッグ／はしご・滑車＝縦にドラッグ／橋・テラス＝横にドラッグ／掘る＝囲む</td></tr><tr><td>建物</td><td>道具を選んでクリック。緑なら置ける、赤なら理由が表示されます</td></tr><tr><td>とめて建てる</td><td>時間をとめたままでも建てられます。願いや夜市の灯は、時間を進めると確かめられます</td></tr><tr><td>取り消し</td><td><kbd>Esc</kbd>・右クリック（移動中の建物 → 道具 → 目線 の順に一つずつ）／ <kbd>Ctrl</kbd>+<kbd>Z</kbd> もとに戻す ／ <kbd>X</kbd> 撤去 ／ <kbd>V</kbd> 移動（資材は全額もどります）</td></tr></table>' +
-      '<h3>夜市の灯</h3><p>右上の三つの灯は、三つの一族の準備です。〈道〉お年寄りも歩いて広場へ行ける、〈縁〉ほかの一族に仲よしがいる、〈品〉自慢の工房の品がほかの一族に売れる――三つそろうと灯がともり、三つの灯がそろうと夜市がひらかれます。</p>' +
+      '<h3>建てる</h3><table class="kv"><tr><td>道</td><td>階段＝斜めにドラッグ／はしご・滑車＝縦にドラッグ／橋・テラス＝横にドラッグ／掘る＝囲む</td></tr><tr><td>建物</td><td>道具を選んでクリック。緑なら置ける、赤なら理由が表示されます</td></tr><tr><td>とめて建てる</td><td>時間をとめたままでも建てられます。願いや夜市の灯は、時間を進めると確かめられます</td></tr><tr><td>つながり方</td><td>階段は、上と下の端でだけ足場につながります（途中の段からは乗り移れません）。はしごは、両側に足場があれば、どの高さでも横に渡れます（お年寄りも）。滑車は、上と下の端でだけ乗り降りできます。建てる前に橙の印が出たところは、ふれていてもつながっていません</td></tr><tr><td>取り消し</td><td><kbd>Esc</kbd>・右クリック（移動中の建物 → 道具 → 目線 の順に一つずつ）／ <kbd>Ctrl</kbd>+<kbd>Z</kbd> もとに戻す ／ <kbd>X</kbd> 撤去 ／ <kbd>V</kbd> 移動（資材は全額もどります）</td></tr></table>' +
+      '<h3>夜市の灯</h3><p>右上の三つの灯は、三つの一族の準備です。〈道〉お年寄りも歩いて広場へ行ける、〈縁〉ほかの一族に仲よしがいる、〈品〉自慢の工房の品がほかの一族に売れる――三つそろうと灯がともり、三つの灯がそろうと夜市がひらかれます。〈道〉は、その一族の集まり場所から確かめます。灯をクリックすると、どこから確かめているかが分かります。</p>' +
       '<h3>そのほか</h3><table><tr><td><kbd>B</kbd> 思い出帳</td><td><kbd>P</kbd> 住民の一覧</td></tr><tr><td><kbd>F</kbd> 選んだ住民を追いかける</td><td><kbd>G</kbd> 目線をのぞく／とじる</td></tr><tr><td><kbd>M</kbd> 音を消す</td><td><kbd>I</kbd> 願いの吹き出しを出す／しまう</td></tr><tr><td colspan="2">朝になると自動でセーブされます。文字の大きさは〈設定〉の「表示の大きさ」で変えられます</td></tr></table>' +
       '<div class="verline">' + esc(D.EDITION) + '　v' + esc(D.VERSION) + '</div>');
   }
@@ -1211,6 +1227,7 @@
       wish: { on: UI.wishOn && !cine(), dim: !!(UI.tool || UI.mode || UI.moving), hide: UI.gaze ? UI.gaze.agent : null, sel: UI.sel, hover: UI.hover, guide: guideId() },
       guide: guideId(),
       glowTrails: UI.glowTrails,
+      lanHub: UI.lanPinned && !cine() ? { cell: Sim.comHub(UI.lanPinned), label: '灯の〈道〉はここから' } : null,
     };
   }
   // チュートリアルで案内している住民（案内が終われば、光も名前も消える）
