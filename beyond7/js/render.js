@@ -16,6 +16,8 @@
     parts: [], known: new Map(), liftPos: {}, lastFrame: {},
     wind: 0.6, windT: 0, expo: null, lm: null, lmg: null, lmBase: null, lmKey: '',
     farWall: null,
+    // 画面に重ねる表示の大きさ（設定の「表示の大きさ」）と、願いのアイコンの当たり判定
+    ui: 1, wishHits: [], wishTop: {}, gfx: [], seenFx: new WeakSet(),
   };
 
   // ---------------- 色 ----------------
@@ -1739,10 +1741,6 @@
       let icon = null, sc = 1;
       if (a.bubble) { icon = a.bubble.icon; const t = a.bubble.t; sc = t < 0.15 ? t / 0.15 : 1; }
       else if (a.act && a.act.type === 'home' && a.act.anim === 'sleepout') icon = 'zzz';
-      else if (a.dream && !a.dream.done && !a.dream.muse && R.zd >= 2 && (!a.act || a.act.phase === 'do')) {
-        const ph = (R.t * 0.35 + hh(a.id.length * 31, a.id.charCodeAt(0)) * 7) % 7;
-        if (ph < 1.3) { icon = 'chalk'; sc = Math.min(1, ph * 4, (1.3 - ph) * 4); }
-      }
       if (!icon) continue;
       const bx = Math.round(a.x) + 2, by = Math.round(a.y) - 33;
       g.save();
@@ -1758,9 +1756,93 @@
       g.restore();
     }
   }
+  // ---------------- 願いのアイコン（画面に対して一定の大きさで、歩いていても出す） ----------------
+  // 9×9 の絵（#＝チョーク）。connect＝道、build＝建物、place＝居場所、meet＝会いに行く、market＝夜市、synergy＝思いつき
+  const WISH_PIX = {
+    connect: ['.......##', '.......#.', '.....###.', '.....#...', '...###...', '...#.....', '.###.....', '.#.......', '##.......'],
+    build: ['....#....', '...###...', '..##.##..', '.##...##.', '..#...#..', '..#.#.#..', '..#.#.#..', '..#####..', '.........'],
+    place: ['.........', '.........', '.#######.', '.#######.', '.........', '.#######.', '.#.....#.', '.#.....#.', '.........'],
+    meet: ['.##...##.', '.##...##.', '.........', '###...###', '###...###', '###...###', '.#.....#.', '.#.....#.', '.........'],
+    market: ['....#....', '...###...', '..#####..', '..#.#.#..', '..#####..', '..#.#.#..', '..#####..', '...###...', '....#....'],
+    synergy: ['....#....', '....#....', '..#.#.#..', '...###...', '#########', '...###...', '..#.#.#..', '....#....', '....#....'],
+  };
+  const wishCache = {};
+  function wishArt(kind, p, hl) {
+    const key = kind + '|' + p + '|' + (hl ? 1 : 0);
+    if (wishCache[key]) return wishCache[key];
+    const c = document.createElement('canvas'); c.width = 13 * p; c.height = 18 * p;
+    const g = c.getContext('2d');
+    const F = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x * p, y * p, w * p, h * p); };
+    const rim = hl ? '#ffe08a' : '#f0ead8', board = '#2e3a36', chalk = '#f6f1e3';
+    F(2, 0, 9, 1, rim); F(2, 12, 9, 1, rim); F(0, 2, 1, 9, rim); F(12, 2, 1, 9, rim);
+    F(1, 1, 1, 1, rim); F(11, 1, 1, 1, rim); F(1, 11, 1, 1, rim); F(11, 11, 1, 1, rim);
+    F(2, 1, 9, 11, board); F(1, 2, 11, 9, board);
+    // 考えごとの泡のしっぽ（左下の頭へ）
+    F(3, 13, 3, 2, rim); F(1, 16, 2, 2, rim);
+    const pix = WISH_PIX[kind] || WISH_PIX.build;
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) if (pix[y][x] === '#') F(2 + x, 2 + y, 1, 1, chalk);
+    wishCache[key] = c;
+    return c;
+  }
+  function drawWishes(g, S, opts) {
+    R.wishHits = []; R.wishTop = {};
+    const wo = opts.wish;
+    if (!wo || !wo.on) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = false;
+    const z = R.zd, p = Math.max(1, Math.round(2 * R.dpr * (R.ui || 1)));
+    const bw = 13 * p, bh = 18 * p;
+    const items = [];
+    for (const a of S.agents) {
+      if (a.hidden || a.cell < 0) continue;
+      const d = a.dream;
+      if (!d || d.done || d.muse) continue;
+      // 気持ちの泡（ハートなど）や眠りの泡が出ているあいだは、そちらを見せる
+      if (a.bubble || (a.act && a.act.anim === 'sleepout')) continue;
+      if (wo.hide === a.id) continue;
+      const sx = (a.x - R.cam.x) * z, sy = (a.y - 23 - R.cam.y) * z;
+      if (sx < -bw || sx > R.vw + bw || sy < -bh || sy > R.vh + bh * 2) continue;
+      items.push({ a, sx, sy, kind: d.kind });
+    }
+    items.sort((p1, p2) => p1.sx - p2.sx || p1.sy - p2.sy);
+    // 近くに集まった人の願いは、ひとつにまとめて人数を出す
+    const cl = [];
+    for (const it of items) {
+      const c = cl.find(c => Math.abs(c.sx - it.sx) < bw * 0.9 && Math.abs(c.sy - it.sy) < bh * 0.6);
+      if (c) c.items.push(it); else cl.push({ sx: it.sx, sy: it.sy, items: [it] });
+    }
+    g.globalAlpha = wo.dim ? 0.35 : 1;
+    const fs = Math.round(11 * R.dpr * (R.ui || 1));
+    for (const c of cl) {
+      const rep = c.items.find(it => it.a.id === wo.sel) || c.items.find(it => it.a.id === wo.hover) || c.items[0];
+      const hl = c.items.some(it => it.a.id === wo.sel || it.a.id === wo.hover);
+      const bob = Math.round(Math.sin(R.t * 1.6 + rep.a.id.length) * 0.6) * p;
+      const x0 = Math.round(rep.sx - 3 * p), y0 = Math.round(rep.sy - bh) + bob;
+      g.drawImage(wishArt(rep.kind, p, hl), x0, y0);
+      if (c.items.length > 1) {
+        const cx = x0 + bw - p, cy = y0 + p;
+        g.fillStyle = '#e8a04a'; g.beginPath(); g.arc(cx, cy, fs * 0.72, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#3a2410'; g.lineWidth = Math.max(1, R.dpr); g.stroke();
+        g.font = 'bold ' + fs + 'px "Yu Gothic UI","Meiryo",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = '#2a1808'; g.fillText(String(c.items.length), cx, cy + R.dpr * 0.5);
+      }
+      for (const it of c.items) R.wishTop[it.a.id] = y0;
+      if (!wo.dim) R.wishHits.push({ x0: x0 / R.dpr, y0: y0 / R.dpr, x1: (x0 + bw) / R.dpr, y1: (y0 + 13 * p) / R.dpr, ids: c.items.map(it => it.a.id) });
+    }
+    g.globalAlpha = 1;
+  }
+  // 画面の座標（CSS px）にある願いのアイコン
+  function pickWish(cx, cy) {
+    for (let k = R.wishHits.length - 1; k >= 0; k--) {
+      const h = R.wishHits[k];
+      if (cx >= h.x0 - 3 && cx <= h.x1 + 3 && cy >= h.y0 - 3 && cy <= h.y1 + 3) return h.ids;
+    }
+    return null;
+  }
+
   function drawLabels(g, S, opts) {
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const fs = Math.round(11 * R.dpr);
+    const fs = Math.round(13 * R.dpr * (R.ui || 1));
     g.font = 'bold ' + fs + 'px "Yu Gothic UI","Meiryo","Hiragino Sans",sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'bottom';
     const lab = (txt, wx, wy, col) => {
@@ -1777,13 +1859,36 @@
       shown.add(id);
       const a = FM.Sim.agentById(S, id);
       if (!a || a.hidden) continue;
-      lab(a.name, a.x, a.y - 24, D.COMS[a.com].color === '#e4b53a' ? '#ffe08a' : A.shade(D.COMS[a.com].color, 1.35));
+      const col = D.COMS[a.com].color === '#e4b53a' ? '#ffe08a' : A.shade(D.COMS[a.com].color, 1.35);
+      if (R.wishTop[id] !== undefined) lab(a.name, a.x, R.cam.y + (R.wishTop[id] - 2 * R.dpr) / R.zd, col);
+      else lab(a.name, a.x, a.y - 24, col);
     }
     // 資材の増減
     const z = R.zd;
-    g.font = 'bold ' + Math.round(12 * R.dpr) + 'px "Yu Gothic UI","Meiryo",sans-serif';
     for (const f of S.fx) {
-      if (f.k !== 'gain') continue;
+      if (f.k !== 'gain' || !f.label || R.seenFx.has(f)) continue;
+      R.seenFx.add(f);
+      R.gfx.push({ x: f.x, y: f.y, n: f.n, label: f.label, kind: f.kind, rt: 0 });
+      if (R.gfx.length > 8) R.gfx.shift();
+    }
+    const ui = R.ui || 1;
+    g.font = 'bold ' + Math.round(14 * R.dpr * ui) + 'px "Yu Gothic UI","Meiryo",sans-serif';
+    for (const f of R.gfx) {
+      f.rt += R.dt;
+      const sx = (f.x - R.cam.x) * z, sy = (f.y - R.cam.y) * z - Math.min(1.2, f.rt) * 18 * R.dpr - 10 * R.dpr;
+      if (sx < -200 || sy < -40 || sx > R.vw + 200 || sy > R.vh + 40) continue;
+      g.globalAlpha = Math.max(0, Math.min(1, (3.4 - f.rt) / 0.6));
+      const txt = '+' + f.n + '  ' + f.label;
+      g.lineWidth = 4 * R.dpr; g.strokeStyle = 'rgba(40,24,16,0.92)';
+      g.strokeText(txt, sx, sy);
+      g.fillStyle = f.kind === 'dream' ? '#ffe27a' : f.kind === 'meet' ? '#ffc0d0' : '#ffd8a0';
+      g.fillText(txt, sx, sy);
+      g.globalAlpha = 1;
+    }
+    R.gfx = R.gfx.filter(f => f.rt < 3.4);
+    g.font = 'bold ' + Math.round(12 * R.dpr * ui) + 'px "Yu Gothic UI","Meiryo",sans-serif';
+    for (const f of S.fx) {
+      if (f.k !== 'gain' || f.label) continue;
       const t = f.t;
       const sx = (f.x - R.cam.x) * z, sy = (f.y - R.cam.y) * z - t * 14 * R.dpr;
       if (sx < -40 || sy < -40 || sx > R.vw + 40 || sy > R.vh + 40) continue;
@@ -2053,6 +2158,41 @@
     g.stroke();
     g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = Math.max(1, lw * 0.5);
     g.stroke();
+    drawGoalMarks(g, S, d, S2, U.clamp((p - 0.5) * 2, 0, 1));
+  }
+  // 願いの条件（どこからどこまで・どのあたりに）を、黄色いチョークで示す
+  function drawGoalMarks(g, S, d, S2, al) {
+    const t = d.test;
+    if (!t || al <= 0) return;
+    const ui = R.ui || 1;
+    const col = 'rgba(255,226,140,' + (0.95 * al).toFixed(2) + ')';
+    g.font = 'bold ' + Math.round(13 * R.dpr * ui) + 'px "Yu Gothic UI","Meiryo",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'bottom';
+    // below: 札を円の下に出す（出発点には本人が立っていて、名札が上に出るため）
+    const mark = (cell, txt, below) => {
+      const [sx, sy] = S2((cell % W) * CS + 8, ((cell / W) | 0) * CS + 8);
+      g.strokeStyle = col; g.lineWidth = Math.max(2, R.zd);
+      g.beginPath(); g.arc(sx, sy, 9 * R.dpr * ui, 0, Math.PI * 2); g.stroke();
+      const tw = g.measureText(txt).width, th = 17 * R.dpr * ui;
+      const top = below ? sy + 12 * R.dpr * ui : sy - 12 * R.dpr * ui - th;
+      g.fillStyle = 'rgba(30,36,34,' + (0.8 * al).toFixed(2) + ')';
+      g.fillRect(sx - tw / 2 - 4 * R.dpr, top, tw + 8 * R.dpr, th);
+      g.fillStyle = col; g.fillText(txt, sx, top + th - 2 * R.dpr);
+    };
+    const good = t.good || (t.t === 'reach' && d.key && d.key.indexOf('long_') === 0);
+    if (t.t === 'reach') {
+      if (t.from !== undefined) mark(t.from, good ? '家' : 'ここから', true);
+      if (t.to !== undefined) mark(t.to, good ? 'いまの売り場' : 'ここまで');
+    } else if (t.t === 'near') {
+      const ax = t.at % W, ay = (t.at / W) | 0;
+      const [x0, y0] = S2((ax - t.r) * CS, (ay - 6) * CS), [x1, y1] = S2((ax + t.r + 1) * CS, (ay + 7) * CS);
+      g.save();
+      g.setLineDash([6 * R.dpr, 5 * R.dpr]); g.strokeStyle = col; g.lineWidth = Math.max(2, R.zd * 0.8);
+      g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      g.restore();
+      g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = col;
+      g.fillText('このあたりに', x0 + 6 * R.dpr, y0 + 4 * R.dpr);
+    }
   }
 
   // ---------------- 1フレーム ----------------
@@ -2103,6 +2243,7 @@
     if (opts.grid) drawGrid(g, opts.grid, 4);
     drawGhost(g, S, v, opts.ghost);
     drawBubbles(g, S, v, opts);
+    drawWishes(g, S, opts);
     if (opts.gaze) drawGaze(g, S, opts.gaze);
     drawLabels(g, S, opts);
     R.firstFrame = false;
@@ -2240,6 +2381,6 @@
 
   FM.Render = {
     R, init, resize, frame, snapshot, screenToWorld, worldToScreen, centerOn, setZoom, zoomLevels, clampCam, view,
-    pickAgent, pickStruct, pickMarker, drawMinimap, resetWorld, warmChunks, skyAt, chalkBuilding,
+    pickAgent, pickStruct, pickMarker, drawMinimap, resetWorld, warmChunks, skyAt, chalkBuilding, pickWish,
   };
 })(window);

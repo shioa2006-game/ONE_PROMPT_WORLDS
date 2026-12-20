@@ -705,7 +705,8 @@
         if (y >= SEA - 1) { res.bad.push([x, y]); continue; }
         if (w.bOcc[idx(x, y - 1)] >= 0 && y - 1 >= 0) { res.bad.push([x, y]); continue; }
         res.cells.push([x, y]);
-        cost += t === T.RUBBLE ? 1 : (t === T.SAND || t === T.SOIL) ? 2 : 3;
+        const dc = D.ECON.dig;
+        cost += t === T.RUBBLE ? dc.rubble : (t === T.SAND || t === T.SOIL) ? dc.soft : dc.rock;
       }
       res.cost = cost;
       if (res.cells.length + res.bad.length > 60) { res.reason = '一度に掘れるのは60マスまで'; return res; }

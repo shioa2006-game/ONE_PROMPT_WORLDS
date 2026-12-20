@@ -39,7 +39,20 @@
     drag: null, press: null, mouse: { x: 0, y: 0, in: false }, moving: null, ghost: null, glide: null,
     lastFeed: 0, banners: [], bannerT: 0, keys: {}, seenUnlock: {}, panelT: 0, hudT: 0, zoneName: '', zoneT: 0,
     lanPinned: null, gazeCount: 0, pendingThumb: [], glowTrails: 0, toastT: 0,
+    // 設定：表示の大きさ・願いのアイコン
+    uiScale: 1, wishOn: true, hoverWish: null, resTip: false, lastGainObj: undefined, resGainT: 0,
   };
+  const UI_SCALES = [0.9, 1, 1.15, 1.3];
+  // 画面の幅に入りきる大きさの上限（道具箱と右の詳しい板が重ならない範囲）
+  function uiCap() { return Math.max(0.9, Math.min(1.3, (G.innerWidth / 2 - 20) / 568)); }
+  function applyUiScale(v) {
+    UI.uiScale = UI_SCALES.includes(v) ? v : 1;
+    const eff = Math.min(UI.uiScale, uiCap());
+    UI.uiEff = Math.round(eff * 1000) / 1000;
+    document.documentElement.style.setProperty('--ui', String(UI.uiEff));
+    Rn.R.ui = UI.uiEff;
+  }
+  G.addEventListener('resize', () => applyUiScale(UI.uiScale));
   const S = () => UI.M.S;
 
   // ---------------- 初期化 ----------------
@@ -77,6 +90,8 @@
       UI.follow = false;
       e.stopPropagation();
     });
+    $('resBox').addEventListener('pointerenter', () => { UI.resTip = true; showResTip(); });
+    $('resBox').addEventListener('pointerleave', () => { UI.resTip = false; $('tip').classList.add('hidden'); });
     $('lanterns').addEventListener('click', (e) => {
       const el = e.target.closest('.lan');
       if (!el) return;
@@ -284,6 +299,7 @@
       case 'p': openPeople(); break;
       case 'h': openHelp(); break;
       case 'm': FM.Audio.setMute(!FM.Audio.A.muted); toast(FM.Audio.A.muted ? '音を消しました（M）' : '音を出します（M）'); break;
+      case 'i': UI.wishOn = !UI.wishOn; saveSettings(); toast(UI.wishOn ? '住民の願いを頭の上に出します（I）' : '願いのアイコンをしまいました（I でもどす）'); break;
       case 'x': setMode(UI.mode === 'del' ? null : 'del'); break;
       case 'v': setMode(UI.mode === 'move' ? null : 'move'); break;
       case 'z': doUndo(); break;
@@ -318,6 +334,9 @@
       if (s && (UI.mode === 'del' || s.kind === 'building')) UI.hoverStruct = s.id;
       return;
     }
+    UI.hoverWish = null;
+    const wids = Rn.pickWish(UI.mouse.x, UI.mouse.y);
+    if (wids) { UI.hoverWish = wids; UI.hover = nextWish(wids); return; }
     const a = Rn.pickAgent(st, m.wx, m.wy);
     if (a) { UI.hover = a.id; return; }
     const mk = Rn.pickMarker(st, m.wx, m.wy);
@@ -326,6 +345,8 @@
     if (s) UI.hoverStruct = s.id;
   }
 
+  // 願いのアイコンが重なっているときは、クリックするたびに次の人へ
+  function nextWish(ids) { const k = ids.indexOf(UI.sel); return ids[(k + 1) % ids.length]; }
   function click(m, e) {
     const st = S();
     // 移動の途中：置く
@@ -361,7 +382,9 @@
       toast(D.B[s.type].name + 'を持ち上げました。置きたい場所をクリック（Esc でやめる）');
       return;
     }
-    // ふつうのクリック：住民 → 札 → 建物
+    // ふつうのクリック：願いのアイコン → 住民 → 札 → 建物
+    const wids = Rn.pickWish(e.clientX, e.clientY);
+    if (wids) { const wa = Sim.agentById(st, nextWish(wids)); if (wa) { selectAgent(wa); return; } }
     const a = Rn.pickAgent(st, m.wx, m.wy);
     if (a) { selectAgent(a); return; }
     const mk = Rn.pickMarker(st, m.wx, m.wy);
@@ -476,7 +499,8 @@
     UI.gazeCount++;
     FM.Audio.sfx('chalk');
     st.flags.gazed = (st.flags.gazed || 0) + 1;
-    // 本人と想像の両方が見えるように（必要なら少し引く）
+    // 本人と想像の両方が見えるように（必要なら少し引く）。パネルの大きさが決まってから
+    renderPanel(true);
     frameGaze(a, d);
     UI.follow = false;
     if (st.hint && st.hint.id === 'piko' && a.id === 'piko') { st.hint = null; Story.setHint(st, 'build'); }
@@ -502,7 +526,7 @@
     let x0 = a.x - 24, x1 = a.x + 24, y0 = a.y - 48, y1 = a.y + 8;
     if (d) for (const [cx, cy] of dreamPoints(d)) { x0 = Math.min(x0, cx * CS - 8); x1 = Math.max(x1, cx * CS + 24); y0 = Math.min(y0, cy * CS - 24); y1 = Math.max(y1, cy * CS + 24); }
     // 画面のうち、パネル・道具箱・案内にかくれない部分
-    const L = 390, Rt = 330, T0 = 60, B0 = 175;
+    const { L, Rt, T0, B0 } = freeArea();
     const uw = Math.max(320, G.innerWidth - L - Rt), uh = Math.max(240, G.innerHeight - T0 - B0);
     const lv = Rn.zoomLevels();
     let z = R.zd;
@@ -511,8 +535,24 @@
     if (z !== R.zd) { Rn.setZoom(z); UI.gazeZoom.set = z; }
     // 見えている部分のまん中に来るように
     const ucx = (L + G.innerWidth - Rt) / 2, ucy = (T0 + G.innerHeight - B0) / 2;
-    const cx = (x0 + x1) / 2 + (G.innerWidth / 2 - ucx) * R.dpr / R.zd, cy = (y0 + y1) / 2 + (G.innerHeight / 2 - ucy) * R.dpr / R.zd;
+    let cx = (x0 + x1) / 2 + (G.innerWidth / 2 - ucx) * R.dpr / R.zd, cy = (y0 + y1) / 2 + (G.innerHeight / 2 - ucy) * R.dpr / R.zd;
+    // 想像が大きすぎて入りきらないときは、本人が見える所にずらす
+    const k = R.dpr / R.zd, mg = 60;
+    const ax = (a.x - cx) / k + G.innerWidth / 2, ay = (a.y - 12 - cy) / k + G.innerHeight / 2;
+    if (ax < L + mg) cx -= (L + mg - ax) * k; else if (ax > G.innerWidth - Rt - mg) cx += (ax - (G.innerWidth - Rt - mg)) * k;
+    if (ay < T0 + mg) cy -= (T0 + mg - ay) * k; else if (ay > G.innerHeight - B0 - mg) cy += (ay - (G.innerHeight - B0 - mg)) * k;
     UI.glide = { x: cx, y: cy };
+  }
+  // 画面のうち、板（知らせ・パネル・道具箱など）にかくれない部分の余白（CSS px）
+  function freeArea() {
+    const vis = (id) => { const el = $(id); if (!el || el.classList.contains('hidden') || !el.offsetWidth) return null; return el.getBoundingClientRect(); };
+    let L = 20, Rt = 20, T0 = 20, B0 = 20;
+    const tl = vis('topL'); if (tl) T0 = Math.max(T0, tl.bottom + 10);
+    const fe = vis('feed'); if (fe && $('feed').children.length) L = Math.max(L, fe.right + 10);
+    const hi = vis('hint'); if (hi) L = Math.max(L, hi.right + 10);
+    const pa = vis('panel'); if (pa) Rt = Math.max(Rt, G.innerWidth - pa.left + 10);
+    const tb = vis('toolbar'); if (tb) B0 = Math.max(B0, G.innerHeight - tb.top + 10);
+    return { L, Rt, T0, B0 };
   }
   function endGaze() {
     UI.gaze = null;
@@ -575,21 +615,30 @@
     fr.sort((x, y) => y.n - x.n);
     const frH = fr.slice(0, 8).map(o => '<span class="friend" style="border-left:3px solid ' + D.COMS[o.b.com].color + '">' + esc(o.b.name) + (o.n >= 3 ? ' ♥' : '') + '</span>').join('') || '<span class="sub2">まだほかの一族の知り合いはいない</span>';
     const d = UI.gaze && UI.gaze.agent === a.id ? UI.gaze.dream : (a.dream && !a.dream.done ? a.dream : null);
-    let board = '';
-    if (d) {
-      const head = d.done ? '叶った想像' : d.muse ? 'ふと思ったこと' : '思い描いていること';
-      board = '<div class="board"><div class="bh">' + head + (UI.gaze ? '' : '（クリックで目線をのぞく）') + '</div>' + esc(d.text) + (d.done ? '<br>――かたちになった！' : '') + '</div>';
-      if (UI.gazeCount <= 3 && !d.muse) board += '<div class="sub2" style="margin-top:4px">チョークの絵は、この人の想像です。同じ願いを別のかたちで叶えてもかまいません。</div>';
-    }
+    const board = d ? wishBoard(st, a, d) : '';
+    const doneN = a.dreamsDone.filter(k => k !== 'muse').length;
     return '<button class="x" data-act="close">×</button>' +
       '<h3><canvas class="por" width="48" height="48"></canvas><span>' + esc(a.name) + '<br><span class="sub2">' + esc(CN(a.com)) + '・' + AGE[a.age] + (a.traits.length ? '・' + esc(a.traits.join('・')) : '') + '</span></span></h3>' +
       '<div class="row"><span class="lab">気分</span><span class="mood"><i style="width:' + Math.round(a.mood) + '%"></i></span></div>' +
       '<div class="row"><span class="lab">いま</span>' + esc(act) + '</div>' +
-      '<div class="row"><span class="lab">家</span>' + (home ? esc(home.nature ? '昔からの家' : '新しい家') : '家がない') + (job ? '　<span class="lab">仕事</span>' + esc(D.B[job.type].name) : '') + '</div>' +
-      '<div class="row"><span class="lab">記録</span>よじ登り ' + a.stats.climb + '回・出会い ' + a.stats.meets + '人' + (a.dreamsDone.length ? '・叶った想像 ' + a.dreamsDone.filter(k => k !== 'muse').length : '') + '</div>' +
-      '<div class="row"><span class="lab">知り合い</span>' + frH + '</div>' +
       board +
+      '<div class="row"><span class="lab">家</span>' + (home ? esc(home.nature ? '昔からの家' : '新しい家') : '家がない') + (job ? '　<span class="lab">仕事</span>' + esc(D.B[job.type].name) : '') + '</div>' +
+      '<div class="row"><span class="lab">記録</span>よじ登り ' + a.stats.climb + '回・出会い ' + a.stats.meets + '人' + (doneN ? '・叶った願い ' + doneN : '') + '</div>' +
+      '<div class="row"><span class="lab">知り合い</span>' + frH + '</div>' +
       '<div class="btns"><button data-act="gaze">' + (UI.gaze ? '目線をとじる（G）' : '目線をのぞく（G）') + '</button><button data-act="follow" class="' + (UI.follow ? 'on' : '') + '">追いかける（F）</button></div>';
+  }
+  // 願いの板：住民のことば ＋【願い】（叶う条件）＋【お礼】
+  function wishBoard(st, a, d) {
+    if (d.muse) return '<div class="board muse"><div class="bh">ひとりごと（お願いではありません）</div>' + esc(d.text) + '</div>';
+    const g = Story.dreamGoal(st, a, d);
+    let h = '<div class="board"><div class="bh">' + (d.done ? '叶った願い' : '願いごと' + (UI.gaze ? '' : '（クリックで目線をのぞく）')) + '</div>' + esc(d.text) + (d.done ? '<br>――かたちになった！' : '');
+    if (g && !d.done) {
+      h += '<div class="goal"><div><span class="gk">【願い】</span>' + esc(g.goal) + '</div>' + (g.note ? '<div class="gnote">' + esc(g.note) + '</div>' : '') +
+        '<div class="gr"><span class="gk">【お礼】</span><span class="v">' + esc(g.reward) + '</span></div></div>';
+    }
+    h += '</div>';
+    if (UI.gazeCount <= 3 && !d.done) h += '<div class="sub2" style="margin-top:4px">チョークの絵は、この人の想像のひとつです。【願い】がかなえば、別のかたちでもかまいません。</div>';
+    return h;
   }
   function structPanel(st, s) {
     const btn = (s.nature ? '' : (s.kind === 'building' ? '<button data-act="move">移動</button>' : '') + '<button data-act="del">撤去（資材 +' + (s.cost || 0) + '）</button>');
@@ -673,7 +722,8 @@
       const a = Sim.agentById(st, UI.gaze.agent);
       if (a && !a.hidden) {
         const [sx, sy] = Rn.worldToScreen(a.x, a.y - 12);
-        const m = 40, L = 390 + m, Rt = G.innerWidth - 330 - m, T0 = 60 + m, B0 = G.innerHeight - 175 - m;
+        const fa = freeArea();
+        const m = 40, L = fa.L + m, Rt = G.innerWidth - fa.Rt - m, T0 = fa.T0 + m, B0 = G.innerHeight - fa.B0 - m;
         let dx = 0, dy = 0;
         if (sx < L) dx = sx - L; else if (sx > Rt) dx = sx - Rt;
         if (sy < T0) dy = sy - T0; else if (sy > B0) dy = sy - B0;
@@ -704,13 +754,20 @@
     if (UI.bannerT > 0) { UI.bannerT -= dt; if (UI.bannerT <= 0) hideBanner(); }
     if (!UI.curBanner && UI.banners.length && !document.body.classList.contains('cine')) showBanner(UI.banners.shift());
     if (UI.toastT > 0) { UI.toastT -= dt; if (UI.toastT <= 0) $('toast').classList.add('hidden'); }
+    // 資材の増え方の一行。大きな知らせ（バナー）が出ている間は、そちらに「資材 +n」が出るので重ねない
+    if (UI.resGainT > 0) UI.resGainT -= dt;
+    $('resGain').classList.toggle('on', UI.resGainT > 0 && !UI.curBanner);
     updateHint(st);
     // 目線モード中の案内
     const gb = $('gazeBar');
+    document.body.classList.toggle('gazing', !!UI.gaze);
     if (UI.gaze) {
       const a = Sim.agentById(st, UI.gaze.agent);
       gb.textContent = (a ? a.name : '') + 'の目線 ― 時間はゆっくり流れます。道具を選べば、絵を見ながら建てられます（Esc でもどる）';
       gb.classList.remove('hidden');
+      const pa = $('panel');
+      const pr = pa && !pa.classList.contains('hidden') && pa.offsetWidth ? pa.getBoundingClientRect() : null;
+      if (pr) { gb.style.left = (pr.left / 2) + 'px'; gb.style.maxWidth = (pr.left - 30) + 'px'; } else { gb.style.left = ''; gb.style.maxWidth = ''; }
       if (UI.gaze.dream && UI.gaze.dream.done && !UI.gaze.doneShown) { UI.gaze.doneShown = true; renderPanel(true); }
     } else gb.classList.add('hidden');
   }
@@ -727,6 +784,7 @@
   function updateTip() {
     const tip = $('tip');
     const st = S();
+    if (UI.resTip) return;
     if (!UI.mouse.in) return;
     let h = '';
     const g = UI.ghost;
@@ -741,6 +799,7 @@
         if (g.chk.ok && g.chk.span) h += '<br><span class="sm">' + ({ bridge: '両はしが支えられた橋', terrace: '片側で支えるテラス', landing: '小さな踊り場' }[g.chk.span]) + '・' + g.chk.cells.length + 'マス</span>';
         if (g.chk.ok && g.kind === 'stairs') h += '<br><span class="sm">' + g.chk.cells.length + '段' + (g.chk.land.length ? '・端に踊り場 ' + g.chk.land.length : '') + '</span>';
         if (g.warmHere) h += '<br><span style="color:#ffb070">♨ ここには下から温かい煙が届く</span>';
+        if (g.chk.ok && k === 'bench' && !UI.moving && Sim.isViewSpot(st, { x: g.x, y: g.y })) h += '<br><span style="color:#a8e0ff">海の見える、眺めのよい場所</span>';
         if (g.chk.wind !== undefined) h += '<br><span class="sm">風 ' + Math.round(g.chk.wind * 100) + '%</span>';
       } else if (isRoad(k)) {
         h = '<b>' + esc(def.name) + '</b>　<span class="sm">' + ({ stairs: '斜めにドラッグ', ladder: '縦にドラッグ', lift: '縦にドラッグ（上下に乗り場）', plat: '横にドラッグ', dig: 'ドラッグで囲む' }[k]) + '</span>';
@@ -750,6 +809,12 @@
       h = s ? (s.nature ? '<span class="ng">昔からあるものは撤去できません</span>' : '<b>' + esc(Story.structName(s)) + '</b> を撤去（資材 +' + (s.cost || 0) + '）') : '撤去したいものをクリック';
     } else if (UI.mode === 'move') {
       h = '動かしたい建物をクリック';
+    } else if (UI.hoverWish) {
+      const ns = UI.hoverWish.map(id => Sim.agentById(st, id)).filter(Boolean);
+      if (ns.length === 1) {
+        const g = Story.dreamGoal(st, ns[0], ns[0].dream);
+        h = '<b>' + esc(ns[0].name) + 'の願い</b>' + (g ? '<br>' + esc(g.goal) : '') + '<br><span class="sm">クリックで、くわしく見る</span>';
+      } else if (ns.length) h = '<b>' + ns.length + '人の願い</b><br>' + ns.map(a => esc(a.name)).join('・') + '<br><span class="sm">クリックするたびに、ひとりずつ見られます</span>';
     } else if (UI.hover) {
       const a = Sim.agentById(st, UI.hover);
       if (a) h = '<b>' + esc(a.name) + '</b>（' + esc(CN(a.com)) + '・' + AGE[a.age] + '）<br>' + esc(a.act ? (a.act.phase === 'go' ? a.act.purpose || a.act.label : a.act.label) || '' : '') + '<br><span class="sm">クリックで目線をのぞく</span>';
@@ -778,6 +843,14 @@
     di.style.boxShadow = night ? 'inset -5px -2px 0 #2a2a4a' : '0 0 6px #ffd060';
     const rt = $('resText');
     if (+rt.textContent !== st.res) { rt.textContent = st.res; rt.classList.add('flash'); setTimeout(() => rt.classList.remove('flash'), 300); }
+    const Lg = Sim.ledger(st), last = Lg.recent[Lg.recent.length - 1] || null;
+    if (UI.lastGainObj === undefined) UI.lastGainObj = last;
+    else if (last && last !== UI.lastGainObj) {
+      UI.lastGainObj = last;
+      $('resGain').textContent = '+' + last.n + '　' + last.label;
+      UI.resGainT = 3.2;
+    }
+    if (UI.resTip) showResTip();
     $('popText').textContent = st.agents.length;
     document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', SPEEDS[+b.dataset.sp] === st.speed));
     renderLanterns(st);
@@ -789,12 +862,41 @@
     const R = Rn.R;
     const cx = Math.floor((R.cam.x + R.vw / R.zd / 2) / CS), cy = Math.floor((R.cam.y + R.vh / R.zd / 2) / CS);
     const z = Wd.zoneAt(cx, cy);
-    if (z !== UI.zoneName) { UI.zoneName = z; UI.zoneT = 3; $('zone').textContent = z; $('zone').style.opacity = 1; }
+    if (z !== UI.zoneName) {
+      UI.zoneName = z; UI.zoneT = 3; const ze = $('zone'); ze.textContent = z; ze.style.opacity = 1;
+      ze.classList.remove('fit');
+      const zr = ze.getBoundingClientRect(), tl = $('topL').getBoundingClientRect(), tr = $('topR').getBoundingClientRect();
+      if (zr.left < tl.right + 8 || zr.right > tr.left - 8) {
+        ze.classList.add('fit');
+        ze.style.left = (tl.right + 8) + 'px'; ze.style.width = Math.max(60, tr.left - tl.right - 16) + 'px';
+      } else { ze.style.left = ''; ze.style.width = ''; }
+    }
     if (UI.zoneT > 0) { UI.zoneT -= 0.25; if (UI.zoneT <= 0) $('zone').style.opacity = 0; }
     $('miniLabel').textContent = z + (st.market.state === 'prep' ? '　夜市：' + (st.market.day === Sim.dayOf(st) ? '今日の夕方' : 'あした') : st.market.state === 'on' ? '　夜市の夜！' : '');
     Rn.drawMinimap($('mini'), st);
     if (UI.lanPinned) renderLanTip();
     $('btnTrail').classList.toggle('on', UI.trailView);
+  }
+  // 資材の内訳（資材の数にマウスを乗せると出る）
+  function showResTip() {
+    const st = S();
+    if (!st) return;
+    const L = Sim.ledger(st), K = D.GAIN_KINDS;
+    const sum = (o) => Object.values(o || {}).reduce((s, v) => s + v, 0);
+    const row = (l, v, out) => '<span class="lg"><span>' + l + '</span><span class="v' + (out ? ' out' : '') + '">' + v + '</span></span>';
+    const kinds = (o) => Object.keys(o || {}).sort((x, y) => o[y] - o[x]).slice(0, 5).map(k => row('　' + esc(K[k] || k), '+' + o[k])).join('');
+    let h = '<b>資材 ' + st.res + '</b>';
+    h += '<span class="hd">きょう（' + Sim.dayOf(st) + '日目）</span>' + row('入った', '+' + sum(L.today.in)) + kinds(L.today.in) + (L.today.out ? row('建てるのに使った', '−' + L.today.out, true) : '');
+    if (L.today.refund) h += row('撤去・もとに戻すで、もどった', '+' + L.today.refund);
+    if (L.yday) h += '<span class="hd">きのう</span>' + row('入った ／ 使った', '+' + sum(L.yday.in) + ' ／ −' + L.yday.out);
+    if (L.recent.length) h += '<span class="hd">最近まとまって入った分</span>' + L.recent.slice().reverse().slice(0, 4).map(r => row('　' + esc(r.label || K[r.kind] || ''), '+' + r.n)).join('');
+    h += '<span class="hd">資材のふやし方</span><span class="sm">住民が働くと少しずつ増えます。住民の願いを叶える・ちがう一族が出会う・発見があると、まとまって増えます。撤去すると資材は全額もどります。</span>';
+    const tip = $('tip');
+    if (tip.dataset.h !== h) { tip.innerHTML = h; tip.dataset.h = h; }
+    tip.classList.remove('hidden');
+    const r = $('resBox').getBoundingClientRect();
+    tip.style.left = Math.max(6, Math.min(G.innerWidth - tip.offsetWidth - 6, r.left - 8)) + 'px';
+    tip.style.top = (r.bottom + 12) + 'px';
   }
   function renderLanterns(st) {
     const coms = D.MAIN_COMS.concat(st.beeKnown ? ['bee'] : []);
@@ -865,6 +967,8 @@
     const b = $('banner');
     b.querySelector('.bt').textContent = f.title || 'できごと';
     b.querySelector('.bx').textContent = body(f);
+    b.querySelector('.bgain').textContent = f.gain ? '資材 +' + f.gain : '';
+    b.querySelector('.bgain').style.display = f.gain ? '' : 'none';
     b.querySelector('.bgo').style.display = f.cell >= 0 ? '' : 'none';
     b.classList.remove('hidden');
     b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
@@ -914,7 +1018,8 @@
   }
   function openPeople() {
     const st = S();
-    let h = '<h2>崖町の住民</h2>';
+    const wn = st.agents.filter(a => a.dream && !a.dream.done && !a.dream.muse).length;
+    let h = '<h2>崖町の住民</h2><div style="margin:-6px 0 6px;font-size:calc(13 * var(--u));color:#7a5a3a">願いのある住民：' + wn + '人（✎）。クリックすると、その人の願いを見に行きます。</div>';
     for (const c of Sim.COM_KEYS) {
       const list = st.agents.filter(a => a.com === c);
       if (!list.length) continue;
@@ -922,7 +1027,9 @@
       h += '<h3 style="color:' + D.COMS[c].dark + '">' + esc(D.COMS[c].full) + '（' + list.length + '人）</h3><div class="ppl">';
       for (const a of list) {
         const act = a.hidden && a.act && a.act.type === 'home' ? '眠っている' : a.act ? (a.act.label || '') : '';
-        h += '<div class="pe" data-id="' + a.id + '"><canvas width="24" height="24" data-por="' + a.id + '"></canvas><div><div class="pn">' + esc(a.name) + ' <span style="font-weight:normal;font-size:11px">' + AGE[a.age] + '</span></div><div>' + esc(act) + '</div>' + (a.dream && !a.dream.done && !a.dream.muse ? '<div style="color:#4a6a5a;font-size:11px">✎ 想像している</div>' : '') + '</div></div>';
+        const g = a.dream && !a.dream.done && !a.dream.muse ? Story.dreamGoal(st, a, a.dream) : null;
+        const gs = g ? (g.goal.length > 40 ? g.goal.slice(0, 39) + '…' : g.goal) : '';
+        h += '<div class="pe" data-id="' + a.id + '"><canvas width="24" height="24" data-por="' + a.id + '"></canvas><div><div class="pn">' + esc(a.name) + ' <span style="font-weight:normal;font-size:calc(12 * var(--u))">' + AGE[a.age] + '</span></div><div>' + esc(act) + '</div>' + (g ? '<div class="pw">✎ ' + esc(gs) + '</div>' : '') + '</div></div>';
       }
       h += '</div>';
     }
@@ -938,10 +1045,11 @@
     openModal('<h2>遊び方</h2>' +
       '<p>あなたは〈風の大工〉。海に面した大きな崖の断面に、三つの一族が別々に暮らしています。住民の暮らしを見守り、どこに何を建てるかを考えて、崖のてっぺん〈風見の広場〉で、はじめての夜市をひらきましょう。</p>' +
       '<h3>見る</h3><table><tr><td>見渡す</td><td>ドラッグ（右・中ドラッグでも）／ <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>・矢印キー／ 右下の地図をクリック</td></tr><tr><td>拡大・縮小</td><td>マウスホイール ／ <kbd>+</kbd> <kbd>-</kbd></td></tr><tr><td>時間</td><td><kbd>スペース</kbd> とめる・再開 ／ <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 速さ</td></tr><tr><td>ふみあと表示</td><td><kbd>T</kbd>　一族ごとの人の流れを色で見る</td></tr></table>' +
-      '<h3>住民の目線</h3><p>住民をクリックすると、その人の〈目線〉をのぞけます。チョークで描かれた絵は、その人の想像です。そのとおりに建ててもいいし、別のやり方で叶えてもかまいません。白いすじ〈ふみあと〉は、住民が何度もよじ登った跡です。朝になると、よく登られた場所に〈ふみあとの札〉が立ちます。</p>' +
+      '<h3>住民の願いと目線</h3><p>頭の上のチョークの吹き出しは、住民の願いです（絵は願いの種類：道・建物・居場所・会いに行く・夜市）。吹き出しか住民をクリックすると、その人の〈目線〉をのぞけます。【願い】に叶う条件、【お礼】にもらえる資材が書いてあります。チョークの絵は想像のひとつなので、そのとおりに建てても、別のやり方で叶えてもかまいません。吹き出しは <kbd>I</kbd> でしまえます。白いすじ〈ふみあと〉は、住民が何度もよじ登った跡です。朝になると、よく登られた場所に〈ふみあとの札〉が立ちます。</p>' +
+      '<h3>資材</h3><p>住民が働くと少しずつ増え、願いを叶える・ちがう一族が出会う・発見があると、まとまって増えます。左上の資材の数にマウスを乗せると、内訳が見られます。撤去すると資材は全額もどります。</p>' +
       '<h3>建てる</h3><table><tr><td>道</td><td>階段＝斜めにドラッグ／はしご・滑車＝縦にドラッグ／橋・テラス＝横にドラッグ／掘る＝囲む</td></tr><tr><td>建物</td><td>道具を選んでクリック。緑なら置ける、赤なら理由が表示されます</td></tr><tr><td>取り消し</td><td><kbd>Esc</kbd>・右クリック ／ <kbd>Ctrl</kbd>+<kbd>Z</kbd> もとに戻す ／ <kbd>X</kbd> 撤去 ／ <kbd>V</kbd> 移動（資材は全額もどります）</td></tr></table>' +
       '<h3>夜市の灯</h3><p>右上の三つの灯は、三つの一族の準備です。〈道〉お年寄りも歩いて広場へ行ける、〈縁〉ほかの一族に仲よしがいる、〈品〉自慢の工房の品がほかの一族に売れる――三つそろうと灯がともり、三つの灯がそろうと夜市がひらかれます。</p>' +
-      '<h3>そのほか</h3><table><tr><td><kbd>B</kbd> 思い出帳</td><td><kbd>P</kbd> 住民の一覧</td></tr><tr><td><kbd>F</kbd> 選んだ住民を追いかける</td><td><kbd>G</kbd> 目線をのぞく／とじる</td></tr><tr><td><kbd>M</kbd> 音を消す</td><td>朝になると自動でセーブされます</td></tr></table>' +
+      '<h3>そのほか</h3><table><tr><td><kbd>B</kbd> 思い出帳</td><td><kbd>P</kbd> 住民の一覧</td></tr><tr><td><kbd>F</kbd> 選んだ住民を追いかける</td><td><kbd>G</kbd> 目線をのぞく／とじる</td></tr><tr><td><kbd>M</kbd> 音を消す</td><td><kbd>I</kbd> 願いの吹き出しを出す／しまう</td></tr><tr><td colspan="2">朝になると自動でセーブされます。文字の大きさは〈設定〉の「表示の大きさ」で変えられます</td></tr></table>' +
       '<div class="verline">' + esc(D.EDITION) + '　v' + esc(D.VERSION) + '</div>');
   }
   function openSettings(fromTitle) {
@@ -949,7 +1057,10 @@
     let h = '<h2>設定</h2>' +
       '<div class="setrow"><span style="width:90px">音楽</span><input type="range" id="sBgm" min="0" max="100" value="' + Math.round(A2v.vol.bgm * 100) + '"></div>' +
       '<div class="setrow"><span style="width:90px">効果音</span><input type="range" id="sSfx" min="0" max="100" value="' + Math.round(A2v.vol.sfx * 100) + '"></div>' +
-      '<div class="setrow"><label><input type="checkbox" id="sMute"' + (A2v.muted ? ' checked' : '') + '> 音を消す（M）</label></div>';
+      '<div class="setrow"><label><input type="checkbox" id="sMute"' + (A2v.muted ? ' checked' : '') + '> 音を消す（M）</label></div>' +
+      '<div class="setrow"><span style="min-width:calc(90 * var(--u))">表示の大きさ</span><span class="seg">' + UI_SCALES.map(v => '<button data-ui="' + v + '" class="' + (v === UI.uiScale ? 'on' : '') + '">' + Math.round(v * 100) + '%</button>').join('') + '</span></div>' +
+      (UI.uiEff < UI.uiScale ? '<div class="setrow" style="opacity:.8;font-size:calc(13 * var(--u))">この画面の大きさでは、' + Math.round(UI.uiEff * 100) + '% で表示しています。</div>' : '') +
+      '<div class="setrow"><label><input type="checkbox" id="sWish"' + (UI.wishOn ? ' checked' : '') + '> 住民の願いを頭の上に出す（I）</label></div>';
     if (!fromTitle) h += '<div class="mbtns"><button id="sSave">セーブする</button><button id="sTitle">セーブしてタイトルへ</button></div>';
     h += '<div class="mbtns"><button id="sClear">セーブデータを消す</button></div><div id="sMsg" style="margin-top:8px;font-size:13px"></div>';
     h += '<div class="verline">ふみあと崖町 ' + esc(D.EDITION) + '　v' + esc(D.VERSION) + '（セーブと設定は原作 game49 とは別に保存されます）</div>';
@@ -957,6 +1068,11 @@
     $('sBgm').addEventListener('input', (e) => { FM.Audio.setVol('bgm', e.target.value / 100); saveSettings(); });
     $('sSfx').addEventListener('input', (e) => { FM.Audio.setVol('sfx', e.target.value / 100); FM.Audio.sfx('click'); saveSettings(); });
     $('sMute').addEventListener('change', (e) => { FM.Audio.setMute(e.target.checked); saveSettings(); });
+    $('sWish').addEventListener('change', (e) => { UI.wishOn = e.target.checked; saveSettings(); });
+    $('modal').querySelectorAll('button[data-ui]').forEach(b => b.addEventListener('click', () => {
+      applyUiScale(+b.dataset.ui); saveSettings(); FM.Audio.sfx('click');
+      $('modal').querySelectorAll('button[data-ui]').forEach(x => x.classList.toggle('on', +x.dataset.ui === UI.uiScale));
+    }));
     if (!fromTitle) {
       $('sSave').addEventListener('click', () => { const ok = FM.Save.save(S()); $('sMsg').textContent = ok ? 'セーブしました。' : 'セーブできませんでした（ブラウザの保存領域が使えません）。'; });
       $('sTitle').addEventListener('click', () => { FM.Save.save(S()); closeModal(); UI.M.toTitle(); });
@@ -966,8 +1082,20 @@
       FM.Save.clear(); $('sMsg').textContent = 'セーブデータを消しました。'; UI.M.refreshTitle && UI.M.refreshTitle();
     });
   }
-  function saveSettings() { try { G.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ vol: FM.Audio.A.vol, muted: FM.Audio.A.muted })); } catch (e) { } }
-  function loadSettings() { try { const s = JSON.parse(G.localStorage.getItem(SETTINGS_KEY) || 'null'); if (s) { FM.Audio.A.vol = s.vol; FM.Audio.A.muted = !!s.muted; } } catch (e) { } }
+  function saveSettings() { try { G.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ vol: FM.Audio.A.vol, muted: FM.Audio.A.muted, ui: UI.uiScale, wish: UI.wishOn })); } catch (e) { } }
+  function loadSettings() {
+    try {
+      const s = JSON.parse(G.localStorage.getItem(SETTINGS_KEY) || 'null');
+      if (s) {
+        // 形のおかしい値（手で書きかえた・壊れた設定）は使わない
+        const v = s.vol, okv = (x) => typeof x === 'number' && isFinite(x);
+        if (v && okv(v.bgm) && okv(v.sfx)) FM.Audio.A.vol = { bgm: Math.max(0, Math.min(1, v.bgm)), sfx: Math.max(0, Math.min(1, v.sfx)) };
+        FM.Audio.A.muted = !!s.muted; if (s.wish === false) UI.wishOn = false;
+        applyUiScale(UI_SCALES.includes(+s.ui) ? +s.ui : 1);
+      }
+      else applyUiScale(1);
+    } catch (e) { applyUiScale(1); }
+  }
 
   function toggleTrail() { UI.trailView = !UI.trailView; toast(UI.trailView ? 'ふみあと表示：色は一族、白いすじはよじ登り（T でもどる）' : 'ふつうの表示にもどしました'); FM.Audio.sfx('click'); }
 
@@ -977,6 +1105,7 @@
       ghost: UI.ghost, ghostId: UI.moving ? UI.moving.id : null, demolish: UI.mode === 'del',
       grid: (UI.tool || UI.moving) && UI.mouse.in && UI.mouse.cell ? UI.mouse.cell : null,
       trailView: UI.trailView, gaze: UI.gaze ? Object.assign({}, UI.gaze, { dim: !UI.tool }) : null,
+      wish: { on: UI.wishOn && !cine(), dim: !!(UI.tool || UI.mode || UI.moving), hide: UI.gaze ? UI.gaze.agent : null, sel: UI.sel, hover: UI.hover },
       glowTrails: UI.glowTrails,
     };
   }
@@ -984,6 +1113,7 @@
     UI.tool = null; UI.mode = null; UI.sel = null; UI.selStruct = null; UI.selMarker = null; UI.gaze = null; UI.follow = false;
     UI.trailView = false; UI.drag = null; UI.moving = null; UI.ghost = null; UI.glide = null; UI.lastFeed = 0; UI.banners = []; hideBanner();
     UI.seenUnlock = {}; UI.gazeCount = 0; UI.pendingThumb = []; UI.glowTrails = 0; UI.lanPinned = null;
+    UI.hoverWish = null; UI.lastGainObj = undefined; UI.resGainT = 0; $('resGain').classList.remove('on');
     $('feed').innerHTML = ''; $('panel').classList.add('hidden'); $('lanTip').classList.add('hidden');
     $('lanterns').dataset.key = ''; $('tools').dataset.key = '';
   }

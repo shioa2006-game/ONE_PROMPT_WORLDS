@@ -29,7 +29,7 @@
       v: 1, seed, rngState: seed,
       w: Wd.create(seed),
       time: 6.0, speed: 1,
-      res: 80, resTotal: 0,
+      res: D.ECON.start, resTotal: 0, ledger: newLedger(1),
       agents: [], nextAgent: 1,
       met: {}, unlocked: {}, unlockDone: {},
       tr: { walk: new Float32Array(N), climb: new Float32Array(N), day: new Float32Array(N), com: [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)] },
@@ -51,6 +51,23 @@
     // 子どもたちは朝のうちから遊びに出る
     return S;
   }
+
+  // ---------------- 資材の帳簿（どこから増えて、どこへ使ったか） ----------------
+  function newLedger(day) { return { day, today: { in: {}, out: 0, refund: 0 }, yday: null, recent: [] }; }
+  function ledger(S) {
+    if (!S.ledger) S.ledger = newLedger(dayOf(S));
+    return S.ledger;
+  }
+  function noteGain(S, kind, n, label) {
+    const L = ledger(S);
+    L.today.in[kind] = (L.today.in[kind] || 0) + n;
+    // ふだんの仕事・品づくり・商いは数が多いので、合計だけを残す
+    if (kind === 'work' || kind === 'craft' || kind === 'trade') return;
+    L.recent.push({ n, kind, label: label || '', day: dayOf(S), h: Math.floor(hourOf(S) * 4) / 4 });
+    if (L.recent.length > 6) L.recent.shift();
+  }
+  function noteSpend(S, n) { ledger(S).today.out += n; }
+  function noteRefund(S, n) { ledger(S).today.refund += n; }
 
   function spawnAgent(S, r, homeId) {
     const a = {
@@ -323,6 +340,7 @@
       if (planMarket(S, a)) return;
     }
     if (sleepTime(S, a)) { goHome(S, a, true); return; }
+    if (a.wishTrip && tryWishTrip(S, a)) return;
     if (h >= 12 && h < 13 && a.ate !== dayOf(S) && a.age !== 'child') { a.ate = dayOf(S); startAct(S, a, { type: 'eat', anim: 'eat', dur: 7 + S.rng() * 4, label: 'お昼ごはん' }); return; }
     if (a.age === 'adult') {
       if (h < 17.2) {
@@ -343,6 +361,17 @@
     }
     // どれもできない：その場で一休み
     startAct(S, a, { type: 'idle', anim: 'idle', dur: 4 + S.rng() * 4, label: 'ひと休み' });
+  }
+
+  // 叶った願いのもとへ（新しい道を通る・新しい建物を使う）
+  function tryWishTrip(S, a) {
+    const t = a.wishTrip;
+    a.wishTrip = null;
+    if (!t || S.time > t.until) return false;
+    if (t.bld !== undefined && t.bld !== null && !S.w.structs.has(t.bld)) return false;
+    // 品のあこがれ：ふだんの買い物と同じように、近くなった店へ実際に買いに行く
+    if (t.type === 'buy') return startAct(S, a, { type: 'buy', target: t.cell, anim: 'trade', dur: 3.5, label: t.label, purpose: t.label, good: t.good, bld: t.bld === null ? undefined : t.bld, hub: t.hub, wish: t.arrive || 1 });
+    return startAct(S, a, { type: t.sit ? 'sit' : 'play', target: t.cell, anim: t.anim || 'look', dur: 10 + S.rng() * 8, label: t.label, purpose: t.label, bld: t.bld === null ? undefined : t.bld, wish: t.arrive || 1 });
   }
 
   function goHome(S, a, sleep) {
@@ -710,6 +739,10 @@
       if (b && b.type === 'bench' && b.view && a.age === 'elder') FM.Story.discover(S, 'viewbench', a.cell, a);
     }
     if (act.type === 'play' && act.watch) FM.Story.discover(S, 'hammerkids', a.cell, a);
+    if (act.wish) {
+      a.bubble = { icon: 'note', t: 0, dur: 2.4 };
+      if (typeof act.wish === 'string') FM.Story.note(S, act.wish, 'use', a.cell, { who: a.id });
+    }
     if (act.type === 'social' && act.bld) {
       const b = S.w.structs.get(act.bld);
       if (b && b.type === 'tavern') FM.Story.checkTavern(S, b);
@@ -717,11 +750,12 @@
     FM.Story.onArrive(S, a, act);
   }
 
-  function gain(S, amount, cell, kind) {
+  function gain(S, amount, cell, kind, label) {
     S.res += amount; S.resTotal += amount;
+    noteGain(S, kind, amount, label);
     if (cell !== undefined && cell >= 0) {
       const [x, y] = xy(cell);
-      S.fx.push({ k: 'gain', x: x * CS + 8, y: y * CS, n: amount, t: 0, kind });
+      S.fx.push({ k: 'gain', x: x * CS + 8, y: y * CS, n: amount, t: 0, kind, label: label || '' });
       if (S.fx.length > 60) S.fx.shift();
     }
   }
@@ -881,6 +915,8 @@
   }
 
   function daily(S) {
+    const L = ledger(S);
+    L.yday = L.today; L.today = { in: {}, out: 0, refund: 0 }; L.day = dayOf(S);
     FM.Story.dawn(S);
     S.tr.day.fill(0);
     S.purpose.clear();
@@ -956,6 +992,7 @@
       s = Wd.addStruct(w, { kind: spec.kind, cells: spec.kind === 'ladder' || spec.kind === 'lift' ? chk.cells : chk.cells, dir: chk.dir, land: chk.land, cost: chk.cost, span: chk.span, built: S.time });
     }
     S.res -= chk.cost;
+    noteSpend(S, chk.cost);
     S.stats.builds++;
     if (!opts || !opts.noUndo) S.undo.push({ op: 'build', id: s.id });
     if (S.undo.length > 30) S.undo.shift();
@@ -990,6 +1027,7 @@
     }
     Wd.removeStruct(S.w, id);
     S.res += s.cost || 0;
+    noteRefund(S, s.cost || 0);
     if (!opts || !opts.noUndo) S.undo.push({ op: 'demolish', spec });
     afterWorldChange(S);
     return { ok: true, refund: s.cost || 0 };
@@ -1036,8 +1074,13 @@
     if (u.op === 'build') { const r = demolish(S, u.id, { noUndo: true }); return Object.assign({ undone: '建設' }, r); }
     if (u.op === 'demolish') {
       const sp = u.spec;
+      const c = sp.cost || 0;
+      // 撤去を取り消すと資材がまた要る。足りないときは、あとで戻せるように残しておく
+      if (S.res < c) { S.undo.push(u); return { ok: false, reason: '資材が足りないので、まだもとに戻せません（あと' + (c - S.res) + '）' }; }
+      if (!canRestore(S, sp)) return { ok: false, reason: 'その場所にほかのものがあるので、もとに戻せません' };
       const s = Wd.addStruct(S.w, sp);
-      S.res -= sp.cost || 0;
+      S.res -= c;
+      noteSpend(S, c);
       if (s.kind === 'building') {
         s.residents = []; s.workers = [];
         if (s.type === 'house') assignHouse(S, s);
@@ -1049,10 +1092,28 @@
       const s = S.w.structs.get(u.id);
       if (!s) return { ok: false };
       const r = moveBuilding(S, u.id, u.x, u.y);
-      S.undo.pop();
+      // 動かしなおしたぶんの記録は残さない（失敗したときは何も積まれていない）
+      if (r.ok) S.undo.pop();
       return Object.assign({ undone: '移動' }, r);
     }
     return { ok: false };
+  }
+
+  // 撤去したものを、もとの場所にもう一度置けるか
+  function canRestore(S, sp) {
+    const w = S.w;
+    if (sp.kind === 'building') return Wd.checkBuilding(w, sp.type, sp.x, sp.y).ok;
+    if (sp.kind === 'dig') {
+      const inDig = new Set(sp.cells.map(([x, y]) => idx(x, y)));
+      for (const [x, y] of sp.cells) {
+        const i = idx(x, y);
+        if (w.bOcc[i] >= 0 || w.sOcc[i] >= 0) return false;
+        if (y > 0 && w.bOcc[idx(x, y - 1)] >= 0 && !inDig.has(idx(x, y - 1))) return false;
+      }
+      return true;
+    }
+    for (const [x, y] of sp.cells.concat(sp.land || [])) if (!Wd.freeAir(w, x, y)) return false;
+    return true;
   }
 
   function afterWorldChange(S) {
@@ -1110,7 +1171,7 @@
   FM.Sim = {
     newGame, update, tick, build, demolish, moveBuilding, undo, choose, assignJobs, assignHouse,
     hourOf, dayOf, isNight, metComs, agentById, buildings, bSpot, bFloorCell, homeCell, comHub, anchor,
-    planPath, startAct, gain, spawnAgent, setCell, rescue, afterWorldChange, secPerHour, isViewSpot,
+    planPath, startAct, gain, spawnAgent, shopsFor, ledger, canRestore, setCell, rescue, afterWorldChange, secPerHour, isViewSpot,
     COM_KEYS, CI, xy,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

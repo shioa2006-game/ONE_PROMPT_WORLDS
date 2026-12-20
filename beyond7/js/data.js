@@ -46,7 +46,7 @@
     ladder: { name: 'はしご', cost: 1, desc: '安くて速い。お年寄りは使えない。縦にドラッグ。', elder: 0 },
     plat: { name: '橋・テラス', cost: 2, desc: '横にドラッグ。両端が岩につけば長い橋、片側だけならテラス。', elder: 1 },
     lift: { name: '滑車', cost: 1, base: 18, desc: '縄と籠で一気に上り下り。だれでも使える。縦にドラッグ。', elder: 1, unlock: 'fish_fire' },
-    dig: { name: '掘る', cost: 3, desc: '岩を掘ってトンネルや部屋を作る。瓦礫は安く、黒い玄武岩は掘れない。', unlock: 'dig' },
+    dig: { name: '掘る', cost: 2, desc: '岩を掘ってトンネルや部屋を作る。瓦礫は1マス1、岩や土は1マス2。黒い玄武岩は掘れない。', unlock: 'dig' },
   };
 
   const GOODS = {
@@ -114,7 +114,17 @@
     { name: '崖の奥', x0: 0, x1: 200, y0: 0, y1: 120 },
   ];
 
-  FM.D = { W, H, CS, T, COMS, MAIN_COMS, PLAZA, B, R, GOODS, UNLOCKS, ROSTER, NAMES, TRAITS, ZONES, SEA: 100,
+  // 資材のやりくり（v0.2.0 で調整。値と理由は DEVELOPMENT_NOTES.md）
+  // start：はじめの資材／dream・dreamExact：願いのお礼（思い描いた場所の近くなら dreamExact）
+  // dig：掘る費用（1マスあたり。soft は土と砂）
+  const ECON = { start: 160, dream: 14, dreamExact: 20, dig: { rubble: 1, soft: 2, rock: 2 } };
+  // 資材がふえた理由の名前（資材の表示にのせる）
+  const GAIN_KINDS = {
+    work: 'ふだんの仕事', craft: '工房の品づくり', trade: '商い', dream: '願いのお礼', meet: 'はじめての出会い',
+    disc: '発見', lantern: '夜市の灯', arrive: '新しい住民', refund: '撤去・もとに戻す',
+  };
+
+  FM.D = { W, H, CS, T, COMS, MAIN_COMS, PLAZA, B, R, GOODS, UNLOCKS, ROSTER, NAMES, TRAITS, ZONES, SEA: 100, ECON, GAIN_KINDS,
     // Beyond7 の版（タイトル画面・設定に表示し、セーブにも記録する）
-    EDITION: 'BEYOND 07', VERSION: '0.1.0' };
+    EDITION: 'BEYOND 07', VERSION: '0.2.0' };
 })(typeof window !== 'undefined' ? window : globalThis);

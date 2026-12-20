@@ -42,7 +42,7 @@
       met: S.met, unlocked: S.unlocked, unlockDone: S.unlockDone,
       markers: S.markers, book: S.book.map(e => Object.assign({}, e, { thumb: e.thumb && e.thumb.length < 16000 ? e.thumb : null })),
       discover: S.discover, lantern: S.lantern, stats: S.stats, market: S.market, flags: S.flags,
-      beeKnown: S.beeKnown, beeSeen: S.beeSeen, markerId: S.markerId, hint: S.hint || null,
+      beeKnown: S.beeKnown, beeSeen: S.beeSeen, markerId: S.markerId, hint: S.hint || null, ledger: S.ledger || null,
       rng: S.rng.state(),
       world: { ter: U.rleEncode(w.ter), bg: U.rleEncode(w.bg), nextId: w.nextId, longBridge: w.longBridge, structs },
       tr: { walk: packF(S.tr.walk), climb: packF(S.tr.climb), day: packF(S.tr.day), com: S.tr.com.map(packF) },
@@ -83,6 +83,10 @@
       beeKnown: !!d.beeKnown, beeSeen: !!d.beeSeen, markerId: d.markerId || 0, hint: d.hint || null,
       feed: [], fx: [], trips: [], undo: [],
     });
+    // v0.1.0 のセーブには帳簿がない：その日の分から記録をはじめる
+    S.ledger = d.ledger || { day: Math.floor(d.time / 24) + 1, today: { in: {}, out: 0, refund: 0 }, yday: null, recent: [] };
+    // 灯のお礼は一度だけ。v0.1.0 のセーブでともっている灯は、お礼を受け取りずみとみなす
+    for (const c in S.lantern) { const L = S.lantern[c]; if (L && L.lit) L.paid = 1; }
     S.lastHour = Math.floor(S.time);
     S.rng.setState(d.rng);
     unpackF(d.tr.walk, S.tr.walk); unpackF(d.tr.climb, S.tr.climb); unpackF(d.tr.day, S.tr.day);

@@ -15,7 +15,7 @@
     o = o || {};
     const e = { id: S.book.length + 1, day: SIM().dayOf(S), hour: SIM().hourOf(S), text, kind, cell: cell === undefined ? -1 : cell, big: !!o.big, who: o.who, title: o.title || '', thumb: null };
     if (!o.noBook) S.book.push(e);
-    S.feed.push({ id: evId++, text, kind, cell: e.cell, big: !!o.big, title: o.title || '', who: o.who, t: 0 });
+    S.feed.push({ id: evId++, text, kind, cell: e.cell, big: !!o.big, title: o.title || '', who: o.who, t: 0, gain: o.gain || 0 });
     if (S.feed.length > 40) S.feed.splice(0, S.feed.length - 40);
     return e;
   }
@@ -40,8 +40,8 @@
     if (S.discover[key]) return false;
     S.discover[key] = { day: SIM().dayOf(S), by: a ? a.id : null };
     const d = DISC[key];
-    event(S, d.text, 'disc', cell, { big: true, title: '発見：' + d.name, who: a ? a.id : undefined });
-    SIM().gain(S, 5, cell, 'disc');
+    event(S, d.text, 'disc', cell, { big: true, title: '発見：' + d.name, who: a ? a.id : undefined, gain: 5 });
+    SIM().gain(S, 5, cell, 'disc', '発見：' + d.name);
     return true;
   }
   function checkTavern(S, b) {
@@ -68,8 +68,8 @@
     const key = a.com < b.com ? a.com + '_' + b.com : b.com + '_' + a.com;
     if (!S.met[key]) {
       S.met[key] = { day: SIM().dayOf(S), a: a.id, b: b.id };
-      event(S, a.name + '（' + CN(a.com) + '）と' + b.name + '（' + CN(b.com) + '）が、はじめて言葉をかわした。', 'firstmeet', a.cell, { big: true, title: 'はじめての出会い：' + CN(a.com) + ' × ' + CN(b.com), who: a.id });
-      SIM().gain(S, 6, a.cell, 'meet');
+      event(S, a.name + '（' + CN(a.com) + '）と' + b.name + '（' + CN(b.com) + '）が、はじめて言葉をかわした。', 'firstmeet', a.cell, { big: true, title: 'はじめての出会い：' + CN(a.com) + ' × ' + CN(b.com), who: a.id, gain: 6 });
+      SIM().gain(S, 6, a.cell, 'meet', CN(a.com) + 'と' + CN(b.com) + 'の出会い');
       if (a.com === 'fire' || b.com === 'fire') unlock(S, 'dig');
       if (UNLOCK_BY_PAIR[key]) unlock(S, UNLOCK_BY_PAIR[key]);
       if (a.com === 'bee' || b.com === 'bee') { S.beeKnown = true; unlock(S, 'bee'); }
@@ -171,8 +171,11 @@
       const lit = L.road && L.bond && L.goods;
       if (lit && !L.lit) {
         L.lit = true;
-        event(S, CN(c) + 'の灯がともった。' + { fish: '漁師たちも、お年寄りまで崖の上へのぼって来られる。', fire: '火使いたちが、空の下の広場へ歩いて来られる。', vine: '蔦編みたちの自慢の品が、夜市を待っている。', bee: '蜂飼いたちも、夜市に蜜を持ってこられる。' }[c], 'lantern', idx(D.PLAZA[0], D.PLAZA[1]), { big: true, title: '夜市の灯：' + CN(c) });
-        SIM().gain(S, 12, idx(D.PLAZA[0], 24), 'lantern');
+        if (!L.paid) {
+          L.paid = 1;
+          event(S, CN(c) + 'の灯がともった。' + { fish: '漁師たちも、お年寄りまで崖の上へのぼって来られる。', fire: '火使いたちが、空の下の広場へ歩いて来られる。', vine: '蔦編みたちの自慢の品が、夜市を待っている。', bee: '蜂飼いたちも、夜市に蜜を持ってこられる。' }[c], 'lantern', idx(D.PLAZA[0], D.PLAZA[1]), { big: true, title: '夜市の灯：' + CN(c), gain: 12 });
+          SIM().gain(S, 12, idx(D.PLAZA[0], 24), 'lantern', CN(c) + 'の灯');
+        } else note(S, CN(c) + 'の灯が、ふたたびともった。', 'lantern', idx(D.PLAZA[0], D.PLAZA[1]));
         unlock(S, 'stall');
       } else if (!lit && L.lit && S.market.state === 'none') {
         L.lit = false;
@@ -308,7 +311,7 @@
       const how = { fish: '舟に乗って', fire: '坑道の奥の村から', vine: '風に乗って', bee: '東の野をこえて' }[c];
       event(S, how + '、' + CN(c) + 'の' + name + 'が引っ越してきた。新しい家に住むらしい。', 'arrive', idx(e[0], e[1]), { who: a.id, title: '新しい住民' });
       S.stats.arrivals++;
-      SIM().gain(S, 4, idx(e[0], e[1]), 'arrive');
+      SIM().gain(S, 4, idx(e[0], e[1]), 'arrive', name + 'の引っ越し');
       made++;
     }
   }
@@ -422,6 +425,20 @@
       let top = p.cells[0], bot = p.cells[0];
       for (const c of p.cells) { if (((c / W) | 0) < ((top / W) | 0)) top = c; if (((c / W) | 0) > ((bot / W) | 0)) bot = c; }
       const [tx, ty] = xy(top), [bx, by] = xy(bot);
+      if (!painDoneNear(a, tx, ty)) return painDream(S, a, p, top, bot, tx, ty, bx, by);
+    }
+    return genericDream2(S, a);
+  }
+  function painDoneNear(a, tx, ty) {
+    for (const k of a.dreamsDone) {
+      if (k.indexOf('pain_') !== 0) continue;
+      const [px, py] = xy(+k.slice(5));
+      if (Math.abs(px - tx) <= 4 && Math.abs(py - ty) <= 4) return true;
+    }
+    return false;
+  }
+  function painDream(S, a, p, top, bot, tx, ty, bx, by) {
+    {
       const purpose = p.purpose || 'ここを通る';
       const texts = [
         '「' + purpose + '」行くたびに、ここをよじ登るのはひと苦労だ。階段か何か、あればなあ。',
@@ -430,13 +447,15 @@
       ];
       return { key: 'pain_' + top, kind: 'connect', text: U.pick(S.rng, texts), sketch: [{ t: Math.abs(tx - bx) < 3 ? 'ladder' : 'stairs', x: tx, y0: ty, y1: by, from: [bx, by], to: [tx, ty] }], focus: [(tx + bx) >> 1, (ty + by) >> 1], test: { t: 'reach', from: bot, to: top, maxClimb: 2 } };
     }
+  }
+  function genericDream2(S, a) {
     // 2. 行きたいのに行けない
     if (a.longing && S.time - a.longing.t < 48) {
       const L = a.longing;
       const [x, y] = xy(L.cell);
       const hc = SIM().homeCell(S, a);
       const [hx, hy] = xy(hc);
-      return { key: 'long_' + L.g, kind: 'connect', text: L.label + 'がほしいけれど、売っている所までは遠すぎるか、道がない……。', sketch: [{ t: 'path', from: [hx, hy], to: [x, y] }, { t: 'good', g: L.g, at: [x, y - 2] }], focus: [(hx + x) >> 1, (hy + y) >> 1], test: { t: 'reach', from: hc, to: L.cell, maxCost: 80 } };
+      return { key: 'long_' + L.g, kind: 'connect', text: L.label + 'がほしいけれど、売っている所までは遠すぎるか、道がない……。', sketch: [{ t: 'path', from: [hx, hy], to: [x, y] }, { t: 'good', g: L.g, at: [x, y - 2] }], focus: [(hx + x) >> 1, (hy + y) >> 1], test: { t: 'reach', from: hc, to: L.cell, maxCost: a.age === 'elder' ? 55 : 80, good: L.g } };
     }
     // 3. 一族の自慢の工房
     const spec = { fish: 'market', fire: 'forge', vine: 'loom', bee: 'wax' }[a.com];
@@ -506,6 +525,8 @@
     const t = d.test;
     if (!t) return false;
     const w = S.w;
+    const good = t.good || (t.t === 'reach' && d.key && d.key.indexOf('long_') === 0 ? d.key.slice(5) : null);
+    if (good) return !!goodShopNear(S, a, t, good);
     if (t.t === 'reach') {
       const prof = t.elder ? Wd.PROF.elder : a.prof;
       const r = Wd.findPath(w, t.from, t.to, prof);
@@ -530,6 +551,136 @@
     return false;
   }
 
+  // 品を売っている店（工房・一族の置き場）のうち、家から近い道で行けるもの
+  function goodShopNear(S, a, t, g) {
+    let best = null;
+    for (const sh of SIM().shopsFor(S, g)) {
+      const r = Wd.findPath(S.w, t.from, sh.cell, a.prof);
+      if (r && r.cost <= (t.maxCost || 80) && (!best || r.cost < best.cost)) best = Object.assign({ cost: r.cost }, sh);
+    }
+    return best;
+  }
+
+  // 願いが叶ったときのひとこと
+  const REACT = {
+    piko: 'わあ、これでどこまでも行ける！', ru: 'ほんとうにできた……！ みんなに見せなきゃ。', gram: 'ふん、悪くない。いい仕事だ。',
+    ilsa: 'これでみんなを空の下へ連れていける。', thomas: 'ありがたい。これで浜も、もっとにぎやかになる。', nelly: 'ふふ、今夜は歌いたい気分！',
+    bobbin: '長生きはするもんじゃのう。', oben: 'ありがたいのう……この足でも行けるとは。', silva: 'ああ、よかった……本当によかった。',
+    jorun: 'いい風だ。思ったとおりだ。', elda: 'まあまあ、うれしいこと。', finn: 'へへっ、いちばん乗りはおれだ！',
+    hanika: 'あら、すてき。蜂たちも喜ぶわ。', bald: 'おお……また野原の花が見られるとは。', pom: 'わーい！ 早く遊びに行こう！',
+  };
+  function reactOf(a) { return REACT[a.id] || { child: 'やったあ！', adult: 'ありがとう！ 助かるよ。', elder: 'ありがたいことじゃ。' }[a.age] || 'ありがとう！'; }
+
+  // 場所の呼び名（願いの文・知らせに使う。座標は出さない）
+  const SPOT_NAME = {
+    pier: '桟橋', pier2: '桟橋', boat: '舟着き場', nets: '網の干し場', fishhub: '浜の魚かご', campfire: '浜のたき火', lookout: '浜の上の岩棚',
+    shore: '貝のアーチ', hearth: '坑道の炉', hearthS: '炉ばた', ore1: '鉱石の掘り場', ore2: '鉱石の掘り場', ore3: '下の坑道', ore4: '下の坑道',
+    porch: '坑道の入口', sky: '空の見える岩棚', frame1: '蔦編みの森', frame2: '蔦編みの森', vinehub: '蔦編みの縄かけ', vines: '崖の蔦の茂み', vines2: '崖の蔦の茂み',
+    treeS: '大樹の下', rim: '谷のふち', plazaStone: '風見の広場', hive1: '谷の巣箱', hive2: '野原の巣箱', hive3: '野原の巣箱', beehub: '蜂蜜の棚',
+    beeS: '岩窟の居間', meadow: '東の野原',
+  };
+  const COM_HOME = { fish: '浜辺', fire: '坑道', vine: '蔦編みの森', bee: '裂け谷' };
+  const COM_SOCIAL = { fish: '浜のたき火', fire: '炉ばた', vine: '大樹の下', bee: '岩窟の居間' };
+  function placeName(S, cell) {
+    const [x, y] = xy(cell);
+    let best = null, bd = 4;
+    for (const sp of S.w.spots) { const dd = Math.abs(sp.x - x) + Math.abs(sp.y - y); if (dd < bd) { bd = dd; best = sp; } }
+    if (best) return SPOT_NAME[best.id] || best.label;
+    for (const s of SIM().buildings(S, () => true)) if (x >= s.x - 1 && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) return s.nature && s.type === 'house' ? '昔からの家' : D.B[s.type].name;
+    return Wd.zoneAt(x, y) || '崖';
+  }
+
+  // 願いの中身（【願い】の短い条件と【お礼】）。表示のたびに作るので、古いセーブの願いにも出る
+  const ELDER_NOTE = 'お年寄りは、はしごや岩のぼりを使えません。';
+  const FREE = '（場所はどこでもかまいません）';
+  const NOCLIMB = '（はしご・階段・橋・滑車は、よじ登りに入りません）';
+  const GOALS = {
+    piko_up: (a) => ['浜の上の岩棚から、坑道の入口まで、' + a.name + 'がのぼって行けるようにする', a.name + 'は、高い岩をよじ登るのがこわいようです。'],
+    piko_top: (a) => ['浜から、崖のてっぺんの風見の広場まで、' + a.name + 'がのぼって行けるようにする'],
+    ru_altar: () => ['火の祭壇を建てる' + FREE],
+    ru_forge: () => ['鍛冶場かガラス窯を建てる' + FREE],
+    ru_beach: (a) => ['坑道の炉から、浜の貝のアーチまで、' + a.name + 'が行けるようにする'],
+    gram_forge: () => ['鍛冶場かガラス窯を建てる' + FREE],
+    ilsa_tunnel: (a) => ['坑道の炉から、崖の上の風見の広場まで、' + a.name + 'が行けるようにする'],
+    thomas_market: () => ['魚市場か燻製小屋を建てる' + FREE],
+    thomas_hooks: () => ['浜から鍛冶場まで、岩をよじ登らずに行けるようにする' + NOCLIMB],
+    nelly_tavern: () => ['酒場を建てる' + FREE],
+    nelly_lamp: () => ['浜の東のほう（貝のアーチのあたり）に、街灯を置く'],
+    bobbin_top: (a) => ['浜から、崖のてっぺんの風見の広場まで、' + a.name + 'が歩いて行けるようにする', ELDER_NOTE],
+    oben_sky: (a) => ['坑道の炉から、空の見える岩棚まで、' + a.name + 'が歩いて行けるようにする', ELDER_NOTE],
+    oben_plaza: (a) => ['坑道の炉から、崖の上の風見の広場まで、' + a.name + 'が歩いて行けるようにする', ELDER_NOTE],
+    silva_market: () => ['崖の上の風見の広場で、夜市がひらかれる', '右上の〈夜市の灯〉が三つそろうと、夜市がひらかれます。'],
+    jorun_warm: () => ['干し場を、下から昇ってくる温かい煙の通り道に置き、蔦を干してもらう', '煙の通り道は、火を使う建物の真上です（建物を選ぶとオレンジの点線で見えます）。'],
+    jorun_warm2: () => ['干し場を、下から昇ってくる温かい煙の通り道に置き、蔦を干してもらう', '煙の通り道は、火を使う建物の真上です（建物を選ぶとオレンジの点線で見えます）。'],
+    jorun_rack: () => ['干し場を建てる' + FREE],
+    elda_bench: () => ['海側がひらけた高い所にベンチを置き、お年寄りに座りに来てもらう', 'ベンチを置くとき、眺めのよい場所なら案内に出ます。'],
+    finn_bees: (a) => ['谷のふち（蔦編みの森の東）から、谷の向こうの岩窟の居間まで、' + a.name + 'が行けるようにする'],
+    hanika_flowers: () => ['東の野原の巣箱のまわりに、花壇を置く'],
+    hanika_mill: () => ['風車を建てる（風の強い高い場所に）'],
+    bald_up: (a) => ['裂け谷の住まいから、上の東の野原まで、' + a.name + 'が歩いて行けるようにする', ELDER_NOTE],
+    pom_bridge: (a) => ['谷の岩窟の居間から、谷の向こうの蔦編みの森（大樹の下）まで、' + a.name + 'が行けるようにする'],
+  };
+  function dreamGoal(S, a, d) {
+    if (!d || d.muse || !d.test) return null;
+    let g = null;
+    const key = d.key || '';
+    if (GOALS[key]) g = GOALS[key](a, d);
+    else if (key.indexOf('pain_') === 0) g = [placeName(S, d.test.to) + 'のあたりで、' + a.name + 'がいつもよじ登っている岩場を、よじ登らずに上り下りできるようにする' + NOCLIMB];
+    else if (key.indexOf('long_') === 0) { const gd = D.GOODS[key.slice(5)]; g = [(gd ? gd.name : '品') + 'を売っている所へ、' + a.name + 'が家から遠回りせずに行けるようにする（道をつなぐ・近くに店を建てる、どちらでもよい）']; }
+    else if (key.indexOf('spec_') === 0) { const c = key.slice(5); g = [CN(c) + 'の自慢の工房（' + specialOf(c).map(k => D.B[k].name).join('か') + '）を、どこかに建てる']; }
+    else if (key.indexOf('swing_') === 0) g = [a.name + 'の家の近くに、ブランコを置く'];
+    else if (key.indexOf('bench_') === 0) g = [a.name + 'の家の近くに、ベンチを置く'];
+    else if (key.indexOf('visit_') === 0) { const c = key.slice(6); g = [a.name + 'が、' + CN(c) + 'の集まり場所（' + COM_SOCIAL[c] + '）を、じっさいにたずねる', '歩いて行ける近い道があれば、夕方の集まりの時間に出かけます。']; }
+    else {
+      const t = d.test;
+      if (t.t === 'bld') g = [t.types.map(k => D.B[k].name).join('か') + 'を建てる' + FREE];
+      else if (t.t === 'near') g = [placeName(S, t.at) + 'の近くに、' + t.types.map(k => D.B[k].name).join('か') + 'を置く'];
+      else if (t.t === 'reach') g = [placeName(S, t.from) + 'から' + placeName(S, t.to) + 'まで、' + (t.elder ? 'お年寄りも歩いて' : a.name + 'が') + '行けるようにする'];
+      else if (t.t === 'market') g = ['夜市がひらかれる'];
+      else if (t.t === 'visit') g = [a.name + 'が、' + CN(t.com) + 'の暮らす所を、じっさいにたずねる'];
+      else if (t.t === 'met') g = [CN(t.com) + 'の人と出会う'];
+      else g = ['（願いの中身を読みとれません）'];
+    }
+    const exactable = (d.sketch || []).some(p => p.t === 'bld' && p.site);
+    const reward = '資材 +' + D.ECON.dream + (exactable ? '（チョークの絵の場所の近くなら +' + D.ECON.dreamExact + '）' : '');
+    return { goal: g[0], note: g[1] || '', reward, kind: d.kind };
+  }
+
+  // 叶った願いのもとへ出かける予定（新しい道を通る・できた建物を使う）
+  function wishTripFor(S, a, d) {
+    const t = d.test;
+    if (!t) return null;
+    const until = S.time + 16;
+    const good = t.good || (t.t === 'reach' && d.key && d.key.indexOf('long_') === 0 ? d.key.slice(5) : null);
+    if (good) {
+      const sh = goodShopNear(S, a, t, good);
+      if (!sh) return null;
+      const gn = D.GOODS[good].name;
+      return { type: 'buy', good, bld: sh.bld === undefined ? null : sh.bld, hub: sh.hub, cell: sh.cell, until, anim: 'trade', label: gn + 'を買いに' + sh.label + 'へ', arrive: a.name + 'が、近くなった道で' + gn + 'を買いに来た。' };
+    }
+    if (t.t === 'reach') {
+      const pl = placeName(S, t.to);
+      return { cell: t.to, until, anim: 'look', label: '新しい道で' + pl + 'へ', arrive: a.name + 'が、新しい道を通って' + pl + 'までやって来た。' };
+    }
+    if (t.t === 'bld' || t.t === 'near') {
+      let list = SIM().buildings(S, s => t.types.includes(s.type));
+      if (t.t === 'near') { const [x, y] = xy(t.at); list = list.filter(s => Math.abs(s.x - x) <= t.r && Math.abs(s.y - y) <= 6); }
+      let best = null;
+      for (const s of list) {
+        const r = Wd.findPath(S.w, a.cell, SIM().bFloorCell(s, 0), a.prof);
+        if (r && (!best || r.cost < best.cost)) best = { s, cost: r.cost };
+      }
+      if (!best) return null;
+      const s = best.s, nm = D.B[s.type].name;
+      const o = { cell: SIM().bFloorCell(s, 0), bld: s.id, until, anim: 'look', label: 'できたばかりの' + nm + 'へ', arrive: a.name + 'が、できたばかりの' + nm + 'にやって来た。' };
+      if (s.type === 'bench') Object.assign(o, { sit: true, anim: 'sit', label: '新しいベンチでひと休み' });
+      else if (s.type === 'swing') Object.assign(o, { anim: 'swing', label: '新しいブランコで遊ぶ' });
+      else if (s.type === 'altar' && a.com === 'fire') Object.assign(o, { anim: 'pray', label: '火の祭壇で祈る' });
+      return o;
+    }
+    return null;
+  }
+
   function fulfill(S, a, d) {
     d.done = S.time;
     a.dreamsDone.push(d.key);
@@ -546,8 +697,10 @@
     }
     const what = { connect: '思い描いていた道', build: '思い描いていた建物', place: '思い描いていた居場所', meet: '会いたかった気持ち', synergy: '思いつき', market: '夢' }[d.kind] || '想像';
     const tail = d.kind === 'build' || d.kind === 'place' ? (exact ? '思い描いたとおりの場所に！' : '思っていた場所とはちがうけれど、これもいい。') : '';
-    event(S, a.name + 'の' + what + 'が、かたちになった。' + tail, 'dream', a.cell, { who: a.id, big: true, title: a.name + 'の想像' });
-    SIM().gain(S, exact ? 10 : 7, a.cell, 'dream');
+    const n = exact ? D.ECON.dreamExact : D.ECON.dream;
+    event(S, a.name + 'の' + what + 'が、かたちになった。' + tail + '「' + reactOf(a) + '」', 'dream', a.cell, { who: a.id, big: true, title: a.name + 'の願いが叶った', gain: n });
+    SIM().gain(S, n, a.cell, 'dream', a.name + 'の願い');
+    a.wishTrip = wishTripFor(S, a, d);
     a.dream = null;
   }
 
@@ -566,7 +719,7 @@
   // ---------------- ヒント ----------------
   const HINTS = {
     start: { text: '海に面した大きな崖。浜には漁師、坑道には火使い、崖の上には蔦編みの一族が、それぞれ暮らしています。\nドラッグで見渡し、ホイールで拡大・縮小できます。' },
-    piko: { text: '浜の子ピコが、毎日岩をよじ登っています。岩肌の白いすじが〈ふみあと〉。\nピコをクリックして、その目線をのぞいてみましょう。', agent: 'piko' },
+    piko: { text: '浜の子ピコが、毎日岩をよじ登っています。岩肌の白いすじが〈ふみあと〉。\n頭の上のチョークの吹き出しは、ピコの願いです。ピコか吹き出しをクリックして、その目線をのぞいてみましょう。', agent: 'piko' },
     build: { text: '画面下の〈道〉から階段かはしごを選び、ドラッグで架けてみましょう。\n住民の思い描いたとおりでも、自分で考えた場所でもかまいません。' },
     watch: { text: '建てたものを住民が使うか、見守ってみましょう。\n左上の速度ボタン（または数字キー）で時間を早められます。' },
     lantern: { text: 'はじめての出会い！ 出会いから新しい建て方が生まれます。\n右上の〈夜市の灯〉に、夜市までの道のりが表示されます。' },
@@ -629,5 +782,8 @@
   FM.Story = {
     event, note, discover, checkTavern, onMeet, onNewZone, onVisit, onTrade, onArrive, firstCraft, onJob, onBuild,
     onWorldChange, periodic, dawn, dreamFor, testDream, setHint, unlock, updateLanterns, structName, structCell, DISC, HINTS,
+    dreamGoal, placeName, reactOf, painDoneNear,
+    // 検証用（tools/dream_audit.js）
+    _SCRIPT: SCRIPT, _genericDream: genericDream, _genDream: genDream, _checkDreams: checkDreams,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
