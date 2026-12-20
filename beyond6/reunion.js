@@ -189,5 +189,70 @@
     }
     pop();
   }
-  window.Reunion={map,farewell};
+  // 王城。盤と札の間を渡る2本の糸は、配置の変わる端末でも同じ印に結ぶ。
+  function destinations(game){
+    const board=game.querySelector('#board').getBoundingClientRect();
+    const scale=board.width/660;
+    const target=selector=>{
+      const box=game.querySelector(selector).getBoundingClientRect();
+      return [(box.left+box.width/2-board.left)/scale,(box.top+box.height/2-board.top)/scale]
+    };
+    return {board,scale,crown:target('.loan canvas'),echo:target('.chime svg')};
+  }
+  function give(ctx,visit,game){
+    if(visit.p<.5)return;
+    const where=visit.targets??=destinations(game);
+    c=ctx;at(where.board.left,where.board.top,where.scale);
+    c.lineCap='round';
+    for(const id of ['crown','echo']){
+      const horn=id==='crown',col=horn?'#88ffca':'#ffbd82';
+      const k=Math.min(1,Math.max(0,(visit.p-(horn?.5:.54))/.32));
+      if(!k)continue;
+      const [x,y]=Blessing.gifts[id],[tx,ty]=where[id];
+      const fade=1-visit.p;
+      const point=f=>{
+        const a=1-f;
+        // 角の糸は外套の下をくぐり、鐘は王の予告欄へ短い弧を描く。
+        const below=ty>660;
+        const bx=horn?x+100:below?tx+78:tx-61;
+        const by=horn?Math.max(y+226,ty-173):below?y+85:ty-42;
+        return [x*a*a+2*bx*a*f+tx*f*f,y*a*a+2*by*a*f+ty*f*f]
+      };
+      c.save();c.globalAlpha*=Math.min(1,9*fade);
+      const f=k*k*(3-2*k),[cx,cy]=point(f);
+      const start=Math.max(0,f-.57+Math.max(0,visit.p-.86)*4);
+      if(start<f){
+        c.beginPath();
+        for(let i=0;i<=22;i++)c.lineTo(...point(start+(f-start)*i/22));
+        for(const [color,width] of [[ink+'99',7],[gold,4],['#fffdd9',1.6]]){
+          c.strokeStyle=color;c.lineWidth=width;c.stroke()
+        }
+        for(let i=0;i<6;i++){
+          const [a,b]=point(start+(f-start)*(i+.5)/6);
+          star(a,b+Math.sin(i*4+k*8)*9,4+i,col);
+        }
+      }
+      halo(cx,cy,47,col);star(cx,cy,20);
+      if(k<1){
+        at(cx,cy,1,-.25+.6*f);
+        if(horn){
+          const knot='M-25 4Q-17 -8 -7 -2C2 3 12 15 22 4C29 -6 16 -13 5 -3C-5 8 -19 17 -25 4Z';
+          stroke(knot,ink,7);stroke(knot,gold,4)
+        }else{
+          oval(0,10,5,5,sun);
+          path('M-17 8C-6 2 -15 -13 0 -15C15 -13 6 2 17 8Z',gold,ink,3);
+          oval(0,-16,3,4,sun)
+        }
+        pop()
+      }else{
+        const r=16+(visit.p-(horn?.82:.86))*180;
+        c.beginPath();c.arc(tx,ty,r,0,Math.PI*2);
+        c.lineWidth=2.8;c.strokeStyle=sun;c.stroke();
+        for(let i=0;i<6;i++)star(tx+Math.cos(i*1.047)*r,ty+Math.sin(i*1.047)*r,8,col)
+      }
+      c.restore()
+    }
+    pop()
+  }
+  window.Reunion={map,farewell,give};
 })();

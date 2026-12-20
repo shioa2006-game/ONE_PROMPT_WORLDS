@@ -40,7 +40,7 @@ with sync_playwright() as pw:
     print('Chromium',b.version,url,flush=True)
     title = '影縫いの少女'
     assert page.title() == title
-    assert page.locator('#title .version').inner_text() == 'v0.8.0'
+    assert page.locator('#title .version').inner_text() == 'v0.8.1'
     assert page.locator('#marque h1').text_content() == title
     page.wait_for_timeout(250)
     screen('title')
@@ -105,6 +105,9 @@ with sync_playwright() as pw:
     screen('hint')
     button('close')
     for i,path in enumerate(paths):
+        if i+1 in (20,22,24):
+            # 開幕を自然に見届け、最初の操作を演出送りに使わない。
+            page.locator('#game.visiting').wait_for(state='detached')
         chapter = 1+i//6
         label = page.locator('#floorNo').inner_text()
         assert label.startswith('第%d章'%chapter) and label.endswith('%02d / 24'%(i+1)), label

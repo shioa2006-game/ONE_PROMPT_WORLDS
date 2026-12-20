@@ -190,6 +190,9 @@ def resume(p, stage, path, speed):
     p.locator('[data-cmd=begin]').evaluate('el=>el.click()')
     p.clock.fast_forward(80)
     assert p.evaluate('saved().id') == stage
+    if p.locator('#game.visiting').count():
+        p.keyboard.press('Space')
+        assert not p.locator('#game.visiting').count() and p.evaluate('saved().path') == path
 
 
 def verify_casts(p, speed):

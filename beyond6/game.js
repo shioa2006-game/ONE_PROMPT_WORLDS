@@ -50,6 +50,10 @@ const allyFace=s=>s.loan==='echo'?(freed.echo?'shirabe':'bell'):(freed.crown?'cr
 let returnFromEnd=false;
 let idx=L.findIndex(l=>l.id===data.id),state,history=[],select=0,hover=-1,rowHover=0;
 let mode='title',modal='',returnTo='',anim=null,log=[],noticeTimer,winTime=0;
+// 王城の一幕は手番に数えず、戦闘の時計・セーブの手順から切り離す。
+const visitLength={N20:600,N22:1200,N24:1600};
+const seenVisits=new Set();
+let visit=null,afterVisit=0;
 const count=()=>L.filter(l=>data.record[l.id]?.gold).length;
 const cleared=i=>!!data.record[L[i].id],available=i=>data.unlocked.includes(L[i].id);
 const fx=(name,n)=>Music.fx(name,n);
@@ -71,6 +75,7 @@ function toast(msg){
  noticeTimer=setTimeout(()=>$('notice').textContent='',2400)
 }
 function resize(){
+ if(visit)visit.targets=null;
  const w=innerWidth,h=innerHeight,d=Math.min(2,devicePixelRatio||1);
  for(const id of ['sky','cover']){
    const c=$(id);c.width=Math.round(w*d);c.height=Math.round(h*d);c.getContext('2d').scale(d,d)
@@ -228,7 +233,7 @@ function ending(completed=false){
    actions(returnFromEnd?btn('resume','盤面へ戻る'):btn('backtitle','タイトル'),btn('map','ステージ選択','gold')),'end'+(home?' home':''));
  if(home)Reunion.farewell($('dialog').querySelector('.farewell'),freed)
 }
-function enter(i,path=[]){
+function enter(i,path=[],retry=false){
  clearTimeout(noticeTimer);$('notice').textContent='';
  hide();mode='play';returnFromEnd=false;idx=i;data.id=L[i].id;data.started=true;data.ended=false;data.path=[];
  state=R.start(L[i]);history=[];log=[];cancelAction();select=0;hover=-1;rowHover=0;
@@ -246,7 +251,61 @@ function enter(i,path=[]){
  btn('help',icon('help',20)+'遊び方','dark')+soundButton()+btn('menu',icon('menu',23),'solo dark','メニュー');
  dial('clock');updateUI();Music.scene('play',L[idx].bgm);save();
  if(!progress.writable)toast(warning);
- if(state.out)result()
+ if(state.out)result();
+ else if(!retry&&!state.turn&&visitLength[floor.id])welcome(false)
+}
+// 旧版から王城へ直行した場合は、後で本人を救ったときにその姿も一度だけ見せる。
+function welcome(manual){
+ const id=L[idx].id,total=visitLength[id];
+ if(!total||state.turn||anim||modal)return;
+ const key='onePromptWorlds.beyond6.welcome.'+id;
+ const cast=id==='N24'?['crown','mio','echo']:['mio'];
+ const mark=cast.map(k=>Number(freed[k])).join('');
+ if(!manual){
+   if(seenVisits.has(key+mark))return;
+   try{if(localStorage.getItem(key)===mark)return}catch{}
+ }
+ select=rowHover=0;hover=-1;
+ afterVisit=0;visit={id,total,key,mark,ms:0,p:0,last:performance.now()};
+ $('game').classList.add('visiting');
+ $('cover').classList.toggle('giving',id==='N24');
+ $('queue').querySelector('.welcome').textContent='演出を送る';
+ refresh();fx('spring')
+}
+function finishVisit(skip){
+ const {key,mark}=visit;
+ seenVisits.add(key+mark);
+ if(progress.writable)try{localStorage.setItem(key,mark)}catch{}
+ if(skip)Music.cancel();
+ // 台詞を少し残す間も操作可能。自分に返る紋と王の予告の説明に自然に戻る。
+ afterVisit=skip?0:performance.now()+1900;visit=null;
+ $('game').classList.remove('visiting');
+ $('cover').classList.remove('giving');
+ const review=$('queue').querySelector('.welcome');
+ review.textContent='共闘を見返す';
+ // 見返しや送りの直後に数字キー→Enter で技を使うとき、前のボタンを再度押さない。
+ if(document.activeElement?.closest('#queue button,#cells button'))document.activeElement.blur();
+ refresh()
+}
+function advanceVisit(now){
+ if(document.hidden)return;
+ const v=visit,prev=v.p;
+ v.ms+=Math.max(0,now-v.last);v.last=now;
+ v.p=Math.min(1,v.ms/v.total);
+ if(v.p>=1){finishVisit(false);return}
+ if(prev<.75&&v.p>=.75)fx(v.id==='N24'?'unite':'bloom');
+ else if(prev<.42&&v.p>=.42)fx('streams')
+}
+function greeting(){
+ const id=L[idx].id;
+ if(id==='N24'&&freed.mio&&freed.crown&&freed.echo){
+   guide(nox('wink')+'ノクス　番人たちの共闘','「……ずいぶん、にぎやかになったね」<br>リラ「うん。心強いね」','noxTip')
+ }else if(id==='N22'&&freed.mio){
+   guide(portrait('mio','king',true)+'水門守ミオ　星図の間','「離れていても、波は届くわ」<br>リラ「ミオ……！　ありがとう」','noxTip')
+ }else if(id==='N20'&&freed.mio&&visit){
+   guide(portrait('mio','king',true)+'水門守ミオ','「水の道をひらくわ」','noxTip')
+ }else return false;
+ return true
 }
 function back(){
  if(!history.length)return;
@@ -334,8 +393,10 @@ function queue(s){
  const alive=s.units.slice(1).filter(u=>u.hp);
  const simple={crown:'四方の2マス先に一撃',jump:'2マス先だけに一撃',push:'隣に一撃、奥へ押す',gun:'直線の先頭に一撃',hook:'直線の先頭を隣へ',swap:'直線の先頭と交換',king:'四方の隣に一撃'};
  const count=alive.length+Number(!!s.loan);
+ const review=history.length&&!anim?btn('replay','一手を再生','review'):
+   !s.turn&&!anim&&visitLength[L[idx].id]?btn('welcome','共闘を見返す','review welcome'):'';
  $('queue').className='count'+count+(s.loan?' aided':'');
- $('queue').innerHTML='<div class="qtitle"><span>敵の行動順</span><small>赤は今回の予告</small>'+(history.length&&!anim?btn('replay','一手を再生','review'):'')+'</div><div class="order">'+alive.map(u=>{
+ $('queue').innerHTML='<div class="qtitle"><span>敵の行動順</span><small>赤は今回の予告</small>'+review+'</div><div class="order">'+alive.map(u=>{
    const current=R.bearing(s,u),other=u.pattern.length>1;
    const kind=R.skill(s,u),echo=u.kind==='echo';
    const skill=R.info[kind][1],arrow=arrowIcon(kind,current);
@@ -355,7 +416,8 @@ function view(){
  // 王城で四方を選んだ時点で、タッチでも紋の戻りと王の次の技まで読める。
  const aim=s.loan&&actions[0]?.d===4?actions[0]:actions.find(a=>a.cells.includes(hover));
  const hot=anim?0:rowHover||(!aim&&R.at(s,hover)?.id)||0;
- return {s,freed,actions,aim,hot,hover,select,active:anim?.active,off:anim?.source,motion:anim?.motion,progress:anim?.motion.progress||0,spell:anim?.steal?anim.queue[0]:null,steal:anim?.steal,combo:anim?.combo||0}
+ return {s,freed,visit,firstRipple:!!anim?.active&&anim.active===anim.firstRipple,
+   actions,aim,hot,hover,select,active:anim?.active,off:anim?.source,motion:anim?.motion,progress:anim?.motion.progress||0,spell:anim?.steal?anim.queue[0]:null,steal:anim?.steal,combo:anim?.combo||0}
 }
 function guide(title,body,cl='',cancel=false){
  const value='<h3 class="'+cl+'">'+title+(cancel?btn('cancel','解除  ×','cancel'):'')+'</h3><p>'+body+'</p>';
@@ -408,6 +470,7 @@ function refresh(){
   cell.className=!anim&&(u?.id||actions.some(a=>a.cells.includes(p))||select&&p===s.units[0].p)?'go':''
  }
  if(anim)return;
+ if((visit||afterVisit)&&greeting())return;
  if(select){
   const u=R.provider(s,select),kind=R.skill(s,u),info=R.info[kind];
   const owner=u.loan?helper(s):select+'番';
@@ -477,6 +540,7 @@ function updateUI(){
  refresh()
 }
 function pick(id){
+ afterVisit=0;
  const u=R.provider(state,id);
  if(!u?.hp&&!u?.loan)return;
  if(id===state.stolen){toast(u.loan?'同じ助けは続けて借りられません。次の一手で解錠します。':'同じ敵の影は続けて奪えません。次の一手で解錠します。');return}
@@ -531,6 +595,7 @@ function hint(more=false){
  actions(more?'':btn('more','一手だけ見る'),btn('close','盤面へ戻る','gold')),'',true)
 }
 function cancelAction(){
+ afterVisit=0;
  Music.cancel();
  anim=null;
  Art.clearEffects($('effects'))
@@ -539,9 +604,16 @@ function begin(board,final,replaying){
  const source=log[0].source;
  select=0;hover=-1;rowHover=0;
  anim={replaying,source,queue:source?[null,...log]:[...log],board,final,combo:0,elapsed:0,last:performance.now()};
+ afterVisit=0;
+ // 前の手までの行動記録で判定。戻す・再開・一手再生でも同じ波紋にミオが映る。
+ if(board.loan&&!history.some(h=>h.log.some(a=>a.other!=null)))
+   anim.firstRipple=log.find(a=>a.other!=null);
  if(replaying)queue(board);
  const review=$('queue').querySelector('.review');
- if(review)review.disabled=true;
+ if(review){
+   review.disabled=true;
+   if(review.classList.contains('welcome'))review.hidden=true
+ }
  $('tools').firstChild.disabled=false;
  phase()
 }
@@ -637,7 +709,8 @@ function tick(now){
  v.played=m.ms
 }
 document.addEventListener('visibilitychange',()=>{
- if(anim)anim.last=performance.now()
+ if(anim)anim.last=performance.now();
+ if(visit)visit.last=performance.now()
 });
 function skip(){
  if(!anim)return;
@@ -649,6 +722,8 @@ function command(a){
  if(a==='speed'){
    advance(performance.now());data.fast=!data.fast;save();fx('select');$('nav').firstElementChild.innerHTML=icon('fast',18)+(data.fast?'×2':'×1');return
  }
+ if(visit){finishVisit(true);if(a==='welcome')return}
+ if(a==='welcome'){welcome(true);return}
  if(anim&&a==='replay')return;
  if(anim&&!['undo','retry'].includes(a)){skip();if(modal)return}
  if(a!=='undo')fx('select');
@@ -664,7 +739,7 @@ function command(a){
   case 'cancel':pick(0);break;
   case 'undo':back();break;
   case 'replay':replay();break;
-  case 'retry':enter(idx);fx('undo');break;
+  case 'retry':enter(idx,[],true);fx('undo');break;
   case 'backtitle':title();break;
   case 'ending':ending();fx('final');break;
   case 'resume':
@@ -677,19 +752,27 @@ function command(a){
 }
 $('cells').innerHTML=Array.from({length:25},(_,i)=>'<button type="button" data-p="'+i+'"></button>').join('');
 function hoverOn(el){
- if(modal||mode!=='play'||anim)return;
+ if(modal||mode!=='play'||anim||visit)return;
  const p=el?.closest('[data-p]'),r=el?.closest('[data-id]');
  const q=p?+p.dataset.p:-1,id=r?+r.dataset.id:0;
  if(hover===q&&rowHover===id)return;
+ if(q>=0||id)afterVisit=0;
  hover=q;rowHover=id;refresh()
 }
 // 画面を切り替えた時にボタンの裏にいた駒へ案内が飛ばないよう、実際の移動で更新する。
 document.addEventListener('pointermove',e=>hoverOn(e.target));
 document.addEventListener('pointerout',e=>{if(!e.relatedTarget)hoverOn(null)});
 document.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))hoverOn(e.target)});
-document.addEventListener('pointerdown',()=>Music.unlock());
+// 押している間に一幕が終わっても、その指を離した時の入力を盤面に通さない。
+let pressedDuringVisit=false;
+document.addEventListener('pointerdown',()=>{pressedDuringVisit=!!visit;Music.unlock()});
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');
+ if(!modal&&(visit||pressedDuringVisit&&e.detail)&&(!b?.dataset.cmd||b.dataset.cmd==='welcome')){
+   pressedDuringVisit=false;
+   if(visit)finishVisit(true);
+   return
+ }
  if(!b||modal&&!$('dialog').contains(b))return;
  Music.unlock();
  if(b.dataset.cmd){command(b.dataset.cmd);return}
@@ -705,6 +788,12 @@ document.addEventListener('keydown',e=>{
  Music.unlock();
  const k=e.key.toLowerCase();
  if(k==='m'){toggle();return}
+ if(visit&&[' ','enter','escape','r','h','z','arrowleft','arrowright','arrowup','arrowdown','1','2','3','4','5'].includes(k)){
+   e.preventDefault();finishVisit(true);
+   if(k==='r')command('retry');
+   if(k==='h')command('hint');
+   return
+ }
  if(k==='tab'&&modal){
   const items=Array.from($('dialog').querySelectorAll('button:enabled'));
   e.preventDefault();let j=items.indexOf(document.activeElement);
@@ -716,7 +805,7 @@ document.addEventListener('keydown',e=>{
    if(k==='escape'&&$('dialog').querySelector('.close'))close();
    else if(k==='enter')$('dialog').querySelector('.gold')?.click();
    else if(k==='z'&&modal==='lose')back();
-   else if(k==='r'&&['win','lose'].includes(modal))enter(idx);
+   else if(k==='r'&&['win','lose'].includes(modal))enter(idx,[],true);
    return
  }
  if(mode==='title'){if(k==='enter')$('title').querySelector('.gold').click();return}
@@ -743,9 +832,12 @@ function scene(now){
    Storybook.draw(c,x,y,size,t,end)
  }else{
    tick(now);
+   if(visit)advanceVisit(now);
+   if(afterVisit&&now>=afterVisit&&!modal){afterVisit=0;refresh()}
    const vm=view();
    const health=Art.draw($('board'),vm,t);
    Art.effects($('effects'),vm,t,health);
+   if(visit?.id==='N24')Reunion.give(c,visit,$('game'));
    if(modal==='win'){
      const k=Art.ease((now-winTime)/950);
      dial('dial',k);dial('clock',k)
@@ -754,7 +846,7 @@ function scene(now){
 }
 let lastFrame=0;
 function frame(now){
- if(now-lastFrame>(anim?12:30)){
+ if(now-lastFrame>(anim||visit?12:30)){
    lastFrame=now;scene(now)
  }
  requestAnimationFrame(frame)

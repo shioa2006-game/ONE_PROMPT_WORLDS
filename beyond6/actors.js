@@ -790,9 +790,11 @@
     glint(-6,1,7+3*sin(2*t),white);
     return drop;
   }
-  function mio(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0},bow,skill,ally) {
+  function mio(t,bob,power,hit,blink,{wind=0,drive=0,launch=0,react=0,offer,smile},bow,skill,ally) {
     const nod=sin(Math.min(1,bow*2.4)*Math.PI*.5);
-    const open=ally?.72:.55*drive+.45*launch+nod;
+    // 王城では、水門を小さく閉じてから羽の先で両岸を指す。
+    const visit=offer!=null;
+    const open=visit?offer:ally?.72:.55*drive+.45*launch+nod;
     // 水鳥の羽衣と、小さな橙色の水かき。
     put(100,0);
     mirror(0,()=>{
@@ -807,7 +809,7 @@
     floodgate(t,wind,open);
     pop();
     mirror(0,()=>{
-      put(40,131,.32*wind-.71*open);
+      put(40,131,.32*wind-.71*open-(visit?.28*open:0));
       p('M-15 -15Q17 -21 35 20L23 17L28 30Q2 31 -15 5Z',ivory(-11,35),4.8);
       l('M19 20L7 12M6 21L0 17','#7456a3',3);
       dot(2,7,10,foil(-3,-5,8,12),3);
@@ -825,7 +827,8 @@
     for(const side of [-1,1]){
       put(24*side,4,0,side,1);
       oval(10,17,9,5,'#ffa9a0');
-      if(nod>.42||blink<.3)l('M-12 3Q-1 12 13 1',ink,4.3);
+      if(smile&&nod>.42)l('M-12 4Q-1 -10 13 3',ink,4.3);
+      else if(nod>.42||blink<.3)l('M-12 3Q-1 12 13 1',ink,4.3);
       else{
         put(2.8*side*watch,0,-.09,1,blink);
         p('M-15 6Q-17 -22 11 -14L19 -20L16 -10L20 -12Q15 -2 15 -1Q11 15 0 16Q-10 16 -15 6Z',ink);
@@ -839,9 +842,9 @@
       pop();
     }
     p('M-12 18Q0 4 12 18L0 29Z',grad(0,13,0,26,light,'#ffb439','#ed6942'),3.7);
-    l('M-10 18L0 19L10 18','#a44538',2.6);
+    l(visit?'M-10 18Q0 25 10 18':'M-10 18L0 19L10 18','#a44538',2.6);
     put(0,-37);
-    tideCrown(t,wind,launch);
+    tideCrown(t,wind,visit?open*.8:launch);
     pop();
     pop();
     put(0,148,Math.PI*.5*drive,1+.15*open);

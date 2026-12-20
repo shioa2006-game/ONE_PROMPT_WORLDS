@@ -441,6 +441,69 @@ function drop(c,x,y,r,color){
   oval(c,-.26,0,.16,.24,'#fff');c.restore()
 }
 
+// 王城の各面で最初の一度だけ、着弾に先がけて水鏡からミオが覗く。
+// 腰から下は水面で切り、接地する駒や攻撃を放つ分身と区別する。
+function reflection(c,x,y,age,t){
+  const rise=ease(span(age,-112,10)),fade=span(t,.54,1);
+  if(!rise||fade===1)return;
+  c.save();c.translate(x,y);c.globalAlpha*=.94*rise*(1-fade);
+  const w=44*rise,light=sin(pi*t);
+  glow(c,0,-24,65,'#3ee9ef');
+  oval(c,0,0,w,8,'#10779c','#124771',3);
+  oval(c,0,0,w,7,null,mint,2);
+  c.save();
+  c.beginPath();c.rect(-56,-87,112,88);c.clip();
+  Actors.draw(c,'mio',0,-23+(1-rise)*30+fade*13,87,(age+112)/400,
+    {ally:true,bow:.18*span(t,.24,.53),pose:{offer:rise*.64+light*.36,smile:true,wind:(1-rise)*.7}});
+  c.restore();
+  for(const dir of [-1,1]){
+    const dx=dir*w;
+    line(c,dx*.32,2,dx,2,ivory,3);
+    gem(c,dx+dir*5,-9-11*light,9,ivory)
+  }
+  line(c,-18,7,18,7,mint,3);c.restore()
+}
+
+// 同時に伝わる一撃。両端を同じ瞬間に結び、泡だけが攻撃された岸から対岸へ流れる。
+function tide(c,vm){
+  const a=vm.active,m=vm.motion,age=m.ms-m.impact;
+  const t=span(age,0,Math.min(242,m.total-m.impact));
+  const spirit=vm.firstRipple&&vm.freed?.mio;
+  if(t===1||age<(spirit?-112:0))return;
+  const [p,q]=a.after.pair,from=p===a.other?q:p;
+  const [sx,sy]=Art.xy(from),[tx,ty]=Art.xy(a.other),mid=(p+q)/2;
+  // 火球の通り道を空け、駒が立つ場合は水流をマスの境へ。両端は足元から出す。
+  const flat=sy===ty,occupied=flat&&ClockRules.at(vm.s,mid);
+  const dx=flat?0:6;
+  let dy=41;
+  if(flat){
+    if(ClockRules.at(vm.s,mid+5))dy=24;
+    else if(occupied)dy=42;
+    else dy=vm.s.walls.includes(mid+5)?47:62
+  }
+  const x=u=>mix(sx,tx,u)+4*u*(1-u)*dx;
+  const y=u=>mix(sy,ty,u)+26+4*u*(1-u)*dy;
+  if(age>=0){
+    c.save();c.globalAlpha*=.88*(1-span(t,.52,1));
+    c.beginPath();c.moveTo(sx,sy+26);
+    c.quadraticCurveTo((sx+tx)*.5+dx*2,(sy+ty)*.5+26+dy*2,tx,ty+26);
+    paint(c,null,'#0b4369',12);paint(c,null,'#23b5dc',8);paint(c,null,'#b5fdfb',3);
+    // 薄い飛沫が弧の表裏をなぞる。
+    c.beginPath();
+    const foam=u=>y(u)+sin(u*pi)*9*sin((u*2-t)*tau);
+    for(let i=0;i<=32;i++)c.lineTo(x(i/32),foam(i/32));
+    paint(c,null,'#17689e',4.2);paint(c,null,'#c5fff8',2.3);
+    for(let i=0;i<5;i++){
+      const u=(t*.46+i/5)%1,phase=sin(u*pi);
+      const px=x(u),py=foam(u);
+      oval(c,px,py,4*phase,4*phase,'#e7ffff','#1689a4',1);
+      if(i%2===0)gem(c,px,py,10*phase,ivory)
+    }
+    c.restore()
+  }
+  if(spirit)reflection(c,x(.5)+(occupied?68:0),y(.5)+(occupied?60:0),age,t)
+}
+
 // 同じ拍にふたつの睡蓮が開く。紋からの打撃は足元から立ち上げ、押し出しや射線を描かない。
 const petal=new Path2D('M0 0 Q-12 -12 0 -25 Q12 -12 0 0Z');
 function ripples(c,a,m,mio){
@@ -450,19 +513,20 @@ function ripples(c,a,m,mio){
   for(const q of a.after.pair){
     const [x,y]=Art.xy(q),h=a.hits.find(h=>h.p===q);
     const r=h?40+17*k:14+41*k;
-    c.save();c.translate(x,y+(h?21:4));c.globalAlpha=1-span(t,.56,1);
+    const low=mio&&h;
+    c.save();c.translate(x,y+(low?29:h?21:4));c.globalAlpha=1-span(t,.56,1);
     // 片端が空でも波紋は両方に表示。駒がいる場合は顔を空けて裾を取り巻く。
     for(let i=0;i<2;i++){
-      const w=r*(i ? .73 : 1);
-      oval(c,0,0,w,w*.51,i?null:'#15dbc431',base,5);
-      oval(c,0,0,w,w*.51,null,i?ivory:light,2.9)
+      const w=r*(i ? .73 : 1),ry=w*(low?.36:.51);
+      oval(c,0,0,w,ry,i?null:'#15dbc431',base,5);
+      oval(c,0,0,w,ry,null,i?ivory:light,2.9)
     }
     for(const dir of [-1,1]){
       const sx=dir*r*.83,sy=-6-k*13;
       gem(c,sx,sy,10,ivory);gem(c,-sx,-sy,6,gold);
       drop(c,dir*(r-2),-13-14*sin(t*pi),6,light)
     }
-    c.translate(0,h?10:0);
+    c.translate(0,low?1:h?10:0);
     c.scale(.6+.4*k,.65+.35*k);
     for(let i=-2;i<=2;i++){
       c.save();c.rotate(i*(.4+k*.26));
@@ -475,8 +539,8 @@ function ripples(c,a,m,mio){
       // 見開いた水門の冠が水面に映る。二つの紋で同じ拍、同じ高さ。
       c.save();
       c.globalAlpha*=sin(pi*t);
-      c.translate(0,-12*sin(pi*t)-5);
-      c.scale(.91,.71);
+      c.translate(0,h?1:-12*sin(pi*t)-5);
+      c.scale(.91,h?.62:.71);
       c.strokeStyle=base;c.lineWidth=7;c.stroke(diadem);
       c.fillStyle='#09619b';c.fill(diadem);
       c.strokeStyle=gold;c.lineWidth=3.7;c.stroke(diadem);
@@ -692,6 +756,7 @@ function draw(c,vm){
   c.save();c.lineJoin=c.lineCap='round';
   if(holder.kind==='echo')answer(c,a,m,x,y,holder.skin==='shirabe'||holder.loan);
   if(!a.cells.length){c.restore();return}
+  if(a.other!=null&&a.after.loan)tide(c,vm);
   if(ClockRules.isLeap(a.kind)){
     for(const q of a.cells)jump(c,a,m,x,y,vm,q,holder.skin==='moon')
   }else if(a.kind==='king'){
@@ -710,7 +775,7 @@ function draw(c,vm){
     if(a.kind==='swap')mirrors(c,a,m,x,y)
   }
   if(m.ms>=m.impact){
-    if(a.other!=null)ripples(c,a,m,a.after.loan==='echo'&&vm.freed?.mio);
+    if(a.other!=null)ripples(c,a,m,!!a.after.loan);
     for(const h of a.hits)if(h.damage)damage(c,a,m,h,vm.combo,vm.off)
   }
   c.restore()

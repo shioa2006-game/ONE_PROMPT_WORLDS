@@ -423,6 +423,11 @@
       slide('sine', 392, 784, .075, .086, 0, .012, panOf(entry));
       slide('sine', 588, 1175, .111, .083, 0, .019, panOf(a.other));
       ping(86, 0, .196, .040, panOf(a.other));
+      if(a.after.loan){
+        // 王城では開花の高音に水門の低い響きを添えて、対岸に渡す。
+        slide('silk', 294, 440, .218, .058, 0, .024, panOf(entry));
+        ping(81, .041, .240, .048, panOf(a.other));
+      }
     }
     if (!target) return;
 
@@ -500,6 +505,22 @@
     if (!ctx || silent()) return;
     const {ping, run, slide, brush} = voices();
     switch (name) {
+      case 'spring':
+        brush(380, 2350, .28, .135, 0, .095);
+        slide('sine', 294, 588, .236, .069, 0, .075);
+        break;
+      case 'streams':
+        slide('sine', 588, 1175, .181, .069, 0, .018, -.31);
+        slide('sine', 784, 1568, .179, .054, .026, .016, .31);
+        break;
+      case 'unite':
+        slide('reed', 392, 440, .38, .058, 0, .033, -.34);
+        ping(81, .06, .440, .063, .34);
+        // 合流の瞬間も、二つの水滴が開く音は同じ。
+      case 'bloom':
+        ping(74, 0, .342, .067, -.23);
+        ping(86, .024, .288, .057, .23);
+        break;
       case 'select':
         if (ctx.currentTime - lastSelect < .062) return;
         lastSelect = ctx.currentTime;

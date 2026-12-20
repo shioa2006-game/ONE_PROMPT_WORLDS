@@ -117,7 +117,7 @@ function seal(c){
 }
 // 織り目と石目は静止画に焼き込み、各手では同じ盤面を再利用する。
 // 合わせ紋は通行できる床。花びらのある四隅は駒の下からも見える位置に残す。
-function pairTile(c){
+function pairTile(c,opening=1){
   c.save();
   const rim=grad(c,-58,116,'#fffbd5','#ffc56a','#fff9c4','#d4954d');
   box(c,-59,-59,118,116,9,grad(c,-59,116,'#174065','#128c9b','#244876'),'#112b49',3);
@@ -134,7 +134,8 @@ function pairTile(c){
   // 水面に開いた睡蓮。駒の脇と手引きにも同じ意匠を使う。
   ellipse(c,0,14,34,10,null,'#79faee',2);
   ellipse(c,0,19,26,10,null,'#fff7b9',2);
-  lotus(c,rim);
+  lotus(c,rim,opening);
+  c.globalAlpha*=opening;
   curve(c,'M0 13 Q-21 0 0 -29 Q21 0 0 13Z',null,rim,2.6);
   curve(c,'M0 8 Q-11 0 0 -16 Q11 0 0 8Z','#12698b');
   star(c,-19,-20,5,'#ffffdd');star(c,22,-14,4,'#b9ffff');
@@ -142,18 +143,25 @@ function pairTile(c){
 }
 const petals=new Path2D('M0 14 Q-19 20 -31 -5 Q-8 -6 0 14Z M0 14 Q19 20 31 -5 Q8 -6 0 14Z');
 const bud=new Path2D('M0 13 Q-21 0 0 -29 Q21 0 0 13Z');
-function lotus(c,rim){
+function lotus(c,rim,opening=1){
+  // 翼をひらくミオに合わせて、中央の蕾の根元から両側の花びらを広げる。
+  c.save();
+  c.translate(0,14);c.scale(.23+.77*opening,1.5-.5*opening);c.translate(0,-14);
   c.fillStyle='#47c7ce';c.fill(petals);
   c.lineWidth=3.8;c.strokeStyle=rim;c.stroke(petals);
+  c.restore();
   c.lineWidth=5;c.strokeStyle='#143655';c.stroke(bud);
-  c.fillStyle='#fff3ac';c.fill(bud)
+  c.fillStyle='#fff3ac';c.fill(bud);
+  if(opening<1){
+    c.save();c.globalAlpha*=1-opening;c.fillStyle='#74ebe2';c.fill(bud);c.restore()
+  }
 }
-function pairBadge(c,q){
+function pairBadge(c,q,opening=1,size=1){
   const [x,y]=xy(q);
-  c.save();c.translate(x+41,y+18);
+  c.save();c.translate(x+41,y+18);c.scale(size,size);
   circle(c,0,0,16,'#064963','#11213c',4);
   circle(c,0,0,16,null,'#ffe397',2.6);
-  c.translate(0,2);c.scale(.41,.41);lotus(c,'#c0fff1');c.restore()
+  c.translate(0,2);c.scale(.41,.41);lotus(c,'#c0fff1',opening);c.restore()
 }
 function pairIcon(canvas){
   const c=canvas.getContext('2d');
@@ -427,10 +435,16 @@ function draw(board,vm,t){
   const {s,select,hover,hot,actions,aim,active,progress,off,steal}=vm;
   const c=board.getContext('2d');c.save();c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,660,660);
   c.lineJoin='round';c.drawImage(tiles(s.walls,s.pair,s.loan,s.units.at(-1).skin==='moon'),0,0,660,660);
+  const opening=vm.visit?ease((vm.visit.p-.75)/.16):1;
+  if(opening<1)for(const q of s.pair){
+    c.save();c.translate(...xy(q));pairTile(c,opening);c.restore()
+  }
 
   const lines=[];
   const future=aim?R.preview(s,aim):s;
-  if(!active&&!steal){
+  const guides=vm.visit?ease((vm.visit.p-.87)/.13):1;
+  if(!active&&!steal&&guides){
+    c.save();c.globalAlpha*=guides;
     for(const u of future.units.slice(1)){
       if(!u.hp||u.id===select||u.id===off||future.out)continue;
       const a=R.forecast(future,u.id);lines.push(a);
@@ -445,6 +459,7 @@ function draw(board,vm,t){
       }
     }
     if(aim)for(const q of aim.cells)halo(c,q,'#42ffcb63','#047175',4)
+    c.restore()
   }else if(active)for(const q of active.cells)halo(c,q,active.actor?'#ff4f3761':'#45ffe963',active.actor?'#c73829':'#13858a');
   const cat=s.units[0];
   if(!active&&!steal)halo(c,cat.p,'#19e1ce42','#00868a',3.6);
@@ -470,6 +485,7 @@ function draw(board,vm,t){
   if(select)Weave.link(c,cx,cy,...origin,t,aim,facing,source.loan);
   if(source?.loan)Weave.knotMark(c,vm,...origin,t);
   const poses=Weave.poses(vm);
+  if(vm.visit?.id==='N24')poses.lila={ready:ease(vm.visit.p/.16)*(1-ease((vm.visit.p-.78)/.22))};
   const place=active?new Array(s.units.length):null;
   let health;
   function drawUnit(u){
@@ -545,7 +561,8 @@ function draw(board,vm,t){
   drawUnit(cat);
   if(cast&&active.kind==='jump')vm.needle=needle;
   if(select||cast)Weave.knot(c,vm,needle,poses,t,cx,cy,facing,origin);
-  if(!active){
+  if(!active&&guides){
+    c.save();c.globalAlpha*=guides;
     // 射線を進行方向の右へずらしたので、時計回り90度の射線だけが矢じりの手前を横切る。
     // 位置を動かす技を狙うときは、通常の射線に代えて後段で移動矢印を描く。
     const targets=select?actions.filter(a=>a!==aim||!a.hits.some(h=>h.to!==h.p&&future.units[h.id].hp)):[];
@@ -560,6 +577,7 @@ function draw(board,vm,t){
     for(const a of lines)if(a.actor!==hot)route(c,future,a,false,false,t,lanes);
     for(const a of lines)if(a.actor===hot)route(c,future,a,true,false,t,lanes);
     for(const a of targets)route(c,s,a,aim===a,true,t,lanes)
+    c.restore()
   }
   for(const u of s.units){
     if(!u.hp)continue;
@@ -633,8 +651,12 @@ function draw(board,vm,t){
     }
   }
   // 交換・押し出し先の投影と移動矢印の上に、床を示す小さな花を一度だけ置く。
+  if(vm.visit)Blessing.draw(c,vm,needle);
   if(!active&&s.pair)for(const q of s.pair){
-    if(R.at(future,q)||R.at(s,q))pairBadge(c,q)
+    if(R.at(future,q)||R.at(s,q)){
+      const size=vm.visit?1+(.55+.5*opening)*(1-ease((vm.visit.p-.85)/.15)):1;
+      pairBadge(c,q,opening,size)
+    }
   }
   c.restore();
   return health

@@ -102,6 +102,7 @@ def check(browser, width, height):
                 raise
             p.keyboard.press('Space')
             p.wait_for_function("() => !document.querySelector('#queue .qtitle small').textContent.includes('行動中')")
+            assert saved()['path'] == moves, (width, saved()['id'], moves, saved()['path'])
         if clear:
             p.locator('[data-cmd=next]').wait_for()
         else:
@@ -156,7 +157,8 @@ def check(browser, width, height):
             p.clock.fast_forward(ms-last)
             last = ms
             start, actor = max(pair for pair in phases if pair[0] <= ms)
-            assert p.evaluate('window.sample') == [actor, ms-start], (width, ms, p.evaluate('window.sample'))
+            assert p.evaluate('window.sample') == [actor, ms-start], (
+                width, record['id'], record['path'], ms, p.evaluate('window.sample'), p.evaluate('performance.now()'))
             screen(f'{prefix}{ms}')
         p.clock.fast_forward(1600)
         assert p.locator(expected).is_visible() and saved() == record
@@ -336,6 +338,7 @@ def check(browser, width, height):
     play('230131542202')
     button('next')
     assert saved()['id'] == 'N20'
+    p.locator('#game.visiting').wait_for(state='detached')
     screen('play20')
     button('menu')
     button('map')
@@ -357,6 +360,7 @@ def check(browser, width, height):
     screen('play21')
     play('4020541020')
     button('next')
+    p.locator('#game.visiting').wait_for(state='detached')
     screen('play22')
     assert saved()['id'] == 'N22'
     play('21', clear=False)
@@ -377,6 +381,7 @@ def check(browser, width, height):
     play('2033430143')
     assert not saved()['ending'] and '月の裏縫い' in p.locator('.next').inner_text()
     button('next')
+    p.locator('#game.visiting').wait_for(state='detached')
     screen('play24')
     assert saved()['id'] == 'N24' and p.locator(row + ' canvas[data-unit=moon]').is_visible()
     play('2340', clear=False)

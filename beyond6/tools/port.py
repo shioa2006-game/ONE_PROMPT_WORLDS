@@ -1,4 +1,4 @@
-"""過去8版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
+"""過去9版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
 import json
 import subprocess
 from contextlib import contextmanager
@@ -14,12 +14,14 @@ ROOT = Path(__file__).resolve().parents[1]
 BASES = {'0.1.0': '1213b2c:beyond6', '0.2.0': 'e47d6ea:beyond6',
          '0.3.0': '420a10d:beyond6', '0.3.1': 'db71f6b:beyond6',
          '0.4.0': '431bcc0:beyond6', '0.5.0': '78e038f:beyond6',
-         '0.6.0': 'a54e0f9:beyond6', '0.7.0': '5621952:beyond6'}
-VERSION = '0.8.0'
+         '0.6.0': 'a54e0f9:beyond6', '0.7.0': '5621952:beyond6',
+         '0.8.0': 'c1af7be:beyond6'}
+VERSION = '0.8.1'
 SKY = ['N14', 'N16', 'N18']
 CASTLE = ['N20', 'N22', 'N24']
 OLD = 'onePromptWorlds.beyond6.v1'
 SAVE = 'onePromptWorlds.beyond6.v2'
+WELCOME = 'onePromptWorlds.beyond6.welcome.'
 TYPES = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript'}
 CURRENT_FILES = {p.name: p.read_bytes() for p in ROOT.iterdir() if p.suffix in TYPES}
 
@@ -157,27 +159,38 @@ def turn(page, src, d):
 
 
 def checkpoints(server, page, version):
-    """12・13・15・18・21面版を実操作で完走し、移行境界の旧記録を採取する。"""
+    """12・13・15・18・21・24面版を実操作で完走し、移行境界の旧記録を採取する。"""
     # 旧4面は奪った相手が生き残り、鍵を画面で確かめられる③の火球で始める。
     paths = ['11', '0203', '1044', '32021333', '112300', '1333214421',
              '11', '03205401', '32015441', '230131542202', '4020541020', '2033430143']
     key = OLD if version == '0.3.1' else SAVE
     if key == SAVE:
         paths.insert(3, '11')
-    if version in ('0.5.0', '0.6.0', '0.7.0'):
+    minor = int(version.split('.')[1])
+    if minor >= 5:
         paths[4:4] = ['2001', '441044']
-    if version in ('0.6.0', '0.7.0'):
+    if minor >= 6:
         paths[8:8] = ['10', '110334']
         paths.insert(11, '00031331')
-    if version == '0.7.0':
+    if minor >= 7:
         paths.insert(13, '2101')
         paths.insert(15, '33234432')
         paths.insert(17, '0033021242')
+    castle = {}
+    if minor >= 8:
+        paths.insert(19, '54')
+        paths.insert(21, '215001')
+        paths.append('2340543040')
     page.goto(f'http://127.0.0.1:{server.server_port}/beyond6/')
     assert page.locator('html').get_attribute('data-version') == version
     for cmd in ['begin', 'first', 'sound', 'speed']:
         click_button(page, cmd)
     for stage, path in enumerate(paths, 1):
+        if stage == 20 and minor >= 8:
+            # 金手順は1手で終わるため、一歩右へ動いた途中の旧記録も採取する。
+            turn(page, '0', '1')
+            castle['N20'] = raw(page)
+            click_button(page, 'undo')
         for n, (src, d) in enumerate(zip(path[::2], path[1::2]), 1):
             turn(page, src, d)
             if path == '32021333' and n == 1:
@@ -188,6 +201,8 @@ def checkpoints(server, page, version):
                 garden = raw(page, key)
             if path == '2033430143' and n == 2:
                 throne = raw(page, key)
+            if (stage, n) in ((22, 2), (24, 3)):
+                castle[f'N{stage}'] = raw(page)
         assert '金の印を獲得' in page.locator('#dialog').inner_text(), stage
         if stage == len(paths):
             won = raw(page, key)
@@ -198,7 +213,7 @@ def checkpoints(server, page, version):
     if key == SAVE:
         click_button(page, 'chapter-4')
     click_button(page, f'floor-{len(paths)-1}')
-    return middle, harbor, garden, throne, won, ended, raw(page, key)
+    return middle, harbor, garden, throne, won, ended, raw(page, key), castle
 
 
 def seed(server, page, previous, v2=None):
@@ -337,12 +352,14 @@ def verify_throne(server, page, previous, v2=None):
     assert not current(page)['ending'] and 'N24' in current(page)['unlocked']
     click_button(page, 'next')
     assert current(page)['id'] == 'N24'
+    page.locator('#game.visiting').wait_for(state='detached')
     label = page.locator('.row.loan').get_attribute('aria-label')
     assert ('アルク' if 'N06' in data['record'] else '角の刺繍') in label
     for src, d in ['23', '40', '54', '30', '20']:
         turn(page, src, d)
     assert current(page)['ending'] and not current(page)['ended']
-    assert not current(page)['honors']['clear']
+    expected = [24] if 'N22' in data['record'] else []
+    assert current(page)['honors'] == {'clear': expected, 'gold': expected}
     click_button(page, 'next')
     assert current(page)['ended'] and page.locator('canvas.farewell').is_visible()
     assert raw(page, OLD) == previous
@@ -486,6 +503,7 @@ def finish_castle(page, before):
     assert len(before['record']) == 21 and set(before['unlocked']) == set(before['record']) | set(CASTLE)
     for cmd in ['map', 'chapter-4', 'floor-19']:
         click_button(page, cmd)
+    page.locator('#game.visiting').wait_for(state='detached')
     assert current(page)['id'] == 'N20'
     assert 'アルク' in page.locator('.row.loan').get_attribute('aria-label')
     turn(page, '5', '4')
@@ -493,6 +511,7 @@ def finish_castle(page, before):
     assert current(page)['id'] == 'O11'
     for cmd in ['menu', 'map', 'chapter-4', 'floor-21']:
         click_button(page, cmd)
+    page.locator('#game.visiting').wait_for(state='detached')
     assert current(page)['id'] == 'N22'
     assert 'シラベ' in page.locator('.row.loan').get_attribute('aria-label')
     turn(page, '2', '1')
@@ -519,6 +538,7 @@ def finish_castle(page, before):
     assert current(page)['id'] == 'O12'
     for cmd in ['menu', 'map', 'chapter-4', 'floor-23']:
         click_button(page, cmd)
+    page.locator('#game.visiting').wait_for(state='detached')
     for src, d in ['23', '40', '54']:
         turn(page, src, d)
     reload_loan('N24', [[2, 3], [4, 0], [5, 4]], '四方跳ね', '5')
@@ -549,13 +569,61 @@ def finish_castle(page, before):
     assert current(page) == dict(after, ended=True)
 
 
+def verify_castle_resume(server, page, stage, sample):
+    """v0.8.0 で保存した手順途中は、開幕が既読でなくても盤面から再開する。"""
+    path, pos, echo, finish, par = {
+        'N20': ([[0, 1]], 22, None, ['54'], 1),
+        'N22': ([[2, 1], [5, 0]], 12, '上へ火球', ['01'], 3),
+        'N24': ([[2, 3], [4, 0], [5, 4]], 20, '四方跳ね', ['30', '40'], 5),
+    }[stage]
+    data = resume(server, page, None, sample)
+    assert data['id'] == stage and data['path'] == path and stage not in data['record']
+    assert not data['ending'] and data['fast'] and not data['sound']
+    click_button(page, 'begin')
+    assert raw(page) == sample and not page.locator('#game.visiting').count()
+    assert raw(page, WELCOME + stage) is None
+    assert 'リラ' in page.locator(f'[data-p="{pos}"]').get_attribute('aria-label')
+    if echo:
+        assert page.locator('.loan.locked').is_visible()
+        assert echo in page.locator('.row[data-echo]').get_attribute('aria-label')
+    click_button(page, 'undo')
+    assert not page.locator('#game.visiting').count()
+    assert current(page) == dict(data, path=path[:-1])
+    if echo:
+        turn(page, '5', str(path[-1][1]))
+        assert raw(page) == sample
+    for src, d in finish:
+        turn(page, src, d)
+    assert current(page)['record'][stage] == dict(steps=par, gold=True)
+    assert current(page)['ending'] == (stage == 'N24')
+
+
 def verify_last(server, page, previous, v2=None):
     data = resume(server, page, previous, v2)
-    assert data['id'] == 'O12' and data['ending']
     size = len(json.loads(v2 or previous)['record'])
+    assert data['id'] == ('N24' if size == 24 else 'O12') and data['ending']
+    assert data['honors'] == {'clear': [size], 'gold': [size]}
+    if size == 24:
+        # v0.8.0 の勝利直後、終幕後、最終面への再挑戦時の保存値をそのまま保つ。
+        assert set(data['unlocked']) == set(data['record'])
+        assert data['fast'] and not data['sound'] and raw(page) == v2
+        if not data['path']:
+            # 旧版の全金達成者でも、新演出は手順なしで入り直した時に一度見られる。
+            assert raw(page, WELCOME + 'N24') is None
+            click_button(page, 'begin')
+            page.locator('#game.visiting').wait_for(state='detached')
+            assert raw(page, WELCOME + 'N24') == '111' and raw(page) == v2
+            page.reload()
+            click_button(page, 'begin')
+            assert not page.locator('#game.visiting').count() and raw(page) == v2
+            click_button(page, 'menu')
+        click_button(page, 'map')
+        click_button(page, 'ending')
+        assert '24 / 24' in page.locator('#dialog').inner_text()
+        assert page.locator('canvas.farewell').is_visible() and raw(page) == v2
+        return
     missing = {12:'N04', 13:'N05', 15:'N09', 18:'N14', 21:'N20'}[size]
     assert len(data['record']) == size and missing not in data['record']
-    assert data['honors'] == {'clear': [size], 'gold': [size]}
     assert set(data['unlocked']) == set(data['record']) | {missing, 'N09', 'N12'} | set(SKY + CASTLE)
     if data['ended']:
         assert page.locator('#title .gold').inner_text().strip() == '新しい面へ'
@@ -732,9 +800,9 @@ if __name__ == '__main__':
                 names = git('ls-tree', '--name-only', base).decode().splitlines()
                 legacy = {n: git('show', f'{base}/{n}') for n in names if Path(n).suffix in TYPES}
                 server.files = legacy
-                if version in ('0.4.0', '0.5.0', '0.6.0', '0.7.0'):
+                if version in ('0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0'):
                     with session(browser) as page:
-                        middle, harbor, garden, throne, won, ended, retry = checkpoints(server, page, version)
+                        middle, harbor, garden, throne, won, ended, retry, castle = checkpoints(server, page, version)
                     with session(browser) as page:
                         verify_insert(server, page, None, middle)
                     with session(browser) as page:
@@ -753,9 +821,14 @@ if __name__ == '__main__':
                         forest_end = legacy
                     elif version == '0.6.0':
                         canal_end = legacy
-                    else:
+                    elif version == '0.7.0':
                         with session(browser) as page:
                             verify_chain(server, browser, page, ended12, forest_start, forest_end, canal_end, legacy)
+                    elif version == '0.8.0':
+                        for stage in CASTLE:
+                            with session(browser) as page:
+                                verify_castle_resume(server, page, stage, castle[stage])
+                        print('v0.8.0 の王城3面の途中手順、開幕の省略、鍵、こだま、一手戻しと金の取得を確認')
                     continue
                 with session(browser) as page:
                     verify(server, page, version)
@@ -763,7 +836,7 @@ if __name__ == '__main__':
                 if version == '0.3.1':
                     server.files = legacy
                     with session(browser) as page:
-                        middle, harbor, garden, throne, won, ended, retry = checkpoints(server, page, version)
+                        middle, harbor, garden, throne, won, ended, retry, _ = checkpoints(server, page, version)
                         ended12 = ended
                     with session(browser) as page:
                         verify_insert(server, page, middle)
