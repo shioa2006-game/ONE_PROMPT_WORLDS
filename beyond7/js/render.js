@@ -1814,8 +1814,8 @@
     g.globalAlpha = wo.dim ? 0.35 : 1;
     const fs = Math.round(11 * R.dpr * (R.ui || 1));
     for (const c of cl) {
-      const rep = c.items.find(it => it.a.id === wo.sel) || c.items.find(it => it.a.id === wo.hover) || c.items[0];
-      const hl = c.items.some(it => it.a.id === wo.sel || it.a.id === wo.hover);
+      const rep = c.items.find(it => it.a.id === wo.sel) || c.items.find(it => it.a.id === wo.hover) || c.items.find(it => it.a.id === wo.guide) || c.items[0];
+      const hl = c.items.some(it => it.a.id === wo.sel || it.a.id === wo.hover || it.a.id === wo.guide);
       const bob = Math.round(Math.sin(R.t * 1.6 + rep.a.id.length) * 0.6) * p;
       const x0 = Math.round(rep.sx - 3 * p), y0 = Math.round(rep.sy - bh) + bob;
       g.drawImage(wishArt(rep.kind, p, hl), x0, y0);
@@ -1827,17 +1827,29 @@
         g.fillStyle = '#2a1808'; g.fillText(String(c.items.length), cx, cy + R.dpr * 0.5);
       }
       for (const it of c.items) R.wishTop[it.a.id] = y0;
-      if (!wo.dim) R.wishHits.push({ x0: x0 / R.dpr, y0: y0 / R.dpr, x1: (x0 + bw) / R.dpr, y1: (y0 + 13 * p) / R.dpr, ids: c.items.map(it => it.a.id) });
+      if (!wo.dim) R.wishHits.push({ x0: x0 / R.dpr, y0: y0 / R.dpr, x1: (x0 + bw) / R.dpr, y1: (y0 + 13 * p) / R.dpr, ids: c.items.map(it => it.a.id), rep: rep.a.id });
     }
     g.globalAlpha = 1;
   }
-  // 画面の座標（CSS px）にある願いのアイコン
+  // 画面の座標（CSS px）にある願いのアイコン。ids に rep（いま絵が見えている人）を添えて返す
   function pickWish(cx, cy) {
     for (let k = R.wishHits.length - 1; k >= 0; k--) {
       const h = R.wishHits[k];
-      if (cx >= h.x0 - 3 && cx <= h.x1 + 3 && cy >= h.y0 - 3 && cy <= h.y1 + 3) return h.ids;
+      if (cx >= h.x0 - 3 && cx <= h.x1 + 3 && cy >= h.y0 - 3 && cy <= h.y1 + 3) { const ids = h.ids.slice(); ids.rep = h.rep; return ids; }
     }
     return null;
+  }
+  // チュートリアルで案内している住民を、やわらかく光らせる（名前は drawLabels で出す）
+  function drawGuide(g, S, id) {
+    const a = FM.Sim.agentById(S, id);
+    if (!a || a.hidden || a.cell < 0) return;
+    worldXf(g);
+    g.globalAlpha = 0.32 + 0.16 * Math.sin(R.t * 3);
+    g.drawImage(GLOW.gold, a.x - 22, a.y - 34, 44, 46);
+    g.globalAlpha = 1;
+    const c = 'rgba(255,224,138,' + (0.6 + 0.3 * Math.sin(R.t * 3)).toFixed(2) + ')';
+    g.fillStyle = c;
+    g.fillRect(Math.round(a.x) - 7, Math.round(a.y) + 1, 14, 1); g.fillRect(Math.round(a.x) - 5, Math.round(a.y) + 2, 10, 1);
   }
 
   function drawLabels(g, S, opts) {
@@ -1846,22 +1858,24 @@
     g.font = 'bold ' + fs + 'px "Yu Gothic UI","Meiryo","Hiragino Sans",sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'bottom';
     const lab = (txt, wx, wy, col) => {
-      const sx = (wx - R.cam.x) * R.zd, sy = (wy - R.cam.y) * R.zd;
       const tw = g.measureText(txt).width;
+      // 画面の左右の端で切れないように、札を内側へ寄せる
+      const m = tw / 2 + 7 * R.dpr;
+      const sx = U.clamp((wx - R.cam.x) * R.zd, m, Math.max(m, R.vw - m)), sy = (wy - R.cam.y) * R.zd;
       g.fillStyle = 'rgba(20,16,24,0.78)';
       g.fillRect(sx - tw / 2 - 5 * R.dpr, sy - fs - 6 * R.dpr, tw + 10 * R.dpr, fs + 6 * R.dpr);
       g.fillStyle = col || '#fff';
       g.fillText(txt, sx, sy - 3 * R.dpr);
     };
     const shown = new Set();
-    for (const id of [opts.hover, opts.sel]) {
+    for (const id of [opts.hover, opts.sel, opts.guide]) {
       if (!id || shown.has(id)) continue;
       shown.add(id);
       const a = FM.Sim.agentById(S, id);
       if (!a || a.hidden) continue;
       const col = D.COMS[a.com].color === '#e4b53a' ? '#ffe08a' : A.shade(D.COMS[a.com].color, 1.35);
       if (R.wishTop[id] !== undefined) lab(a.name, a.x, R.cam.y + (R.wishTop[id] - 2 * R.dpr) / R.zd, col);
-      else lab(a.name, a.x, a.y - 24, col);
+      else lab(a.name, a.x, a.y - (a.bubble ? 38 : 24), col);   // 気持ちの泡が出ているときは、その上に
     }
     // 資材の増減
     const z = R.zd;
@@ -1937,14 +1951,37 @@
   }
 
   // チョークの線を集めて、少しずつ描く
-  function Chalk() { this.segs = []; }
-  Chalk.prototype.line = function (x0, y0, x1, y1) { this.segs.push([x0, y0, x1, y1]); };
+  // segs の5番目：その線が描くマスが、いまの地形でぶつかるなら理由（'rock' / 'basalt' / 'bld' / 'water'）
+  function Chalk() { this.segs = []; this.runs = []; this.nBlk = 0; this.badBld = []; }
+  Chalk.prototype.line = function (x0, y0, x1, y1, b) { this.segs.push([x0, y0, x1, y1, b || null]); };
   Chalk.prototype.poly = function (pts, close) { for (let k = 0; k < pts.length - 1; k++) this.line(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]); if (close) this.line(pts[pts.length - 1][0], pts[pts.length - 1][1], pts[0][0], pts[0][1]); };
   Chalk.prototype.circle = function (cx, cy, r, n) { const pts = []; n = n || 12; for (let k = 0; k <= n; k++) { const a = k / n * Math.PI * 2; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } this.poly(pts); };
   Chalk.prototype.arc = function (cx, cy, r, a0, a1, n) { const pts = []; n = n || 8; for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } this.poly(pts); };
 
+  // チョークの絵のマスが、いまの地形でそのまま建てられるか。ぶつかるなら理由を返す
+  // （建てるときの判定 World.checkConnector と同じく、岩・玄武岩・建物・水を見る。すでにある道とは重なってよい＝つなげばすむ）
+  function sketchBlock(w, x, y) {
+    if (!Wd.inb(x, y)) return 'rock';
+    const t = w.ter[Wd.idx(x, y)];
+    if (t === T.AIR) { if (w.bOcc[Wd.idx(x, y)] >= 0) return 'bld'; return y >= SEA ? 'water' : null; }
+    if (t === T.WATER) return 'water';
+    return t === T.BASALT ? 'basalt' : 'rock';
+  }
   function sketchParts(S, d, ch, extras) {
     const C = (c) => [c[0] * CS + 8, c[1] * CS + 8];
+    const w = S.w;
+    // マスの並び（道の絵ひとつ分）を確かめ、ぶつかる区間をまとめて覚える
+    // 叶ったあとの絵は、もう確かめない
+    const live = !d.done;
+    const runOf = (cells) => {
+      const res = cells.map(([x, y]) => live ? sketchBlock(w, x, y) : null);
+      let cur = null;
+      res.forEach((b, k) => {
+        if (b) { ch.nBlk++; if (cur && cur.why === b) cur.cells.push(cells[k]); else { cur = { why: b, cells: [cells[k]] }; ch.runs.push(cur); } }
+        else cur = null;
+      });
+      return res;
+    };
     for (const p of d.sketch || []) {
       switch (p.t) {
         case 'stairs': {
@@ -1962,38 +1999,63 @@
             const x0 = a0 * CS + 8, y0 = (b0 + 1) * CS, x1 = a1 * CS + 8, y1 = (b1 + 1) * CS;
             const n = U.clamp(Math.round(Math.abs(y1 - y0) / CS), 2, 18);
             const dx = (x1 - x0) / n, dy = (y1 - y0) / n;
+            // 段 k が描くマス（下の端から上の端へ。いちばん上の段は、上の端のマスもふくむ）
+            const cells = [];
+            for (let k = 0; k <= n; k++) cells.push([Math.round(a0 + (a1 - a0) * k / n), Math.round(b0 + (b1 - b0) * k / n)]);
+            const bl = runOf(cells);
             let x = x0, y = y0;
-            for (let k = 0; k < n; k++) { ch.line(x, y, x + dx, y); ch.line(x + dx, y, x + dx, y + dy); x += dx; y += dy; }
-            ch.line(x0, y0 + 6, x1, y1 + 6);
-            ch.line(x0, y0 - 12, x1, y1 - 12);
+            for (let k = 0; k < n; k++) {
+              const b = bl[k] || (k === n - 1 ? bl[n] : null);
+              ch.line(x, y, x + dx, y, b); ch.line(x + dx, y, x + dx, y + dy, b);
+              // 手すりと桁も、段ごとに分けて描く（ぶつかる段だけ点線にするため）
+              ch.line(x, y + 6, x + dx, y + dy + 6, b);
+              ch.line(x, y - 12, x + dx, y + dy - 12, b);
+              x += dx; y += dy;
+            }
           }
           break;
         }
         case 'ladder': {
-          const X = p.x * CS, Y0 = p.y0 * CS, Y1 = (p.y1 + 1) * CS;
-          ch.line(X + 3, Y0 - 4, X + 3, Y1); ch.line(X + 13, Y0 - 4, X + 13, Y1);
-          for (let y = Y0; y < Y1; y += 8) ch.line(X + 3, y, X + 13, y);
+          const X = p.x * CS;
+          const cells = []; for (let y = p.y0; y <= p.y1; y++) cells.push([p.x, y]);
+          const bl = runOf(cells);
+          cells.forEach(([, y], k) => {
+            const b = bl[k], Ya = y * CS - (k === 0 ? 4 : 0), Yb = (y + 1) * CS;
+            ch.line(X + 3, Ya, X + 3, Yb, b); ch.line(X + 13, Ya, X + 13, Yb, b);
+            ch.line(X + 3, y * CS, X + 13, y * CS, b); ch.line(X + 3, y * CS + 8, X + 13, y * CS + 8, b);
+          });
           break;
         }
         case 'lift': {
           const X = p.x * CS + 8, Y0 = p.y0 * CS, Y1 = (p.y1 + 1) * CS;
-          ch.circle(X, Y0 - 4, 5, 10); ch.line(X - 12, Y0 - 10, X + 12, Y0 - 10);
-          ch.line(X - 3, Y0, X - 3, Y1 - 14); ch.line(X + 3, Y0, X + 3, Y1 - 14);
-          ch.poly([[X - 8, Y1 - 14], [X + 8, Y1 - 14], [X + 7, Y1 - 2], [X - 7, Y1 - 2]], true);
+          const cells = []; for (let y = p.y0; y <= p.y1; y++) cells.push([p.x, y]);
+          const bl = runOf(cells), bt = bl[0], bb = bl[bl.length - 1];
+          const c0 = new Chalk(); c0.circle(X, Y0 - 4, 5, 10); for (const s of c0.segs) ch.line(s[0], s[1], s[2], s[3], bt);
+          ch.line(X - 12, Y0 - 10, X + 12, Y0 - 10, bt);
+          cells.forEach(([, y], k) => { const ya = Math.max(Y0, y * CS), yb = Math.min(Y1 - 14, (y + 1) * CS); if (yb > ya) { ch.line(X - 3, ya, X - 3, yb, bl[k]); ch.line(X + 3, ya, X + 3, yb, bl[k]); } });
+          const car = [[X - 8, Y1 - 14], [X + 8, Y1 - 14], [X + 7, Y1 - 2], [X - 7, Y1 - 2], [X - 8, Y1 - 14]];
+          for (let k = 0; k < 4; k++) ch.line(car[k][0], car[k][1], car[k + 1][0], car[k + 1][1], bb);
           ch.poly([[X + 18, Y0 + 30], [X + 18, Y0 + 10], [X + 14, Y0 + 16]]); ch.line(X + 18, Y0 + 10, X + 22, Y0 + 16);
           break;
         }
         case 'bridge': {
           const X0 = p.x0 * CS, X1 = (p.x1 + 1) * CS, Y = (p.y + 1) * CS;
-          ch.line(X0, Y, X1, Y); ch.line(X0, Y + 3, X1, Y + 3);
-          ch.line(X0, Y, X0, Y - 14); ch.line(X1, Y, X1, Y - 14);
-          const pts = []; for (let k = 0; k <= 10; k++) { const t = k / 10; pts.push([X0 + (X1 - X0) * t, Y - 14 + Math.sin(Math.PI * t) * 8]); } ch.poly(pts);
-          for (let k = 1; k < 10; k += 2) { const t = k / 10; const x = X0 + (X1 - X0) * t; ch.line(x, Y - 14 + Math.sin(Math.PI * t) * 8, x, Y); }
+          const cells = []; for (let x = p.x0; x <= p.x1; x++) cells.push([x, p.y]);
+          const bl = runOf(cells);
+          const bAt = (px) => bl[U.clamp(Math.floor(px / CS) - p.x0, 0, bl.length - 1)];
+          cells.forEach(([x], k) => { ch.line(x * CS, Y, (x + 1) * CS, Y, bl[k]); ch.line(x * CS, Y + 3, (x + 1) * CS, Y + 3, bl[k]); });
+          ch.line(X0, Y, X0, Y - 14, bl[0]); ch.line(X1, Y, X1, Y - 14, bl[bl.length - 1]);
+          const pts = []; for (let k = 0; k <= 10; k++) { const t = k / 10; pts.push([X0 + (X1 - X0) * t, Y - 14 + Math.sin(Math.PI * t) * 8]); }
+          for (let k = 0; k < 10; k++) ch.line(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], bAt((pts[k][0] + pts[k + 1][0]) / 2));
+          for (let k = 1; k < 10; k += 2) { const t = k / 10; const x = X0 + (X1 - X0) * t; ch.line(x, Y - 14 + Math.sin(Math.PI * t) * 8, x, Y, bAt(x)); }
           break;
         }
         case 'bld': {
           if (!p.site) break;
-          extras.push({ bld: p.b, x: p.site.x, y: p.site.y });
+          // 建物の下絵も、いまその場所に建てられるかを確かめる（建てた・掘ったあとも、地形と食いちがわないように）
+          const ok = !live || !D.B[p.b] || Wd.checkBuilding(w, p.b, p.site.x, p.site.y).ok;
+          extras.push({ bld: p.b, x: p.site.x, y: p.site.y, ng: !ok });
+          if (!ok) ch.badBld.push(p.b);
           break;
         }
         case 'people': {
@@ -2105,6 +2167,8 @@
       g.strokeStyle = 'rgba(246,241,227,0.8)'; g.lineWidth = lw;
       g.beginPath(); g.arc(x, y, (2 + k) * R.dpr * 0.9, 0, Math.PI * 2); g.stroke();
     }
+    // 道具を選んで建てている間は、想像図を少し控えめにして、実際の下書き（緑・赤）を目立たせる
+    const quiet = gz.dim === false ? 0.6 : 1;
     // 建物の下絵
     for (const e of extras) {
       if (e.bld) {
@@ -2115,32 +2179,33 @@
         const [sx, sy] = S2(e.x * CS - cb.ox + Math.sin(R.t * 3) * 0.3, e.y * CS - cb.oy);
         g.save();
         g.beginPath(); g.rect(sx, sy + hh2 * z * (1 - reveal), ww * z, hh2 * z * reveal + 2); g.clip();
-        g.globalAlpha = 0.9;
+        g.globalAlpha = (e.ng ? 0.4 : 0.9) * quiet;
         g.imageSmoothingEnabled = false;
         g.drawImage(cb.c, sx, sy, ww * z, hh2 * z);
         g.restore();
         g.globalAlpha = 1;
-        // 地面の線と名前
+        // 地面の線と名前（いまは建てられない場所なら、そう添える）
         const [lx, ly] = S2(e.x * CS - 6, (e.y + def.h) * CS + 1);
-        g.strokeStyle = 'rgba(246,241,227,0.75)'; g.lineWidth = lw;
+        g.save();
+        if (e.ng) g.setLineDash([Math.max(3, 2.2 * z), Math.max(3, 2.6 * z)]);
+        g.strokeStyle = 'rgba(246,241,227,' + ((e.ng ? 0.45 : 0.75) * quiet).toFixed(2) + ')'; g.lineWidth = lw;
         g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + (def.w * CS + 12) * z, ly); g.stroke();
-        g.font = 'bold ' + Math.round(13 * R.dpr) + 'px "Yu Gothic UI","Meiryo",sans-serif';
+        g.restore();
+        g.font = 'bold ' + Math.round(13 * R.dpr * (R.ui || 1)) + 'px "Yu Gothic UI","Meiryo",sans-serif';
         g.textAlign = 'center'; g.textBaseline = 'top';
-        g.fillStyle = 'rgba(246,241,227,' + (0.9 * reveal).toFixed(2) + ')';
-        g.fillText(def.name + '？', lx + (def.w * CS / 2 + 6) * z, ly + 4 * R.dpr);
+        g.fillStyle = 'rgba(246,241,227,' + (0.9 * reveal * quiet).toFixed(2) + ')';
+        g.fillText(def.name + '？' + (e.ng ? '（いまは、ここには建たない）' : ''), lx + (def.w * CS / 2 + 6) * z, ly + 4 * R.dpr);
       }
       if (e.dot) {
         const [sx, sy] = S2(e.x * CS + 8, (e.y + 1) * CS - 26);
         g.fillStyle = D.COMS[e.dot].color; g.beginPath(); g.arc(sx, sy, 3 * R.dpr, 0, Math.PI * 2); g.fill();
       }
     }
-    // 線
+    // 線（いまの地形でぶつかる区間は、点線で薄く描く）
     let total = 0;
     for (const s of ch.segs) total += Math.hypot(s[2] - s[0], s[3] - s[1]);
     let budget = total * p;
-    g.strokeStyle = 'rgba(246,241,227,0.92)';
-    g.lineWidth = lw;
-    g.beginPath();
+    const solid = new Path2D(), dashed = new Path2D();
     let k = 0;
     for (const s of ch.segs) {
       const L = Math.hypot(s[2] - s[0], s[3] - s[1]);
@@ -2150,15 +2215,55 @@
       const [ax, ay] = S2(s[0], s[1]);
       const [bx, by] = S2(s[0] + (s[2] - s[0]) * f, s[1] + (s[3] - s[1]) * f);
       const j = (n) => (hh(k * 7 + n, jitT) - 0.5) * 1.6 * R.dpr;
-      g.moveTo(ax + j(1), ay + j(2));
+      const P = s[4] ? dashed : solid;
+      P.moveTo(ax + j(1), ay + j(2));
       const mx = (ax + bx) / 2 + j(3), my = (ay + by) / 2 + j(4);
-      g.lineTo(mx, my); g.lineTo(bx + j(5), by + j(6));
+      P.lineTo(mx, my); P.lineTo(bx + j(5), by + j(6));
       k++;
     }
-    g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = Math.max(1, lw * 0.5);
-    g.stroke();
+    g.strokeStyle = 'rgba(246,241,227,' + (0.92 * quiet).toFixed(2) + ')';
+    g.lineWidth = lw;
+    g.stroke(solid);
+    g.strokeStyle = 'rgba(255,255,255,' + (0.3 * quiet).toFixed(2) + ')'; g.lineWidth = Math.max(1, lw * 0.5);
+    g.stroke(solid);
+    if (ch.nBlk) {
+      // ぶつかる区間は、だいだい色のチョークの点線（実際の下書きの赤い×とは描き方を変える）
+      g.save();
+      g.setLineDash([Math.max(3, 2.2 * z), Math.max(3, 2.8 * z)]);
+      g.strokeStyle = 'rgba(255,184,140,' + (0.62 * quiet).toFixed(2) + ')'; g.lineWidth = lw;
+      g.stroke(dashed);
+      g.restore();
+      drawBlockTags(g, ch, S2, U.clamp((p - 0.6) * 2.5, 0, 1) * quiet);
+    }
     drawGoalMarks(g, S, d, S2, U.clamp((p - 0.5) * 2, 0, 1));
+  }
+  // ぶつかる区間に、短い札（最初の区間と、掘れない玄武岩の区間だけ。札だらけにしない）
+  const BLOCK_TAG = { rock: '岩にぶつかる', basalt: '玄武岩（掘れない）', bld: '建物にぶつかる', water: '水の中' };
+  function drawBlockTags(g, ch, S2, al) {
+    if (al <= 0 || !ch.runs.length) return;
+    const pick = [ch.runs[0]];
+    const bas = ch.runs.find(r => r.why === 'basalt');
+    if (bas && bas !== ch.runs[0]) pick.push(bas);
+    const ui = R.ui || 1;
+    g.font = 'bold ' + Math.round(12 * R.dpr * ui) + 'px "Yu Gothic UI","Meiryo",sans-serif';
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    for (const r of pick) {
+      const [cx, cy] = r.cells[(r.cells.length / 2) | 0];
+      const [sx, sy] = S2(cx * CS + 16, cy * CS + 4);
+      const txt = BLOCK_TAG[r.why] || '';
+      const tw = g.measureText(txt).width, th = 16 * R.dpr * ui;
+      g.fillStyle = 'rgba(30,36,34,' + (0.7 * al).toFixed(2) + ')';
+      g.fillRect(sx + 6 * R.dpr, sy - th / 2, tw + 10 * R.dpr, th);
+      g.fillStyle = 'rgba(255,196,160,' + (0.92 * al).toFixed(2) + ')';
+      g.fillText(txt, sx + 11 * R.dpr, sy + R.dpr * 0.5);
+    }
+  }
+  // 目線の絵が、いまの地形でぶつかるところ（右の板の添え書き用）
+  function sketchCheck(S, d) {
+    if (!d || d.done) return { n: 0, whys: [], bld: [] };
+    const ch = new Chalk();
+    sketchParts(S, d, ch, []);
+    return { n: ch.nBlk, whys: Array.from(new Set(ch.runs.map(r => r.why))), bld: ch.badBld };
   }
   // 願いの条件（どこからどこまで・どのあたりに）を、黄色いチョークで示す
   function drawGoalMarks(g, S, d, S2, al) {
@@ -2239,6 +2344,7 @@
     if (opts.trailView) drawTrailView(g, S, v);
     if (opts.glowTrails) drawGlowTrails(g, S, v, opts.glowTrails);
     drawMarkers(g, S, v, opts);
+    if (opts.guide) drawGuide(g, S, opts.guide);
     drawSelection(g, S, v, opts);
     if (opts.grid) drawGrid(g, opts.grid, 4);
     drawGhost(g, S, v, opts.ghost);
@@ -2381,6 +2487,6 @@
 
   FM.Render = {
     R, init, resize, frame, snapshot, screenToWorld, worldToScreen, centerOn, setZoom, zoomLevels, clampCam, view,
-    pickAgent, pickStruct, pickMarker, drawMinimap, resetWorld, warmChunks, skyAt, chalkBuilding, pickWish,
+    pickAgent, pickStruct, pickMarker, drawMinimap, resetWorld, warmChunks, skyAt, chalkBuilding, pickWish, sketchCheck,
   };
 })(window);

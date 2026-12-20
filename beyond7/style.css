@@ -54,12 +54,16 @@ button.big { font-size: 20px; padding: 10px 26px; min-width: 220px; }
 .crate { width: calc(17 * var(--u)); height: calc(15 * var(--u)); background: #a8784a; border: 2px solid #5a3a20; box-shadow: inset 0 3px 0 #c8986a; display: inline-block; }
 .pp { width: calc(10 * var(--u)); height: calc(17 * var(--u)); display: inline-block; background: radial-gradient(circle at 50% 22%, #f4cba9 0 calc(3.5 * var(--u)), transparent calc(4 * var(--u))), linear-gradient(transparent calc(7 * var(--u)), #4a8fd0 calc(7 * var(--u))); }
 #resText.flash { color: #ffe27a; }
+/* 一時停止中の札と、再開ボタンへのやさしい誘い */
+#pauseTag { font-size: calc(13.5 * var(--u)); font-weight: bold; color: #2a1a0a; background: #f0c860; border: 1px solid #ffe8a0; border-radius: calc(10 * var(--u)); padding: calc(1 * var(--u)) calc(9 * var(--u)); white-space: nowrap; cursor: default; }
+#topL.paused #speed button[data-sp="1"] { animation: resumeHint 1.8s ease-in-out infinite; }
+@keyframes resumeHint { 0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 0 0 rgba(255,214,120,0); } 50% { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 0 calc(3 * var(--u)) rgba(255,214,120,.55); } }
 /* 資材がまとまって増えたときの小さな知らせ（資材の数の下に出て消える） */
 #resGain { position: absolute; left: 0; top: 100%; margin-top: calc(8 * var(--u)); white-space: nowrap; font-size: calc(14 * var(--u)); font-weight: bold; color: #ffe27a; text-shadow: 1px 1px 0 #1a1008, 0 0 6px #000; pointer-events: none; opacity: 0; transition: opacity .5s; }
 #resGain.on { opacity: 1; transition: opacity .15s; }
 #zone.fit { transform: none; text-align: center; letter-spacing: .1em; white-space: nowrap; overflow: hidden; }
 #zone { position: fixed; top: calc(16 * var(--u)); left: 50%; transform: translateX(-50%); font-family: "Yu Mincho", "Hiragino Mincho ProN", serif; font-size: calc(22 * var(--u)); color: #fff2d0; text-shadow: 2px 2px 0 #1a1008, 0 0 10px #000; letter-spacing: .2em; pointer-events: none; transition: opacity .8s; }
-#banner { position: fixed; top: calc(62 * var(--u)); left: 50%; transform: translateX(-50%); min-width: min(calc(380 * var(--u)), calc(100vw - 2 * (360 * var(--u) + 24px))); max-width: min(calc(660 * var(--u)), 56vw, calc(100vw - 2 * (360 * var(--u) + 24px))); padding: calc(10 * var(--u)) calc(18 * var(--u)); text-align: center; animation: drop .45s ease-out; }
+#banner { position: fixed; z-index: 8; top: calc(62 * var(--u)); left: 50%; transform: translateX(-50%); min-width: min(calc(380 * var(--u)), calc(100vw - 2 * (360 * var(--u) + 24px))); max-width: min(calc(660 * var(--u)), 56vw, calc(100vw - 2 * (360 * var(--u) + 24px))); padding: calc(10 * var(--u)) calc(18 * var(--u)); text-align: center; animation: drop .45s ease-out; }
 #banner .bt { font-size: calc(19 * var(--u)); font-weight: bold; color: #ffd98a; margin-bottom: calc(4 * var(--u)); }
 #banner .bx { font-size: calc(15 * var(--u)); line-height: 1.6; }
 #banner .bgain { margin-top: calc(4 * var(--u)); font-size: calc(14 * var(--u)); font-weight: bold; color: #ffe27a; }
@@ -84,7 +88,10 @@ button.big { font-size: 20px; padding: 10px 26px; min-width: 220px; }
 #menuBtns button.off { opacity: .6; }
 .tip { padding: calc(8 * var(--u)) calc(11 * var(--u)); font-size: calc(14 * var(--u)); line-height: 1.55; max-width: calc(360 * var(--u)); pointer-events: none; z-index: 30; }
 #tip { position: fixed; }
-#lanTip { pointer-events: auto; max-width: calc(390 * var(--u)); }
+#lanTip { pointer-events: auto; max-width: calc(390 * var(--u)); position: relative; padding-right: calc(30 * var(--u)); overflow-y: auto; }
+/* 住民などの板が出ているときは、その左どなりに並べる（位置は ui.js の positionLanTip） */
+#lanTip.side { position: fixed; z-index: 6; }
+#lanTip .x { position: absolute; right: calc(5 * var(--u)); top: calc(4 * var(--u)); padding: 0 calc(7 * var(--u)); font-size: calc(14 * var(--u)); line-height: 1.4; }
 .tip b { color: #ffd98a; }
 .tip .ng { color: #ff9a80; font-weight: bold; }
 .tip .okc { color: #a8f0a0; font-weight: bold; }
@@ -103,6 +110,12 @@ button.big { font-size: 20px; padding: 10px 26px; min-width: 220px; }
 #hint { position: fixed; left: 10px; bottom: calc(190 * var(--u)); width: calc(380 * var(--u)); padding: calc(12 * var(--u)) calc(14 * var(--u)); font-size: calc(15 * var(--u)); line-height: 1.65; border-color: #e0b060; animation: drop2 .4s ease-out; }
 #hint .htext { margin-bottom: calc(8 * var(--u)); }
 #hint .hok { float: right; font-size: calc(13 * var(--u)); padding: calc(3 * var(--u)) calc(14 * var(--u)); }
+/* ヒントで案内している住民の顔と名前 */
+#hint .hwho { display: flex; align-items: center; gap: calc(7 * var(--u)); margin-bottom: calc(6 * var(--u)); padding-bottom: calc(6 * var(--u)); border-bottom: 1px dashed rgba(240,214,150,.35); }
+#hint .hpor { width: calc(30 * var(--u)); height: calc(30 * var(--u)); image-rendering: pixelated; border: 2px solid #e0b060; border-radius: 4px; background: #1a120c; flex: none; }
+#hint .hwho b { color: #ffe08a; font-size: calc(16 * var(--u)); }
+#hint .hsub { font-size: calc(12.5 * var(--u)); opacity: .85; }
+#hint .hfind { margin-left: auto; font-size: calc(13 * var(--u)); padding: calc(2 * var(--u)) calc(10 * var(--u)); }
 @keyframes drop2 { from { transform: translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* 右の詳しい板 */
@@ -127,6 +140,13 @@ button.big { font-size: 20px; padding: 10px 26px; min-width: 220px; }
 #panel .friend { display: inline-block; margin: 1px 4px 1px 0; padding: 0 calc(5 * var(--u)); border-radius: 3px; background: rgba(255,255,255,.08); font-size: calc(13 * var(--u)); }
 #panel .x { position: absolute; right: calc(6 * var(--u)); top: calc(4 * var(--u)); padding: 0 calc(8 * var(--u)); font-size: calc(15 * var(--u)); }
 #panel ul { margin: calc(4 * var(--u)) 0; padding-left: calc(18 * var(--u)); }
+/* 願いが集まった所から選んだとき：◀ 1 / 2 ▶ */
+#panel .grp { display: flex; align-items: center; gap: calc(6 * var(--u)); flex-wrap: wrap; margin: calc(6 * var(--u)) 0 calc(4 * var(--u)); padding: calc(5 * var(--u)) calc(8 * var(--u)); background: rgba(255,220,150,.1); border: 1px solid rgba(216,184,120,.5); border-radius: 4px; }
+#panel .grp .gl { color: #d8b878; font-size: calc(13 * var(--u)); margin-right: auto; }
+#panel .grp button { padding: calc(1 * var(--u)) calc(10 * var(--u)); font-size: calc(14 * var(--u)); }
+#panel .grp b { color: #ffe0a0; min-width: calc(40 * var(--u)); text-align: center; }
+#panel .grp .gn { font-size: calc(13 * var(--u)); opacity: .85; }
+#panel .blk { margin-top: calc(5 * var(--u)); padding: calc(5 * var(--u)) calc(8 * var(--u)); border-left: 3px dashed rgba(246,241,227,.55); background: rgba(255,255,255,.05); }
 
 /* 下の道具箱 */
 #toolbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 10px; padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u)); display: flex; flex-direction: column; gap: calc(6 * var(--u)); max-width: calc(100vw - 500 * var(--u)); min-width: min(calc(420 * var(--u)), calc(100vw - 500 * var(--u))); }
@@ -137,7 +157,8 @@ button.big { font-size: 20px; padding: 10px 26px; min-width: 220px; }
 #tools::-webkit-scrollbar-thumb { background: #8a6a3e; border-radius: 4px; }
 .tool { position: relative; flex: none; width: calc(78 * var(--u)); height: calc(86 * var(--u)); padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; font-size: calc(13 * var(--u)); line-height: 1.2; }
 .tool canvas { image-rendering: auto; width: calc(56 * var(--u)); height: calc(42 * var(--u)); }
-.tool .cost { font-size: calc(12.5 * var(--u)); color: #ffe0a0; font-weight: bold; }
+.tool .cost { font-size: calc(12.5 * var(--u)); color: #ffe0a0; font-weight: bold; white-space: nowrap; }
+.tool .cost.long { font-size: calc(11 * var(--u)); letter-spacing: -0.03em; }
 .tool.lock canvas { filter: brightness(0) opacity(.5); }
 .tool.lock .q { position: absolute; top: calc(10 * var(--u)); left: 0; right: 0; text-align: center; font-size: calc(22 * var(--u)); color: #f0d8a0; font-weight: bold; }
 .tool.poor .cost { color: #ff9a80; }
@@ -148,6 +169,7 @@ button.big { font-size: 20px; padding: 10px 26px; min-width: 220px; }
 #mini { width: calc(220 * var(--u)); height: calc(132 * var(--u)); image-rendering: pixelated; display: block; cursor: pointer; }
 #miniLabel { font-size: calc(12.5 * var(--u)); color: #f0d8a0; text-align: center; margin-top: 2px; }
 #gazeBar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(190 * var(--u)); padding: calc(5 * var(--u)) calc(16 * var(--u)); font-size: calc(13.5 * var(--u)); pointer-events: none; max-width: calc(100vw - 40px); }
+#gazeBar .keys { display: inline-block; margin-left: calc(10 * var(--u)); padding: 0 calc(7 * var(--u)); border-radius: 3px; background: rgba(255,224,138,.16); color: #ffe08a; font-weight: bold; white-space: nowrap; }
 
 /* 窓 */
 #modal { position: fixed; inset: 0; background: rgba(6,8,16,.55); display: flex; align-items: center; justify-content: center; z-index: 50; }
@@ -177,13 +199,19 @@ button.big { font-size: 20px; padding: 10px 26px; min-width: 220px; }
 .setrow .seg button { margin-right: 4px; }
 .mbody .verline { margin-top: calc(14 * var(--u)); font-size: calc(13 * var(--u)); color: #7a5a3a; }
 .mbody .mbtns { display: flex; gap: calc(8 * var(--u)); flex-wrap: wrap; margin-top: calc(14 * var(--u)); }
+/* エンディングの思い出帳：「町づくりをつづける」を窓の下に貼りつけておく */
+.mbody .mstick { position: sticky; bottom: calc(-18 * var(--u)); margin: calc(10 * var(--u)) calc(-22 * var(--u)) calc(-18 * var(--u)); padding: calc(4 * var(--u)) calc(22 * var(--u)) calc(12 * var(--u)); background: linear-gradient(rgba(232,214,171,.0), #e8d6ab calc(14 * var(--u))); border-top: 1px solid rgba(106,74,42,.35); }
+.mbody .mstick .mbtns { margin-top: calc(8 * var(--u)); }
+.mbody .mnote { font-size: calc(12.5 * var(--u)); margin: calc(6 * var(--u)) 0 0; }
 
 #ending { position: fixed; left: 0; right: 0; top: 8vh; text-align: center; pointer-events: none; z-index: 40; }
 #ending .etitle { font-family: "Yu Mincho", "Hiragino Mincho ProN", serif; font-size: min(6vw, 56px); color: #fff3d0; text-shadow: 3px 3px 0 #2a1808, 0 0 24px rgba(255,200,120,.7); letter-spacing: .14em; animation: fadein 2s; }
 #ending .etext { margin-top: 12px; font-family: "Yu Mincho", "Hiragino Mincho ProN", serif; font-size: 18px; color: #ffe8c0; text-shadow: 2px 2px 0 #000; line-height: 1.9; animation: fadein 3s; white-space: pre-line; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
-#toast { position: fixed; left: 50%; bottom: calc(188 * var(--u)); transform: translateX(-50%); padding: calc(7 * var(--u)) calc(16 * var(--u)); background: rgba(30,20,14,.92); color: #ffe0b0; border: 1px solid #c79d5c; border-radius: 6px; font-size: calc(15 * var(--u)); z-index: 60; pointer-events: none; max-width: calc(100vw - 40px); }
+#toast { position: fixed; left: 50%; bottom: calc(188 * var(--u)); transform: translateX(-50%); white-space: pre-line; text-align: center; padding: calc(7 * var(--u)) calc(16 * var(--u)); background: rgba(30,20,14,.92); color: #ffe0b0; border: 1px solid #c79d5c; border-radius: 6px; font-size: calc(15 * var(--u)); z-index: 60; pointer-events: none; max-width: calc(100vw - 40px); }
 
+/* 左下のヒントが出ているあいだは、短い知らせの幅をせばめて「わかった」ボタンにかぶらないように */
+body.hinting #toast { max-width: calc(100vw - 2 * (380 * var(--u) + 34px)); }
 /* 目線モードの帯が出ているあいだ、短い知らせはその上に */
 body.gazing #toast { bottom: calc(232 * var(--u)); }
 body.gazing #hint { bottom: calc(232 * var(--u)); }

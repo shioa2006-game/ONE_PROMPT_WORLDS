@@ -83,7 +83,9 @@
     Rn.R.zd = Math.max(2, Math.round(2 * Rn.R.dpr));
     const p = D.COMS.fish.hub;
     Rn.centerOn(p[0] * CS, p[1] * CS - 80);
-    UIm.toast(Sim.dayOf(S) + '日目から、つづきを遊びます');
+    // 再開のときは、時間がどう流れているかも伝える（カメラ・道具・一時停止はセーブに入らない）
+    const sp = S.speedIdx !== undefined ? S.speedIdx : 1;
+    UIm.toast(Sim.dayOf(S) + '日目から、町づくりを再開しました。\n' + (sp === 0 ? 'いまは一時停止中です。スペースキーで再開できます。' : 'いまは' + ['', 'ふつうの速さ', 'はやい速さ', 'とてもはやい速さ'][sp] + 'で時間が進んでいます。スペースキーで一時停止できます。'), 7);
   }
 
   // タイトルの背景：崖をゆっくりめぐるカメラ
@@ -227,8 +229,9 @@
       const tx = (e.title && e.text.indexOf(e.title + '：') === 0) ? e.text.slice(e.title.length + 1) : e.text;
       h += '<div class="be big">' + (e.thumb ? '<img src="' + e.thumb + '">' : '') + '<div><div class="bd">' + e.day + '日目</div><div class="btl">' + esc(e.title || '') + '</div><div>' + esc(tx) + '</div></div></div>';
     }
-    h += '</div><div class="mbtns"><button id="eCont" class="big">町づくりをつづける</button><button id="eTitle">タイトルへ</button></div>' +
-      '<p style="font-size:12px;margin-top:10px">つづける場合も、夜市は三日ごとにひらかれます。まだ見つけていない発見や、蜂飼いの灯も探してみてください。</p>';
+    // 「町づくりをつづける」は、思い出帳が長くなっても窓の下に見えたままにする
+    h += '</div><div class="mstick"><div class="mbtns"><button id="eCont" class="big">町づくりをつづける</button><button id="eTitle">タイトルへ</button></div>' +
+      '<p class="mnote">つづける場合も、夜市は三日ごとにひらかれます。まだ見つけていない発見や、蜂飼いの灯も探してみてください。</p></div>';
     UIm.openModal(h);
     S.flags.endingShown = 1;
     FM.Save.save(S);
