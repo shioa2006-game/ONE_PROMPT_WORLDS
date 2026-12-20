@@ -675,5 +675,19 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-19',
     accent: '#a8e494'
+  },
+  {
+    title: 'ふみあと崖町',
+    subtitle: '― 風の大工と星の夜市 ―',
+    genre: '街づくりシミュレーション',
+    description: '漁師が毎朝よじ登る岩に、階段をひとつ。今度はどこに足跡が伸びるだろう？　住民の目に浮かぶ白い絵をヒントに、海辺の崖に町を築き、てっぺんで初めての夜市を開こう。',
+    path: 'game50/index.html',
+    thumbnail: 'assets/thumbs/game50.webp',
+    thumbnailSmall: 'assets/thumbs/game50-640.webp',
+    thumbnailAlt: '青い海に帆船が浮かび、階段でつながった崖の家々の上で風車が回る『ふみあと崖町』のタイトル画面。',
+    controls: 'マウス（キーボード併用可）',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-20',
+    accent: '#ffcf78'
   }
 ];
