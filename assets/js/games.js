@@ -678,6 +678,20 @@ window.OPW_GAMES = [
   },
   {
     title: 'ふみあと崖町',
+    subtitle: '― 風の大工と はじめての夜市 ―',
+    genre: '断面図の町づくり',
+    description: '海の崖を横から切って眺める町づくり。住民が何度もよじ登った岩には白い〈ふみあと〉が残り、目線をのぞけばチョークの想像が見える。それをヒントに階段や工房を建て、三つの一族をつないで、崖のてっぺんではじめての夜市をひらこう。',
+    path: 'game49/index.html',
+    thumbnail: 'assets/thumbs/game49.webp',
+    thumbnailSmall: 'assets/thumbs/game49-640.webp',
+    thumbnailAlt: '夜の崖の断面図。てっぺんの広場に縞模様の屋台と吊り下げ電球が並び、空に天灯が昇る。崖を斜めに登る階段の先で、住民たちが夜市を楽しむ『ふみあと崖町』のプレイ画面。',
+    controls: 'マウス / キーボード',
+    ai: 'Claude Opus 5.5',
+    createdDate: '2026-12-20',
+    accent: '#9cc9e8'
+  },
+  {
+    title: 'ふみあと崖町',
     subtitle: '― 風の大工と星の夜市 ―',
     genre: '街づくりシミュレーション',
     description: '漁師が毎朝よじ登る岩に、階段をひとつ。今度はどこに足跡が伸びるだろう？　住民の目に浮かぶ白い絵をヒントに、海辺の崖に町を築き、てっぺんで初めての夜市を開こう。',

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ふみあと崖町 ― 風の大工と はじめての夜市 ―</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="海に面した大きな崖の断面で、住民のふみあとと想像から町をつくり、崖のてっぺんで夜市をひらく町づくりゲーム。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<!-- タイトル -->
+<div id="title" class="screen">
+  <div class="tbox">
+    <div class="logo">ふみあと崖町</div>
+    <div class="sub">― 風の大工と はじめての夜市 ―</div>
+    <div class="tbtns">
+      <button id="btnNew" class="big">はじめから</button>
+      <button id="btnCont" class="big">つづきから</button>
+      <div id="contInfo" class="cinfo"></div>
+      <button id="btnTitleSet">設定</button>
+    </div>
+    <div class="credit">ONE PROMPT WORLDS ／ マウスとキーボードで遊ぶ PC 向けゲーム</div>
+  </div>
+</div>
+
+<!-- はじめの語り -->
+<div id="intro" class="screen hidden">
+  <div class="ibox">
+    <div class="itext" id="introText"></div>
+    <button id="btnIntro" class="big">崖町へ</button>
+  </div>
+</div>
+
+<!-- 遊ぶ画面 -->
+<div id="hud" class="hidden">
+  <div id="topL" class="bar">
+    <div id="clock"><span id="dayIcon"></span><span id="dayText">1日目</span><span id="timeText">6:00</span></div>
+    <div id="speed">
+      <button data-sp="0" title="とめる（スペース）">❚❚</button>
+      <button data-sp="1" title="ふつう（1）">▶</button>
+      <button data-sp="2" title="はやい（2）">▶▶</button>
+      <button data-sp="3" title="とてもはやい（3）">▶▶▶</button>
+    </div>
+    <div id="resBox" title="資材：住民の仕事・商い・出会いで増える。建てると減る。撤去・もとに戻すで全額もどる"><span class="crate"></span><span id="resText">80</span></div>
+    <div id="popBox" title="住民の数"><span class="pp"></span><span id="popText">15</span></div>
+  </div>
+  <div id="zone"></div>
+  <div id="banner" class="hidden"><div class="bt"></div><div class="bx"></div><button class="bgo">見に行く</button></div>
+  <div id="topR">
+    <div id="lanterns" class="bar"></div>
+    <div id="menuBtns">
+      <button id="btnTrail" title="ふみあと表示（T）">ふみあと</button>
+      <button id="btnBook" title="思い出帳（B）">思い出帳</button>
+      <button id="btnPeople" title="住民の一覧（P）">住民</button>
+      <button id="btnHelp" title="遊び方（H）">？</button>
+      <button id="btnSet" title="設定">⚙</button>
+    </div>
+    <div id="lanTip" class="tip hidden"></div>
+  </div>
+  <div id="feed"></div>
+  <div id="hint" class="hidden"><div class="htext"></div><button class="hok">わかった</button></div>
+  <div id="panel" class="hidden"></div>
+  <div id="toolbar">
+    <div id="cats"></div>
+    <div id="tools"></div>
+    <div id="ops">
+      <button id="opMove" title="建物を動かす（V）">移動</button>
+      <button id="opDel" title="撤去する（X）。資材は全額もどる">撤去</button>
+      <button id="opUndo" title="ひとつ前に戻す（Ctrl+Z）">もとに戻す</button>
+    </div>
+  </div>
+  <div id="miniWrap"><canvas id="mini" width="200" height="120"></canvas><div id="miniLabel"></div></div>
+  <div id="tip" class="tip hidden"></div>
+  <div id="gazeBar" class="hidden"></div>
+</div>
+
+<!-- いろいろな窓 -->
+<div id="modal" class="hidden"><div class="mbox"><button class="mclose">×</button><div class="mbody"></div></div></div>
+<div id="ending" class="hidden"><div class="etitle"></div><div class="etext"></div></div>
+<div id="toast" class="hidden"></div>
+
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/story.js"></script>
+<script src="js/save.js"></script>
+<script src="js/art.js"></script>
+<script src="js/art2.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
