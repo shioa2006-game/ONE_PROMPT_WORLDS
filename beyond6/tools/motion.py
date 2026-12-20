@@ -25,7 +25,7 @@ PROBE = """() => {
         const c=document.querySelector('#effects');
         return !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)
     };
-    window.saved=()=>JSON.parse(localStorage.getItem('onePromptWorlds.beyond6.v2'));
+    window.saved=()=>JSON.parse(localStorage.getItem('onePromptWorlds.beyond6.v3'));
     window.initial=id=>ClockRules.start(Floors.find(l=>l.id===id));
     window.expected=(id,src,d)=>ClockRules.play(initial(id),src,d).s;
 }"""
@@ -86,7 +86,7 @@ def verify(p):
         assert replay or not toggles
         check_idle([[1, 1]])
         assert p.evaluate('board') == p.evaluate('expected("O01",1,1)')
-        assert p.evaluate('saved().record.O01') == dict(gold=True, steps=1)
+        assert p.evaluate('saved().record.O01') == dict(gold=True, steps=1, revision=1)
         assert p.evaluate('saved().fast')
         assert p.evaluate('cues.filter(c=>c[0]!=="ready")') == [
             ['pluck', 0], ['pull', 0], ['take', 0], ['launch', 0], ['impact', 0], ['unravel', 0],
@@ -184,8 +184,8 @@ def verify(p):
 
 
 def resume(p, stage, path, speed):
-    # テスト用の v2 に面IDと途中手順を置く。局面はゲーム自身に復元させる。
-    p.evaluate("""([id,path,fast])=>localStorage.setItem('onePromptWorlds.beyond6.v2',
+    # テスト用の v3 に面IDと途中手順を置く。局面はゲーム自身に復元させる。
+    p.evaluate("""([id,path,fast])=>localStorage.setItem('onePromptWorlds.beyond6.v3',
         JSON.stringify({...saved(),id,path,fast,sound:false}))""", [stage, path, speed == 2])
     p.reload()
     p.evaluate(PROBE)
@@ -303,7 +303,7 @@ def verify_jump(p):
     p.keyboard.press('Space')
     p.clock.fast_forward(80)
     assert p.evaluate('!busy && emptyFx() && board.out==="win"')
-    assert p.evaluate('saved().record.N04') == dict(steps=1, gold=True)
+    assert p.evaluate('saved().record.N04') == dict(steps=1, gold=True, revision=1)
 
     # 飛行中の一手戻しとスキップ。古い技の余韻や遅れた命中を残さない。
     p.keyboard.press('r')
@@ -412,7 +412,7 @@ def verify_crown(p):
     for delay in (37, 70, 63, 75):
         advance(delay)
     assert p.evaluate('!busy && emptyFx() && board.out==="win"')
-    assert p.evaluate('saved().record.N06') == dict(steps=3, gold=True)
+    assert p.evaluate('saved().record.N06') == dict(steps=3, gold=True, revision=1)
     assert p.evaluate('cues.filter(c=>c[0]==="impact")') == [['impact', 0]]
     print('四方跳ねの速度変更、3体同時命中、連撃、一手再生、本人の2体同時命中、中断、解放を確認')
 
@@ -488,9 +488,17 @@ def verify_pairs(p):
         assert '2連撃' in guide.inner_text() and hp.count() == 0
         advance(460 // rate)
         assert p.evaluate('!busy && emptyFx() && saved().fast && board.out==="win"')
-        assert p.evaluate('saved().record.N09') == dict(steps=1, gold=True)
+        assert p.evaluate('saved().record.N09') == dict(steps=1, gold=True, revision=1)
 
-    # 鏡渡りは紋を動かさない。通過した火球で離れた主に同士討ちが成立。
+    # 旧版の第10面を移行。鏡渡りは紋を動かさず、通過した火球で離れた主に同士討ちが成立。
+    p.evaluate("""()=>{
+        const old={id:'N10',record:{},unlocked:['N10'],path:[],started:true,honors:{clear:[],gold:[]}};
+        localStorage.removeItem('onePromptWorlds.beyond6.v3');
+        localStorage.setItem('onePromptWorlds.beyond6.v2',JSON.stringify(old))
+    }""")
+    p.reload()
+    p.evaluate(PROBE)
+    assert p.evaluate('saved().migrated && saved().activeRevision===1')
     start('N10')
     play(1, 1)
     advance(621)
@@ -510,7 +518,8 @@ def verify_pairs(p):
     advance(668)
     check_wave(2, 22, [3], 2)
     advance(500)
-    assert p.evaluate('saved().record.N10') == dict(steps=3, gold=True)
+    assert p.evaluate('saved().archive.N10[1]') == dict(steps=3, gold=True)
+    assert p.evaluate('!saved().record.N10')
 
     # 初手のミオの刃は両端とも空。次の手から同じ紋でリラ、ミオが順に被弾する。
     start('N12')
@@ -540,7 +549,7 @@ def verify_pairs(p):
     check_wave(4, 18, [4])
     advance(444)
     assert p.evaluate('!busy && emptyFx() && board.out==="win" && board.cross===1')
-    assert p.evaluate('saved().record.N12') == dict(steps=4, gold=True)
+    assert p.evaluate('saved().record.N12') == dict(steps=4, gold=True, revision=1)
     assert '水門守ミオ' in dialog.inner_text()
 
     start('N12', [[0, 0], [0, 3]])
@@ -639,7 +648,7 @@ def verify_echo(p):
     advance(475)
     assert p.evaluate('cues.filter(c=>c[0]==="impact")') == [['impact', 1], ['impact', 2]]
     advance(460)
-    assert p.evaluate('saved().record.N14') == dict(steps=2, gold=True)
+    assert p.evaluate('saved().record.N14') == dict(steps=2, gold=True, revision=1)
 
     # 糸引きで主が移動するのは実際にこだまが当たった後。前の手に空振りした向きに従う。
     start('N16', [[3, 3], [2, 3]])
@@ -656,7 +665,7 @@ def verify_echo(p):
     advance(1047)
     assert p.evaluate('strike.actor===1 && strike.kind==="king" && strike.after.out==="win"')
     advance(486)
-    assert p.evaluate('saved().record.N16') == dict(steps=4, gold=True)
+    assert p.evaluate('saved().record.N16') == dict(steps=4, gold=True, revision=1)
 
     # 鏡を覚えた鐘守。歩いた手では魔女と交換し、次の手は新しい位置で影の刃。
     start('N18', [[0, 0], [3, 3]])
@@ -699,7 +708,7 @@ def verify_echo(p):
         assert p.evaluate('tones.slice(2).map(v=>v[0])') == [294, 590, 1193, 1996]
         advance(300 // rate)
         assert p.evaluate('!busy && emptyFx() && cues.filter(c=>c[0]==="bell").length===1')
-        assert p.evaluate('saved().record.N18') == dict(steps=5, gold=True)
+        assert p.evaluate('saved().record.N18') == dict(steps=5, gold=True, revision=1)
         assert '鐘守シラベ' in p.locator('.win').inner_text()
     print('こだまの向き・不発・空振り・歩いた後の記憶、鏡と糸、鐘の二音と解放音、倍速・再生・取り消しを確認')
 
@@ -711,9 +720,10 @@ def verify_castle(p):
     def start(stage, path, speed, met=True):
         p.evaluate("""met=>{
           const d=saved();
-          d.record=met?{N06:{steps:3,gold:true},N12:{steps:4,gold:true},N18:{steps:5,gold:false}}:{};
+          d.record=met?{N06:{steps:3,gold:true,revision:1},N12:{steps:4,gold:true,revision:1},
+                        N18:{steps:5,gold:false,revision:1}}:{};
           d.ended=false;
-          localStorage.setItem('onePromptWorlds.beyond6.v2',JSON.stringify(d))
+          localStorage.setItem('onePromptWorlds.beyond6.v3',JSON.stringify(d))
         }""", met)
         resume(p, stage, path, speed)
         p.keyboard.press('m')
@@ -809,7 +819,7 @@ def verify_castle(p):
             note('bell',hz)
         advance(600)
         assert p.evaluate('!busy && emptyFx() && cues.filter(c=>c[0]==="bell").length===1')
-        assert p.evaluate('saved().record.N24') == dict(steps=5,gold=True)
+        assert p.evaluate('saved().record.N24') == dict(steps=5,gold=True, revision=1)
 
     # 盤外の影を引いている途中で倍速にし、取得後に等速へ。中断時の予約音も点検。
     start('N20', [], 1)

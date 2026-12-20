@@ -136,11 +136,11 @@ window.OPW_BEYOND = [
   {
     title: '影縫いの少女',
     genre: 'ターン制ファンタジーパズル',
-    description: '影を持たない少女リラが、金の針で敵の影を足元に縫う。すると、その敵はひと休み。代わりにリラがその技を使える。どの影を奪い、誰の攻撃を残す？　黒猫ノクスと王城をめざす全4章24面。',
+    description: '影を持たない少女リラが、金の針で敵の影を足元に縫う。すると、その敵はひと休み。代わりにリラがその技を使える。どの影を奪い、誰の攻撃を残す？　黒猫ノクスと王城をめざす全4章30面。',
     path: 'beyond6/index.html',
     basedOn: ['game46'],
     status: 'released',
-    version: '1.1.0',
+    version: '1.2.0',
     updatedDate: '2026-12-20',
     changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond6/CHANGELOG.md',
     thumbnail: 'assets/thumbs/beyond6.webp',

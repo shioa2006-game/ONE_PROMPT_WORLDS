@@ -3,8 +3,9 @@ import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
+from restart import KEY, PATHS, gold
+
 ROOT = Path(__file__).resolve().parents[1]
-KEY = "onePromptWorlds.beyond6.v2"
 STORY = "onePromptWorlds.beyond6.story."
 SIZES = [(375, 667), (390, 844), (1366, 768), (1920, 1080)]
 
@@ -68,13 +69,23 @@ def check(browser, width, height):
         if not touch:
             p.mouse.move(2, 2)
         p.wait_for_timeout(115)
-        assert p.evaluate("""() => [...document.querySelectorAll(
+        assert p.evaluate("""() => {
+          const atlas=document.querySelector('#dialog.atlas.full'),top=atlas?.scrollTop;
+          const ok=[...document.querySelectorAll(
             '#dialog,#floorNo,#floorName,#nav,#tools,.row,#guide,.stop,.land,.chartTitle,.atlas .actions,#marque h1,#marque .sub,#board'
         )].every(e=>{
+            if(atlas && atlas!==e && atlas.contains(e)){
+                e.scrollIntoView({block:'nearest',behavior:'instant'});
+                const r=e.getBoundingClientRect(),d=atlas.getBoundingClientRect();
+                if(r.top<d.top-1 || r.bottom>d.bottom+1)return false
+            }
             const r=e.getBoundingClientRect();
             return !r.width || (r.left>=-1 && r.right<=innerWidth+1 &&
                 r.top>=-1 && r.bottom<=innerHeight+1 && e.scrollWidth<=e.clientWidth+1)
-        })"""), (width, name)
+          });
+          if(atlas)atlas.scrollTop=top;
+          return ok
+        }"""), (width, name)
         if os.environ.get('SHOTS_DIR'):
             dest = Path(os.environ['SHOTS_DIR']) / str(width)
             dest.mkdir(exist_ok=True, parents=True)
@@ -105,7 +116,7 @@ def check(browser, width, height):
     button('map')
     screen('locked')
     button('chapter-4')
-    assert p.locator('.stop:disabled').count() == 6
+    assert p.locator('.stop:disabled').count() == 9
     button('chapter-0')
     button('close')
     button('close')
@@ -114,14 +125,14 @@ def check(browser, width, height):
     def play(code, clear=True):
         moves = saved()['path']
         for src, d in zip(code[::2], code[1::2]):
-            pos = p.evaluate("""([id,d])=>{
-                const v=JSON.parse(localStorage.getItem('onePromptWorlds.beyond6.v2'));
+            pos = p.evaluate("""([key,id,d])=>{
+                const v=JSON.parse(localStorage.getItem(key));
                 let s=ClockRules.start(Floors.find(l=>l.id===v.id));
                 for(const a of v.path)s=ClockRules.play(s,...a).s;
                 const move = ClockRules.moves(s).find(a=>a.source===id && a.d===d);
                 if (!move) throw Error(JSON.stringify({v,id,d}));
                 return move.cells[0]
-            }""", [int(src), int(d)])
+            }""", [KEY, int(src), int(d)])
             if src != '0':
                 press(f'.row[data-id="{src}"]')
             tile(pos)
@@ -166,7 +177,7 @@ def check(browser, width, height):
     screen('choice')
     tile(12)
     p.locator('[data-cmd=next]').wait_for()
-    assert saved()['record']['N04'] == dict(steps=1, gold=True)
+    assert saved()['record']['N04'] == gold('N04')
     screen('victory')
     # 実時間での通しプレイと仮想時計を分離。直前の手順を別環境で復元して観察する。
     def replay_frames(prefix, times, phases, expected):
@@ -207,7 +218,7 @@ def check(browser, width, height):
     assert saved()['id'] == 'N05' and 'N06' not in saved()['unlocked']
     screen('grove')
     play('2001')
-    assert saved()['record']['N05'] == dict(steps=2, gold=True)
+    assert saved()['record']['N05'] == gold('N05')
     button('next')
     assert saved()['id'] == 'N06'
     story('N06')
@@ -244,7 +255,7 @@ def check(browser, width, height):
     tile(7)
     tile(7)
     p.locator('.win').wait_for()
-    assert saved()['record']['N06'] == dict(steps=3, gold=True)
+    assert saved()['record']['N06'] == gold('N06')
     assert '水鏡の運河' in p.locator('.next').inner_text()
     screen('liberation')
     button('next')
@@ -263,35 +274,39 @@ def check(browser, width, height):
     screen('pair-aim')
     tile(10)
     p.locator('.win').wait_for()
-    assert saved()['record']['N09'] == dict(steps=1, gold=True)
+    assert saved()['record']['N09'] == gold('N09')
     replay_frames('wave', [180, 490, 560, 586, 605, 667, 710, 816, 1040, 1120],
                   [(0, -1), (340, 0), (805, 2)], '.win')
     button('next')
     assert saved()['id'] == 'N10'
     screen('play10')
+    tile(4)
     tile(2)
-    tile(24)
     p.locator('.row.locked[data-id="1"]').wait_for()
     replay_frames('cross', [560, 750, 1010, 1094, 1160, 1410],
-                  [(0, -1), (340, 0), (867, 2), (1342, 3)], '.row.locked[data-id="1"]')
+                  [(0, -1), (340, 0), (906, 2), (1174, 3)], '.row.locked[data-id="1"]')
     button('undo')
-    play('110334')
-    assert saved()['record']['N10'] == dict(steps=3, gold=True)
+    play(PATHS['N10'])
+    assert saved()['record']['N10'] == gold('N10')
+    button('next')
+    assert saved()['id'] == 'X21'
+    screen('play11')
+    play(PATHS['X21'])
     button('next')
     play('1333214421')
     button('next')
     assert saved()['id'] == 'N12'
     story('N12')
-    screen('play12')
+    screen('play13')
     assert p.locator('.row[data-id="4"] canvas[data-unit=mio]').is_visible()
     button('menu')
     button('map')
     button('chapter-2')
     screen('canal')
     assert p.locator('.stop.boss.here.ahead').get_attribute('data-stage') == 'N12'
-    button('floor-11')
+    button('floor-12')
     play('00031331')
-    assert saved()['record']['N12'] == dict(steps=4, gold=True)
+    assert saved()['record']['N12'] == gold('N12')
     replay_frames('gate', [490, 643, 1110, 1256, 1320, 1410, 1510],
                   [(0, -1), (340, 0), (849, 1), (1058, 4)], '.win')
     assert '風の歌う空' in p.locator('.next').inner_text()
@@ -300,15 +315,15 @@ def check(browser, width, height):
     button('retry')
     play('0003133244')
     replay_frames('mio', [210, 485, 570, 632, 690, 808], [(0, -1), (340, 0)], '.win')
-    assert saved()['record']['N12'] == dict(steps=4, gold=True)
+    assert saved()['record']['N12'] == gold('N12')
     button('next')
     story('gate', 'sky')
     story('sky')
-    screen('play13')
-    play('11')
+    screen('play14')
+    play(PATHS['O07'])
     button('next')
     assert saved()['id'] == 'N14'
-    screen('play14')
+    screen('play15')
     tile(4)
     screen('prepare')
     tile(23)
@@ -328,14 +343,18 @@ def check(browser, width, height):
     button('undo')
     assert '右へ火球' in p.locator(row).get_attribute('aria-label')
     play('01')
-    assert saved()['record']['N14'] == dict(steps=2, gold=True)
+    assert saved()['record']['N14'] == gold('N14')
     replay_frames('answer', [280, 362, 419, 502, 535, 636, 1010],
                   [(0, 0), (248, 1), (783, 2)], '.win')
+    button('next')
+    assert saved()['id'] == 'X31'
+    screen('play16')
+    play(PATHS['X31'])
     button('next')
     play('03205401')
     button('next')
     assert saved()['id'] == 'N16'
-    screen('play16')
+    screen('play18')
     play('3323', clear=False)
     assert '左へ糸引き' in p.locator(row).get_attribute('aria-label')
     p.reload()
@@ -345,19 +364,23 @@ def check(browser, width, height):
     play('44', clear=False)
     replay_frames('tug', [831, 977, 1045, 1103, 1211], [(785, 1)], row)
     play('32')
-    assert saved()['record']['N16'] == dict(steps=4, gold=True)
+    assert saved()['record']['N16'] == gold('N16')
+    button('next')
+    assert saved()['id'] == 'X32'
+    screen('play19')
+    play(PATHS['X32'])
     button('next')
     play('32015441')
     button('next')
     assert saved()['id'] == 'N18'
     story('N18')
-    screen('play18')
+    screen('play21')
     button('menu')
     button('map')
     button('chapter-3')
     assert p.locator('.stop.boss.here.ahead').get_attribute('data-stage') == 'N18'
     screen('sky')
-    button('floor-17')
+    button('floor-20')
     assert p.locator(row + ' canvas[data-unit=shirabe]').is_visible()
     play('0033', clear=False)
     assert '左へ鏡渡り' in p.locator(row).get_attribute('aria-label')
@@ -370,7 +393,7 @@ def check(browser, width, height):
     assert '下へ槍突き' in p.locator(row).get_attribute('aria-label')
     screen('last-note')
     play('42')
-    assert saved()['record']['N18'] == dict(steps=5, gold=True)
+    assert saved()['record']['N18'] == gold('N18')
     assert '鐘守シラベ' in p.locator('.win h2').inner_text()
     assert '黒月の王城' in p.locator('.next').inner_text()
     replay_frames('bell', [152, 414, 489, 553, 582, 633, 762, 1265, 1378, 1449, 1540, 1660],
@@ -379,35 +402,43 @@ def check(browser, width, height):
     button('next')
     story('bridge', 'castle')
     story('castle')
-    screen('play19')
+    screen('play22')
     play('230131542202')
     button('next')
     assert saved()['id'] == 'N20'
     story('N20')
     p.locator('#game.visiting').wait_for(state='detached')
-    screen('play20')
+    screen('play23')
     button('menu')
     button('map')
     screen('guardians')
     button('chapter-4')
     screen('castle')
     assert p.locator('.stop.boss').get_attribute('data-stage') == 'N24'
-    button('floor-19')
+    button('floor-22')
     press('.loan')
     screen('lend')
     assert 'アルク' in p.locator('#guide').inner_text() and '休み' not in p.locator('.order').inner_text()
     tile(11)
     p.locator('.win').wait_for()
-    assert saved()['record']['N20'] == dict(steps=1, gold=True)
+    assert saved()['record']['N20'] == gold('N20')
     assert p.locator('.tally b').nth(1).inner_text() == '3'
     replay_frames('arc', [95, 196, 285, 407, 493, 580, 660, 753, 956, 1140, 1500, 1670, 2150],
                   [(0, -1), (340, 0), (864, 1), (1317, 2), (1776, 3)], '.win')
     button('next')
-    screen('play21')
+    assert saved()['id'] == 'X41'
+    screen('play24')
+    play(PATHS['X41'])
+    button('next')
+    screen('play25')
     play('4020541020')
     button('next')
+    assert saved()['id'] == 'X42'
+    screen('play26')
+    play(PATHS['X42'])
+    button('next')
     p.locator('#game.visiting').wait_for(state='detached')
-    screen('play22')
+    screen('play27')
     assert saved()['id'] == 'N22'
     play('21', clear=False)
     screen('duet')
@@ -421,16 +452,20 @@ def check(browser, width, height):
     replay_frames('voice', [158, 279, 450, 515, 600, 666, 782, 960, 1100],
                   [(0, -1), (340, 0), (885, 1), (1094, 4)], '.loan.locked')
     play('01')
-    assert saved()['record']['N22'] == dict(steps=3, gold=True)
+    assert saved()['record']['N22'] == gold('N22')
     button('next')
-    screen('play23')
+    assert saved()['id'] == 'X43'
+    screen('play28')
+    play(PATHS['X43'])
+    button('next')
+    screen('play29')
     play('2033430143')
     assert not saved()['ending'] and '月の裏縫い' in p.locator('.next').inner_text()
     button('next')
     story('stitch', 'N24')
     story('N24')
     p.locator('#game.visiting').wait_for(state='detached')
-    screen('play24')
+    screen('play30')
     assert saved()['id'] == 'N24' and p.locator(row + ' canvas[data-unit=moon]').is_visible()
     play('2340', clear=False)
     press('.loan')
@@ -449,7 +484,7 @@ def check(browser, width, height):
     replay_frames('king', [1100, 1160, 1220, 1294, 1358, 1416, 1490],
                   [(909, 2), (1118, 4)], '.row.locked[data-id="3"]')
     play('40')
-    assert saved()['record']['N24'] == dict(steps=5, gold=True)
+    assert saved()['record']['N24'] == gold('N24')
     assert p.locator('.tally b').nth(1).inner_text() == '2'
     replay_frames('release', [191, 290, 461, 507, 590, 703, 790, 880, 990, 1085],
                   [(0, -1), (340, 0)], '.win')
@@ -461,7 +496,7 @@ def check(browser, width, height):
     story('release', 'epilogue')
     story('epilogue')
     p.locator('.end').wait_for()
-    assert saved()['honors'] == dict(clear=[24], gold=[24])
+    assert saved()['honors'] == dict(clear=[30], gold=[30])
     assert p.locator('.farewell').is_visible()
     screen('ending')
     button('map')

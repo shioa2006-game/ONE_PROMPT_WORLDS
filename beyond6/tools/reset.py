@@ -4,13 +4,16 @@ from threading import Thread
 
 from playwright.sync_api import sync_playwright
 
-from port import (CURRENT_FILES, Handler, OLD, SAVE, STORY, WELCOME, TestServer,
+from port import (CURRENT_FILES, Handler, OLD, SAVE, STORY, V2, WELCOME, TestServer,
                   click_button as click, current, session, turn)
 
 
 LEGACY = json.dumps(dict(record={'0': dict(steps=1, gold=True)}, index=1, path=[[0, 2]],
                          started=True, ended=False, sound=False, fast=True))
 KEEP = {OLD: LEGACY, 'onePromptWorlds.game46.v1': '原型の記録', 'another.game': '別の作品'}
+OLD_GOLD = json.dumps(dict(id='O02', path=[[0, 2]], started=True, ended=False, fast=True, sound=False,
+                           unlocked=['O01', 'O02', 'O07'], honors=dict(clear=[], gold=[]),
+                           record={'O01':dict(steps=1, gold=True), 'O07':dict(steps=1, gold=True)}))
 MARKS = {STORY + key: '1' for key in
          ['prologue', 'N06', 'grove', 'canal', 'N12', 'gate', 'sky', 'N18', 'bridge', 'castle',
           'N20', 'stitch', 'N24', 'release', 'epilogue']}
@@ -21,12 +24,12 @@ def storage(page):
     return page.evaluate('() => ({...localStorage})')
 
 
-def prepare(page, url):
+def prepare(page, url, keep=KEEP):
     page.goto(url)
     assert storage(page) == {}
     fresh = page.evaluate('() => Progress.open(Floors, ClockRules).data')
     # 旧形式からの移行、物語と共闘の既読、同一オリジンの別作品を模擬する。
-    page.evaluate('data => Object.assign(localStorage, data)', {**KEEP, **MARKS})
+    page.evaluate('data => Object.assign(localStorage, data)', {**keep, **MARKS})
     page.reload()
     click(page, 'begin')
     assert current(page)['path'] == [[0, 2]] and current(page)['record']['O01']['gold']
@@ -80,7 +83,10 @@ def cancel(page):
 
 
 def success(page, url):
-    fresh = prepare(page, url)
+    # v1とv2が両方ある場合も、旧版の金の記録としおりが初期化後に復活しない。
+    keep = {**KEEP, V2: OLD_GOLD}
+    fresh = prepare(page, url, keep)
+    assert current(page)['archive'] == {'O07': {'1': dict(steps=1, gold=True)}}
     cancel(page)
     other = page.context.new_page()
     other.goto(url)
@@ -88,8 +94,8 @@ def success(page, url):
     click(page, 'reset-confirm')
     page.locator('#title [data-cmd="begin"]').wait_for()
     after = storage(page)
-    assert current(page) == fresh and set(after) == set(KEEP) | {SAVE}
-    assert all(after[key] == value for key, value in KEEP.items())
+    assert current(page) == fresh and set(after) == set(keep) | {SAVE}
+    assert all(after[key] == value for key, value in keep.items())
     # 初期化以前に開いたタブから古い記録を復活させない。
     other.keyboard.press('m')
     assert storage(other) == after

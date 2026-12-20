@@ -1,20 +1,16 @@
-// 設計検証専用。Node で製品の規則を読み、候補はメモリ上だけで展開する。
+// 製品の全30面を旧24面の固定データと改訂・追加8面の設計値に照合する。
 // node beyond6/tools/design/v120/verify.js [--trace]
 'use strict';
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const R = require('../../../rules.js');
-const base = require('../../../levels.js');
+const real = require('../../../levels.js');
+const base = require('./levels110.js');
 const plans = require('./boards.js');
 const M = require('../model.js');
 const {choices} = require('../castle_moves.js');
-const {search} = require('../../search.js');
+const {search, readHint} = require('../../search.js');
 
-// 既存の tools/design/check.js と同じく製品に検査用の入口は作らない。
-const src = fs.readFileSync(require.resolve('../../../game.js'), 'utf8');
-const fn = src.match(/^function suggest\(\)\s*\{[\s\S]*?^\}/m);
-assert.ok(fn, '一手ヒントの関数を確認すること');
-const suggest = new Function('R', 'state', "'use strict';\n" + fn[0] + '\nreturn suggest()');
+const suggest = readHint();
 const code = m => '' + m.source + m.d;
 const first = list => [...new Set(list.map(w => w.path.slice(0, 2)))].sort();
 const noSource = (w, id) => w.path.match(/../g).every(x => +x[0] !== id);
@@ -51,7 +47,7 @@ function compare(actual, expected) {
 function solve(l, audit = false) {
   checkPosition(l);
   const cache = new Map(), start = R.start(l), boss = R.king(start).id;
-  const stats = {nodes:0, edges:0, actions:0, stuck:0};
+  const stats = {nodes:0, edges:0, actions:0, stuck:0, goldPossible:0};
   function visit(s, model) {
     if (s.out) return s.out !== 'win' ? [] : [{
       path:'', gold:s.turn <= l.par && s.cross > 0, hp:s.units[0].hp, cross:s.cross,
@@ -87,13 +83,17 @@ function solve(l, audit = false) {
     }
     wins.sort((a,b) => a.path.length - b.path.length);
     if (!wins.length) stats.stuck++;
+    const gold = wins.filter(w => w.gold);
+    if (gold.length) stats.goldPossible++;
     if (audit) {
-      const hint = suggest(R, s);
-      if (!wins.length) {
-        assert.ok(!hint, l.id + ' 手詰まりでヒント');
-      } else {
-        assert.ok(hint && wins.some(w => w.path.length === wins[0].path.length && w.path.startsWith(code(hint))),
-          l.id + ' 最短ヒント');
+      for (const [answer,par,goal] of [[wins,undefined,'通常'],[gold,l.par,'金']]) {
+        const hint = suggest(R, s, par);
+        if (!answer.length) {
+          assert.equal(hint, undefined, l.id + ' ' + goal + 'に届かない局面でヒント');
+        } else {
+          assert.ok(hint && answer.some(w => w.path.length === answer[0].path.length && w.path.startsWith(code(hint))),
+            l.id + ' ' + goal + 'の最短ヒント');
+        }
       }
     }
     cache.set(key, wins);
@@ -117,17 +117,30 @@ function summary(a) {
     初手削れず:w.length > 0 && w.every(v => v.damage[0] === '0'), ...stats
   };
 }
-function inspect(l) {
+function inspect({path,alt,...plan}) {
+  const l = real.find(l => l.id === plan.id);
+  // 答えの手順は設計表だけに置き、検査には製品の実データを使う。
+  const {bgm,revision,scene,note,goldNote,...data} = l;
+  assert.deepEqual(data,plan,plan.id);
+  assert.ok(scene && note && goldNote && note !== goldNote);
+  const old = base.find(b => b.id === l.id);
+  if (old) {
+    assert.deepEqual([revision,bgm,scene],[2,old.bgm,old.scene]);
+    assert.notEqual(note,old.note);
+  } else {
+    assert.equal(revision,undefined);
+    assert.equal(bgm,{X21:6,X31:7,X32:8,X41:10,X42:11,X43:11}[l.id]);
+  }
   const a = solve(l, true);
   assert.equal(a.min, l.par);
   assert.equal(search(l).fast.steps, l.par);
   assert.equal(search(l,{gold:true}).fast.steps, l.par);
-  assert.ok(a.gold.some(v => v.path === l.path));
-  assert.ok(a.wins.some(v => v.path === l.alt && !v.gold));
+  assert.ok(a.gold.some(v => v.path === path));
+  assert.ok(a.wins.some(v => v.path === alt && !v.gold));
   assert.ok(!a.wins.some(v => /^(0.)+$/.test(v.path)));
   if (l.pair) assert.equal(solve({...l,pair:undefined}).wins.length, 0);
   console.log(l.id, '金と各手の主ダメージ', a.gold.map(v => v.path + '/' + v.damage).join(' '),
-    '通常例', l.alt, '札を使わない勝ち', l.loan ? a.wins.filter(w => noSource(w,5)).length : '対象外');
+    '通常例', alt, '札を使わない勝ち', l.loan ? a.wins.filter(w => noSource(w,5)).length : '対象外');
   let s = R.start(l), example = '';
   while (!s.out) {
     const step = code(suggest(R,s));
@@ -135,10 +148,11 @@ function inspect(l) {
     s = take(s,step).s;
   }
   console.log('連続ヒント', example, s.cross ? '同士討ちあり' : '同士討ちなし');
+  assert.ok(a.gold.some(w => w.path === example));
   const used = a.wins.map(w => replay(l,w.path).map(({events:[e]}) => e.kind));
   const single = used.filter(seq => new Set(seq).size===1 && !['cat','hook','swap'].includes(seq[0]));
   console.log('同じ実効攻撃技だけ', single.length, '種類', [...new Set(single.map(seq => seq[0]))]);
-  if (process.argv.includes('--trace')) for (const p of [l.path,l.alt]) {
+  if (process.argv.includes('--trace')) for (const p of [path,alt]) {
     const pos = n => 'ABCDE'[n%5] + (1+Math.floor(n/5));
     for (const [i,{events,s}] of replay(l,p).entries()) {
       console.log(p.slice(i*2,i*2+2),events.map(e => e.actor + R.info[e.kind][1] + (R.dirs[e.d] || '') +
@@ -150,13 +164,23 @@ function inspect(l) {
   return a;
 }
 
+const order = base.flatMap(({id}) => {
+  const add = {N10:'X21', N14:'X31', N16:'X32', N20:'X41', O11:'X42', N22:'X43'}[id];
+  return add ? [id,add] : [id];
+});
+assert.deepEqual(real.map(l => l.id),order);
+assert.deepEqual(real.filter(l => l.revision).map(l => l.id),['N10','O07']);
+assert.deepEqual(real.legacy,{N10:base[9],O07:base[12]});
+assert.equal(Object.getOwnPropertyDescriptor(real,'legacy').enumerable,false);
+const untouched = l => !plans.some(p => p.id === l.id);
+assert.equal(real.filter(untouched).length,22);
+assert.deepEqual(real.filter(untouched),base.filter(untouched));
+
 const current = base.map(l => solve(l));
 const candidates = plans.map(inspect);
 const byID = Object.fromEntries(candidates.map(a => [a.l.id, a]));
-const next = current.flatMap(a => {
-  const id = a.l.id, add = {N10:'X21', N14:'X31', N16:'X32', N20:'X41', O11:'X42', N22:'X43'}[id];
-  return [byID[id] ?? a, ...(add ? [byID[add]] : [])];
-});
+const next = real.map(l => byID[l.id] ?? solve(l));
+assert.deepEqual(next.filter(a => untouched(a.l)),current.filter(a => untouched(a.l)));
 assert.equal(new Set(next.map(a => a.l.id)).size, 30);
 assert.deepEqual(next.map(a => a.l.chapter), [1,2,3,4].flatMap(c => Array(5+c).fill(c)));
 for (const group of [current, next]) {
@@ -172,7 +196,7 @@ for (const group of [current, next]) {
 }
 for (const group of [current,candidates]) {
   console.table(group.map(summary));
-  for (const key of ['nodes','edges','actions','stuck']) {
+  for (const key of ['nodes','edges','actions','stuck','goldPossible']) {
     console.log(key, group.reduce((n,a) => n+a.stats[key],0));
   }
 }
@@ -221,13 +245,46 @@ trial('新28 制限4',byID.X43.l,l => {l.limit=4},[1,1]);
 assert.ok(byID.N10.wins.some(w => w.path==='10342034' && w.cross===0));
 assert.equal(byID.O07.wins.filter(w => w.hp===2).length,22);
 assert.ok(byID.X31.wins.every(w => w.path.startsWith('31')));
-assert.equal(byID.X32.best.length,2);
+assert.deepEqual(byID.X32.best.map(w => [w.path,w.cross]),[['22114414',2],['32123212',0]]);
 assert.ok(byID.X32.wins.some(v => v.path==='2230203202' && v.hp===2));
-assert.ok(byID.X41.gold.every(w => w.path.startsWith('010033')));
+// 新24。2手後のリラは同じ位置・体力でも、初手で兎を守れたかで3手目の連撃が変わる。
+const rabbit = {退場:0,生存非金:0,生存金:0};
+for (const w of byID.X41.wins) {
+  const turns = replay(byID.X41.l,w.path);
+  const alive = !!turns[0].s.units[2].hp, cat = turns[1].s.units[0];
+  assert.deepEqual([cat.p,cat.hp],[12,1]);
+  assert.ok(turns.every(t => !!t.s.units[2].hp === alive));
+  assert.equal(w.path.slice(0,6),alive?'010033':'000133');
+  assert.equal(w.damage[2],alive?'2':'1');
+  if (!alive) assert.ok(!w.gold);
+  rabbit[!alive?'退場':w.gold?'生存金':'生存非金']++;
+}
+assert.deepEqual(rabbit,{退場:4,生存非金:38,生存金:2});
+console.log('新24 月兎',rabbit);
 assert.ok(byID.X42.wins.some(w => w.path==='0300102030'));
 assert.equal(byID.X42.wins.filter(w => noSource(w,5)).length,22);
 assert.ok(byID.X42.gold.every(w => w.damage==='0014' && w.path.endsWith('1054')));
+// 新26。第4手で主に命中した行動を直接数え、金の直撃・波・直撃・波を確かめる。
+const chains = {3:0,4:0};
+for (const w of byID.X42.wins) {
+  const hits = replay(byID.X42.l,w.path)[3].events.flatMap(e =>
+    e.hits.filter(h => h.id === 4 && h.damage).map(h => [e.actor,!!h.via]));
+  assert.equal(hits.length,w.gold?4:3);
+  if (w.gold) assert.deepEqual(hits,[[0,false],[1,true],[2,false],[3,true]]);
+  chains[hits.length]++;
+}
+assert.deepEqual(chains,{3:38,4:2});
+console.log('新26 第4手の主への連撃数別の勝利列',chains);
 assert.ok(byID.X43.wins.every(w => !noSource(w,5)));
+const twins = replay(byID.X43.l,byID.X43.gold[0].path);
+assert.deepEqual(twins[1].events.slice(0,2).map(e => [e.actor,e.kind,e.d,e.hits[0].id]),
+  [[0,'swap',2,2],[1,'swap',3,4]]);
+assert.deepEqual(twins[3].events.map(e => [e.actor,e.kind,e.d,e.hits.length]),
+  [[0,'jump',1,1],[1,'jump',1,1],[2,'swap',3,0],[3,'jump',0,1]]);
+for (const a of next.slice(-7)) {
+  assert.ok(a.wins.every(w => w.hp === 1),a.l.id+' すべての勝利で1被弾');
+}
+console.log('新24〜30の全勝利列でリラの被弾1回',next.slice(-7).reduce((n,a) => n+a.wins.length,0),'列');
 assert.equal(replay(byID.X32.l,'22114433').at(-1).s.out,'ko');
 assert.equal(R.king(replay(byID.X43.l,'23523111').at(-1).s).hp,1);
 // 同じ符号が通っても旧版と同じ手とは限らない。ストレージは使わず初手で実証。
@@ -244,11 +301,14 @@ for (const [id,counts] of Object.entries({
   assert.deepEqual([a.wins.length,a.gold.length],counts,id);
 }
 for (const [group,expected] of [
-  [current,[23185,212174,830323,76]],
-  [candidates,[3573,30785,105624,28]],
-  [next,[26457,240744,929147,100]]
+  [current,[23185,212174,830323,76,733,115]],
+  [candidates,[3573,30785,105624,28,135,29]],
+  [next,[26457,240744,929147,100,836,139]]
 ]) {
-  const totals = ['nodes','edges','actions'].map(key => group.reduce((n,a) => n+a.stats[key],0));
-  assert.deepEqual([...totals,group.reduce((n,a) => n+a.min,0)],expected);
+  const sum = key => group.reduce((n,a) => n+a.stats[key],0);
+  const totals = [sum('nodes'),sum('edges'),sum('actions'),group.reduce((n,a) => n+a.min,0),
+    sum('nodes')-sum('stuck'),sum('goldPossible')];
+  assert.deepEqual(totals,expected);
+  console.log(group.length+'面 未決着局面・合法入力・行動・最短計・勝利可能局面・金可能局面',...totals);
 }
 console.log('検証完了');

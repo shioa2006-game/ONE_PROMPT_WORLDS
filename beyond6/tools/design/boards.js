@@ -1,8 +1,8 @@
 // 当初の24面案。第4章のN20・N22・N24は比較用に保存。v0.8.0の照合には castle_boards.js の3件を使う。
-// O は旧面を固定IDで取得。N は独立した設計値を保ち、収録後も実装と照合。末尾の敵が主。
+// O は改訂前の v1.1.0 から固定IDで取得。N は独立した設計値を保ち、収録後も実装と照合。末尾の敵が主。
 // 行優先 0〜24。方角は 0上 1右 2下 3左 4四方。path は提供元IDと方角の2桁ずつ。
 'use strict';
-const levels=require('../../levels.js');
+const levels=require('./v120/levels110.js');
 function old(id,path){
   const level=levels.find(l=>l.id===id);
   if(!level)throw Error('引き継ぐ面がありません '+id);

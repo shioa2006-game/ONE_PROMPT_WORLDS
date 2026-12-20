@@ -4,9 +4,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-KEY = 'onePromptWorlds.beyond6.v2'
+KEY = 'onePromptWorlds.beyond6.v3'
 PREFIX = 'onePromptWorlds.beyond6.story.'
-# 各章の末尾だけ、攻略済みの手順を begin で復元。全24面の連続入力は browser.py で確認。
+# 各章の末尾だけ、攻略済みの手順を begin で復元。全30面の連続入力は browser.py で確認。
 CHAPTERS = [
     ('N06', '441044', 'canal', 'O04'),
     ('N12', '00031331', 'sky', 'O07'),
@@ -73,9 +73,10 @@ def run(browser, w, h, watch):
           const record={};
           for(const l of Floors){
             if(!done && l.id===id)break;
-            record[l.id]={steps:l.par,gold:true}
+            record[l.id]={steps:l.par,gold:true,revision:l.revision??1}
           }
           localStorage.setItem(key,JSON.stringify({id,record,unlocked:Floors.map(l=>l.id),
+            migrated:false,archive:{},activeRevision:Floors.find(l=>l.id===id).revision??1,
             started:true,fast:true,sound:true,honors:{clear:[],gold:[]},
             path:(path.match(/../g)||[]).map(m=>[+m[0],+m[1]])}))
         }""", [KEY, stage, path, all_done])
@@ -156,12 +157,11 @@ def run(browser, w, h, watch):
     click('close')
     click('close')
     assert save() == states[0]
-    for boss, path, name, target in CHAPTERS:
+    for chapter, (boss, path, name, target) in enumerate(CHAPTERS, 1):
         seed(boss)
         click('map')
-        click('chapter-'+str(int(boss[1:])//6))
-        n = int(boss[1:])-1
-        click('floor-'+str(n))
+        click('chapter-'+str(chapter))
+        page.locator(f'[data-stage="{boss}"]').evaluate('el=>el.click()')
         assert scene(boss) and not seen(boss)
         before = save()
         play(boss)
@@ -173,8 +173,8 @@ def run(browser, w, h, watch):
         assert not page.locator('.story').count()
         click('menu')
         click('map')
-        click('chapter-'+str(int(boss[1:])//6))
-        click('floor-'+str(n))
+        click('chapter-'+str(chapter))
+        page.locator(f'[data-stage="{boss}"]').evaluate('el=>el.click()')
         assert not page.locator('.story').count()
         seed(boss,path)
         click('begin')
@@ -194,7 +194,7 @@ def run(browser, w, h, watch):
     seed('N20')
     click('map')
     click('chapter-4')
-    click('floor-19')
+    page.locator('[data-stage="N20"]').evaluate('el=>el.click()')
     play('N20')
     assert page.locator('#game.visiting').is_visible()
     key('Space')

@@ -57,12 +57,23 @@ const touch=navigator.maxTouchPoints>0||matchMedia('(any-pointer: coarse)').matc
 const visitLength={N20:600,N22:1200,N24:1600};
 const seenVisits=new Set();
 let visit=null,afterVisit=0;
+// 地図は常に現行版。旧配置に戻れるのは移行した一局とその再挑戦だけ。
+const legacy=()=>data.activeRevision===1&&L[idx].revision===2;
+const playing=()=>legacy()?L.legacy[data.id]:L[idx];
+const best=()=>legacy()?data.archive[data.id]?.[1]:data.record[data.id];
+const addition=l=>l.revision===2?'改訂':l.id.startsWith('X')?'追加':'';
+const extras=L.filter(addition);
+function distinction(){
+ const n=Math.max(0,...data.honors.clear.filter(size=>size<L.length),...data.honors.gold.filter(size=>size<L.length));
+ if(!n)return '';
+ return '旧'+n+'面 '+(data.honors.gold.includes(n)?'全金達成　星を縫う少女':'制覇')
+}
 const count=()=>L.filter(l=>data.record[l.id]?.gold).length;
 const cleared=i=>!!data.record[L[i].id],available=i=>data.unlocked.includes(L[i].id);
 const fx=(name,n)=>Music.fx(name,n);
 const warning=()=>progress.conflict?
  '別のタブで記録が変わったため、このタブの保存を停止しました。最新の続きは再読み込みで開けます。':
- '保存できません。元の記録は保護されますが、閉じると今回の進行が失われます。';
+ '保存できません。元の記録は保護されますが、今回の進行は残りません。保存設定を確認して再読み込みしてください。';
 function save(){
  const before=progress.writable;
  progress.save();
@@ -144,13 +155,14 @@ function title(){
  const caption=!data.started?'敵の影を縫い、ひと技だけ借りよう。':
    pending?'新しい面　'+pending.name:
    data.ended?'金の印　'+count()+' / '+L.length:
-   '第'+L[idx].chapter+'章　'+stageNo(idx)+'　'+L[idx].name;
+   (legacy()?'旧配置のつづき':'第'+L[idx].chapter+'章')+'　'+stageNo(idx)+'　'+L[idx].name;
+ const offer=pending&&data.migrated&&addition(pending);
  $('title').innerHTML=soundButton()+
  '<small class="version">v'+document.documentElement.dataset.version+'</small>'+
  '<div id="marque"'+(choice?' class="choice"':'')+'>'+crest+
  '<h1><span>影縫</span><span class="kana">いの</span><span>少女</span></h1>'+eye('SHADOW STITCH')+
- '<p>'+caption+'</p>'+
- btn(pending?'chapter-'+pending.chapter:again?'restart':'begin',(pending?'新しい面へ':again?'はじめから':data.started?'つづきから':'旅をはじめる')+icon('next',25),'gold')+
+ '<p>'+(distinction()?'<span class="laurel">✧ '+distinction()+' ✧</span>':'')+(offer?'新しい6面と、遊びが変わった2面へ':caption)+'</p>'+
+ btn(offer?'extras':pending?'chapter-'+pending.chapter:again?'restart':'begin',(pending?'新しい面へ':again?'はじめから':data.started?'つづきから':'旅をはじめる')+icon('next',25),'gold')+
  (choice?btn('restart',icon('feather',21)+'はじめから','restart dark'):'')+
  '<div class="sub">'+(data.started?btn('map',icon('map')+'ステージ選択','dark'):'')+
  btn('help',icon('help')+'遊び方','dark')+'</div></div>';
@@ -321,26 +333,39 @@ function map(chapter=0){
     'land'+(here?' here':'')+(ahead?' ahead':''))
  }
  function place(l){
-   const i=L.indexOf(l),r=data.record[l.id],open=available(i);
+   const i=L.indexOf(l),r=data.record[l.id],open=available(i),old=data.archive[l.id]?.[1];
+   const tag=data.migrated&&addition(l);
+   const past=old?'<small class="pastRecord">旧配置 '+(old.gold?'★ 金':'クリア')+' ・ 最短'+old.steps+'手</small>':'';
+   const here=current===i?(legacy()?'旧配置の現在地':'現在地')+' ・ ':'';
+   const goal=r?.gold?'取得済':r&&r.steps<=l.par?'同士討ちも':l.par+'手以内';
    const boss=l.boss||l.enemies.find(([kind])=>R.isLord(kind)&&kind!=='king')?.[0];
    const label=!open?'未開放':r?'クリア':i===next?'次の挑戦':'未クリア';
    return '<button data-stage="'+l.id+'" '+(open?'data-cmd="floor-'+i+'"':'disabled')+' class="stop'+(boss?' boss':'')+(current===i?' here':'')+(i===next?' ahead':'')+'">'+
     '<span class="ordinal">'+stageNo(i)+'</span>'+portrait(boss||l.enemies[0][0])+
-    '<span class="stopText"><b>'+l.name+(boss?'<em>'+icon('crown',14)+'章の主</em>':'')+'</b><small>'+(current===i?'現在地 ・ ':'')+label+(r?'　最短 '+r.steps+'手':'')+'</small></span>'+
+    '<span class="stopText"><b>'+l.name+(tag?'<em class="added">'+tag+'</em>':'')+(boss?'<em>'+icon('crown',14)+'章の主</em>':'')+'</b><small>'+here+label+(r?'　最短 '+r.steps+'手':'')+'</small>'+past+'</span>'+
     '<span class="seal'+(r?.gold?' gilt':'')+'">'+(!open?icon('lock',19):star(r?.gold))+
-    (!open?'':r?.gold?'取得済':l.par+'手以内')+'</span></button>'
+    (open?goal:'')+'</span></button>'
  }
- const ch=chapters[chapter-1];
- const heading='<div class="chartTitle"><h2>'+icon('map',23)+(ch?'ステージ選択':'旅の地図')+'</h2>'+stats(L)+'</div>';
- const content=ch?'<div class="horizon">'+picture(chapter)+'<div>第 '+chapter+' 章<b>'+ch.name+'</b>'+stats(ch.levels)+'</div></div>'+
-   '<div class="stops">'+ch.levels.map(place).join('')+'</div><div class="caution">選んだ面を最初から遊びます。今の手順は消えます。</div>':
+ const ch=chapters[chapter-1],list=ch?.levels||(chapter==='extra'?extras:null);
+ const heading='<div class="chartTitle"><h2>'+icon('map',23)+(ch?'ステージ選択':list?'新しい旅路':'旅の地図')+'</h2>'+stats(L)+'</div>';
+ const ribbon=data.migrated?'<div class="ribbon">'+(distinction()?'<span>'+distinction()+'</span>':'')+
+   (!list?btn('extras','追加6面・改訂2面'+icon('next',17),'dark'):'')+'</div>':'';
+ const content=list?(ch?'<div class="horizon">'+picture(chapter)+'<div>第 '+chapter+' 章<b>'+ch.name+'</b>'+stats(list)+'</div></div>':
+   '<div class="newRoute">追加6面・改訂2面'+stats(list)+'</div>')+
+   '<div class="goldRule">'+star(true)+' 一度のクリアで、目標手数と主への同士討ちを両方達成</div>'+
+   (legacy()?'<div class="oldTurn">面を選ぶと旧配置の手順を終え、新しい配置で始めます。</div>':'')+
+   '<div class="stops">'+list.map(place).join('')+'</div><div class="caution">選んだ面を最初から遊びます。今の手順は消えます。</div>':
    '<div class="lands">'+chapters.map(panel).join('')+'</div>';
- show('map',heading+content+actions(ch?btn('chapter-0',icon('next',18,'none',2)+'章選択'):btn('close','戻る'),
-   ch?'':btn('album',icon('feather',18)+'旅の絵本'),!ch&&data.ending?btn('ending','結末を観る'):'',ch?btn('close','地図を閉じる','gold'):''),
-   ch?.levels.length>4?'atlas full':'atlas',true);
+ show('map',heading+ribbon+content+actions(list?btn('chapter-0',icon('next',18,'none',2)+'章選択'):btn('close','戻る'),
+   list?'':btn('album',icon('feather',18)+'旅の絵本'),!list&&data.ending?btn('ending','結末を観る'):'',list?btn('close','地図を閉じる','gold'):''),
+   list?'atlas full':'atlas',true);
  const dialog=$('dialog');
  for(const canvas of dialog.querySelectorAll('[data-land]'))Scenery.postcard(canvas,+canvas.dataset.land);
  for(const canvas of dialog.querySelectorAll('[data-guardian]'))Reunion.map(canvas,+canvas.dataset.guardian,freed);
+ // 章末もすぐ押せる位置へ。スクロールするのは地図の内側だけ。
+ const focus=dialog.querySelector('.stop.here')||dialog.querySelector('.stop.ahead');
+ if(focus&&focus.offsetTop+focus.offsetHeight>dialog.clientHeight)
+   dialog.scrollTop=focus.offsetTop+focus.offsetHeight-dialog.clientHeight+16;
 }
 function menu(){
  show('menu',eye('PAUSE')+'<h2>旅のひと休み</h2><p>'+(progress.writable?'今の一手まで自動保存しています。':warning())+'</p>'+
@@ -387,23 +412,26 @@ function ending(){
  show('end',eye('EPILOGUE')+'<h2>ふたりの帰り道</h2>'+
    (home?'<canvas class="farewell" width="960" height="240" aria-label="三つの土地をたどる帰り道"></canvas>':'')+endText(home)+
  '<div class="medal">'+icon('star',23,'currentColor')+' 金の印　'+count()+' / '+L.length+(count()===L.length?'　星を縫う少女':'')+'</div>'+
+   (distinction()?'<div class="heritage">'+distinction()+'</div>':'')+
    actions(returnFromEnd?btn('resume','盤面へ戻る'):btn('backtitle','タイトル'),btn('map','ステージ選択','gold')),'end'+(home?' home':''));
  if(home)Reunion.farewell($('dialog').querySelector('.farewell'),freed)
 }
 function enter(i,path=[],route='map'){
  clearTimeout(noticeTimer);$('notice').textContent='';
- hide();mode='play';returnFromEnd=false;idx=i;data.id=L[i].id;data.started=true;data.ended=false;data.path=[];
- state=R.start(L[i]);history=[];log=[];cancelAction();select=0;hover=-1;rowHover=0;
+ const target=L[i];
+ if(!(['resume','retry'].includes(route)&&target.id===data.id))data.activeRevision=target.revision||1;
+ hide();mode='play';returnFromEnd=false;idx=i;data.id=target.id;data.started=true;data.ended=false;data.path=[];
+ const floor=playing(),ch=chapters[floor.chapter-1];
+ state=R.start(floor);history=[];log=[];cancelAction();select=0;hover=-1;rowHover=0;
  for(const [src,d] of path){
   if(!R.moves(state).some(a=>a.source===src&&a.d===d))break;
   history.push({state,log});data.path.push([src,d]);const r=R.play(state,src,d);state=r.s;log=r.events
  }
  $('title').hidden=true;$('game').hidden=false;
- $('floorName').textContent=L[i].name;
- const floor=L[i],ch=chapters[floor.chapter-1];
- chapterPos=ch.levels.indexOf(floor);
- $('floorNo').textContent='第'+floor.chapter+'章 '+ch.name+'　'+stageNo(i)+' / '+L.length;
- $('hours').innerHTML=ch.levels.map(l=>'<span class="'+(l===floor?'now':data.record[l.id]?'past':'')+'"></span>').join('');
+ $('floorName').textContent=floor.name;
+ chapterPos=ch.levels.indexOf(target);
+ $('floorNo').textContent=(legacy()?'旧配置のつづき':'第'+floor.chapter+'章 '+ch.name)+'　'+stageNo(i)+' / '+L.length;
+ $('hours').innerHTML=ch.levels.map(l=>'<span class="'+(l===target?'now':data.record[l.id]?'past':'')+'"></span>').join('');
  $('nav').innerHTML=btn('speed',icon('fast',18)+(data.fast?'×2':'×1'),'dark','演出速度を変更')+
  btn('help',icon('help',20)+'遊び方','dark')+soundButton()+btn('menu',icon('menu',23),'solo dark','メニュー');
  // 「はじめから」の旅だけ、順路で出会う場面を一度ずつ再生する。
@@ -487,14 +515,20 @@ function nextPlace(){
 function result(){
  const won=state.out==='win',s=state;
  if(won){
-  const old=data.record[L[idx].id]||{},gold=s.turn<=L[idx].par&&s.cross>0;
-  data.record[L[idx].id]={steps:Math.min(old.steps||Infinity,s.turn),gold:old.gold||gold};save();reunion();
+  const floor=playing(),old=best(),quick=s.turn<=floor.par,cross=s.cross>0,gold=quick&&cross;
+  const record={steps:Math.min(old?.steps||Infinity,s.turn),gold:gold||!!old?.gold};
+  if(legacy())(data.archive[floor.id]??={})[1]=record;
+  else data.record[floor.id]={...record,revision:floor.revision||1};
+  save();reunion();
+  const check=(ok,label)=>'<span class="'+(ok?'met':'missing')+'"><i aria-label="'+(ok?'達成':'未達')+'">'+(ok?'✓':'未')+'</i>'+label+'</span>';
+  const medal=gold?'金の印を獲得':old?.gold?'今回は未達　金の印の取得記録は残ります':'金の印の条件　同じ挑戦で両方達成しよう';
   winTime=performance.now();
-  show('win',eye('STAGE '+stageNo(idx)+'  /  '+L.length)+'<div class="celebration"><canvas id="dial" width="320" height="320"></canvas>'+nox('joy')+'</div>'+
+  show('win',eye((legacy()?'旧配置 ・ ':'STAGE ')+stageNo(idx)+'  /  '+L.length)+'<div class="celebration"><canvas id="dial" width="320" height="320"></canvas>'+nox('joy')+'</div>'+
    '<h2>'+(R.king(s).skin==='moon'?'王に届いた、最後の一手':R.king(s).skin==='shirabe'?'鐘守シラベを解放した':R.king(s).skin==='mio'?'水門守ミオを解放した':R.king(s).kind==='crown'?'森の番人を解放した':'影の支配を解いた')+'</h2>'+
-   '<p class="scene">'+L[idx].scene+'</p>'+
+   '<p class="scene">'+floor.scene+'</p>'+
    '<div class="tally"><span>手数<b>'+s.turn+'</b></span><span>主への同士討ち<b>'+s.cross+'</b></span><span>被弾<b>'+(2-s.units[0].hp)+'</b></span></div>'+
-   '<div class="medal '+(gold?'':'dim')+'">'+icon('star',21,gold?'currentColor':'none')+(gold?'金の印を獲得':'金の印の条件')+'　ほかの敵の攻撃を主に当て、'+L[idx].par+'手以内</div>'+
+   '<div class="medal '+(gold?'':'dim')+'">'+icon('star',19,gold?'currentColor':'none')+' '+medal+'</div>'+
+   '<div class="checks">'+check(quick,floor.par+'手以内')+check(cross,'ほかの敵の攻撃を主に当てる')+'</div>'+
    '<p class="next">'+(idx===last?'黒い月の向こうへ':nextPlace())+'</p>'+
    actions(btn('retry','もう一度'),btn('next',(idx===last?'結末を観る':'次へ進む')+icon('next'),'gold'))+btn('replay','一手を再生','plain')+btn('map','ステージ選択','plain'),'win');
   dial('dial');
@@ -518,7 +552,7 @@ function status(s){
  const royal=lord.skin==='moon';
  $('stats').innerHTML='<div class="bar"><div class="goal">'+icon('crown',26)+(royal?'影の王を解放しよう':'影の主を倒そう')+'</div><span class="remain '+(s.left===1?'last':'')+'">残り <b>'+s.left+'</b> 手</span></div>'+
  '<div class="life">'+lives(s.units[0],'リラ')+lives(lord,royal?'影の王':lord.skin==='shirabe'?'シラベ':lord.skin==='mio'?'ミオ':lord.kind==='crown'?'アルク':'影の主')+'</div>'+
- '<div class="contract">'+icon('star',14,data.record[L[idx].id]?.gold||s.cross&&s.turn<=L[idx].par?'currentColor':'none')+(data.record[L[idx].id]?.gold?' 金の印 取得済':' 金の印')+'　ほかの敵の攻撃を主に当て、'+L[idx].par+'手以内</div>'
+ '<div class="contract">'+icon('star',14,best()?.gold||s.cross&&s.turn<=playing().par?'currentColor':'none')+(best()?.gold?' 金の印 取得済':' 金の印')+'　ほかの敵の攻撃を主に当て、'+playing().par+'手以内</div>'
 }
 function blocked(a){
  return !a.cells.length&&(R.isLeap(a.kind)||a.after.units[a.actor].kind==='echo')
@@ -593,10 +627,10 @@ function reminder(){
  if(L[idx].id==='N20'&&!state.turn)return freed.crown?'金の札でアルクの影も借りられるよ。<br>助けを借りると、敵はだれも休まないよ。':L[idx].tip;
  if(L[idx].id==='N22'&&!state.turn)return (freed.mio?'「離れていても、波は届くわ」<br>':'')+L[idx].tip;
  if(L[idx].id==='N24'&&!state.turn)return '王は前の手の技と向きを返すよ。<br>'+L[idx].tip;
- if(!state.turn&&L[idx].tip)return L[idx].tip;
+ if(!state.turn&&playing().tip)return playing().tip;
  if(L[idx].id==='N22'&&state.turn===1&&state.stolen!==5&&freed.echo)
   return 'シラベ「やあ！　今度は、私から」<br>「……やあ。ぼくがこだましてる」';
- if(L[idx].id==='N14'&&state.turn===1&&state.memory[1]!==4){
+ if(['N14','X31'].includes(L[idx].id)&&state.turn===1&&state.memory[1]!==4){
   const [k,d]=state.memory;
   return '今のこだまは「'+R.info[k][1]+'」を'+R.dirs[d]+'へ。<br>鳥の影を借りれば向きを選び直せるよ。'
  }
@@ -697,11 +731,11 @@ function refresh(){
    .filter(a=>a.cells.includes(hover)||a.other===hover);
   guide('一歩移動　'+R.dirs[aim.d]+'へ','影を奪わず、すべての敵が動く。<br>'+(threat.length?'このマスを狙うのは '+threat.map(a=>a.actor+'番'+(a.other===hover?'（紋経由）':'')).join('・')+'。':hold?.show?'予告中。離してからタップで移動。':'選ぶと移動する。'));return
  }
- if(!state.turn&&L[idx].intro){
-  const water=state.loan==='echo'&&freed.mio;
-  guide((water?portrait('mio','king',true)+'水門守ミオ':nox('wink')+'ノクス')+'　'+L[idx].intro,reminder(),'noxTip');return
+ if(!state.turn&&playing().intro){
+  const water=L[idx].id==='N22'&&freed.mio;
+  guide((water?portrait('mio','king',true)+'水門守ミオ':nox('wink')+'ノクス')+'　'+playing().intro,reminder(),'noxTip');return
  }
- if(state.loan==='echo'&&state.turn===1&&state.stolen!==5&&freed.echo){
+ if(L[idx].id==='N22'&&state.turn===1&&state.stolen!==5&&freed.echo){
   guide(nox('wink')+'ノクス　'+(state.units[1].hp&&state.stolen!==1?'どっちのこだまを使う？':'鐘の返事'),reminder(),'noxTip');return
  }
  guide(state.left===1?'残り一手':state.turn?'次の一手を選ぼう':'影を奪うか、一歩動く',reminder(),state.left===1?'bad':'')
@@ -736,9 +770,10 @@ function clickCell(p){
  else toast('敵の影を奪うか、リラの隣の光る星で移動します。')
 }
 // ノクスには、今の局面から一手だけ尋ねられる。
-function suggest(){
+function suggest(goldLimit=0){
+ const depth=goldLimit?Math.min(state.left,goldLimit-state.turn):state.left;
  let layer=[{s:state,first:null}];
- for(let i=0;i<state.left;i++){
+ for(let i=0;i<depth;i++){
   const next=[],seen=new Set();
   for(const {s,first} of layer){
    // 空振りも次のこだまを決める。方向の違う手をここで捨てない。
@@ -750,9 +785,10 @@ function suggest(){
      effects.add(effect);
     }
     const b=R.play(s,a.source,a.d,false).s;
-    if(b.out==='win')return first||a;
+    if(b.out==='win'&&(!goldLimit||b.cross>0))return first||a;
     if(b.out)continue;
-    const k=b.units.map(u=>u.hp?u.p+u.hp*25:-1).join(',')+':'+b.stolen+(b.memory?':'+b.memory.join(','):'');
+    const k=b.units.map(u=>u.hp?u.p+u.hp*25:-1).join(',')+':'+b.stolen+(b.memory?':'+b.memory.join(','):'')+
+      (goldLimit?':'+Number(b.cross>0):'');
     if(seen.has(k))continue;
     seen.add(k);next.push({s:b,first:first||a})
    }
@@ -760,12 +796,15 @@ function suggest(){
   layer=next
  }
 }
-function hint(more=false){
- let msg=L[idx].note,stuck=false;
- if(L[idx].id==='N22'&&!data.record.N22?.gold&&data.record.N22)msg+=' <br>金の印かい？　三つ目の音、誰に歌ってもらおう？';
+function hint(more=false,gold=false){
+ const floor=playing();
+ const golden=floor.goldNote||(floor.id==='N22'?'三つ目の音、誰に歌ってもらおう？':
+   '一度のクリアで、'+floor.par+'手以内と主への同士討ち。<br>主を狙える敵は、動けるままにしてみよう。');
+ let msg=gold?golden:floor.note,stuck=false,canFinish=false;
  if(more){
-   const a=suggest();
+   const a=suggest(gold?floor.par:0);
    stuck=!a;
+   canFinish=gold&&stuck&&!!suggest();
    const clue={
      N16:'空振りでも、こだまには向きが残るよ。',
      N18:'技を返す瞬間、シラベはどこにいるかな？',
@@ -775,10 +814,14 @@ function hint(more=false){
    }[L[idx].id];
    const who=a?.source&&(R.provider(state,a.source).loan?helper(state)+'の助けを借りて':a.source+'番の影を奪って');
    msg=a?(a.source?who+'「'+R.info[a.kind][1]+'」を'+(a.d===4?'水色のマスのどれかで':R.dirs[a.d]+'に向けて')+'発動してみよう。':R.dirs[a.d]+'へ一歩、移動してみよう。'):
+   canFinish?'今の配置でもクリアはできるよ。<br>金の印を狙うなら、一手ずつ戻してみよう。':
    '今の配置からは手数内に届かないよ。<br>'+(clue||'一手ずつ戻して、別の作戦を試そう。')
  }
- show('hint',eye('NOX')+'<h2>'+(stuck?'ひと目、ほどこう':more?'次の一手の例':'ノクスのヒント')+'</h2><div class="advice">'+nox(more?'wink':'guide')+'<div>'+msg+'</div></div>'+
- actions(stuck&&history.length?btn('undo',icon('undo',18)+'一手戻す'):more?'':btn('more','一手だけ見る'),btn('close','盤面へ戻る','gold')),'',true)
+ const heading=stuck?'ひと目、ほどこう':gold?(more?'金への一手の例':'金の印のヒント'):more?'次の一手の例':'ノクスのヒント';
+ show('hint',eye('NOX')+'<h2>'+heading+'</h2><div class="advice">'+nox(more?'wink':'guide')+'<div>'+msg+'</div></div>'+
+ actions(stuck&&history.length?btn('undo',icon('undo',18)+'一手戻す'):more?'':btn(gold?'gold-more':'more','一手だけ見る'),
+   canFinish?btn('more','通常の一手'):!gold&&!more&&best()?btn('gold-hint','金のヒント'):'',
+   btn('close','盤面へ戻る','gold')),'hint',true)
 }
 function cancelAction(){
  afterVisit=0;
@@ -940,7 +983,10 @@ function command(a){
   case 'menu':menu();break;
   case 'hint':hint();break;
   case 'more':hint(true);break;
+  case 'gold-hint':hint(false,true);break;
+  case 'gold-more':hint(true,true);break;
   case 'map':map();break;
+  case 'extras':map('extra');break;
   case 'album':album();break;
    case 'read-all':{
      const book=Object.keys(Tales.pages).filter(mayRead);

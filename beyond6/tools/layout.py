@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-KEY = 'onePromptWorlds.beyond6.v2'
+KEY = 'onePromptWorlds.beyond6.v3'
 # 同じページを広げたり縮めたりする。タブレットから小型縦画面への縮小も含む。
 SIZES = [(320, 568), (568, 320), (768, 1024), (375, 667), (667, 375),
          (390, 844), (844, 390), (896, 414), (1024, 768), (320, 568)]
@@ -20,9 +20,10 @@ def check(browser):
     page.goto((ROOT / 'index.html').as_uri())
     ev = page.evaluate
     ev("""key=>{
-      const record=Object.fromEntries(Floors.map(l=>[l.id,{steps:l.par,gold:true}]));
+      const record=Object.fromEntries(Floors.map(l=>[l.id,{steps:l.par,gold:true,revision:l.revision??1}]));
       localStorage.setItem(key,JSON.stringify({id:'N24',record,unlocked:Floors.map(l=>l.id),
-        started:true,ended:false,sound:false,fast:false,ending:true,path:[],honors:{gold:[24],clear:[24]}}))
+        migrated:false,archive:{},activeRevision:1,
+        started:true,ended:false,sound:false,fast:false,ending:true,path:[],honors:{gold:[30],clear:[30]}}))
     }""", KEY)
     page.reload()
 
@@ -30,7 +31,20 @@ def check(browser):
         page.locator(f'[data-cmd="{cmd}"]:visible').last.tap()
 
     def scene(name, selectors):
-        # スクロールを必要としない画面で、要素の見切れと横方向のはみ出しを検出。
+        # 章内だけは縦にスクロールできる。各行の全体と両端の操作が枠内に入ること。
+        if name == 'chapter':
+            assert page.locator('#dialog').evaluate("""(d,sel)=>{
+              const start=d.scrollTop, frame=d.getBoundingClientRect();
+              const ok=[...d.querySelectorAll(sel)].every(el=>{
+                el.scrollIntoView({block:'nearest',behavior:'instant'});
+                const r=el.getBoundingClientRect();
+                return r.top>=frame.top-1 && r.bottom<=frame.bottom+1 && r.left>=frame.left-1 &&
+                       r.right<=frame.right+1 && el.scrollWidth<=el.clientWidth+1
+              });
+              d.scrollTop=start;
+              return ok
+            }""", selectors), (w,h,name)
+            selectors = '#dialog'
         bad = ev("""sel=>[...document.querySelectorAll(sel)].filter(e=>{
           const r=e.getBoundingClientRect();
           return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth+1 ||
@@ -74,9 +88,16 @@ def check(browser):
         scene('menu', '#dialog,.actions button')
         tap('map')
         scene('map', '#dialog,.land,.actions button')
-        tap('chapter-2')
-        scene('chapter', '#dialog,.stop,.stopText,.seal,.actions button')
-        tap('chapter-0')
+        for ch, count in [(2,7),(4,9)]:
+            tap(f'chapter-{ch}')
+            assert page.locator('.stop').count() == count
+            if ch == 4:
+                assert page.locator('.stop.here').evaluate("""el=>{
+                  const r=el.getBoundingClientRect(),d=el.closest('#dialog').getBoundingClientRect();
+                  return r.top>=d.top-1 && r.bottom<=d.bottom+1
+                }"""), (w,h,'現在地')
+            scene('chapter', '.stop,.stopText,.seal,.actions button')
+            tap('chapter-0')
         tap('album')
         assert page.locator('.leaves button').count() == 15
         scene('album', '#dialog,.leaves button,.actions button')

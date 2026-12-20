@@ -646,7 +646,7 @@
       ctx.fillStyle='#ffface'; ctx.fill(glint); ctx.restore();
     }
     // 茂みから吹き上がる蛍。中央のプレイ領域は避ける。
-    const count=mode==='play'?42+position*15:54;
+    const count=mode==='play'?42+Math.min(position,5)*15:54;
     for(let i=0;i<count;i++){
       const life=(i*.618+t*(.025+.003*(i%6)))%1;
       const x=W*((i*.741)%1)+17*Math.sin(i*3+t*.73);

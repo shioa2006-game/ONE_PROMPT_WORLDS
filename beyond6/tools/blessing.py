@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-KEY = 'onePromptWorlds.beyond6.v2'
+KEY = 'onePromptWorlds.beyond6.v3'
 SEEN = 'onePromptWorlds.beyond6.welcome.'
 SCENES = {'N20': 600, 'N22': 1200, 'N24': 1600}
 
@@ -50,9 +50,9 @@ def verify(browser, w, h):
         ev("""([k,id,path,met])=>{
           const record={};
           if(met)for(const g of ['N06','N12','N18'])
-            record[g]={steps:Floors.find(l=>l.id===g).par,gold:false};
+            record[g]={revision:1,steps:Floors.find(l=>l.id===g).par,gold:false};
           localStorage.setItem(k,JSON.stringify({id,record,path,started:true,sound:true,
-             unlocked:[id],honors:{clear:[],gold:[]}}));
+             activeRevision:1,migrated:false,archive:{},unlocked:[id],honors:{clear:[],gold:[]}}));
         }""", [KEY, stage, path or [], met])
         p.reload()
         ev("""()=>{
@@ -137,7 +137,7 @@ def verify(browser, w, h):
     key('Enter')
     assert not visiting()
 
-    # 22面の初手、二手目とも火球で紋が開く。履歴を戻すと最初の発動も戻る。
+    # 27面の初手、二手目とも火球で紋が開く。履歴を戻すと最初の発動も戻る。
     load('N22')
     key('Space')
     key('2')

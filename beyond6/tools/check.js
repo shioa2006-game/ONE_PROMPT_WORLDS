@@ -488,66 +488,79 @@ function checkReachable(initial) {
   return count;
 }
 
-const paths = [];
-assert.equal(new Set(levels.map(l=>l.id)).size, levels.length);
-assert.deepEqual(levels.map(l=>l.chapter).filter((v,i,a)=>!i||a[i-1]!==v), [1,2,3,4]);
-assert.deepEqual(levels.slice(2,7).map(l=>l.id), ['O03','N04','N05','N06','O04']);
-assert.deepEqual(levels.slice(6,13).map(l=>l.id), ['O04','O05','N09','N10','O06','N12','O07']);
-assert.deepEqual(levels.slice(12,19).map(l=>l.id), ['O07','N14','O08','N16','O09','N18','O10']);
-assert.deepEqual(levels.slice(18).map(l=>l.id), ['O10','N20','O11','N22','O12','N24']);
-assert.deepEqual([1,2,3,4].map(c=>levels.filter(l=>l.chapter===c).length), [6,6,6,6]);
-assert.deepEqual(levels.filter(l=>l.pair).map(l=>l.id),['N09','N10','N12','N20','N22','N24']);
-assert.deepEqual(levels.filter(l=>l.boss).map(l=>[l.id,l.boss]),[['N12','mio'],['N18','shirabe'],['N24','moon']]);
-assert.deepEqual(levels.filter(l=>l.enemies.some(([k])=>k==='echo')).map(l=>l.id),['N14','N16','N18','N22','N24']);
-assert.deepEqual(levels.filter(l=>l.loan).map(l=>[l.id,l.loan]),[['N20','crown'],['N22','echo'],['N24','crown']]);
-for (const [i, l] of levels.entries()) {
-  assert(/^[ON]\d{2}$/.test(l.id) && l.name && l.scene && l.note, l.id);
-  assert(Number.isInteger(l.par) && Number.isInteger(l.limit) && 1<=l.par && l.par<=l.limit && l.limit<=7);
-  const slots=[l.cat,...l.walls,...l.enemies.map(e=>e[1])];
-  if(l.pair){
-    assert.equal(l.pair.length,2);
-    assert.equal(new Set(l.pair).size,2);
-    assert(l.pair.every(p=>Number.isInteger(p)&&p>=0&&p<25&&!l.walls.includes(p)));
-    // 紋を無効化すると N10 だけは上限の4手で届く。いずれも金は取れない。
-    const plain={...l,pair:null};
-    assert.equal(search(plain).fast?.steps,l.id==='N10'?4:undefined);
-    assert.equal(search(plain,{gold:true}).fast,undefined);
+const independent=checks;
+function inspectBoards(levels,old) {
+  const paths = [], before=checks;
+  assert.equal(new Set(levels.map(l=>l.id)).size, levels.length);
+  const chapters = old ? [
+    'O01 O02 O03 N04 N05 N06', 'O04 O05 N09 N10 O06 N12',
+    'O07 N14 O08 N16 O09 N18', 'O10 N20 O11 N22 O12 N24'
+  ] : [
+    'O01 O02 O03 N04 N05 N06', 'O04 O05 N09 N10 X21 O06 N12',
+    'O07 N14 X31 O08 N16 X32 O09 N18', 'O10 N20 X41 O11 X42 N22 X43 O12 N24'
+  ];
+  assert.deepEqual(levels.map(l=>[l.id,l.chapter]),chapters.flatMap((c,i)=>c.split(' ').map(id=>[id,i+1])));
+  assert.deepEqual(levels.filter(l=>l.pair).map(l=>l.id),old?
+    ['N09','N10','N12','N20','N22','N24']:['N09','N10','X21','N12','N20','X42','N22','X43','N24']);
+  assert.deepEqual(levels.filter(l=>l.boss).map(l=>[l.id,l.boss]),[['N12','mio'],['N18','shirabe'],['N24','moon']]);
+  assert.deepEqual(levels.filter(l=>l.enemies.some(([k])=>k==='echo')).map(l=>l.id),old?
+    ['N14','N16','N18','N22','N24']:['N14','X31','N16','X32','N18','N22','X43','N24']);
+  assert.deepEqual(levels.filter(l=>l.loan).map(l=>[l.id,l.loan]),old?
+    [['N20','crown'],['N22','echo'],['N24','crown']]:
+    [['N20','crown'],['X42','crown'],['N22','echo'],['X43','echo'],['N24','crown']]);
+  for (const [i, l] of levels.entries()) {
+    assert(/^[ONX]\d{2}$/.test(l.id) && l.name && l.scene && l.note, l.id);
+    assert(Number.isInteger(l.par) && Number.isInteger(l.limit) && 1<=l.par && l.par<=l.limit && l.limit<=7);
+    const slots=[l.cat,...l.walls,...l.enemies.map(e=>e[1])];
+    if(l.pair){
+      assert.equal(l.pair.length,2);
+      assert.equal(new Set(l.pair).size,2);
+      assert(l.pair.every(p=>Number.isInteger(p)&&p>=0&&p<25&&!l.walls.includes(p)));
+      // 紋を無効化しても届くのは改訂前の N10 のみ。いずれも金は取れない。
+      const plain={...l,pair:null};
+      assert.equal(search(plain).fast?.steps,old && l.id==='N10'?4:undefined);
+      assert.equal(search(plain,{gold:true}).fast,undefined);
+    }
+    assert(slots.every(p=>Number.isInteger(p) && p>=0 && p<25));
+    assert.equal(new Set(slots).size,slots.length);
+    const initial = R.start(l);
+    assert(l.enemies.length<=5 && R.isLord(initial.units.at(-1)));
+    if(l.loan){
+      assert.equal(initial.units.length,5);
+      assert.equal(R.king(initial).id,4);
+      assert.deepEqual(R.provider(initial,5),{id:5,kind:l.loan,loan:true});
+      assert.equal(R.isLord(R.provider(initial,5)),false);
+    }else assert.equal(R.provider(initial,5),initial.units[5]);
+    for (const [j,[k,,pattern,hp=1]] of l.enemies.entries()) {
+      const lord=R.isLord(initial.units[j+1]);
+      assert(R.info[k] && k!=='cat' && lord===(j===l.enemies.length-1));
+      assert(Number.isInteger(hp) && (lord ? hp>0 : hp===1));
+      assert(R.isFour(k)||k==='echo' ? pattern==='' : /^[0-3]{1,2}$/.test(pattern));
+    }
+    for (const m of R.moves(initial)) checkTurn(initial, m.source, m.d);
+    const {fast} = search(l);
+    const gold = search(l,{gold:true}).fast;
+    for(const sol of [fast,gold]){
+      assert(sol, l.id+' で通常または金の解が見つからない');
+      let s = initial;
+      for (let k = 0; k < sol.path.length; k += 2) s = checkTurn(s, +sol.path[k], +sol.path[k + 1]).s;
+      assert.deepEqual([s.out, s.turn, s.cross, s.units[0].hp], ['win',sol.steps,sol.ff,sol.hp]);
+    }
+    assert.equal(fast.steps,l.par);
+    assert(gold.ff>0 && gold.steps<=l.par);
+    assert.deepEqual(initial, R.start(l));
+    paths.push({面:i + 1, ID:l.id, 名称:l.name, 最短手数:fast.steps, 上限:l.limit, 最短:fast.path,
+      金:gold.path, 同士討ち:gold.ff, 残り体力:gold.hp, 未決着盤面:checkReachable(initial)});
   }
-  assert(slots.every(p=>Number.isInteger(p) && p>=0 && p<25));
-  assert.equal(new Set(slots).size,slots.length);
-  const initial = R.start(l);
-  assert(l.enemies.length<=5 && R.isLord(initial.units.at(-1)));
-  if(l.loan){
-    assert.equal(initial.units.length,5);
-    assert.equal(R.king(initial).id,4);
-    assert.deepEqual(R.provider(initial,5),{id:5,kind:l.loan,loan:true});
-    assert.equal(R.isLord(R.provider(initial,5)),false);
-  }else assert.equal(R.provider(initial,5),initial.units[5]);
-  for (const [j,[k,,pattern,hp=1]] of l.enemies.entries()) {
-    const lord=R.isLord(initial.units[j+1]);
-    assert(R.info[k] && k!=='cat' && lord===(j===l.enemies.length-1));
-    assert(Number.isInteger(hp) && (lord ? hp>0 : hp===1));
-    assert(R.isFour(k)||k==='echo' ? pattern==='' : /^[0-3]{1,2}$/.test(pattern));
-  }
-  for (const m of R.moves(initial)) checkTurn(initial, m.source, m.d);
-  const {fast} = search(l);
-  const gold = search(l,{gold:true}).fast;
-  for(const sol of [fast,gold]){
-    assert(sol, l.id+' で通常または金の解が見つからない');
-    let s = initial;
-    for (let k = 0; k < sol.path.length; k += 2) s = checkTurn(s, +sol.path[k], +sol.path[k + 1]).s;
-    assert.deepEqual([s.out, s.turn, s.cross, s.units[0].hp], ['win',sol.steps,sol.ff,sol.hp]);
-  }
-  assert.equal(fast.steps,l.par);
-  assert(gold.ff>0 && gold.steps<=l.par);
-  assert.deepEqual(initial, R.start(l));
-  paths.push({面:i + 1, ID:l.id, 名称:l.name, 最短手数:fast.steps, 上限:l.limit, 最短:fast.path,
-    金:gold.path, 同士討ち:gold.ff, 残り体力:gold.hp, 未決着盤面:checkReachable(initial)});
+  console.table(paths);
+  const total=paths.reduce((sum,p)=>sum+p.最短手数,0);
+  assert.equal(total,old?76:100);
+  console.log('全'+paths.length+'面で金、最短合計', total, '手');
+  console.log('初手全候補・探索解の再生を含む確認合計', checks-before+independent, '手');
+  console.log('未決着盤面', paths.reduce((sum, p) => sum + p.未決着盤面, 0), '件に行動不能なし');
 }
-console.table(paths);
-console.log('全'+paths.length+'面で金、最短合計', paths.reduce((sum,p)=>sum+p.最短手数,0), '手');
-console.log('初手全候補・探索解の再生を含む確認合計', checks, '手');
-console.log('未決着盤面', paths.reduce((sum, p) => sum + p.未決着盤面, 0), '件に行動不能なし');
+inspectBoards(require('./design/v120/levels110.js'),true);
+inspectBoards(levels,false);
 
 // 各方針は同じ合法手一覧と今の予告から判断する。探索結果も次のターンの敵の行動も見ない。
 // 次手は、敵を動かさずに隊長へ直接ダメージを与えられる技の数だけ数える。

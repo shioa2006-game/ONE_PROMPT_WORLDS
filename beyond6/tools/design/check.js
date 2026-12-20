@@ -2,26 +2,25 @@
 'use strict';
 const M=require('./model.js'),R=require('../../rules.js'),A=require('node:assert/strict');
 const levels=require('./boards.js'), real=require('../../levels.js');
-const {search}=require('../search.js');
+const {search,readHint}=require('../search.js');
 const castle=require('./castle_boards.js'), {choices}=require('./castle_moves.js');
+const additions=require('./v120/boards.js');
+const oldLevel=id=>real.legacy[id]??real.find(l=>l.id===id);
+const suggest=readHint();
 
-// ブラウザの suggest() 本体を使う。テスト用の公開APIはゲームに増やさない。
-const game=require('node:fs').readFileSync(require.resolve('../../game.js'),'utf8');
-const hint=game.match(/^function suggest\(\)\s*\{[\s\S]*?^\}/m);
-A.ok(hint,'game.js 内の suggest() が見つかりません');
-const suggest=new Function('R','state',"'use strict';\n"+hint[0]+'\nreturn suggest()');
-
-// 独立モデルは途中の空振りも省略せず、金に関係なく最短で勝てる初手をすべて残す。
+// 独立モデルは途中の空振りも省略せず、通常と金の最短の初手をそれぞれすべて残す。
 function inspectHints(l){
-  const cache=new Map();
-  let solvable=0,stuck=0;
-  function best(s){
+  const normal=new Map(),golden=new Map();
+  let solvable=0,stuck=0,goldCount=0;
+  function best(s,gold){
+    const cache=gold?golden:normal;
     const key=M.key(l,s);
     if(cache.has(key))return cache.get(key);
     const answer={steps:Infinity,first:[]};
+    if(gold&&s.t>=l.par)return answer;
     for(const m of choices(l,s)){
       const t=M.play(l,s,m).s;
-      const steps=t.out==='win'?1:t.out?Infinity:1+best(t).steps;
+      const steps=t.out==='win'&&(!gold||t.cross>0)?1:t.out?Infinity:1+best(t,gold).steps;
       if(!Number.isFinite(steps)||steps>answer.steps)continue;
       if(steps<answer.steps){answer.steps=steps;answer.first=[]}
       answer.first.push(m.code);
@@ -31,24 +30,26 @@ function inspectHints(l){
   }
   return {
     check(base,s){
-      const {first}=best(s),a=suggest(R,base);
-      if(first.length){
-        A.ok(a&&first.includes(''+a.source+a.d),l.id+' '+M.key(l,s)+' 最短の候補 '+first);
-        solvable++;
-      }else{
-        A.equal(a,undefined);
-        stuck++;
+      for(const gold of [false,true]){
+        const {first}=best(s,gold),a=suggest(R,base,gold?l.par:undefined);
+        if(first.length){
+          A.ok(a&&first.includes(''+a.source+a.d),l.id+' '+M.key(l,s)+(gold?' 金':' 通常')+'の最短候補 '+first);
+          if(gold)goldCount++;else solvable++;
+        }else{
+          A.equal(a,undefined,l.id+(gold?' 金':' 通常')+'に届かない局面');
+          if(!gold)stuck++;
+        }
       }
     },
     report(){
-      console.log(l.id,'ヒント一致。勝利可能・手詰まり・設計上の局面数',solvable,stuck,cache.size);
+      console.log(l.id,'ヒント一致。勝利可能・手詰まり・うち金可能・設計上の局面数',solvable,stuck,goldCount,normal.size);
     }
   };
 }
-function compare(group,expected){
+function compare(group,expected,getLevel=oldLevel){
   let states=0,edges=0,actions=0;
   for(const l of group){
-    const level=real.find(f=>f.id===l.id);
+    const level=getLevel(l.id);
     const echo=l.enemies.some(([kind])=>kind==='echo');
     for(const k of ['name','cat','walls','enemies','limit','par','pair','loan'])A.deepEqual(level[k],l[k],l.id+' '+k);
     if(l.loan)A.equal(level.boss,l.boss);
@@ -139,7 +140,7 @@ for(const [id,expected] of [
   ['N14',[30,188,628]],['N16',[1183,7890,23616]],['N18',[964,10809,42589]],
   ['N20',[8,72,293]],['N22',[88,749,2421]],['N24',[975,6917,20648]]
 ]){
-  const plan=castle.find(l=>l.id===id)??levels.find(l=>l.id===id),level=real.find(l=>l.id===id);
+  const plan=castle.find(l=>l.id===id)??levels.find(l=>l.id===id),level=oldLevel(id);
   compare([plan],expected);
   A.equal(search(level).fast.steps,plan.par);
   A.equal(search(level,{gold:true}).fast.steps,plan.par);
@@ -147,3 +148,5 @@ for(const [id,expected] of [
   for(let i=0;i<plan.path.length;i+=2)state=R.play(state,+plan.path[i],+plan.path[i+1]).s;
   A.deepEqual([state.out,state.turn,state.cross>0],['win',plan.par,true]);
 }
+// 前段では未変更22面と旧版再開用2面を照合。ここで改訂後の2面と追加6面を調べる。
+compare(additions,[3573,30785,105624],id=>real.find(l=>l.id===id));

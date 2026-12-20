@@ -5,16 +5,30 @@ from playwright.sync_api import sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
-KEY = 'onePromptWorlds.beyond6.v2'
-PATHS = [
-    '11', '0203', '1044', '11', '2001', '441044',
-    '22021333', '112300', '10', '110334', '1333214421', '00031331',
-    '11', '2101', '03205401', '33234432', '32015441', '0033021242',
-    '230131542202', '54', '4020541020', '215001', '2033430143', '2340543040',
-]
-PAGES = {6: ['N06'], 7: ['grove', 'canal'], 12: ['N12'], 13: ['gate', 'sky'], 18: ['N18'],
-         19: ['bridge', 'castle'], 20: ['N20'], 24: ['stitch', 'N24']}
-VISITS = {20, 22, 24}
+V2 = 'onePromptWorlds.beyond6.v2'
+KEY = 'onePromptWorlds.beyond6.v3'
+# 本編の配列とは独立した順路と金の手順。画面番号と章の区切りもこれに照らす。
+PATHS = {
+    'O01': '11', 'O02': '0203', 'O03': '1044', 'N04': '11', 'N05': '2001', 'N06': '441044',
+    'O04': '22021333', 'O05': '112300', 'N09': '10', 'N10': '102034',
+    'X21': '03024421', 'O06': '1333214421', 'N12': '00031331',
+    'O07': '0344', 'N14': '2101', 'X31': '310221', 'O08': '03205401',
+    'N16': '33234432', 'X32': '22114414', 'O09': '32015441', 'N18': '0033021242',
+    'O10': '230131542202', 'N20': '54', 'X41': '01003311', 'O11': '4020541020',
+    'X42': '03001054', 'N22': '215001', 'X43': '23523151', 'O12': '2033430143', 'N24': '2340543040',
+}
+CHAPTER_ENDS = (6, 13, 21, 30)
+PAGES = {'N06': ['N06'], 'O04': ['grove', 'canal'], 'N12': ['N12'], 'O07': ['gate', 'sky'],
+         'N18': ['N18'], 'O10': ['bridge', 'castle'], 'N20': ['N20'], 'N24': ['stitch', 'N24']}
+VISITS = {'N20', 'N22', 'N24'}
+
+
+def chapter(n):
+    return next(i for i, end in enumerate(CHAPTER_ENDS, 1) if n <= end)
+
+
+def gold(stage):
+    return dict(steps=len(PATHS[stage])//2, gold=True, revision=2 if stage in ('N10', 'O07') else 1)
 
 
 def check(browser, width, height):
@@ -32,6 +46,10 @@ def check(browser, width, height):
 
     def button(cmd):
         b = p.locator(f'[data-cmd="{cmd}"]:visible').last
+        # 現在地は章を開いた直後の位置で押す。一覧の末尾にある操作はスクロールして押す。
+        if not cmd.startswith('floor-') and b.evaluate("b=>!!b.closest('.atlas')"):
+            b.tap() if touch else b.click()
+            return
         r = b.bounding_box()
         x, y = r['x'] + r['width']/2, r['y'] + r['height']/2
         assert 0 <= x < width and 0 <= y < height, (cmd, r)
@@ -87,19 +105,23 @@ def check(browser, width, height):
     board()
     assert save()['id'] == 'O01' and save()['path'] == []
 
-    # v1.0.0で全金取得後に第16面に戻り、一手だけ指した記録。全挿絵・全共闘が既読。
-    p.evaluate("""key=>{
-      const record=Object.fromEntries(Floors.map(l=>[l.id,{steps:l.par,gold:true}]));
+    # v1.1.0で全金取得後に旧第16面に戻り、一手だけ指した記録。全挿絵・全共闘が既読。
+    p.evaluate("""([key,current,record])=>{
+      localStorage.removeItem(current);
       localStorage.setItem(key,JSON.stringify({
-        id:'N16',record,unlocked:Floors.map(l=>l.id),path:[[3,3]],
+        id:'N16',record,unlocked:Object.keys(record),path:[[3,3]],
         started:true,ended:false,sound:false,fast:true,ending:true,honors:{clear:[12,24],gold:[12,24]}
       }));
       for(const id in Tales.pages)localStorage.setItem('onePromptWorlds.beyond6.story.'+id,'1');
       for(const id of ['N20','N22','N24'])
         localStorage.setItem('onePromptWorlds.beyond6.welcome.'+id,id==='N24'?'111':'1')
-    }""", KEY)
+    }""", [V2, KEY, {stage: dict(steps=1 if stage == 'O07' else len(code)//2, gold=True)
+                    for stage, code in PATHS.items() if not stage.startswith('X')}])
     p.reload()
     original = save()
+    records = original['record'].copy()
+    assert original['migrated'] and len(records) == 22 and len(original['unlocked']) == 30
+    assert original['archive'] == {'N10': {'1': dict(steps=3, gold=True)}, 'O07': {'1': dict(steps=1, gold=True)}}
     before = p.evaluate('({...localStorage})')
     assert 'つづきから' in p.locator('#title').inner_text()
     assert 'はじめから' in p.locator('#title').inner_text()
@@ -128,7 +150,10 @@ def check(browser, width, height):
 
     def retained():
         now = save()
-        for field in ('record', 'unlocked', 'honors', 'ending', 'sound', 'fast'):
+        assert now['record'] == records
+        honors = [12, 24, 30] if len(records) == 30 else [12, 24]
+        assert now['honors'] == dict(clear=honors, gold=honors)
+        for field in ('archive', 'migrated', 'unlocked', 'ending', 'sound', 'fast'):
             assert now[field] == original[field], (now['id'], field)
         stored = p.evaluate('({...localStorage})')
         for name, value in before.items():
@@ -146,22 +171,23 @@ def check(browser, width, height):
         button('close')
 
     # 初回進入だけ再生。再挑戦や一手戻しはすぐ盤面へ。途中で閉じても残りの挿絵を再生。
-    for n, code in enumerate(PATHS, 1):
-        for name in PAGES.get(n, []):
+    for n, (stage, code) in enumerate(PATHS.items(), 1):
+        for name in PAGES.get(stage, []):
             scene(name)
             button('story-next')
-        if n in VISITS:
+        if stage in VISITS:
             assert p.locator('#game.visiting').is_visible(), n
             key('Space')
         board()
-        assert p.locator('#floorNo').inner_text().endswith(f'{n:02d} / 24')
-        if n in PAGES or n in VISITS:
+        assert p.locator('#floorNo').inner_text().endswith(f'{n:02d} / 30')
+        assert save()['id'] == stage and save()['activeRevision'] == gold(stage)['revision']
+        if stage in PAGES or stage in VISITS:
             button('retry')
             board()
-            if n in (6, 20, 24):
+            if stage in ('N06', 'N20', 'N24'):
                 button('menu')
                 button('map')
-                button('chapter-' + str((n - 1)//6 + 1))
+                button('chapter-' + str(chapter(n)))
                 button('floor-' + str(n - 1))
                 board()
             if len(code) > 2:
@@ -170,7 +196,7 @@ def check(browser, width, height):
                 button('undo')
                 board()
                 assert not save()['path']
-        if n in (6, 16, 22):
+        if stage in ('N06', 'N10', 'O07', 'N16', 'N22'):
             move(code[:2])
             snapshot = save()
             p.reload()
@@ -180,6 +206,7 @@ def check(browser, width, height):
             code = code[2:]
         move(code)
         assert p.locator('.win .medal:not(.dim)').is_visible(), n
+        records[stage] = gold(stage)
         retained()
         button('next')
     scene('release')
@@ -208,7 +235,7 @@ def check(browser, width, height):
     assert save() == partial
     assert not errors, errors
     p.close()
-    print(width, height, '取消・再開、全24面の再出発、全15場面・共闘3面、終幕後の再出発と記録保持に合格')
+    print(width, height, '取消・再開、全30面の再出発、全15場面・共闘3面、終幕後の再出発と旧版を含む記録保持に合格')
 
 
 if __name__ == '__main__':

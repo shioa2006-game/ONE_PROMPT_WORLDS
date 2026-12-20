@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 URL = (Path(__file__).resolve().parents[1] / 'index.html').as_uri()
-KEY = 'onePromptWorlds.beyond6.v2'
+KEY = 'onePromptWorlds.beyond6.v3'
 
 
 def check(browser, w, h):

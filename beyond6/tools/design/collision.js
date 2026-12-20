@@ -4,7 +4,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const R = require('../../rules.js');
-const levels = require('../../levels.js').filter(l => /^O\d{2}$/.test(l.id));
+const levels = require('./v120/levels110.js').filter(l => /^O\d{2}$/.test(l.id));
 const both = process.argv.includes('--both');
 
 // 通常版の射程・予告・単発処理を共有。追加の1点は同じ命中に含め、

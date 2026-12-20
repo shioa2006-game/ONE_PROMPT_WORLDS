@@ -3,11 +3,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const R = require('../rules.js');
-const levels = require('../levels.js');
-const game = require('node:fs').readFileSync(require.resolve('../game.js'), 'utf8');
-const hint = game.match(/^function suggest\(\)\s*\{[\s\S]*?^\}/m);
-assert.ok(hint, 'game.js 内の suggest() が見つかりません');
-const suggest = new Function('R', 'state', "'use strict';\n" + hint[0] + '\nreturn suggest()');
+const suggest = require('./search.js').readHint();
 
 function examine(level) {
   // 同じ規則で、ヒント探索の手の省略を使わず、勝利までの残り手数を確かめる。
@@ -54,7 +50,6 @@ function examine(level) {
   return {章:level.chapter, 面:level.name, 手数:s.turn, ...counts, 各手の戻し案内と入力:ratio.join('  ')};
 }
 
-const rows = levels.map(examine);
 function sum(label, group) {
   const summary = {章:label};
   for (const key of ['手数','入力','即勝','即敗','続行可','戻し案内']) {
@@ -62,9 +57,14 @@ function sum(label, group) {
   }
   return summary;
 }
-console.table(rows);
-const total = sum('計', rows);
-console.table([...new Set(levels.map(l => l.chapter))].map(n => sum(n, rows.filter(r => r.章 === n))).concat(total));
-assert.equal(rows.length, 24);
-assert.deepEqual(total, {章:'計', 手数:76, 入力:773, 即勝:46, 即敗:125, 続行可:239, 戻し案内:363});
-console.log('全24面で金。分岐後の未決着602入力で、勝てるかどうかとヒントの最短性が一致。');
+function check(levels, count, expected) {
+  const rows = levels.map(examine);
+  const total = sum('計', rows);
+  assert.equal(rows.length, count);
+  assert.deepEqual(total, expected);
+  console.table(rows);
+  console.table([...new Set(levels.map(l => l.chapter))].map(n => sum(n, rows.filter(r => r.章 === n))).concat(total));
+  console.log('全'+count+'面で金。分岐後の未決着'+(total.続行可+total.戻し案内)+'入力で、勝てるかどうかとヒントの最短性が一致。');
+}
+check(require('./design/v120/levels110.js'),24,{章:'計', 手数:76, 入力:773, 即勝:46, 即敗:125, 続行可:239, 戻し案内:363});
+check(require('../levels.js'),30,{章:'計', 手数:100, 入力:1024, 即勝:53, 即敗:173, 続行可:301, 戻し案内:497});

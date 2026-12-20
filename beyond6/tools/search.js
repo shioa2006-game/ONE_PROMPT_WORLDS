@@ -51,15 +51,24 @@ function detail(l,path){
     s=r.s;
   }
 }
-module.exports={search,detail};
+// ブラウザの一手ヒント本体。検査用の入口を本編に足さず、通常と金を同じ関数で調べる。
+function readHint(){
+  const src=require('node:fs').readFileSync(require.resolve('../game.js'),'utf8');
+  const fn=src.match(/^function suggest\([^)]*\)\s*\{[\s\S]*?^\}/m);
+  if(!fn)throw Error('game.js 内の suggest() が見つかりません');
+  return new Function('R','state','par',"'use strict';\n"+fn[0]+'\nreturn par===undefined?suggest():suggest(par)');
+}
+module.exports={search,detail,readHint};
 if(require.main===module){
-  const levels=require('../levels.js');
+  // --v110 指定時は旧24面の番号・手順で照合する。
+  const args=process.argv.slice(2), [id,path]=args.filter(a=>a!=='--v110');
+  const levels=args.includes('--v110')?require('./design/v120/levels110.js'):require('../levels.js');
   for(let [i,l] of levels.entries()){
-    if(process.argv[2]&&process.argv[2]!==l.id&&+process.argv[2]!==i+1)continue;
+    if(id&&id!==l.id&&+id!==i+1)continue;
     const {fast,best,n}=search(l);
     const gold=search(l,{gold:true}).fast;
     const a=search(l,{noCross:true}).fast, b=best||search(l,{noHurt:true}).fast;
     console.log(i+1,l.id,l.name,'最短',fast?.path,fast?.ff,'金',gold?.path,'無傷',b?.path,b?.ff,'直接',a?.path,n);
-    if(process.argv[2]&&fast)detail(l,process.argv[3]||fast.path);
+    if(id&&fast)detail(l,path||fast.path);
   }
 }

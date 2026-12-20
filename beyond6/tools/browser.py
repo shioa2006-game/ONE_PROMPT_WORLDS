@@ -4,10 +4,28 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import sys
 
+from restart import CHAPTER_ENDS, KEY, PAGES, PATHS, VISITS, chapter, gold
+
 root = Path(__file__).resolve().parents[1]
-paths = ['11','0203','1044','11','2001','441044','22021333','112300','10','110334','1333214421','00031331','11','2101','03205401','33234432','32015441','0033021242','230131542202','54','4020541020','215001','2033430143','2340543040']
+HINTS = {
+    'N04':'跳ね針', 'N05':'糸引き', 'N06':'四方跳ね', 'N09':'跳ね針', 'N10':'糸引き',
+    'X21':'一歩', 'N12':'一歩', 'O07':'一歩', 'N14':'火球', 'X31':'鏡渡り', 'N16':'左に向けて',
+    'X32':'鏡渡り', 'N18':'一歩', 'N20':'アルクの助け', 'X41':'一歩', 'X42':'一歩',
+    'N22':'火球', 'X43':'鏡渡り', 'N24':'鏡渡り',
+}
+PREVIEWS = {
+    'O01':(1,13), 'O02':(0,17), 'O03':(1,2), 'N04':(1,12), 'N05':(2,2), 'N06':(4,7),
+    'O05':(1,24), 'N09':(1,10), 'N10':(1,2), 'X21':(0,6), 'N12':(0,19),
+    'O07':(0,13), 'N14':(2,24), 'X31':(3,16), 'N16':(3,10), 'X32':(2,10),
+    'O09':(3,22), 'N18':(0,13), 'N20':(5,11), 'X41':(0,17), 'X42':(0,22),
+    'N22':(2,4), 'X43':(2,6), 'O12':(2,7), 'N24':(2,20),
+}
+REPLIES = {'N14':'次 火球→', 'N16':'次 火球←', 'N18':'次 影の刃✛',
+           'X31':'次 鏡渡り→', 'X32':'次 鏡渡り↓', 'X43':'次 鏡渡り←'}
 dest = Path(os.environ.get('SHOTS_DIR', Path(__file__).parent/'shots'))
 url = sys.argv[1] if len(sys.argv)>1 else (root/'index.html').as_uri()
+def save():
+    return page.evaluate('k=>JSON.parse(localStorage.getItem(k))', KEY)
 def screen(name):
     if os.environ.get('CAPTURE'):
         dest.mkdir(exist_ok=True, parents=True)
@@ -56,7 +74,7 @@ with sync_playwright() as pw:
     print('Chromium',b.version,url,flush=True)
     title = '影縫いの少女'
     assert page.title() == title
-    assert page.locator('#title .version').inner_text() == 'v1.1.0'
+    assert page.locator('#title .version').inner_text() == 'v1.2.0'
     assert page.locator('#marque h1').text_content() == title
     page.wait_for_timeout(250)
     screen('title')
@@ -123,61 +141,62 @@ with sync_playwright() as pw:
     assert '槍突き' in page.locator('#dialog').inner_text()
     screen('hint')
     button('close')
-    for i,path in enumerate(paths):
-        if i+1 in (6,12,18,20):
-            story(f'N{i+1:02d}', watch=True)
-        if i in (6,12,18,23):
-            before, after = {6:('grove','canal'),12:('gate','sky'),18:('bridge','castle'),23:('stitch','N24')}[i]
-            story(before, watch=True, following=after)
-            story(after, watch=True)
-        if i+1 in (20,22,24):
+    for n, (stage, path) in enumerate(PATHS.items(), 1):
+        pages = PAGES.get(stage, [])
+        for j, name in enumerate(pages):
+            story(name, watch=True, following=pages[j+1] if j+1<len(pages) else None)
+        if stage in VISITS:
             # 開幕を自然に見届け、最初の操作を演出送りに使わない。
             page.locator('#game.visiting').wait_for(state='detached')
-        chapter = 1+i//6
+        assert save()['id'] == stage and save()['activeRevision'] == gold(stage)['revision']
         label = page.locator('#floorNo').inner_text()
-        assert label.startswith('第%d章'%chapter) and label.endswith('%02d / 24'%(i+1)), label
+        assert label.startswith(f'第{chapter(n)}章') and label.endswith(f'{n:02d} / 30'), label
         page.mouse.move(1300,600)
-        if i in (3,4,5,8,9,11,13,15,17,19,21,23):
-            assert ('ミオ' if i==21 else 'ノクス') in page.locator('#guide').inner_text()
+        if stage in HINTS:
+            if stage.startswith('N') and stage!='N10':
+                assert ('ミオ' if stage=='N22' else 'ノクス') in page.locator('#guide').inner_text(), stage
             button('hint')
             button('more')
-            assert {3:'跳ね針',4:'糸引き',5:'四方跳ね',8:'跳ね針',9:'鏡渡り',11:'一歩',13:'火球',15:'左に向けて',17:'一歩',19:'アルクの助け',21:'火球',23:'鏡渡り'}[i] in page.locator('#dialog').inner_text()
+            hint = page.locator('#dialog').inner_text()
+            assert HINTS[stage] in hint, (stage, hint)
             button('close')
         page.mouse.move(1300,600)
-        screen('floor%d'%(i+1))
+        screen(f'floor{n}')
         assert page.locator('#tools').evaluate('(el) => el.getBoundingClientRect().bottom < el.parentNode.getBoundingClientRect().bottom')
         assert page.locator('.row').evaluate_all('(els) => els.every(el => el.scrollWidth <= el.clientWidth + 1)')
-        if i in (10,14,16,18,20,22):
+        if stage in ('O06','O08','O09','O10','O11','O12'):
             page.locator('.row[data-id="2"]').click()
-            screen('select%d'%(i+1))
+            screen(f'select{n}')
             press('Escape')
-        previews={0:(1,13),1:(0,17),2:(1,2),3:(1,12),4:(2,2),5:(4,7),7:(1,24),8:(1,10),9:(1,24),11:(0,19),13:(2,24),15:(3,10),16:(3,22),17:(0,13),19:(5,11),21:(2,4),22:(2,7),23:(2,20)}
-        if i in previews:
-            a,cell_id=previews[i]
+        if stage in PREVIEWS:
+            a,cell_id=PREVIEWS[stage]
             if a:press(str(a))
             page.locator('[data-p="'+str(cell_id)+'"]').hover()
-            if i==5:
+            if stage=='N06':
                 guide=page.locator('#guide').inner_text()
                 assert all(name in guide for name in ['アルク','糸蜘蛛','火の魔女','一斉']),guide
-            if i in (8,9):
+            if stage=='N09':
                 guide=page.locator('#guide').inner_text()
                 assert '紋' in guide and '影の主' in guide, guide
-            if i==19:
+            if stage=='N10':
+                guide=page.locator('#guide').inner_text()
+                assert '糸引き' in guide and '引く' in guide, guide
+            if stage=='N20':
                 assert '敵は全員行動' in page.locator('#guide').inner_text()
                 assert '休み' not in page.locator('.order').inner_text()
-            if i==21:
+            if stage=='N22':
                 assert 'リラ自身' in page.locator('#guide').inner_text()
-            if i==23:
+            if stage=='N24':
                 assert '影の王' in page.locator('#stats').inner_text()
                 assert '次 鏡渡り←' in page.locator('.reply').inner_text()
-            if i in (13,15,17):
+            if stage in REPLIES:
                 row=page.locator('.row[data-echo]')
                 assert row.locator('.echoNow').inner_text()=='影の刃'
-                assert row.locator('.reply').inner_text()=={13:'次 火球→',15:'次 火球←',17:'次 影の刃✛'}[i]
-            screen('preview%d'%(i+1))
+                assert row.locator('.reply').inner_text()==REPLIES[stage], stage
+            screen(f'preview{n}')
             if a:press('Escape')
             page.mouse.move(1300,600)
-        if i==11:
+        if stage=='N12':
             play('000344')
             loss=page.locator('.lose').inner_text()
             assert 'リラ自身' in loss and '合わせ紋' in loss and '0番' not in loss, loss
@@ -188,7 +207,7 @@ with sync_playwright() as pw:
             assert page.locator('.tally b').last.inner_text()=='2'
             screen('simultaneous')
             button('retry')
-        if i==13:
+        if stage=='N14':
             # 借りた影で真逆の向きを選んだら、次の敵番では盤外を向いたまま不発。
             play('21')
             row=page.locator('.row[data-echo]')
@@ -206,7 +225,7 @@ with sync_playwright() as pw:
             button('undo')
             assert '右へ火球' in row.get_attribute('aria-label')
             button('retry')
-        if i==15:
+        if stage=='N16':
             # 見かけ上同じ空振りでも、記憶の向きが違えば残り手数内の勝敗も変わる。
             for direction,word in [('30','上'),('33','左')]:
                 play(direction)
@@ -221,18 +240,24 @@ with sync_playwright() as pw:
         page.locator('[data-cmd="next"]').wait_for()
         assert '金の印を獲得' in page.locator('#dialog').inner_text()
         assert page.locator('#dialog').bounding_box()['y']>0
-        screen('win%d'%(i+1))
-        if i==0:
+        assert save()['record'][stage] == gold(stage), stage
+        screen(f'win{n}')
+        if stage=='O01':
             button('replay')
             press('Space')
             page.locator('[data-cmd="next"]').wait_for()
-        print('Clear',i+1,flush=True)
+        print('Clear',n,stage,flush=True)
         button('next')
     story('release', watch=True, following='epilogue')
     story('epilogue', watch=True)
     page.wait_for_timeout(400)
     screen('end')
-    assert '24 / 24' in page.locator('#dialog').inner_text() and page.locator('.farewell').is_visible()
+    assert '30 / 30' in page.locator('#dialog').inner_text() and page.locator('.farewell').is_visible()
+    data = save()
+    assert data['honors'] == dict(clear=[30], gold=[30]) and data['ended'] and data['ending']
+    assert not data['migrated'] and not data['archive']
+    assert data['record'] == {stage: gold(stage) for stage in PATHS}
+    assert sum(r['steps'] for r in data['record'].values()) == 100
     button('backtitle')
     page.reload()
     button('map')
@@ -247,14 +272,16 @@ with sync_playwright() as pw:
     story('epilogue')
     button('map')
     screen('map')
-    assert page.locator('.lands .gilt').count()==24
-    for chapter in range(1,5):
-        button('chapter-'+str(chapter))
-        assert page.locator('.stop .gilt').count()==6
-        screen('chapter'+str(chapter))
+    assert page.locator('.lands .gilt').count()==30
+    for ch, end in enumerate(CHAPTER_ENDS, 1):
+        button('chapter-'+str(ch))
+        start = CHAPTER_ENDS[ch-2] if ch>1 else 0
+        assert page.locator('.stop .gilt').count()==end-start
+        assert page.locator('.stop').evaluate_all('els=>els.map(e=>e.dataset.stage)') == list(PATHS)[start:end]
+        screen('chapter'+str(ch))
         button('chapter-0')
     button('chapter-3')
-    button('floor-12')
+    button('floor-13')
     assert '風渡る丘' in page.locator('#floorName').inner_text()
     button('menu')
     button('backtitle')
@@ -266,7 +293,8 @@ with sync_playwright() as pw:
     button('chapter-2')
     button('floor-6')
     play('22')
-    snapshot = page.evaluate("localStorage.getItem('onePromptWorlds.beyond6.v2')")
+    snapshot = page.evaluate('k=>localStorage.getItem(k)', KEY)
+    assert save()['path'] == [[2,2]]
     labels = page.locator('#cells button').evaluate_all('els=>els.map(e=>e.ariaLabel)')
     button('menu')
     button('map')
@@ -274,14 +302,14 @@ with sync_playwright() as pw:
     story('release', following='epilogue')
     story('epilogue')
     button('resume')
-    assert page.evaluate("localStorage.getItem('onePromptWorlds.beyond6.v2')")==snapshot
+    assert page.evaluate('k=>localStorage.getItem(k)', KEY)==snapshot
     assert page.locator('#cells button').evaluate_all('els=>els.map(e=>e.ariaLabel)')==labels
     button('menu')
     button('map')
     button('chapter-4')
     press('Escape')
     press('Escape')
-    assert page.evaluate("localStorage.getItem('onePromptWorlds.beyond6.v2')")==snapshot
+    assert page.evaluate('k=>localStorage.getItem(k)', KEY)==snapshot
     assert page.locator('#cells button').evaluate_all('els=>els.map(e=>e.ariaLabel)')==labels
     button('undo')
     assert '残り 4 手' in ' '.join(page.locator('#stats').inner_text().split())
