@@ -1,0 +1,736 @@
+[
+  {
+    "mode": "A",
+    "degrees": 0,
+    "hidden": {
+      "count": 0,
+      "first": null
+    },
+    "lot": {
+      "count": 0,
+      "first": null
+    },
+    "forest": {
+      "count": 74,
+      "first": [
+        302,
+        417
+      ]
+    },
+    "oda": {
+      "count": 93,
+      "first": [
+        647,
+        302
+      ]
+    },
+    "smith": {
+      "count": 122,
+      "first": [
+        667,
+        437
+      ]
+    },
+    "ambush": {
+      "count": 0,
+      "first": null
+    }
+  },
+  {
+    "mode": "A",
+    "degrees": 30,
+    "hidden": {
+      "count": 163,
+      "first": [
+        757,
+        347
+      ]
+    },
+    "lot": {
+      "count": 1,
+      "first": [
+        657,
+        442
+      ]
+    },
+    "forest": {
+      "count": 36,
+      "first": [
+        372,
+        337
+      ]
+    },
+    "oda": {
+      "count": 107,
+      "first": [
+        647,
+        312
+      ]
+    },
+    "smith": {
+      "count": 221,
+      "first": [
+        617,
+        437
+      ]
+    },
+    "ambush": {
+      "count": 0,
+      "first": null
+    }
+  },
+  {
+    "mode": "A",
+    "degrees": 60,
+    "hidden": {
+      "count": 255,
+      "first": [
+        872,
+        392
+      ]
+    },
+    "lot": {
+      "count": 50,
+      "first": [
+        722,
+        437
+      ]
+    },
+    "forest": {
+      "count": 58,
+      "first": [
+        477,
+        287
+      ]
+    },
+    "oda": {
+      "count": 159,
+      "first": [
+        682,
+        322
+      ]
+    },
+    "smith": {
+      "count": 231,
+      "first": [
+        572,
+        427
+      ]
+    },
+    "ambush": {
+      "count": 180,
+      "first": [
+        912,
+        322
+      ]
+    }
+  },
+  {
+    "mode": "A",
+    "degrees": 90,
+    "hidden": {
+      "count": 296,
+      "first": [
+        917,
+        462
+      ]
+    },
+    "lot": {
+      "count": 96,
+      "first": [
+        702,
+        452
+      ]
+    },
+    "forest": {
+      "count": 0,
+      "first": null
+    },
+    "oda": {
+      "count": 171,
+      "first": [
+        682,
+        337
+      ]
+    },
+    "smith": {
+      "count": 240,
+      "first": [
+        547,
+        407
+      ]
+    },
+    "ambush": {
+      "count": 165,
+      "first": [
+        847,
+        387
+      ]
+    }
+  },
+  {
+    "mode": "A",
+    "degrees": 120,
+    "hidden": {
+      "count": 331,
+      "first": [
+        892,
+        532
+      ]
+    },
+    "lot": {
+      "count": 132,
+      "first": [
+        667,
+        467
+      ]
+    },
+    "forest": {
+      "count": 105,
+      "first": [
+        792,
+        297
+      ]
+    },
+    "oda": {
+      "count": 267,
+      "first": [
+        647,
+        352
+      ]
+    },
+    "smith": {
+      "count": 198,
+      "first": [
+        552,
+        382
+      ]
+    },
+    "ambush": {
+      "count": 174,
+      "first": [
+        702,
+        417
+      ]
+    }
+  },
+  {
+    "mode": "A",
+    "degrees": 150,
+    "hidden": {
+      "count": 369,
+      "first": [
+        732,
+        577
+      ]
+    },
+    "lot": {
+      "count": 50,
+      "first": [
+        627,
+        482
+      ]
+    },
+    "forest": {
+      "count": 53,
+      "first": [
+        927,
+        357
+      ]
+    },
+    "oda": {
+      "count": 267,
+      "first": [
+        662,
+        357
+      ]
+    },
+    "smith": {
+      "count": 226,
+      "first": [
+        567,
+        362
+      ]
+    },
+    "ambush": {
+      "count": 174,
+      "first": [
+        557,
+        412
+      ]
+    }
+  },
+  {
+    "mode": "A",
+    "degrees": 180,
+    "hidden": {
+      "count": 363,
+      "first": [
+        612,
+        587
+      ]
+    },
+    "lot": {
+      "count": 43,
+      "first": [
+        612,
+        487
+      ]
+    },
+    "forest": {
+      "count": 16,
+      "first": [
+        962,
+        437
+      ]
+    },
+    "oda": {
+      "count": 253,
+      "first": [
+        632,
+        357
+      ]
+    },
+    "smith": {
+      "count": 0,
+      "first": null
+    },
+    "ambush": {
+      "count": 179,
+      "first": [
+        437,
+        372
+      ]
+    }
+  },
+  {
+    "mode": "A",
+    "degrees": 210,
+    "hidden": {
+      "count": 295,
+      "first": [
+        497,
+        567
+      ]
+    },
+    "lot": {
+      "count": 53,
+      "first": [
+        562,
+        482
+      ]
+    },
+    "forest": {
+      "count": 67,
+      "first": [
+        907,
+        512
+      ]
+    },
+    "oda": {
+      "count": 266,
+      "first": [
+        607,
+        352
+      ]
+    },
+    "smith": {
+      "count": 193,
+      "first": [
+        667,
+        347
+      ]
+    },
+    "ambush": {
+      "count": 178,
+      "first": [
+        372,
+        307
+      ]
+    }
+  },
+  {
+    "mode": "A",
+    "degrees": 240,
+    "hidden": {
+      "count": 223,
+      "first": [
+        427,
+        517
+      ]
+    },
+    "lot": {
+      "count": 0,
+      "first": null
+    },
+    "forest": {
+      "count": 96,
+      "first": [
+        782,
+        567
+      ]
+    },
+    "oda": {
+      "count": 196,
+      "first": [
+        592,
+        337
+      ]
+    },
+    "smith": {
+      "count": 206,
+      "first": [
+        697,
+        362
+      ]
+    },
+    "ambush": {
+      "count": 185,
+      "first": [
+        352,
+        237
+      ]
+    }
+  },
+  {
+    "mode": "A",
+    "degrees": 270,
+    "hidden": {
+      "count": 173,
+      "first": [
+        412,
+        457
+      ]
+    },
+    "lot": {
+      "count": 55,
+      "first": [
+        567,
+        452
+      ]
+    },
+    "forest": {
+      "count": 112,
+      "first": [
+        622,
+        582
+      ]
+    },
+    "oda": {
+      "count": 175,
+      "first": [
+        592,
+        322
+      ]
+    },
+    "smith": {
+      "count": 251,
+      "first": [
+        722,
+        382
+      ]
+    },
+    "ambush": {
+      "count": 177,
+      "first": [
+        427,
+        177
+      ]
+    }
+  },
+  {
+    "mode": "A",
+    "degrees": 300,
+    "hidden": {
+      "count": 209,
+      "first": [
+        452,
+        402
+      ]
+    },
+    "lot": {
+      "count": 61,
+      "first": [
+        537,
+        437
+      ]
+    },
+    "forest": {
+      "count": 75,
+      "first": [
+        472,
+        557
+      ]
+    },
+    "oda": {
+      "count": 179,
+      "first": [
+        607,
+        312
+      ]
+    },
+    "smith": {
+      "count": 178,
+      "first": [
+        717,
+        407
+      ]
+    },
+    "ambush": {
+      "count": 0,
+      "first": null
+    }
+  },
+  {
+    "mode": "A",
+    "degrees": 330,
+    "hidden": {
+      "count": 130,
+      "first": [
+        477,
+        357
+      ]
+    },
+    "lot": {
+      "count": 20,
+      "first": [
+        597,
+        422
+      ]
+    },
+    "forest": {
+      "count": 41,
+      "first": [
+        332,
+        497
+      ]
+    },
+    "oda": {
+      "count": 142,
+      "first": [
+        617,
+        302
+      ]
+    },
+    "smith": {
+      "count": 122,
+      "first": [
+        697,
+        427
+      ]
+    },
+    "ambush": {
+      "count": 0,
+      "first": null
+    }
+  },
+  {
+    "mode": "B",
+    "degrees": 0,
+    "hidden": {
+      "count": 0,
+      "first": null
+    },
+    "lot": {
+      "count": 0,
+      "first": null
+    },
+    "forest": {
+      "count": 71,
+      "first": [
+        302,
+        417
+      ]
+    },
+    "oda": {
+      "count": 109,
+      "first": [
+        647,
+        302
+      ]
+    },
+    "smith": {
+      "count": 176,
+      "first": [
+        622,
+        432
+      ]
+    },
+    "ambush": {
+      "count": 0,
+      "first": null
+    }
+  },
+  {
+    "mode": "C",
+    "degrees": 0,
+    "hidden": {
+      "count": 0,
+      "first": null
+    },
+    "lot": {
+      "count": 0,
+      "first": null
+    },
+    "forest": {
+      "count": 71,
+      "first": [
+        302,
+        417
+      ]
+    },
+    "oda": {
+      "count": 109,
+      "first": [
+        647,
+        302
+      ]
+    },
+    "smith": {
+      "count": 176,
+      "first": [
+        622,
+        432
+      ]
+    },
+    "ambush": {
+      "count": 0,
+      "first": null
+    }
+  },
+  {
+    "mode": "C",
+    "degrees": 90,
+    "hidden": {
+      "count": 290,
+      "first": [
+        932,
+        467
+      ]
+    },
+    "lot": {
+      "count": 83,
+      "first": [
+        702,
+        452
+      ]
+    },
+    "forest": {
+      "count": 0,
+      "first": null
+    },
+    "oda": {
+      "count": 158,
+      "first": [
+        682,
+        337
+      ]
+    },
+    "smith": {
+      "count": 264,
+      "first": [
+        602,
+        402
+      ]
+    },
+    "ambush": {
+      "count": 165,
+      "first": [
+        847,
+        387
+      ]
+    }
+  },
+  {
+    "mode": "C",
+    "degrees": 180,
+    "hidden": {
+      "count": 330,
+      "first": [
+        602,
+        597
+      ]
+    },
+    "lot": {
+      "count": 43,
+      "first": [
+        612,
+        487
+      ]
+    },
+    "forest": {
+      "count": 16,
+      "first": [
+        962,
+        437
+      ]
+    },
+    "oda": {
+      "count": 253,
+      "first": [
+        632,
+        357
+      ]
+    },
+    "smith": {
+      "count": 3,
+      "first": [
+        577,
+        392
+      ]
+    },
+    "ambush": {
+      "count": 179,
+      "first": [
+        437,
+        372
+      ]
+    }
+  },
+  {
+    "mode": "C",
+    "degrees": 270,
+    "hidden": {
+      "count": 187,
+      "first": [
+        412,
+        462
+      ]
+    },
+    "lot": {
+      "count": 60,
+      "first": [
+        567,
+        452
+      ]
+    },
+    "forest": {
+      "count": 112,
+      "first": [
+        622,
+        582
+      ]
+    },
+    "oda": {
+      "count": 198,
+      "first": [
+        592,
+        322
+      ]
+    },
+    "smith": {
+      "count": 259,
+      "first": [
+        707,
+        392
+      ]
+    },
+    "ambush": {
+      "count": 177,
+      "first": [
+        427,
+        177
+      ]
+    }
+  }
+]

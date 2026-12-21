@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>比較写真帳 ｜ 万国布武 — 1582 —</title>
+<style>
+:root{color-scheme:dark;--gold:#f0ca80;--paper:#f3ead3;--muted:#b1c2bc;--line:#e5be713f;--ink:#102328;--serif:'Yu Mincho','Hiragino Mincho ProN',serif;font:15px/1.6 'Yu Gothic UI',Meiryo,sans-serif;color:var(--paper);background:var(--ink)}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:2200px;padding:0 clamp(14px,2.4vw,54px) 32px;background:linear-gradient(175deg,#163336,transparent 65vh)}
+h1,h2,p,figure{margin:0}
+button,select{font:inherit;color:inherit;cursor:pointer;background:#193337;border:1px solid var(--line);border-radius:4px;padding:8px 15px;font-weight:600}
+button[aria-pressed=true]{background:#ebc47e;color:#122527;border-color:#ffe4a9}
+button:hover,select:hover{border-color:var(--gold)}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+a{color:var(--gold);text-decoration:none}
+a:hover{text-decoration:underline}
+header,.controls,.group,.scene,figcaption,.note{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:17px 0;gap:18px}
+.brand,h1,h2{font:bold 21px var(--serif);letter-spacing:.1em}
+.brand{display:flex;align-items:center;gap:10px;border-right:1px solid var(--line);padding-right:18px}
+svg{width:31px;height:31px;fill:var(--ink);stroke:var(--gold);stroke-width:2}
+small,#counter{font:15px Georgia,serif;color:var(--gold);letter-spacing:.1em}
+h1{font-size:18px}
+header a,figcaption a,#zoom{margin-left:auto;font-size:14px}
+.controls{margin:clamp(18px,4vh,42px) 0 20px;gap:14px}
+.scene{gap:6px;margin-right:auto}
+select{font-size:17px;min-width:192px}
+#counter{padding-left:7px}
+.group{gap:0}
+.group button{border-radius:0}
+.group button+button{margin-left:-1px}
+.group button:first-child{border-radius:4px 0 0 4px}
+.group button:last-child{border-radius:0 4px 4px 0}
+#photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.2vw,24px)}
+figcaption{min-height:50px;gap:10px}
+figcaption b{color:var(--gold);font:bold 25px Georgia,serif}
+h2{font-size:17px;letter-spacing:.04em}
+.frame{display:block;overflow:hidden;outline:1px solid var(--line);aspect-ratio:8/5;background:#0a191c;box-shadow:0 9px 28px #07181866}
+.frame:hover{outline-color:var(--gold)}
+img{display:block;width:100%;height:100%;transform-origin:var(--x,50%) var(--y,50%)}
+.magnified img{transform:scale(2.5);image-rendering:pixelated}
+.note{font-size:14px;color:var(--muted);padding:18px 0 22px}
+#zoom{padding:5px 12px}
+#toc{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;border-top:1px solid var(--line);padding-top:22px}
+#toc h2{font-size:15px;color:var(--gold);margin-bottom:7px;letter-spacing:.1em}
+#toc section{padding-right:6px}
+#toc button{border:none;border-bottom:1px solid transparent;border-radius:0;background:none;font-size:14px;font-weight:500;margin:0 17px 3px 0;padding:4px 0;color:var(--muted)}
+#toc button:hover,#toc button[aria-current=true]{border-color:var(--gold);color:var(--paper)}
+@media(max-width:1030px){.scene{width:100%}.controls{gap:9px}button{padding:7px 11px}h2{font-size:15px}figcaption{gap:6px}figcaption a{font-size:12px}}
+@media(max-width:760px){
+  header{gap:10px;padding:13px 0}.brand{display:none}.controls{margin:14px 0 6px}
+  #photos,#toc{grid-template-columns:1fr;gap:10px}
+  .note{font-size:13px}#zoom{display:none}.magnified img{transform:none;image-rendering:auto}
+  button,select{font-size:14px;padding:8px 10px}select{flex:1;min-width:0}
+  #counter{font-size:12px}figcaption{min-height:40px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="-22 -22 44 44" aria-hidden="true"><ellipse id="petal" cy="-10" rx="9" ry="10"/>
+      <use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/>
+      <use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/><circle r="5"/>
+    </svg>万国布武 <small>1582</small>
+  </div>
+  <h1>比較写真帳</h1>
+  <a href="../index.html">検証画面へ戻る ↗</a>
+</header>
+<main>
+  <div class="controls">
+    <div class="scene">
+      <button id="prev" aria-label="前の場面">←</button>
+      <select id="scene" aria-label="撮影した場面"></select>
+      <button id="next" aria-label="次の場面">→</button>
+      <span id="counter"></span>
+    </div>
+    <div class="group" role="group" aria-label="並べ方">
+      <button id="methods">3方式を比較</button>
+      <button id="history">改善前後を比較</button>
+    </div>
+    <div id="choices" class="group" role="group"></div>
+  </div>
+  <div id="photos" aria-live="polite"></div>
+  <div class="note">
+    <p id="context"></p>
+    <button id="zoom" aria-pressed="false">3枚を連動拡大</button>
+  </div>
+  <nav id="toc" aria-label="全場面"></nav>
+</main>
+<script>
+'use strict';
+const groups=[
+  ['安土の箱庭',{castle:'安土城の近景',reverse:'天主の裏側',village:'発展前の村',town:'大都市の城下町',dense:'密集した市街',army:'軍勢の行軍'}],
+  ['山河と広域地図',{ridge:'森林と山岳',lake:'湖と橋',fields:'農村と田畑',campaign:'L2 作戦地図',region:'L1 地域地図',world:'L0 世界地図'}],
+  ['各地の建築',{china:'中国の楼閣',dome:'ドームと尖塔',europe:'欧州の石造城郭'}]
+];
+const scenes=Object.assign({},...groups.map(([,list])=>list));
+const keys=Object.keys(scenes);
+const methods={A:'360° 積層',B:'固定ドット絵',C:'4方向切替'};
+const stages={initial:'初版',pass1:'第1回改善',final:'最終版'};
+const $=id=>document.getElementById(id);
+const [spot,comparison]=location.hash.slice(1).split('/');
+let current=keys.includes(spot)?spot:'castle';
+let method=Object.hasOwn(methods,comparison)?comparison:'A';
+let stage=Object.hasOwn(stages,comparison)?comparison:'final';
+let historyView=Object.hasOwn(methods,comparison);
+function button(parent,text,onClick) {
+  const b=document.createElement('button');
+  b.textContent=text;b.onclick=onClick;parent.append(b);
+  return b;
+}
+for(const [category,list] of groups) {
+  const group=document.createElement('optgroup');
+  group.label=category;$('scene').append(group);
+  const section=document.createElement('section'),title=document.createElement('h2');
+  title.textContent=category;section.append(title);$('toc').append(section);
+  for(const [key,text] of Object.entries(list)) {
+    group.append(new Option(text,key));
+    button(section,text,()=>{show(key);window.scrollTo(0,0)}).dataset.key=key;
+  }
+}
+function choose(historyMode) {
+  historyView=historyMode;
+  $('choices').replaceChildren();
+  $('choices').setAttribute('aria-label',historyView?'比較する方式':'比較する版');
+  for(const [key,title] of Object.entries(historyView?methods:stages)) {
+    const b=button($('choices'),historyView?key:title,()=>{
+      if(historyView) method=key;else stage=key;
+      show(current);
+    });
+    b.dataset.key=key;
+    if(historyView) b.setAttribute('aria-label',key+' '+title);
+  }
+  show(current);
+}
+function show(key) {
+  current=key;
+  const active=historyView?method:stage;
+  history.replaceState(null,'','#'+key+'/'+active);
+  $('scene').value=key;
+  $('counter').textContent=String(keys.indexOf(key)+1).padStart(2,'0')+' / '+keys.length;
+  $('methods').setAttribute('aria-pressed',!historyView);
+  $('history').setAttribute('aria-pressed',historyView);
+  for(const b of $('choices').children) b.setAttribute('aria-pressed',b.dataset.key===active);
+  for(const b of $('toc').querySelectorAll('button')) b.setAttribute('aria-current',b.dataset.key===key);
+  $('photos').replaceChildren();
+  for(const [i,id] of Object.keys(historyView?stages:methods).entries()) {
+    const m=historyView?method:id,v=historyView?id:stage;
+    const src=v+'/'+key+'-'+m+'.png';
+    const alt=[scenes[key],m,methods[m],stages[v]].join('　');
+    const fig=document.createElement('figure');
+    fig.innerHTML='<figcaption><b></b><h2></h2><a>原寸 ↗</a></figcaption><a class="frame"><img width="960" height="600"></a>';
+    fig.querySelector('b').textContent=historyView?'0'+(i+1):m;
+    fig.querySelector('h2').textContent=historyView?stages[v]:methods[m];
+    const img=fig.querySelector('img');
+    img.alt=alt;img.src=src;
+    for(const a of fig.querySelectorAll('a')) {
+      a.href=src;a.target='_blank';a.rel='noopener';
+      a.setAttribute('aria-label',alt+'を原寸で開く');
+    }
+    $('photos').append(fig);
+  }
+  const note=key==='reverse'?'A・C は180°回転、B は基準方向のままです。':
+    ['world','region'].includes(key)?'北を上にした共通の地図です。':'画像を選ぶと原寸で開きます。';
+  $('context').textContent=(historyView?method+' '+methods[method]:stages[stage])+'　／　960 × 600 px　　'+note;
+}
+function step(d) {show(keys[(keys.indexOf(current)+d+keys.length)%keys.length])}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('scene').onchange=e=>show(e.target.value);
+$('methods').onclick=()=>choose(false);$('history').onclick=()=>choose(true);
+$('zoom').onclick=()=>{
+  const enabled=$('photos').classList.toggle('magnified');
+  $('zoom').setAttribute('aria-pressed',enabled);
+  $('zoom').textContent=enabled?'全体に戻す':'3枚を連動拡大';
+};
+$('photos').onpointermove=e=>{
+  const frame=e.target.closest('.frame');
+  if(!frame || !$('photos').classList.contains('magnified')) return;
+  const r=frame.getBoundingClientRect();
+  $('photos').style.setProperty('--x',100*(e.clientX-r.left)/r.width+'%');
+  $('photos').style.setProperty('--y',100*(e.clientY-r.top)/r.height+'%');
+};
+choose(historyView);
+</script>
+</body>
+</html>

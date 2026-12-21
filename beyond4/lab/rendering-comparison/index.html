@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>万国布武 — 1582 — ｜ 安土・描画比較</title>
+<link rel="stylesheet" href="assets/lab.css">
+</head>
+<body>
+<main id="views" aria-label="安土の比較画面"></main>
+<header class="hud">
+  <h1><svg viewBox="-22 -22 44 44" aria-hidden="true"><g id="petal"><ellipse cy="-10" rx="9" ry="10"/></g>
+  <use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/><circle r="5"/></svg>万国布武 <small>1582</small></h1>
+  <nav id="modes" class="group" aria-label="比較する方式"></nav>
+  <div class="group" id="stages" aria-label="発展段階"></div>
+  <button id="panelBtn" aria-expanded="false" aria-controls="panel">☰　検証</button>
+</header>
+<div id="hint" class="hud" role="status" hidden></div>
+<aside id="panel" class="hud" hidden>
+  <h2>描画比較 <small>PHASE 1A</small><button id="close" aria-label="閉じる">×</button></h2>
+  <h3>視点の比較</h3>
+  <div class="group" id="locks"></div>
+  <p>ドラッグで移動、ホイールで拡縮。Q / E で回転、A は右ドラッグでも回転できます。B は常に固定です。</p>
+  <h3>観察と操作</h3>
+  <div class="grid">
+    <button id="armies">軍勢　M</button><button id="labels">名称　N</button>
+    <button id="help">選択補助　H</button><button id="meter">性能　F</button>
+  </div>
+  <h3>遮蔽物の検証</h3>
+  <select id="task" aria-label="検証課題">
+    <option value="0">自由に観察</option><option value="1">① 天主裏の御金蔵を選択</option>
+    <option value="2">② 塔の裏の空き地に蔵を仮置き</option><option value="3">③ 森の先鋒を選択</option>
+    <option value="4">④ 織田本隊を選び、行き先を指定</option><option value="5">⑤ 市街から刀鍛冶を選択</option>
+    <option value="6">⑥ 峠の赤備えを選択</option>
+  </select>
+  <p>開始時は大都市に移り、補助と名称を切ります。手前を透かし目標に札を付けるには H。Esc で課題を終了します。</p>
+  <h3>建築物ギャラリー</h3>
+  <div class="group" id="cultures"></div>
+  <h3>記録</h3>
+  <div class="grid"><button id="shot">画像保存　S</button><button id="hide">UI を隠す　U</button></div>
+  <button id="benchBtn">自動ベンチマーク開始</button>
+  <p>各方式を単独で2周計測します。途中でタブを切り替えると中止します。</p>
+  <div class="links"><a href="screenshots/index.html" target="_blank" rel="noopener">比較写真帳 ↗</a><button id="showResult" hidden>前回の結果</button></div>
+</aside>
+<div id="sub" class="hud" hidden></div>
+<div id="readout" class="hud" hidden></div>
+<div id="tools" class="hud">
+  <button id="reset" title="安土の初期位置へ戻す（R）" aria-label="カメラをリセット">⌂</button>
+  <button id="in" aria-label="拡大">＋</button><button id="out" aria-label="縮小">−</button>
+  <button id="left" title="左回転（Q）">↶</button><button id="right" title="右回転（E）">↷</button>
+  <button id="pause" title="一時停止・再開（空白）">Ⅱ</button>
+</div>
+<footer class="hud">
+  <button id="lock" title="回転機能の試用と同一方向の切り替え"></button>
+  <div id="places" class="group" aria-label="視点プリセット"></div>
+  <button id="gallery">建築図鑑</button>
+</footer>
+<button id="restore" hidden>UI を表示</button>
+<dialog id="bench">
+  <h2>描画計測 <small>1280 × 800</small></h2>
+  <p id="progress"></p>
+  <canvas width="1280" height="800" id="sample"></canvas>
+  <div id="results"></div>
+  <button id="cancel">中止</button><button id="save" hidden>JSON で保存</button>
+</dialog>
+<script src="../world-design/data/world.js"></script>
+<script src="../world-design/data/world_map.js"></script>
+<script src="../world-design/data/derive.js"></script>
+<script src="../world-design/data/geo.js"></script>
+<script src="../world-design/data/research.js"></script>
+<script src="../world-design/data/territory_1582.js"></script>
+<script src="js/world.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/formation.js"></script>
+<script src="js/foliage.js"></script>
+<script src="js/stack.js"></script>
+<script src="js/facades.js"></script>
+<script src="js/atlas.js"></script>
+<script src="js/shore.js"></script>
+<script src="js/render.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/benchmark.js"></script>
+</body>
+</html>

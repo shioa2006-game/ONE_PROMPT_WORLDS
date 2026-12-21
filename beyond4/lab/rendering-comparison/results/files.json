@@ -1,0 +1,24 @@
+{
+  "bytes": 988018,
+  "sizes": {
+    "index.html": 4658,
+    "assets/lab.css": 5854,
+    "../world-design/data/world.js": 32107,
+    "../world-design/data/world_map.js": 70452,
+    "../world-design/data/derive.js": 5352,
+    "../world-design/data/geo.js": 444160,
+    "../world-design/data/research.js": 38535,
+    "../world-design/data/territory_1582.js": 264097,
+    "js/world.js": 6211,
+    "js/terrain.js": 5626,
+    "js/formation.js": 4525,
+    "js/foliage.js": 2268,
+    "js/stack.js": 24200,
+    "js/facades.js": 33103,
+    "js/atlas.js": 15897,
+    "js/shore.js": 1798,
+    "js/render.js": 11374,
+    "js/lab.js": 11436,
+    "js/benchmark.js": 6365
+  }
+}
