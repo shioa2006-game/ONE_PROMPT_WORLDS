@@ -351,6 +351,28 @@ canvas.glyph,canvas[data-glyph]{image-rendering:pixelated;flex:none}
  #ledger{width:340px}
  #ui.side #dock{left:calc((100vw - 360px)/2);max-width:calc(100vw - 380px)}
  #ui.side #zoom,#ui.side #corner{right:360px}
- #ui.side #ops{grid-template-columns:1fr}
+ #ui.side #ops{grid-template-columns:1fr 1fr}
+ #ui.side #ops button{padding:3px 5px;font-size:12px}
  #ui.side #detail{flex-basis:200px}
 }
+/* v0.3.1 配置予告の三段階（緑：置けて使える／黄：置けるが使いにくい／赤：置けない）と取引の結果 */
+#hover.ok::before,#hover.caution::before,#hover.warn::before,#hover.done::before{content:'';display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:2px;vertical-align:0;box-shadow:0 0 0 1px #0d2526}
+#hover.ok::before{background:#8dffb4}
+#hover.caution{background:#73501b}
+#hover.caution::before{background:#ffd25e}
+#hover.warn::before{background:#ff9a84}
+#hover.done{background:#1d5a3d}
+#hover.done::before{background:#d6ffe0}
+#book .result{margin:10px 0 2px;padding:5px 11px;border-radius:6px;background:#1f5640;color:#eaffdc;font-size:13px;font-weight:600}
+#book .result.warn{background:#6b2b2f;color:#ffe4d8}
+#book table.order td .note{font-size:12px}
+/* v0.3.1 荷駄隊の道のり・未確定の注文・深夜の時刻 */
+#sheet ol.steps{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 6px;padding:0;list-style:none;font-size:11px;line-height:1.5}
+#sheet ol.steps li{padding:0 6px;border-radius:9px;background:#ffffff12;color:#9fb9b2}
+#sheet ol.steps li.done{background:#2d5d4f;color:#dcefe4}
+#sheet ol.steps li.on{background:var(--gold);color:#2b1e10;font-weight:700}
+#sheet .draft{color:#ffd47e}
+#today[data-late]::after{content:'深夜';margin-left:3px;font-size:10px;letter-spacing:0;color:#c6ccff}
+/* 下段の案内は、台帳を開いて地図が狭いときは左右にはみ出さず二行に折り返す。 */
+#status{max-width:min(95vw,100%);white-space:normal}
+#status strong,#status small{white-space:nowrap}

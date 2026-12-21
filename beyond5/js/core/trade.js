@@ -35,6 +35,34 @@ const Trade=(()=>{
   shop.budget-=p*n;s.stock[g]-=n;Camp.money(s,'sales',p*n);s.stats.trades++;
   return ''
  }
+ // 一度に動かせる数。買いは店の在庫と所持金、売りは手持ちとテオの銀貨の少ない方に合わせる。
+ function room(w,g,side){
+  const s=w.s,shop=s.shop,buying=side==='buy';
+  if(!theo(w)||!shop)return {n:0,p:0,why:'テオは野営地にいません'};
+  const p=prices[g]?.[buying?0:2]||0,have=buying?shop.items[g]||0:s.stock[g]||0;
+  if(!p||have<1)return {n:0,p,why:buying?'在庫がありません':'売れる素材がありません'};
+  const afford=Math.floor((buying?s.cash:shop.budget)/p);
+  if(afford<1)return {n:0,p,why:buying?'銀貨が足りません':'テオの手持ちの銀貨が足りません'};
+  return {n:Math.min(have,afford),p,by:have<=afford?'have':'purse'}
+ }
+ // 求めた数のうち動かせる分だけを一度に取引する。実際に動いた数と銀貨を返す。
+ function deal(w,g,want,side){
+  const r=room(w,g,side),n=Math.min(want,r.n);
+  if(n<1)return {n:0,value:0,error:r.why};
+  const error=(side==='buy'?buy:sell)(w,g,n);
+  if(error)return {n:0,value:0,error};
+  return {n,value:n*r.p,error:'',short:n<want?r.by:''}
+ }
+ // テオと取引できないときの理由と、次に立ち寄る目安（13時以降、一日一度）。
+ function absence(w){
+  const s=w.s,t=s.theo,f=s.roster.find(q=>q.who===4&&!q.done);
+  if(!s.open)return '旅人を迎えると、最初のお客として立ち寄ります。';
+  const today=day(s.time),next=today>(t.lastDay??0)?today:(t.lastDay??0)+1;
+  const when=next===today&&hour(s.time)>=13?'まもなく街道に姿を見せるころです。':'次に立ち寄るのは '+next+'日目 13時すぎ。';
+  if(f?.task==='sleep')return '客用テントで休んでいます。朝はそのまま発つので、'+when;
+  if(f)return '旅支度を済ませて出発するところです。'+when;
+  return when
+ }
  function learnPattern(w,k){
   const s=w.s;
   if(!theo(w)||!s.shop?.patterns.includes(k))return '扱っていません';
@@ -201,5 +229,5 @@ const Trade=(()=>{
   w.fx('gain',{x:site.x,y:site.y,gain:{lumber:q.lumber},who:2});
   return q
  }
- return {prices,capacity,farmPrice,farmTarget,pattern,stockTheo,theo,buy,sell,learnPattern,quote,order,cancel,departure,eta,tick,deliver,morning,mill,recipe,batch,startBatch,finishBatch,exits}
+ return {prices,capacity,farmPrice,farmTarget,pattern,stockTheo,theo,buy,sell,room,deal,absence,learnPattern,quote,order,cancel,departure,eta,tick,deliver,morning,mill,recipe,batch,startBatch,finishBatch,exits}
 })();

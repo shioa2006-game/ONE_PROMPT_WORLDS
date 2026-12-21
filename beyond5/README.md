@@ -1,6 +1,6 @@
 # LITTLE LIEVE — リーヴェの街角
 
-BEYOND ONE PROMPT 05　／　**[正式開発版 v0.3.0「開拓のはじまり」を遊ぶ](index.html)**　／　制作AI　GPT-6.3 Astra Ultra・Claude Opus 5.5
+BEYOND ONE PROMPT 05　／　**[正式開発版 v0.3.1「操作の信頼性と建築体験の改善」を遊ぶ](index.html)**　／　制作AI　GPT-6.3 Astra Ultra・Claude Opus 5.5
 
 馬車で海の見える領地へやって来た領主シオンと三人の仲間、そして栗毛のマロン。橋のたもとで旅人を迎えるか、川辺に静かな食卓をつくるか。最初の火を灯す場所はあなたが選びます。ONE PROMPT WORLDS 第40作『星灯りのリーヴェ』のドット絵を受け継ぐ街づくりゲームです。
 

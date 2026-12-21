@@ -946,3 +946,139 @@ test('同じ相手でも食事や手渡しの瞬間に合わせて話す。話�
  assert.match(Talk.speak(w,s.roster[1]).text,/スープが1杯/);
  assert.equal(s.cash,cash)
 });
+
+// ---- v0.3.1 操作の信頼性と建築体験 ----
+test('設営の案内は今できる手だけ。道しるべを知らないうちは鍋を近づける歩数を示し、知れば道しるべも勧める',()=>{
+ const w=Camp.fresh(),s=w.s;
+ assert.ok(!Craft.known(s,'guide'));
+ build(w,'royal',19,15);
+ const far=w.survey(make('hearth',20,5));
+ assert.ok(far.warn,far.text);
+ assert.doesNotMatch(far.text,/道しるべ/);
+ assert.equal(+/あと(\d+)歩/.exec(far.text)[1],6);
+ // 予告どおり近づけた場所（6歩手前）では、そのまま営業できる。
+ assert.equal(w.survey(make('hearth',20,7)).text,'調理用焚き火を街道へあと4歩ほど近づけましょう');
+ build(w,'hearth',20,5);build(w,'log',21,8);
+ const q=w.readiness();
+ assert.equal(q.fire,false);
+ assert.equal(q.reason,'調理用焚き火を街道へあと6歩ほど近づけましょう');
+ // 作り方を知った後は、同じ盤面でも道しるべを案内する（記録の作り方で判定を更新する）。
+ s.recipes.push('guide');
+ assert.match(w.readiness().reason,/道しるべ/);
+ assert.match(w.survey(make('hearth',20,5),w.fire).text,/道しるべ/);
+ assert.equal(w.readiness().ready,false);
+ // 席がまだない設営では、持参品で置ける丸太の腰掛けを示す。
+ const v=Camp.fresh();build(v,'royal',19,15);build(v,'hearth',24,19);
+ assert.match(v.readiness().reason,/丸太の腰掛け/)
+});
+
+test('テオとの取引は動かせる数だけを一度に行い、結果の数・銀貨・在庫・帳簿が一致する',()=>{
+ const w=street(Camp.fresh()),s=w.s;
+ same(Trade.deal(w,'sapling',5,'buy'),{n:0,value:0,error:'テオは野営地にいません'});
+ assert.match(Trade.absence(w),/最初のお客/);
+ open(w);
+ const purse=n=>{const d=s.cash-n;s.cash-=d;s.fund-=d};
+ // 苗木の在庫2に「5つ」：2つ・銀貨6枚だけ動き、失敗としては返さない。
+ s.shop.items.sapling=2;
+ const cash=s.cash,goods=s.total.goods,before=s.stock.sapling;
+ same(Trade.room(w,'sapling','buy'),{n:2,p:3,by:'have'});
+ same(Trade.deal(w,'sapling',5,'buy'),{n:2,value:6,error:'',short:'have'});
+ assert.equal(s.cash,cash-6);assert.equal(s.stock.sapling,before+2);
+ assert.equal(s.shop.items.sapling,0);assert.equal(s.total.goods,goods+6);
+ same(Trade.deal(w,'sapling',1,'buy'),{n:0,value:0,error:'在庫がありません'});
+ // 所持金が足りなければ、払える分だけ。払えなければ理由を返す。
+ purse(9);
+ same(Trade.deal(w,'lumber',5,'buy'),{n:2,value:8,error:'',short:'purse'});
+ assert.equal(s.cash,1);
+ same(Trade.deal(w,'lumber',1,'buy'),{n:0,value:0,error:'銀貨が足りません'});
+ // ちょうどの数、一つずつの繰り返し。
+ purse(60);
+ same(Trade.deal(w,'cloth',2,'buy'),{n:2,value:8,error:'',short:''});
+ // 鉄は初回の在庫2。一つずつ買い続けると、在庫切れで止まる。
+ assert.equal(s.shop.items.iron,2);
+ for(let i=0;i<2;i++)assert.equal(Trade.deal(w,'iron',1,'buy').n,1);
+ assert.equal(Trade.deal(w,'iron',1,'buy').error,'在庫がありません');
+ // 売るときはテオの手持ちの銀貨と、こちらの手持ちの少ない方。
+ s.shop.budget=3;s.stock.stone=10;
+ const sales=s.total.sales;
+ same(Trade.deal(w,'stone',5,'sell'),{n:3,value:3,error:'',short:'purse'});
+ assert.equal(s.shop.budget,0);assert.equal(s.total.sales,sales+3);
+ assert.match(Trade.deal(w,'stone',1,'sell').error,/テオの手持ち/);
+ s.shop.budget=40;s.stock.iron=2;
+ same(Trade.deal(w,'iron',5,'sell'),{n:2,value:6,error:'',short:'have'});
+ assert.match(Trade.deal(w,'iron',1,'sell').error,/売れる素材/);
+ audit(w);
+ // 旅立った後は理由と次の目安を示す。
+ until(w,()=>!Trade.theo(w),260);
+ assert.match(Trade.absence(w),/13時/);
+ assert.match(Trade.deal(w,'cloth',1,'buy').error,/いません/)
+});
+
+test('配置予告は三段階。置けるが入口・作業場所・席を塞ぐ配置は黄色で知らせ、置けない場所とは分ける',()=>{
+ const w=street(),tent=build(w,'guest',27,18),d=door(tent);
+ const fence=make('fence',I(d),J(d));
+ assert.equal(w.check(fence),'');
+ same(w.survey(fence),{text:'客用テントの入口が塞がれます',warn:true});
+ assert.match(w.check(make('fence',27,18)),/重なります/);
+ // 帳簿机の作業場所、席の最後の接近点。
+ const desk=build(w,'desk',30,19),spot=door(desk);
+ same(w.survey(make('fence',I(spot),J(spot))),{text:'帳簿机の作業場所が塞がれます',warn:true});
+ const chair=build(w,'chair',29,21),[a,b2,c]=w.b.approaches(chair);
+ build(w,'fence',I(a),J(a));build(w,'fence',I(b2),J(b2));
+ same(w.survey(make('flower',I(c),J(c))),{text:'木の椅子に座れなくなります',warn:true});
+ // 置いた物そのものが使えないとき。周りを塞がない普通の席は緑。
+ assert.equal(w.survey(make('chair',28,19)).warn,false);
+ const boxed=w.survey(make('chair',29,21),chair);
+ assert.equal(boxed.warn,false);
+ build(w,'fence',I(c),J(c));
+ assert.match(w.survey(make('chair',29,21),chair).text,/座る側が塞がれています/);
+ // 小道は通れるので、入口に敷いても警告しない。
+ assert.equal(w.survey(make('path',I(d),J(d))).warn,false);
+ audit(w)
+});
+
+test('営業利益はエルナの報告と経営画面で同じ式。素材の売却も含め、赤字は赤字と言う',()=>{
+ assert.equal(Camp.profit({food:16,stay:16,sales:5,supply:9}),28);
+ assert.equal(Camp.coins(-4),'銀貨4枚の赤字');
+ const w=street(Camp.fresh()),s=w.s;open(w);
+ assert.equal(Trade.sell(w,'stone',2),'');
+ until(w,()=>s.today.food>0);
+ const today=Camp.profit(s.today);
+ assert.equal(today,s.today.food+s.today.stay+s.today.sales-s.today.supply);
+ assert.match(Talk.speak(w,s.roster[1]).text,new RegExp('素材の売却が銀貨2枚.*営業利益は銀貨'+today+'枚'));
+ until(w,()=>Camp.day(s.time)===2,140);
+ const m=Camp.profit(s.yesterday);
+ assert.ok(s.events.some(a=>a.text.includes('昨日の営業利益は'+Camp.coins(m))),'朝の報告')
+});
+
+test('食事中の席は回せず、撤去すると席を手放して精算は一度だけ。取り消しても素材と持参品は増えない',()=>{
+ const w=street(),s=w.s;open(w);
+ const guest=s.roster[4];
+ until(w,()=>guest.task==='eat');
+ const seat=w.b.objects.get(guest.seat);
+ assert.match(w.check(make(seat.k,seat.i,seat.j,Ground.rotate(seat.k,seat.r),seat.s,seat.id),seat),/利用中/);
+ const food=s.total.food,logs=s.carried.log;
+ assert.equal(w.remove(seat),'');
+ assert.equal(guest.seat,0);
+ assert.equal(s.carried.log,logs+1);
+ audit(w);
+ assert.equal(w.back(),'');
+ assert.equal(s.carried.log,logs);
+ audit(w);
+ until(w,()=>!s.roster.includes(guest));
+ assert.equal(s.total.food,food);
+ audit(resume(w))
+});
+
+test('v0.3.0 の保存データをそのまま読み込む。注文中の荷駄隊、ひらめき、未確認の作り方を保つ',()=>{
+ const text=readFileSync(path.join(__dirname,'fixtures/save-v0.3.0.json'),'utf8'),saved=JSON.parse(text);
+ const w=Camp.World.unpack(text),s=w.s;
+ same(JSON.parse(w.pack()),saved);
+ assert.equal(s.trip.phase,'wait');
+ same(s.fresh,saved.fresh);
+ assert.equal(s.finds.length,saved.finds.length);
+ audit(w);
+ until(w,()=>!s.trip,200);
+ assert.equal(s.stats.deliveries,1);
+ audit(resume(w))
+});

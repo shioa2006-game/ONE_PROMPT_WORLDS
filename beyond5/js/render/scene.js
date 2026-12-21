@@ -193,6 +193,12 @@ const Scene=(()=>{
   }
   g.restore()
  }
+ // 置いた物の素材ごとの粒の色。木くず・布の綿毛・石の粉・葉と花びら・土ぼこり。
+ function debris(k){
+  return ['royal','crew','guest','parasol','flag'].includes(k)?['#fff4dc','#f2d39f']:
+   ['fire','hearth','pot'].includes(k)?['#c9c2b4','#8e877c']:['flower','hedge','tree'].includes(k)?['#a6e27f','#ffc8dc']:
+   k==='path'?['#c49a68','#8f6b45']:['#d29a5c','#f3d29a']
+ }
  function highlight(p,fill,stroke){
   for(const a of area(p)){
    if(a<0)continue;const {x,y}=pos(a);
@@ -430,7 +436,9 @@ const Scene=(()=>{
   }
   // 奥の欄干は地面と一緒に焼き込み、手前の欄干だけを通行人の後に重ねる。
   rows.push({rail:true,z:e.journey?1:-45});
-  const now=performance.now();
+  const now=performance.now(),landing=new Map();
+  // 置いた直後の物は、少し上から地面に収まる。入力は待たせない。
+  if(!quiet)for(const a of e.effects)if(a.placed&&now-a.time<210)landing.set(a.id,R(-4*(1-max(0,now-a.time)/210)**2));
   for(const row of rows.sort((a,z)=>a.z-z.z)){
    if(row.rail){Land.drawFront(g);hits.push({rail:true});continue}
    const {x,y,p,f}=row;
@@ -456,7 +464,7 @@ const Scene=(()=>{
     g.save();g.translate(x,y);actor(g,hit,t);g.restore();
     hits.push(hit)
    }else{
-    g.drawImage(img,x-56,y-90);
+    g.drawImage(img,x-56,y-90+(landing.get(p.id)||0));
     hits.push({p,img,u:x,v:y,hidden:hide,opacity:g.globalAlpha});
     if(opacityNow<1&&p!==e.moving&&(tent(k)||k==='tree')){
      g.globalAlpha=(1-opacityNow)*.82;
@@ -529,15 +537,18 @@ const Scene=(()=>{
    if(focus){
     if(ghost){
      const ok=!e.error;
-     highlight(ghost,ok?'#a4ffb992':'#f04140a1',ok?'#fffee4':'#ffd3bb');
+     highlight(ghost,!ok?'#f04140a1':e.caution?'#ffc93a9c':'#a4ffb992',!ok?'#ffd3bb':e.caution?'#fff0b8':'#fffee4');
      g.globalAlpha=ok?.8:.46;g.drawImage(sprite(ghost,false,t),ghost.x-56,ghost.y-90);
      g.globalAlpha=1;
      const usable=ok||!b.check(ghost,e.moving);
      mark(b,ghost,usable?b.preview(ghost,e.moving):()=>false)
-    }else if(e.target?.p){
-     highlight(e.target.p,e.tool==='erase'?'#eb434188':'#ffdd6633',e.tool==='erase'?'#ffe4c2':'#fff2ad')
-    }else if(e.target?.bloom){
-     const q=point(e.target.bloom.i,e.target.bloom.j);diamond(q.x,q.y,16,8,'#ffdd6633');edge(q.x,q.y,16,8,'#fff2ad')
+    }else if(e.target?.p||e.target?.bloom){
+     // 開拓では、クリックで印が付く物を金、外れる物を赤、何も起きない物を淡く示す。
+     const x=e.target.p||e.target.bloom,wild=e.tool==='wilds',had=wild&&Wilds.marked(s,x);
+     const red=e.tool==='erase'||wild&&e.unmark&&had,idle=wild&&(e.unmark?!had:had);
+     const fill=red?'#eb434188':idle?'#ffffff1c':'#ffdd6633',stroke=red?'#ffe4c2':idle?'#d9e6df88':'#fff2ad';
+     if(e.target.p)highlight(e.target.p,fill,stroke);
+     else{const q=point(x.i,x.j);diamond(q.x,q.y,16,8,fill);edge(q.x,q.y,16,8,stroke)}
     }else if(e.grid)edge(focus.x,focus.y,16,8,'#fff2ac')
    }
    if(e.bloom){const q=point(e.bloom.i,e.bloom.j);edge(q.x,q.y,16,8,'#fff5aa');diamond(q.x,q.y,16,8,'#ffda5926')}
@@ -546,13 +557,31 @@ const Scene=(()=>{
     diamond(x,y,6,5,'#442e2c');diamond(x,y,5,4,'#ffdf59');star(x,y,2,'#fff6cb')
    }
   }
+  // 置いた瞬間の足元。足場を淡く照らし、素材の色の小さな粒を外へ散らす。
+  function settle(g,a,u){
+   const v=min(1,u*1.55);if(v>=1)return;
+   const [c1,c2]=debris(a.k);
+   g.globalAlpha=(1-v)*.6;highlight(a,'#fff4bc66','#fffbe2');
+   g.globalAlpha=clamp((1-v)*1.8);
+   const rx=10+9*max(a.w,a.h),n=min(12,6+a.w*a.h);
+   for(let i=0;i<n;i++){
+    const angle=i*6.283/n+a.id*.7,spread=.75+.55*v;
+    const x=R(a.x+cos(angle)*rx*spread),y=R(a.y+sin(angle)*rx*.5*spread-v*(5+i%3*2));
+    rect(x,y,i%3?1:2,i%3?1:2,i%2?c1:c2)
+   }
+  }
   const popups=[];
   if(!quiet)for(const a of e.effects){
    const u=(performance.now()-a.time)/1300;if(u>1)continue;
    if(u<0)continue;
    if(a.value)proceeds(g,a,u,hits,popups,c);
    else if(a.gain)gains(g,a,u);
-   else{
+   else if(a.placed)settle(g,a,u);
+   else if(a.mark!==undefined){
+    const v=min(1,u*2.2),r=R(6+v*12);
+    g.globalAlpha=clamp(1-v);edge(a.x,a.y,r,R(r/2),a.mark?'#ffe06a':'#d8e4de');
+    if(a.mark)star(a.x,a.y-R(8+v*10),2,'#fff1a2')
+   }else{
     const x=a.x,y=a.y-R(32+u*21);
     g.globalAlpha=clamp((1-u)*4);
     for(let n=0;n<7;n++)star(x+sin(n*5)*u*30,y+cos(n*5)*u*19,1+n%2,'#fff1a2')

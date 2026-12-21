@@ -1,6 +1,6 @@
 // 話しかけた瞬間の行動、野営地の様子、時刻から一言を選ぶ。
 const Talk=(()=>{
- const {hour,day,profit}=Camp;
+ const {hour,day,profit,coins}=Camp;
  function marron(w,guide){
   const {s,b}=w,f=s.horse,post=b.find('hitch');
   if(guide)return post?w.info(post):'マロンが荷馬車のほうを見ている。馬つなぎ場を用意すれば、開営後に荷物を運んでくれそうだ。';
@@ -44,7 +44,7 @@ const Talk=(()=>{
    if(!check.ready)return 'ちょっと気になるところが。'+check.reason+'。';
    if(s.tracks.missed)return '今日はもう'+s.tracks.missed+'人、お席にご案内できませんでした。鍋の近くにもう一席いかがです？';
    if(f.task==='pick')return '野花は根を残して摘めば、また咲きますよ。花壇に植え替えたら、道ゆく人の足が止まるかしら。';
-   if(s.today.food||s.today.stay)return '今日はスープが'+s.today.food/8+'杯、お泊まりが'+s.today.stay/16+'人。食材の仕入れを引いて、営業利益は銀貨'+profit(s.today)+'枚です。';
+   if(s.today.food||s.today.stay)return '今日はスープが'+s.today.food/8+'杯、お泊まりが'+s.today.stay/16+'人'+(s.today.sales?'、素材の売却が銀貨'+s.today.sales+'枚':'')+'。仕入れを引いた営業利益は'+coins(profit(s.today))+'です。';
    return night?'今夜はもう帳簿を閉じましょう。火のそばが空いていますよ。':'最初の一杯が売れたら、この頁に書きますね。'
   }
   if(f.who===0){

@@ -30,7 +30,9 @@ const Camp=(()=>{
   s.cash+=outgo.includes(what)?-value:value;
   s.today[what]=(s.today[what]||0)+value;s.total[what]=(s.total[what]||0)+value
  }
- const profit=b=>b.food+b.stay-b.supply;
+ // 営業利益。経営画面とエルナの報告で同じ式を使う（売上＝スープ・宿泊・素材の売却、から仕入れを引く）。
+ const profit=b=>b.food+b.stay+(b.sales||0)-b.supply;
+ const coins=n=>n<0?'銀貨'+(-n)+'枚の赤字':'銀貨'+n+'枚';
  function actor(who,id,at){
   return {who,id,at,path:[],progress:0,dir:'down',act:'idle',task:'idle',until:0,seat:0,bed:0}
  }
@@ -63,13 +65,17 @@ const Camp=(()=>{
   if(myCost<=limit)return {gate:myGate,dist:myCost,ok:true};
   return {gate,dist,ok:dist<=limit}
  }
- function fireNote(b,p){
+ // 鍋の場所の案内。今できる手だけを示す（道しるべは作り方を知ってから）。
+ // 歩数は草地の一歩の重み11で数え、配置予告の「街道からN歩」と同じ経路で求める。
+ function fireNote(b,p,guide=false){
   if(!p)return '焚き火と鍋を置きましょう';
   if(!b.reach(chef(p)))return '金の印は料理人の場所。空けましょう';
   if(!b.reach(door(p)))return '緑の受け渡し口まで道を通しましょう';
   const {dist,ok}=access(b,p);
-  if(!ok)return dist<=255?'街道脇に道しるべを置くと届きます':'街道へ小道を引くか、鍋を近くへ';
-  return ''
+  if(ok)return '';
+  const limit=detour(b),steps=Math.ceil((dist-limit)/11);
+  if(guide&&limit<255&&dist<=255)return '街道から遠い鍋です。あと'+steps+'歩近づけるか、街道脇に道しるべを';
+  return '調理用焚き火を街道へあと'+steps+'歩ほど近づけましょう'
  }
  // 初客の好みも、立地の予告も、実際の配膳と同じ道筋で計算する。
  function serving(b,p,from,taste,h){
@@ -78,33 +84,42 @@ const Camp=(()=>{
   const dist=b.routes(from).dist[a],value=comfort(b.scenery(p),taste,h,p.k);
   return {a,dist,value,ok:dist<=carryLimit(value)}
  }
- function outlook(b,p,h){
+ // 配置予告と選択中の説明。warn は「置けるが、このままでは使えない」（配置予告の黄色）。
+ const fine=text=>({text,warn:false}),caution=text=>({text,warn:true});
+ function outlook(b,p,h,guide){
   const k=p.k,fire=b.find('hearth');
   if(seat(k)){
-   if(!b.approaches(p).some(a=>b.reach(a)))return '前か横に、通れる一歩を';
+   if(!b.approaches(p).some(a=>b.reach(a)))return caution('座る側が塞がれています。前か横を1マス空けてください');
    const q=b.scenery(p);
    const place=[q.river?'川辺':'',q.table?'食卓':'',q.fire?'火のそば':'',q.flowers?'緑と花':'',q.lamp?'灯り':''].filter(Boolean).join('・');
-   if(!fire)return (place?place+'　':'')+'鍋を置くと配膳の道が分かります';
+   if(!fire)return fine((place?place+'　':'')+'鍋を置くと配膳の道が分かります');
    const d=door(fire),o=serving(b,p,d,'river',h);
-   if(!o?.ok)return '鍋から遠すぎます。小道で近づけましょう';
+   if(!o?.ok)return caution('鍋から遠すぎます。小道で近づけましょう');
    const few=o.dist>carryLimit(comfort(q,'near',h,k));
-   return '鍋から'+b.routes(d).path(o.a).length+'歩'+(few?'　川好きの人なら届きます':place?'　'+place:'')
+   return fine('鍋から'+b.routes(d).path(o.a).length+'歩'+(few?'　川好きの人なら届きます':place?'　'+place:''))
   }
   if(k==='hearth'){
-   const note=fireNote(b,p);
-   if(note)return note;
+   const note=fireNote(b,p,guide);
+   if(note)return caution(note);
    const {gate,dist}=access(b,p);
-   return '街道から'+b.routes(gate).path(door(p)).length+'歩　'+(dist>160?'道しるべが頼り':dist>85?'小道があると便利':'立ち寄りやすい場所')
+   return fine('街道から'+b.routes(gate).path(door(p)).length+'歩　'+(dist>160?'道しるべが頼り':dist>85?'小道があると便利':'立ち寄りやすい場所'))
   }
   if(tent(k)){
-   if(!b.reach(door(p)))return '入口まで通れません。R で向きを変更';
+   if(!b.reach(door(p)))return caution('入口が塞がれています。R で向きを変えられます');
    const {gate,dist}=access(b,p);
-   if(k==='guest'&&dist>=235)return '街道から遠い寝床。小道で近道を';
+   if(k==='guest'&&dist>=235)return caution('街道から遠い寝床。小道で近道を');
    const spot=b.scenery(p);
-   return '入口まで街道から'+b.routes(gate).path(door(p)).length+'歩'+(spot.river?'　川沿い':spot.flowers?'　緑のそば':'')
+   return fine('入口まで街道から'+b.routes(gate).path(door(p)).length+'歩'+(spot.river?'　川沿い':spot.flowers?'　緑のそば':''))
   }
-  if(k==='desk'||k==='wagon'||k==='sawmill')return b.reach(door(p))?'作業場所まで通れます':'作業場所を空けてください';
-  if(k==='guide')return marked(p)?'街道を行く旅人に鍋を案内できます':'街道から遠く、道しるべが見えません';
+  if(k==='desk'||k==='wagon'||k==='sawmill')return b.reach(door(p))?fine('作業場所まで通れます'):caution('作業場所を1マス空けてください');
+  if(k==='guide')return marked(p)?fine('街道を行く旅人に鍋を案内できます'):caution('街道から遠く、道しるべが見えません');
+  return fine('')
+ }
+ // 置いた後で、すでにある設備が使えなくなるか。テントの入口、席の前と横、作業場所を見る。
+ function hindrance(b,q){
+  if(tent(q.k))return b.reach(door(q))?'':name(q.k)+'の入口が塞がれます';
+  if(['desk','wagon','sawmill'].includes(q.k))return b.reach(door(q))?'':name(q.k)+'の作業場所が塞がれます';
+  if(seat(q.k))return b.approaches(q).some(a=>b.reach(a))?'':name(q.k)+'に座れなくなります';
   return ''
  }
  // 開営の前後、配置予告と取り消しのいずれでも必要な通り道。
@@ -190,27 +205,31 @@ const Camp=(()=>{
   }
   away(who){const f=this.s.roster[who];return !!f&&(f.away||f.task==='trip')}
   readiness(){
-   const b=this.b;
+   const b=this.b,guide=Craft.known(this.s,'guide');
    const evening=hour(this.s.time)>=17;
-   if(this.report?.version===b.version&&this.report.evening===evening)return this.report.value;
+   if(this.report?.version===b.version&&this.report.evening===evening&&this.report.guide===guide)return this.report.value;
    const tent=b.find('royal'),fire=this.fire,seats=b.list().filter(p=>seat(p.k));
-   const tentOK=!!tent&&b.reach(door(tent)),note=fireNote(b,fire);
+   const tentOK=!!tent&&b.reach(door(tent)),note=fireNote(b,fire,guide);
    const seatOK=seats.some(p=>fire?serving(b,p,door(fire),'river',hour(this.s.time))?.ok:
     b.approaches(p).some(a=>b.reach(a)));
    const reason=!tent?'領主のテントを好きな草地に':!tentOK?'領主のテントの入口に道を':note||
-    (!seats.length?'丸太か椅子を一つ置きましょう':!seatOK?'鍋から運べる席を。前か横を空けましょう':'');
+    (!seats.length?'丸太の腰掛けなど、席を一つ置きましょう':!seatOK?'鍋から運べる席を。前か横を空けましょう':'');
    const value={tent:tentOK,fire:!note,seat:seatOK,ready:!reason,reason};
-   this.report={version:b.version,evening,value};
+   this.report={version:b.version,evening,guide,value};
    return value
   }
+  // 配置予告。{text,warn} を返す。warn は置けるが使いにくい状態（置いた物、または周りの設備）。
   survey(p,old){
-   if(!seat(p.k)&&!tent(p.k)&&!['hearth','guide','desk','wagon'].includes(p.k))return '';
-   const h=hour(this.s.time);
-   const tag=[this.b.version,p.k,p.i,p.j,p.r,old?.id,h>=17].join('/');
+   const h=hour(this.s.time),guide=Craft.known(this.s,'guide');
+   const tag=[this.b.version,p.k,p.i,p.j,p.r,old?.id,h>=17,guide].join('/');
    if(this.sample?.tag===tag)return this.sample.note;
    // 別の盤面で経路を試す。本番のIDや予約は消費しない。
    const b=new Ground.Board(this.b.list().filter(obj=>obj!==old)),q=b.put({...p});
-   const note=outlook(b,q,h);
+   let note=outlook(b,q,h,guide);
+   if(!note.warn&&p.k!=='path')for(const r of b.list()){
+    const hit=r!==q&&hindrance(b,r);
+    if(hit&&!hindrance(this.b,r)){note=caution(hit);break}
+   }
    let path;
    if(seat(q.k)&&b.find('hearth')){
     const start=door(b.find('hearth')),end=b.seatPoint(q,start);
@@ -596,7 +615,7 @@ const Camp=(()=>{
    if(day(s.time)!==before){
     s.yesterday=s.today;s.today=freshBook();s.previous=s.tracks;s.tracks=footprints();
     const m=profit(s.yesterday),notes=Trade.morning(this),away=this.away(1);
-    line(s,away?0:1,(away?'エルナは宿駅だ。帳簿によると昨日の商いは銀貨'+m+'枚。':m?'昨日の商いは、食材の仕入れを引いて銀貨'+m+'枚。':'朝露がきれい。鍋から席まで、通れるか見てみましょう。')+notes.join(''));
+    line(s,away?0:1,(away?'エルナは宿駅だ。帳簿によると昨日の営業利益は'+coins(m)+'。':m?'昨日の営業利益は'+coins(m)+'でした。':'朝露がきれい。鍋から席まで、通れるか見てみましょう。')+notes.join(''));
     Wilds.tidy(s)
    }
    this.traffic();
@@ -781,7 +800,7 @@ const Camp=(()=>{
    if(p.k==='hitch')return !Company.around(b,p).length||!Company.around(b,b.find('wagon')).length?
     '荷馬車と馬つなぎ場の脇に通り道を空けましょう':s.horse.delivered?'マロンの寝床。荷馬車の荷も運び終えました。':'開営後、マロンが荷馬車から荷物を運びます。';
    if(f)return (f.task==='sleep'?'宿泊中':f.task==='eat'?'食事中':'予約中')+'　'+label(f);
-   const note=outlook(b,p,hour(s.time));
+   const note=outlook(b,p,hour(s.time),Craft.known(s,'guide')).text;
    if(p.k==='hearth')return '豆のスープ 一杯8枚・食材1　'+note;
    if(p.k==='fire')return b.find('hearth')?'近くの席が温まり、夜を照らします':'調理鍋をかけると、スープを作れます';
    if(p.k==='wagon')return '素材と持参品の置き場。選ぶと倉庫の中身を確かめられます';
@@ -802,5 +821,5 @@ const Camp=(()=>{
   if(f.task==='errand')return ['仲間の様子を見に','帳簿をつけに','仕事場に向かう','鍋に向かう'][f.who];
   return tasks[f.task]||'スープを受け取る'
  }
- return {fresh,World,hour,day,hh,profit,names,roles,status,label,line,money,comfort,cushion,freshBook}
+ return {fresh,World,hour,day,hh,profit,coins,names,roles,status,label,line,money,comfort,cushion,freshBook}
 })();

@@ -256,7 +256,12 @@
     });
   }
 
-  function fx(name) {
+  // 置いた物の素材で打音を変える。布は幕のはためき、石は硬い当たり、緑は葉ずれ、土は踏み固め。
+  const material = k => ['royal', 'crew', 'guest', 'parasol', 'flag'].includes(k) ? 'cloth' :
+    ['fire', 'hearth', 'pot'].includes(k) ? 'stone' : ['flower', 'hedge', 'tree'].includes(k) ? 'green' :
+    k === 'path' ? 'earth' : 'wood';
+
+  function fx(name, k) {
     if (!enabled) return;
     const t = ctx.currentTime + .004;
     if (t - recent[name] < (name === 'spark' ? .107 : .059)) return;
@@ -282,14 +287,42 @@
         air(effects, t, 1850, .097, .162);
         hit(0, [62, 66, 69, 71, 74, 69, 66][brush++ % 7], .113, .29);
         break;
-      case 'build':
-        knock(0, 114, .27);
-        air(effects, t, 850, .19, .31, -.15, .027);
-        air(effects, t + .1, 2300, .085, .25, .15, .022);
-        knock(.084, 232, .174);
-        hit(.128, 62, .141, .81);
-        chime(.185, 74, .092);
+      case 'build': {
+        // 続けて置くあいだは鈴を省き、打音だけを軽く返す。
+        const quick = t - (recent.chime ?? -9) < 1.4;
+        if (!quick) recent.chime = t;
+        switch (material(k)) {
+          case 'cloth':
+            air(effects, t, 620, .17, .24, -.12, .03);
+            air(effects, t + .075, 1500, .08, .2, .14, .025);
+            hit(.1, 66, .1, .55);
+            break;
+          case 'stone':
+            knock(0, 86, .24);
+            knock(.058, 150, .15);
+            air(effects, t, 520, .12, .17, .08, .006);
+            hit(.115, 57, .12, .62);
+            break;
+          case 'green':
+            air(effects, t, 2700, .06, .24, -.2, .04);
+            air(effects, t + .05, 3400, .04, .2, .2, .04);
+            hit(.04, 69, .085, .45);
+            hit(.11, 76, .065, .4);
+            break;
+          case 'earth':
+            knock(0, 72, .1);
+            air(effects, t, 760, .1, .16, 0, .012);
+            break;
+          default:
+            knock(0, 114, .27);
+            air(effects, t, 850, .19, .31, -.15, .027);
+            air(effects, t + .1, 2300, .085, .25, .15, .022);
+            knock(.084, 232, .174);
+            hit(.128, 62, .141, .81);
+        }
+        if (!quick) chime(.185, 74, .082);
         break;
+      }
       case 'spark':
         knock(0, 92, .11);
         air(effects, t, 460, .185, .87, rand());
