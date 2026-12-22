@@ -202,7 +202,7 @@
       for (const a of g.amber) if (sim.ambSt[a.i] < 2 && inV(a.x, a.y)) this.amberAt(a, t, 1);
       g.loose.forEach((q, i) => { if (sim.looseSt[i] === 0 && inV(q.x, q.y) && q.float) { const [x, y] = sim.floatPos(q); this.q('glow', x, y, 3.2, 0, [.75, 1, .85], .5, 0, 1); this.q(`v${q.sec}_0`, x, y, .95, Math.sin(t * 1.7) * .7, [1.1, 1.08, 1.05], 1, .5, 0, .5, .3); return; } if (sim.looseSt[i] === 0 && inV(q.x, q.y)) this.q(`v${q.sec}_0`, q.x, q.y, .86, .4 + i, [1.05, 1.02, 1], 1, .8, 0, .5, .3); });
       if (inV(330, 3640, 200)) { if (!this.nestY) { let y = 3560; while (y < 3740 && g.sampSoil(330, y) < 128) y += 3; this.nestY = y; } this.q('nest', 330, this.nestY + 8, 1, 0, WHITE, 1, 1, 0, .5, .8); if (!this.hatched) this.q('egg', 330, this.nestY - 2, .92, Math.sin(t * 1.4) * .02 + (this.eggShake || 0) * Math.sin(t * 30) * .08, [1.05, 1, .95], 1, .8, 0, .5, 1); }
-      G.sprites(this.atlas); this.fossils(t); G.soil(env);
+      G.sprites(this.atlas); this.fossils(t); G.soil();
 
       /* 土の手前 */
       if (xr > 0 && !this.hideBones) for (const [k, b, q] of bl) this.vertebra(k, b, q, t, xr);

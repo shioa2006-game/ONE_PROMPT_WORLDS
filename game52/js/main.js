@@ -20,7 +20,7 @@
     v.fade = 1; let t = 0; v.cine = (dt) => { t += dt; v.cam.x = 1110 + Math.sin(t * .08) * 40; v.cam.y = -300 + Math.sin(t * .11) * 8; v.cam.z = .98; v.size(); }; v.hidePlayer = false; v.cine(0);
     app.ui.closePanel(); app.ui.storyOff(); app.ui.show('#hud', false); clearTimeout(app.titleT); $('#title').classList.remove('hide', 'out'); app.ui.logo(); const sv = store.get(KEY); const m = $('#titleMenu'); m.innerHTML = '';
     const b = (label, f, cls) => { const e = document.createElement('button'); e.textContent = label; if (cls) e.className = cls; e.onclick = () => { app.audio.start(); app.audio.on({ t: 'ui' }, app.sim); f(); }; m.appendChild(e); return e; };
-    if (sv && sv.v === 1) { b('つづきから', () => app.begin(sv)).focus({ preventScroll: true }); b('はじめから', () => { if (app.ask) { app.ask = 0; app.begin(null); } else { app.ask = 1; m.children[1].textContent = 'ほんとうに、はじめから？'; } }, 'sub2'); } else b('掘りはじめる', () => app.begin(null)).focus({ preventScroll: true }); b('設定・遊び方', () => app.openSettings(true), 'sub2'); app.ask = 0;
+    if (sv && sv.v === 1) { b('つづきから', () => app.begin(sv)).focus({ preventScroll: true }); b('はじめから', () => { if (app.ask) { app.ask = 0; app.begin(null); } else { app.ask = 1; m.children[1].textContent = 'ほんとうに、はじめから？'; } }, 'sub2'); } else b('掘りはじめる', () => app.begin(null)).focus({ preventScroll: true }); b('設定・遊び方', () => app.openSettings(true), 'sub2'); app.ask = 0; app.ui.warm(app.sim);
   };
   app.begin = function (sv) {
     if (app.mode !== 'title') return; try { app.newSim(sv); } catch (e) { console.warn(e); store.del(KEY); app.newSim(null); sv = null; } app.tut = sv ? (sv.tut || {}) : {}; $('#title').classList.add('out'); clearTimeout(app.titleT); app.titleT = setTimeout(() => $('#title').classList.add('hide'), 600); const v = app.view; HO.clearEnding(v); app.ui.show('#hud', true); app.ui.amber(app.sim);
@@ -116,9 +116,9 @@
       inp = app.testInput ? app.testInput() : app.input(); app.press.jump = app.press.roll = app.press.down = 0; v.digging = !!inp.dig; if (v.stop > 0) v.stop -= dt; else app.acc += dt * app.speed; let n = 0;
       while (app.acc >= HO.DT && n < 40) { app.acc -= HO.DT; s.step(inp); inp.jump = 0; inp.roll = 0; n++; if (s.ev.length) { const E = s.ev.splice(0); for (const e of E) app.event(e); } if (app.mode !== 'play') break; } if (n >= 40) app.acc = 0; app.saveT += dt; if (app.saveT > 25 && s.phase !== 'ride') app.save();
     }
-    if (app.mode !== 'pause') { v.update(dt, inp); if (app.mode === 'play') app.guide(); } app.audio.tick(s, v, playing); v.draw();
+    if (app.mode !== 'pause') { v.update(dt, inp); app.ui.bar(dt); if (app.mode === 'play') app.guide(); } app.audio.tick(s, v, playing); v.draw();
   };
-  let last = 0; const loop = (t) => { root.requestAnimationFrame(loop); if (app.hold) { last = t; return; } const dt = U.clamp((t - last) / 1000, 0, .05); last = t; app.fps = U.lerp(app.fps || 60, 1 / Math.max(.001, dt), .05); try { app.frame(dt); } catch (e) { app.fail(e); } };
+  let last = 0; const loop = (t) => { root.requestAnimationFrame(loop); if (app.hold) { last = t; return; } const dt = U.clamp((t - last) / 1000, 0, .1); last = t; app.fps = U.lerp(app.fps || 60, 1 / Math.max(.001, dt), .05); try { app.frame(dt); } catch (e) { app.fail(e); } };
   app.fail = function (e) { console.error(e); app.errs = (app.errs || 0) + 1; app.lastErr = String(e && e.stack || e); if (app.errs > 20) { app.hold = true; $('#err').textContent = 'うまく動かなくなりました。ページを読み直してください（進み具合は保存されています）。'; $('#err').classList.remove('hide'); } };
 
   /* ---------- 入力 ---------- */
