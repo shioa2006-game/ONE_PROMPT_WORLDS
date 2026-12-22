@@ -1082,3 +1082,11 @@ test('v0.3.0 の保存データをそのまま読み込む。注文中の荷駄�
  assert.equal(s.stats.deliveries,1);
  audit(resume(w))
 });
+
+require('./moments.cjs')({Camp,Ground,Trade,build,street,open,until,audit});
+for(const file of ['glyphs.js','panels.js','stories.js']){
+ vm.runInContext(readFileSync(path.join(__dirname,'../js/ui',file),'utf8'),context,{filename:file})
+}
+const {Stories,Panels}=vm.runInContext('({Stories,Panels})',context);
+require('./stories.cjs')({Camp,Ground,Stories,Panels,street,open,until});
+require('./advice.cjs')({Panels,Camp,Craft,Trade,Talk,street,build,open,until});

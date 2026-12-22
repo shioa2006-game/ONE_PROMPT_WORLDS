@@ -1,0 +1,125 @@
+/* 開拓地の便りと、夜の物語。 */
+#bulletins{position:absolute;left:16px;top:78px;display:grid;gap:9px;width:356px}
+#bulletins #news,#bulletins #finds{position:static;width:100%}
+#news{pointer-events:none;cursor:default;font-size:15px;line-height:1.5;gap:13px;padding:10px 13px 10px 10px;
+ background:linear-gradient(110deg,#f6d595,#fff3d4 64%);border:1px solid #efc17f;box-shadow:inset 0 0 0 2px #ffedc2,inset 0 0 0 3px #bf804981,var(--shadow)}
+#news .face{width:80px;height:80px}
+#news.priority strong:after{content:" ✦";color:#b26b24}
+#news strong{font-size:16px;line-height:1.35}
+#bulletins #finds{max-height:calc(100vh - 220px);overflow:auto;scrollbar-width:thin;padding:3px}
+#bulletins:has(#news:not([hidden])) #finds{max-height:calc(100vh - 371px)}
+#ui.side #corner,#corner{right:16px;flex-direction:row;align-items:center;pointer-events:none}
+#corner button{height:37px;pointer-events:auto}
+#letter{font-size:15px;letter-spacing:.08em;width:112px}
+#letter #unread{border-radius:14px;padding:1px 7px;font:700 15px/1.35 Georgia;color:#fffbda;background:#9a392a}
+#letter svg{width:20px;height:20px}
+#ui:has(#corner button:not([hidden])) #ledger{top:126px}
+#purse #shortage{color:#fff3ce;background:#8b3326;font-size:13px;padding:4px 8px;border-radius:5px;border:1px solid #ffbe6c}
+#purse:has(#shortage:not([hidden])){border-color:#ff976d}
+#found button[data-kit]{font-size:14px;letter-spacing:0;padding:4px 9px;border:var(--line);background:#0b272c6b}
+#found button[data-kit]:before{content:"＋"}
+#found button.done[data-kit]:before{content:"✓"}
+#found button[data-kit]:hover{background:#fff2c219}
+#found{gap:5px}
+#visit{position:absolute;top:76px;left:50%;transform:translateX(-50%);padding:9px 10px 9px 18px;gap:9px;
+ background:linear-gradient(145deg,#203641,#122c35);white-space:nowrap;animation:appear .26s ease-out}
+#visit b{font:700 17px "Yu Mincho",serif;color:var(--gold);letter-spacing:.1em}
+#visit small{display:block;color:#f5e2be;margin-top:3px;font-size:13px}
+#returnView{border:var(--line);color:var(--gold)}
+#stayHere{font-size:21px;padding:2px 7px}
+#ui:has(#visit.marking:not([hidden])) :is(#bulletins,#flowinfo){visibility:hidden}
+#visit:not(.marking) #memoryName{display:none}
+#save{z-index:4;top:122px}
+#book.inbox{width:min(460px,92vw);padding:24px 30px 28px}
+.letters{display:grid;gap:8px;margin:6px auto 16px}
+#book .letters{margin-bottom:0}
+#sheet .letters button,.letters button{display:flex;text-align:left;padding:9px 13px;gap:12px;letter-spacing:.05em;
+ background:linear-gradient(130deg,#fff3ce12,transparent);border-color:#cea669a6}
+.letters button span{display:flex;flex-direction:column;gap:2px;margin-right:auto}
+.letters small{font-size:12px;letter-spacing:.03em;color:#f7d58f}
+.letters b{color:#fffada;font-size:12px;padding:1px 6px;background:#9c4430;border:1px solid #e99962;border-radius:5px}
+.letters button:hover{box-shadow:inset 0 0 0 1px #ffcd80}
+.letters .face{height:48px;width:48px}
+#sheet .letters button{font-size:14px;gap:9px}
+body:has(#book[open]) :is(#bulletins,#toast,#hover){visibility:hidden}
+body:has(#book.conversation[open]) #ui>:not(#save){opacity:0;transition:opacity .26s}
+#book.conversation{
+ --gleam:#ffdc92;
+ position:fixed;inset:auto 0 0;margin:0 auto clamp(22px,4.8vh,64px);width:min(906px,93vw);
+ overflow:visible;padding:0;border:2px solid #deb16a;border-radius:13px;
+ color:#fff6de;background:radial-gradient(ellipse at 1% 0%,#306256 0,transparent 60%),linear-gradient(127deg,#122e35,#113a3a 62%,#122b31);
+ box-shadow:0 0 0 3px #132e32,0 0 0 4px #ffda9257,inset 0 0 0 4px #09272b,inset 0 0 0 5px #e7bc7296,0 14px 45px #020d18a8;
+ transition:opacity .23s,transform .23s;
+}
+#book.conversation[open]:not(.fireside){animation:rise .19s ease-out}
+#book.conversation::backdrop{background:linear-gradient(#04211e2b,transparent 28%,#0a1b2024 49%,#05192498)}
+#book.fireside{background:radial-gradient(ellipse at top left,#544435,transparent 55%),linear-gradient(125deg,#252535,#122938 75%,#182430)}
+#book.fireside::backdrop{background:radial-gradient(ellipse at 50% 34%,transparent 27%,#0409234a 69%,#00061a8c)}
+#book.arriving,#book.leaving{opacity:0;transform:translateY(12px)}
+#book.conversation #close{top:13px;right:14px;min-height:31px;width:31px;padding:0;border:0;color:#f3d29c;z-index:2}
+.conversation .speech{display:grid;grid-template-columns:auto 1fr;align-items:center;padding:22px 34px 22px 28px;gap:29px;cursor:pointer}
+.speech .portrait{position:relative;padding:5px;background:#103235;border:1px solid #ddb770;
+ border-radius:8px 8px 33% 33% / 8px 8px 15% 15%;box-shadow:0 3px 8px #051a27aa,inset 0 0 0 2px #082428}
+.speech .portrait:before,.speech .portrait:after{content:'✦';position:absolute;left:50%;transform:translateX(-50%);bottom:-13px;
+ color:#ffe4a4;font-size:18px;line-height:25px;text-shadow:0 0 3px #7f4126,1px 1px 1px #33200e}
+.speech .portrait:before{content:'';background:#89382a;width:14px;height:14px;border:2px solid #f5cb77;bottom:-9px;transform:translateX(-50%) rotate(45deg)}
+.speech .portrait .face{display:block;width:130px;height:130px;border-radius:inherit;box-shadow:none;
+ background:radial-gradient(ellipse at 50% 42%,#ffefad 25%,#ecaa56 62%,#8d3e25 95%);animation:appear .22s}
+.speech .words{min-width:0;animation:appear .18s ease-out}
+.speech header{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 14px;padding:0 27px 8px 0;
+ background:linear-gradient(90deg,#f0bf6bba,#edd89d44 65%,transparent) left bottom/100% 1px no-repeat}
+.speech h2{font:700 25px/1.3 "Yu Mincho",serif;letter-spacing:.15em;color:var(--gleam);margin:0;text-shadow:0 2px 1px #0d2224}
+.speech header small{color:#f1dab0;font-size:14px;letter-spacing:.09em}
+.speech header b{margin-left:auto;letter-spacing:.16em;font:700 15px "Yu Mincho",serif;color:#ffe5a9}
+.speech header b:not(.earned):before{content:"✦";font-size:13px;margin-right:10px}
+.speech .words p{margin:11px 0 12px;color:#fff6e1;font-size:18px;font-weight:600;line-height:1.72;letter-spacing:.04em;
+ max-height:42vh;min-height:3.44em;overflow:auto;white-space:pre-line;line-break:strict;text-wrap:pretty;scrollbar-width:thin}
+.speech footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.speech footer small{font-size:13px;letter-spacing:.08em;color:#c1ded8}
+.speech .count{font:16px Georgia;letter-spacing:.06em;color:var(--gleam)}
+.speech footer button:first-of-type{margin-left:auto}
+.speech footer button{font-size:14px;letter-spacing:.08em;min-width:72px;padding:4px 13px;min-height:34px}
+.speech footer .gold span{font-size:17px;line-height:1}
+#book .speech button:focus-visible{outline:2px solid #ffdf8c;outline-offset:3px}
+#book .speech .gold{min-width:104px;font-size:15px;padding:5px 14px}
+#book .speech .gold:hover{filter:brightness(1.09)}
+#book .speech button.gold:focus-visible{background:linear-gradient(#fff2bc,#efbe68);color:#37271d}
+#book.epistle .words p{margin-bottom:5px;font-family:"Yu Mincho",serif}
+.reply{display:block;color:#f8d797;margin:0 0 11px;font-size:13px}
+@keyframes appear{from{opacity:.25}to{opacity:1}}
+@media(max-width:1260px){
+ #found button[data-kit]{padding-inline:6px;font-size:13px}
+ #found{gap:3px}#welcome{margin-inline:2px;padding-inline:8px}
+ #bulletins{width:330px}
+ #ui:not(:has(#found:not([hidden]))) #money span{display:inline}
+ #detail h3{flex-wrap:wrap;gap:0 7px;font-size:15px}
+ #detail h3 small{white-space:nowrap}
+}
+@media(min-width:1600px) and (min-height:920px){
+ #book.conversation{width:1032px}
+ .conversation .speech{padding:26px 38px 26px 32px;gap:34px}
+ .speech .portrait .face{width:154px;height:154px}
+ .speech .words p{font-size:20px}
+ .speech h2{font-size:28px}
+ .speech header small,.speech footer small{font-size:15px}
+}
+@media(max-width:1010px){
+ #found button[data-kit]{padding-inline:3px;font-size:12px}
+ #visit{top:120px}
+}
+@media(max-height:740px){
+ #book.conversation{margin-bottom:22px}
+ .conversation .speech{padding-block:17px}
+ #bulletins{top:73px}
+}
+@media(max-width:780px),(max-height:560px){
+ #book.conversation{max-height:90vh;overflow:auto}
+ .conversation .speech{padding:16px;gap:14px}
+ .speech .portrait .face{width:82px;height:82px}
+ .speech .words p{font-size:16px}
+ .speech header b{letter-spacing:0}
+ .speech footer{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){
+ #book.conversation,#book.conversation *,#visit{animation:none!important;transition:none!important}
+}

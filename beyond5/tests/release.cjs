@@ -52,6 +52,9 @@ test('次版の一括更新をメモリ内で試し、再実行で追加変更�
  assert.ok(source('../assets/js/beyond.js').includes("updatedDate: '2030-01-02'"));
  assert.ok(source('../beyond.html').includes('beyond.js?beyond5='+v));
  assert.ok(source('index.html').includes('次の版　v'+v+'</title>'));
+ assert.ok(source('index.html').includes('v'+v+'「次の版」</small>'));
+ for(const doc of ['00_開発方針','02_開発ロードマップ'])
+  assert.ok(source('docs/'+doc+'.md').includes('正式開発版 v'+v+'「次の版」'));
  assert.ok(!source('index.html').includes('?v='+version+'"'));
  assert.equal(plan(source).changes.size,0)
 });

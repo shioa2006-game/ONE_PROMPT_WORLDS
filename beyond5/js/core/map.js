@@ -165,7 +165,8 @@ const Ground=(()=>{
    const a=key(p.i,p.j),close=this.list().filter(q=>q!==p&&Math.abs(q.x-p.x)<=48&&Math.abs(q.y-p.y)<=24&&near(key(q.i,q.j),a)<=3);
    const has=(...ks)=>close.some(q=>ks.includes(q.k));
    const table=Math.max(0,...close.map(q=>tables[q.k]||0));
-   return {river:area(p).some(bank)||area(p).some(v=>all[v].some(bank)),table,flowers:has('flower','pot','tree','parasol','hedge'),lamp:has('lamp','lantern'),fire:has('hearth','fire')}
+   return {river:area(p).some(bank)||area(p).some(v=>all[v].some(bank)),table,flowers:has('flower','pot','tree','parasol','hedge'),
+    bloom:has('flower','pot'),lamp:has('lamp','lantern'),fire:has('hearth','fire')}
   }
  }
  function vegetation(){

@@ -330,6 +330,21 @@
         chime(.11, [81, 83, 86, 90][Math.floor(Math.random() * 4)], .042);
         break;
       case 'ready': chime(0, 76, .091); chime(.121, 81, .095); break;
+      // 一杯目。銀貨が二度跳ねてから、夜の火にもつながる短い音形を残す。
+      case 'firstMeal':
+        hit(0, 62, .145, .96);
+        chime(0, 81, .08); chime(.083, 86, .072);
+        hit(.19, 69, .125, 1.06);
+        chime(.42, 78, .109); chime(.69, 81, .086);
+        break;
+      case 'fireside':
+        // 同じ音形を低い弦で。背後で薪が小さくはぜる。
+        air(effects, t, 360, .083, .86, 0, .095);
+        for (const delay of [.12, .18, .84, 1.36]) {
+          air(effects, t + delay, 1500 + 680 * rand(), .05, .075, rand());
+        }
+        [50, 57, 66, 69].forEach((n, i) => pluck(effects, t + i * .31, n, .103, i % 2 ? .14 : -.14, 2.1));
+        break;
       case 'wish':
       case 'arrival':
       case 'festival': {

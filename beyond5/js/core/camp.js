@@ -23,6 +23,37 @@ const Camp=(()=>{
  // 足あとは二日分。席を動かしても記録は食べた時点の地面に残す。見送りは理由ごとにも数える。
  const footprints=()=>({steps:{},bowls:{},missed:0,why:{}});
  function tally(counts,a){counts[a]=(counts[a]||0)+1}
+ // 思い出は実際に使った品と地面を控える。移動・撤去後も建物や旅人への参照を必要としない。
+ function moment(s,p){
+  return {time:s.time,day:day(s.time),at:hh(s.time),cell:key(p.i,p.j),k:p.k,r:p.r,shown:false,read:false}
+ }
+ const night=t=>hour(t)>=20||hour(t)<5;
+ function checkMoments(s,bad){
+  const count=n=>Number.isSafeInteger(n)&&n>=0,flag=v=>typeof v==='boolean';
+  if(s.firstFire!==undefined&&!flag(s.firstFire))bad();
+  if(s.tracks.river!==undefined&&!flag(s.tracks.river))bad();
+  const a=s.advice;
+  if(a!=null&&(!count(a.day)||a.day<1||a.day>day(s.time)||typeof a.at!=='string'||
+     typeof a.first!=='string'||typeof a.text!=='string'||!flag(a.read)||a.shown!==undefined&&!flag(a.shown)))bad();
+  // 旧版でこの一言を経験していたら再演しない。日時や場所は補わない。
+  if(!s.firstFire&&s.events.some(e=>e?.who===0&&e.text==='この火を囲んだこと、いつか町ができても覚えていよう。'))s.firstFire=true;
+  if(s.moments===undefined)return;
+  if(!s.open||!s.moments||typeof s.moments!=='object'||Array.isArray(s.moments))bad();
+  for(const [id,m] of Object.entries(s.moments)){
+   if(!m||!Number.isFinite(m.time)||m.time<0||m.time>s.time||m.day!==day(m.time)||m.at!==hh(m.time)||
+      !count(m.cell)||m.cell>=48*48||!count(m.r)||m.r>=Ground.turns(m.k)||!flag(m.read)||!flag(m.shown)||m.read&&!m.shown)bad();
+   if(id==='firstMeal'){
+    if(!seat(m.k)||!(s.total.food>=m.amount)||m.amount!==8||!flag(m.elna)||
+       ![4,5,6,7].includes(m.who)||typeof m.guest!=='string'||!m.guest.length||m.guest.length>32||
+       !['川辺','食卓','焚き火のそば','花のそば','街道沿い','野営地'].includes(m.place))bad()
+   }else if(id==='firstFire'){
+    if(m.k!=='hearth'||!s.firstFire||!night(m.time)||!count(m.cups)||!count(m.full)||
+       !count(m.lodging)||!flag(m.milka)||!flag(m.river))bad()
+   }else bad();
+   // 確かめるのは当時の敷地が陸地に収まることだけ。
+   if(new Ground.Board().check(make(m.k,I(m.cell),J(m.cell),m.r)))bad()
+  }
+ }
  // 銀貨の出入りだけを記録する。素材の消費は stats.used に数量で残し、ここには載せない。
  const freshBook=()=>({food:0,stay:0,supply:0,build:0,refund:0,goods:0,sales:0});
  const outgo=['supply','build','goods'];
@@ -154,6 +185,7 @@ const Camp=(()=>{
     }
    }
    if(!s.tracks)s.tracks=footprints();
+   checkMoments(s,bad);
    const b=new Ground.Board();
    for(const p of map){
     if(!Ground.specs[p.k]||!Number.isSafeInteger(p.id)||p.id<1||b.objects.has(p.id)||
@@ -198,11 +230,12 @@ const Camp=(()=>{
   canRemove(p){return p.k!=='wagon'&&!Wilds.wild(p)&&(!this.s.open||!['royal','hearth'].includes(p.k))}
   // 自然の木や岩は撤去・移動せず、開拓で伐採・採石する。荷馬車は移動だけできる。
   fixed(p){return Wilds.wild(p)}
-  // 食材の残りから、席を予約した客の分を除いて一杯分あるか。
-  pantry(){
+  // 未精算の予約分は次の客に使えない。案内と注文の両方でこの数を使う。
+  availableFood(){
    const s=this.s;
-   return s.stock.food-s.roster.filter(f=>f.visitor&&f.seat&&!f.paid).length>0
+   return Math.max(0,s.stock.food-s.roster.filter(f=>f.visitor&&f.seat&&!f.paid).length)
   }
+  pantry(){return this.availableFood()>0}
   away(who){const f=this.s.roster[who];return !!f&&(f.away||f.task==='trip')}
   readiness(){
    const b=this.b,guide=Craft.known(this.s,'guide');
@@ -210,11 +243,11 @@ const Camp=(()=>{
    if(this.report?.version===b.version&&this.report.evening===evening&&this.report.guide===guide)return this.report.value;
    const tent=b.find('royal'),fire=this.fire,seats=b.list().filter(p=>seat(p.k));
    const tentOK=!!tent&&b.reach(door(tent)),note=fireNote(b,fire,guide);
-   const seatOK=seats.some(p=>fire?serving(b,p,door(fire),'river',hour(this.s.time))?.ok:
+   const usable=seats.find(p=>fire?serving(b,p,door(fire),'river',hour(this.s.time))?.ok:
     b.approaches(p).some(a=>b.reach(a)));
    const reason=!tent?'領主のテントを好きな草地に':!tentOK?'領主のテントの入口に道を':note||
-    (!seats.length?'丸太の腰掛けなど、席を一つ置きましょう':!seatOK?'鍋から運べる席を。前か横を空けましょう':'');
-   const value={tent:tentOK,fire:!note,seat:seatOK,ready:!reason,reason};
+    (!seats.length?'丸太の腰掛けなど、席を一つ置きましょう':!usable?'鍋から運べる席を。前か横を空けましょう':'');
+   const value={tent:tentOK,fire:!note,seat:!!usable,seatId:usable?.id??null,ready:!reason,reason};
    this.report={version:b.version,evening,guide,value};
    return value
   }
@@ -377,9 +410,16 @@ const Camp=(()=>{
    if(q.river&&h>=11&&h<15)st.noonRiver++;
    if(h>=19||h<5)st.nightMeals++;
    s.fame=Math.min(100,s.fame+(comfort(q,f.taste,h,p.k)>=40?2:1));
-   f.place=q.river?'川辺':q.table?'食卓':q.fire?'焚き火のそば':q.flowers?'花のそば':'街道沿い';
-   this.stop(f,'eat',6.4,'eat');this.fx('food',f);
-   if(s.total.food===8)line(s,this.away(1)?0:1,this.away(1)?'最初の一杯が売れた！　エルナが戻ったら帳簿に書いてもらおう。':'最初の一杯！　銀貨8枚。この食材は王国から持ってきた分だから、まるごと黒字よ。');
+   f.place=q.river?'川辺':q.table?'食卓':q.fire?'焚き火のそば':q.bloom?'花のそば':Math.abs(p.j-23.5)<=3?'街道沿い':'野営地';
+   this.stop(f,'eat',6.4,'eat');
+   if(q.river)s.tracks.river=true;
+   if(s.total.food===8){
+    const elna=!this.away(1);
+    (s.moments??={}).firstMeal={...moment(s,p),who:f.who,guest:label(f),place:f.place,elna,amount:8};
+    line(s,elna?1:0,elna?'シオンさん、最初の一杯です！　銀貨が八枚、入りましたよ。':'最初の一杯が売れた！　エルナが戻ったら知らせよう。',true);
+    s.news.moment='firstMeal'
+   }
+   this.fx('food',f);
    if(f.who===4){
     const t=s.theo;t.meals++;t.lastSeat=p.id;
     if(!t.favorite||f.place==='川辺')t.favorite=f.place;
@@ -424,7 +464,7 @@ const Camp=(()=>{
     t.stays?'あたたかい豆のスープに、風をしのげるテント。旅の途中で、こんなに気を抜けたのは久しぶりだ。':
     t.favorite==='川辺'?'川の音と、豆のスープ。あの席で荷をほどいたとき、ふっと、旅の終わりが見えた気がしたんだ。':
     '峠の向こうでも、あの豆のスープが恋しくてね。ここを通るのが、いつの間にか旅の楽しみになっていたよ。';
-   s.advice={day:day(s.time),at:hh(s.time),read:false,first,
+   s.advice={day:day(s.time),at:hh(s.time),shown:false,read:false,first,
     text:'僕はずっと、荷をほどいて自分の店を開ける場所を探していたんだ。シオンさん、僕もここで暮らしてみていいかな？'};
    line(s,4,'シオンさん、ここで暮らすこと、相談してもいいかな？',true);
    this.fx('wish',f)
@@ -453,7 +493,7 @@ const Camp=(()=>{
     s.tracks.why[why]=(s.tracks.why[why]||0)+1;
     if(why==='far')s.stats.missFar++;
     if(why==='full')s.stats.missFull++;
-    if(why==='food')this.hint(3,'食材が切れちゃった……。資材の「朝の仕入れ」を増やすか、テオや荷駄隊から買えるよ。');
+    if(why==='food')this.hint(3,'食材が足りなくて、一人お見送りしたよ。経営から朝の仕入れを見てみて。');
     else this.hint(1,{blocked:'ミルカの鍋の前、通れるかしら。お客さんが困っていたわ。',far:'鍋が遠いみたい。街道から鍋までの道を考えてみましょう。',
      full:'ちょうど満席だったの。次の人も、一緒に食べられたらいいわね。',seat:'座れる場所を探していたわ。鍋から席まで、歩いて行けるかしら。'}[why])
    }
@@ -537,12 +577,7 @@ const Camp=(()=>{
     }
     this.stop(f,f.job,4+f.id%3,f.job==='finish'||f.job==='work'?'work':f.job==='welcome'?'greet':'idle');
     if(f.job==='work'&&f.workDir)f.dir=f.workDir;
-    if(f.job==='night'){
-     f.dir=pos(f.at).x<fire.x?'right':'left';
-     if(!s.firstFire&&s.roster.slice(0,3).every(z=>z.task==='night')&&s.news?.until<s.time){
-      s.firstFire=true;line(s,0,'この火を囲んだこと、いつか町ができても覚えていよう。')
-     }
-    }
+    if(f.job==='night')f.dir=pos(f.at).x<fire.x?'right':'left';
     return
    }
    const free=a=>b.reach(a)&&a!==chef(fire)&&a!==door(fire)&&
@@ -560,7 +595,7 @@ const Camp=(()=>{
     if(dest===f.at){
      this.stop(f,'work',1,'work');f.dir=faceObject(fire.r^1);return
     }
-   }else if(h>=20||h<5){
+   }else if(night(s.time)){
     job='night';
     const ring=fire.r<2?[side(fire,2),side(fire,3),key(fire.i-1,fire.j-1)]:
      [side(fire,0),side(fire,1),key(fire.i+fire.w,fire.j+fire.h)];
@@ -597,6 +632,20 @@ const Camp=(()=>{
    }
    f.job=job
   }
+  // 夜に実際に三人が揃った時だけ記録する。表示の順番・安全な割り込みの判断は画面側。
+  gathered(){
+   const s=this.s;
+   return s.open&&night(s.time)&&s.roster.slice(0,3).every(f=>f.task==='night'&&!f.away&&!f.path.length)
+  }
+  rememberFire(){
+   if(this.s.firstFire||!this.gathered())return;
+   const s=this.s,fire=this.fire,cook=s.roster[3];
+   s.firstFire=true;
+   (s.moments??={}).firstFire={...moment(s,fire),cups:s.today.food/8,full:s.tracks.why?.full||0,
+    river:!!s.tracks.river,lodging:s.roster.filter(f=>f.task==='sleep').length,
+    milka:cook.at===chef(fire)&&!cook.path.length};
+   this.fx('firstFire',fire)
+  }
   // 日中の手仕事。バルドは加工と伐採・採石、シオンは出迎えの合間に、エルナは野花摘み。
   labor(f){
    const s=this.s;
@@ -631,7 +680,8 @@ const Camp=(()=>{
    s.roster=s.roster.filter(f=>!f.done);
    Company.tick(this,dt);
    Trade.tick(this);
-   Craft.tick(this)
+   Craft.tick(this);
+   this.rememberFire()
   }
   // 建築履歴には物件の前後と支払差額だけを記録。過ぎた時間・商いは巻き戻さない。
   turning(p,old){

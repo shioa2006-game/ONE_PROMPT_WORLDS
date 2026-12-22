@@ -63,9 +63,14 @@ const Trade=(()=>{
   if(f)return '旅支度を済ませて出発するところです。'+when;
   return when
  }
+ // 来訪中に仲間が作り方を思いつくこともある。陳列と購入の両方で既知の型紙を除く。
+ function patterns(w){
+  const s=w.s;
+  return theo(w)?(s.shop?.patterns||[]).filter(k=>!Craft.known(s,k)):[]
+ }
  function learnPattern(w,k){
   const s=w.s;
-  if(!theo(w)||!s.shop?.patterns.includes(k))return '扱っていません';
+  if(!patterns(w).includes(k))return '扱っていません';
   if(s.cash<pattern)return '銀貨が足りません';
   Camp.money(s,'goods',pattern);
   s.shop.patterns=s.shop.patterns.filter(z=>z!==k);
@@ -181,16 +186,19 @@ const Trade=(()=>{
   w.fx('delivery',{f:horse,gain:t.buy,income});
   return t
  }
+ // 見込みと翌朝の会計で同じ数を使う。村は倉庫の残りを見て補い、別途届く支援は含めない。
+ function farmOrder(s){
+  const target=s.farmTarget??farmTarget,need=Math.max(0,target-s.stock.food);
+  const n=s.farm?Math.min(need,Math.max(0,Math.floor(s.cash/farmPrice))):0;
+  return {target,need,n,cost:n*farmPrice}
+ }
  // 朝6時。村からの仕入れ、王国の支援、評判の落ち着き。
  function morning(w){
   const s=w.s,notes=[];
-  const target=s.farmTarget??farmTarget,short=s.previous?.why?.food||0;
+  const {target,n,cost}=farmOrder(s),short=s.previous?.why?.food||0;
   // 前の日に食材切れで断った人がいたら、仕入れ量を見直す手がかりを添える。
   if(short>=2&&s.farm&&target<48)notes.push('昨日は食材切れで'+short+'人をお断りしました。資材の「朝の仕入れ」を増やせますよ。');
-  if(s.farm&&s.stock.food<target){
-   const n=Math.min(target-s.stock.food,Math.floor(s.cash/farmPrice));
-   if(n>0){s.stock.food+=n;Camp.money(s,'supply',n*farmPrice);bought(s,'food',n);notes.push('今朝は川上の村から食材を'+n+'食分、銀貨'+n*farmPrice+'枚で仕入れました。')}
-  }
+  if(n>0){s.stock.food+=n;Camp.money(s,'supply',cost);bought(s,'food',n);notes.push('今朝は川上の村から食材を'+n+'食分、銀貨'+cost+'枚で仕入れました。')}
   if(s.stock.food<3&&s.cash<9&&!s.trip&&s.time-s.aided>=192){
    s.stock.food+=10;s.aided=s.time;s.today.aid=(s.today.aid||0)+10;s.total.aid=(s.total.aid||0)+10;s.stats.foodIn+=10;
    notes.push('王国の開拓支援で、食材が10食分届きました。素材を荷駄隊やテオに売れば、銀貨も作れます。')
@@ -229,5 +237,5 @@ const Trade=(()=>{
   w.fx('gain',{x:site.x,y:site.y,gain:{lumber:q.lumber},who:2});
   return q
  }
- return {prices,capacity,farmPrice,farmTarget,pattern,stockTheo,theo,buy,sell,room,deal,absence,learnPattern,quote,order,cancel,departure,eta,tick,deliver,morning,mill,recipe,batch,startBatch,finishBatch,exits}
+ return {prices,capacity,farmPrice,farmTarget,farmOrder,pattern,patterns,stockTheo,theo,buy,sell,room,deal,absence,learnPattern,quote,order,cancel,departure,eta,tick,deliver,morning,mill,recipe,batch,startBatch,finishBatch,exits}
 })();

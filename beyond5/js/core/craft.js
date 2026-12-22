@@ -137,13 +137,15 @@ const Craft=(()=>{
  // ひらめき。条件を満たすと保留し、提案者がいて間隔が空いたときに発表する。
  const day=t=>1+Math.floor(t/96),hour=t=>(6+t/4)%24;
  const ideas=[
-  {id:'seats',who:2,items:['chair','bench'],cause:'丸太の腰掛けで旅人が食事をした',
+  {id:'seats',who:2,items:['chair','bench'],
    when:(s,w)=>s.stats.logMeals>=3||s.stats.missFull>=1&&s.stats.bowls>=2,
-   text:'丸太に座って飯を食うのも悪くないが、そろそろ背もたれのある椅子でもこしらえるか？',
+   story:s=>s.stats.logMeals>=3?
+    {cause:'丸太の席で旅人が食事を重ねた',text:'丸太に座って飯を食うのも悪くないが、そろそろ背もたれのある椅子でもこしらえるか？'}:
+    {cause:'食事の席がいっぱいになった',text:'この間は席が埋まっちまったな。今度は背もたれのある椅子なんてどうだ？　荷を下ろして、ふうっと一息つけるぞ。'},
    hint:'丸太に腰掛けて食べる旅人を、もう少し眺めていたいんだ。座り心地ってのは、使う奴を見ないと分からねえ。'},
-  {id:'table',who:3,items:['table'],cause:'卓を囲んで旅人が食事をした',
+  {id:'table',who:3,items:['table'],cause:'卓のそばで旅人が食事をした',
    when:s=>s.stats.tableMeals>=3,
-   text:'卓を挟むと、知らない人同士でも話が弾むんだね。布を掛けた長い卓があったら、みんなで囲めるのに！',
+   text:'お皿を置いて、ほっとひと息。布を掛けた長い卓があったら、みんなで囲めるね！',
    hint:'お皿を置ける卓のそばで食べてもらうと、みんなの顔がほころぶの。もっと見てみたいな。'},
   {id:'desk',who:1,items:['desk'],cause:'最初の商いを帳簿にまとめた',
    when:s=>s.stats.bowls>=12||day(s.time)>=2&&s.stats.bowls>=4,
@@ -151,44 +153,48 @@ const Craft=(()=>{
    hint:'スープが何杯売れたか、毎晩ここに書き留めていますね。頁が埋まってきたら、ご相談したいことがあります。'},
   {id:'lamp',who:0,items:['lamp'],cause:'夜更けに旅人が食事をした',
    when:(s,w)=>s.stats.nightMeals>=2&&(w.b.list().some(p=>p.k==='lantern')||day(s.time)>=3),
-   text:'夜更けに食べていた旅人、ランタンの明かりを頼りに匙を運んでいたよ。鉄の柱に灯りを掛けた街灯を立てられないかな。',
+   text:'日が暮れてからも、スープを飲む人がいるんだね。帰り道も照らせるように、鉄の柱に灯りを掛けたらどうかな。',
    hint:'日が落ちたあとも、旅人は来るのかな。持ってきたランタンを席のそばに置いて、夜の様子を見てみたいね。'},
-  {id:'guide',who:0,items:['guide'],cause:'鍋に気づかず通り過ぎた旅人がいた',
+  {id:'guide',who:0,items:['guide'],cause:'鍋までの道が遠く、旅人を見送った',
    when:s=>s.stats.missFar>=1,
-   text:'橋を渡る人が、こちらの鍋に気づかずに行ってしまった。街道に道しるべを立てて、野営地まで案内しよう。',
+   text:'お腹をすかせた旅人が、鍋まで来られなかったね。街道に道しるべを立てて、野営地まで案内しよう。',
    hint:'街道を行く人が、みんなここに気づいてくれているといいんだけど。'},
   // 同じ作り方への別の道筋。先に条件を満たしたほうで発見する。
-  {id:'guide2',who:0,items:['guide'],cause:'テオが分かれ道で迷いかけた',
+  {id:'guide2',who:0,items:['guide'],cause:'テオが何度も立ち寄った',
    when:s=>s.theo.visits>=3,
-   text:'テオが「峠から下りてくると、分かれ道でここを見落としそうになる」って。街道に道しるべを立てて、野営地まで案内しよう。',
+   text:'テオはもう、ここまでの道を覚えてくれたかな。初めての人も迷わないように、街道に道しるべを立てよう。',
    hint:'街道を行く人が、みんなここに気づいてくれているといいんだけど。'},
-  {id:'sign',who:1,items:['sign'],cause:'旅人が泊まって朝を迎えた',
+  {id:'sign',who:1,items:['sign'],
    when:s=>s.firstRest||s.theo.visits>=2,
-   text:'泊まったお客様が「ここは何という宿？」って。名前を書いた看板を出しましょうか。',
+   story:s=>!s.firstRest?
+    {cause:'テオが再び立ち寄った',text:'テオさんがまた立ち寄ってくださいました。次は遠くからでもわかるように、名前を書いた看板を出しましょうか。'}:
+    s.theo.visits<2?
+     {cause:'旅人が泊まって朝を迎えた',text:'ここで朝を迎えたお客様に、宿の名前を覚えて帰っていただけたら。木の看板を出しましょうか。'}:
+     {cause:'旅人を迎えるうちに',text:'旅人の目に留まるように、ここにも名前を掲げませんか？　木の看板が似合いそうです。'},
    hint:'お泊まりのお客様に、朝まで気持ちよく過ごしていただけたら、何かお返しを考えたいですね。'},
   {id:'parasol',who:3,items:['parasol'],cause:'昼の川辺で旅人が食事をした',
    when:s=>s.stats.noonRiver>=2,
    text:'お昼の川辺、日差しがまぶしそうだったよ。布を張った日傘があったら、ゆっくり食べてもらえるね。',
    hint:'川辺の席って、お昼はどうなんだろう。日差しの中で食べる人を見てみたいな。'},
-  {id:'pot',who:3,items:['pot'],cause:'野花を摘んだ',
+  {id:'pot',who:3,items:['pot'],
    when:s=>s.stats.picked>=1||s.stats.beds>=1,
-   text:'摘んできた野花、小さな鉢に植えたら卓のそばにも飾れるね。石をくりぬいて鉢にしよう！',
+   story:s=>({cause:s.stats.picked?'野花を摘んだ':'花壇を作った',text:'小さな鉢に野花を植えたら、卓のそばにも飾れるね。石をくりぬいて鉢にしよう！'}),
    hint:'草原の野花、摘んできたら花壇にできるかな。'},
   {id:'tree',who:0,items:['tree'],cause:'初めて木を伐った',
    when:s=>s.stats.felled>=1,
    text:'伐った木の根元に、若木が育っていたよ。好きな場所に植え直せば、いつか木陰になる。',
    hint:'森の木を伐るときは、どの木を残すか考えたいね。'},
-  {id:'hedge',who:3,items:['hedge'],cause:'柵や若木で庭を区切った',
+  {id:'hedge',who:3,items:['hedge'],
    when:s=>s.stats.fences>=3||s.stats.planted>=1,
-   text:'柵もいいけど、苗木を並べて生け垣にしたら、花が咲く季節が楽しみになるよ。',
+   story:s=>({cause:s.stats.planted?'若木を植えた':'柵をいくつも作った',text:'苗木を並べて生け垣にしたら、花が咲く季節が楽しみになるよ。'}),
    hint:'道と席のあいだを、何かでやさしく区切れたらいいのにな。'},
   {id:'sawmill',who:2,items:['sawmill'],cause:'木材の需要が増えた',
    when:s=>(s.stats.used.lumber||0)>=14||s.stats.made>=3||(s.stats.bought.lumber||0)>=8,
-   text:'板を削るのが追いつかねえ。大鋸を据えた製材所を作らせてくれ。原木一本から、板が倍とれるぞ。',
+   text:'板が要るなら、大鋸を据えた製材所はどうだ？　原木一本から、木材が二つとれるぞ。',
    hint:'木材を使う仕事が増えたら、ちょいと考えがあるんだ。'},
-  {id:'barrel',who:2,items:['barrel'],cause:'マロンが荷を運んだ',
+  {id:'barrel',who:2,items:['barrel'],
    when:s=>s.stats.cargo>=1||s.stats.deliveries>=1,
-   text:'マロンが運んだ荷に、樽の箍が混じってたぜ。水や酒を蓄える樽なら作れる。',
+   story:s=>({cause:s.stats.cargo?'マロンが荷を運んだ':'荷駄隊が宿駅から帰った',text:'マロンの働きぶり、見事なもんだ。荷ほどきが済んだら、水や酒を蓄える樽でもこしらえるか。'}),
    hint:'マロンが荷を運べる場所があれば、荷馬車の奥の物も出してやれるんだがな。'}
  ];
  const gap=36;
@@ -207,9 +213,13 @@ const Craft=(()=>{
   return ideas.filter(q=>s.ideas[q.id]!==undefined&&fresh(s,q)&&(who===undefined||q.who===who))
    .sort((a,b)=>s.ideas[a.id]-s.ideas[b.id])[0]
  }
- function announce(w,idea,cause=idea.cause,text=idea.text,who=idea.who){
+ function announce(w,idea,cause,text,who=idea.who){
   const s=w.s,items=idea.items.filter(k=>!s.recipes.includes(k));
   if(!items.length)return null;
+  // 保留中に別の条件も満たすことがある。発表時の事実で一度だけ文章を選び、日誌にはそのまま残す。
+  // テオの型紙など、直接教わったときはその経緯を優先する。
+  const story=idea.story?idea.story(s):idea;
+  cause??=story.cause;text??=story.text;
   s.recipes.push(...items);
   for(const k of items)if(!s.fresh.includes(k))s.fresh.push(k);
   delete s.ideas[idea.id];

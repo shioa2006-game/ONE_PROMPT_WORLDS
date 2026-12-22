@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ja" data-version="0.3.1" class="loading">
+<html lang="ja" data-version="0.4.0" class="loading">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LITTLE LIEVE — リーヴェの街角 ｜ 操作の信頼性と建築体験の改善　v0.3.1</title>
+<title>LITTLE LIEVE — リーヴェの街角 ｜ 最初の一杯、最初の火　v0.4.0</title>
 <style>
 .loading body>:not(#boot){visibility:hidden}
 #boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;z-index:9999;
@@ -32,7 +32,7 @@
    <button id="newGame">開拓を始める</button>
   </div>
  </div>
- <small class="edition">BEYOND ONE PROMPT　05　 ✦　v0.3.1</small>
+ <small class="edition">BEYOND ONE PROMPT　05　 ✦　v0.4.0「最初の一杯、最初の火」</small>
  <button id="titleSound" aria-label="音の切り替え"></button>
 </section>
 <section id="arrival" hidden>
@@ -47,7 +47,7 @@
   <div class="day" title="日付は朝6時に変わります"><b id="today"></b><span id="hour"></span></div>
   <span id="planning">設営中</span><div id="tempo"><button id="pause" title="一時停止・再開　Space" aria-label="一時停止" data-i="pause"></button><button id="normal" title="等速　1">1×</button><button id="fast" title="2倍速　2">2×</button><button id="rush" title="4倍速　4">4×</button></div>
  </section>
- <section class="bar" id="purse"><button id="money" title="経営　E"><i class="coin"></i><b id="cash"></b><span>経営</span></button></section>
+ <section class="bar" id="purse"><button id="money" title="経営　E"><i class="coin"></i><b id="cash"></b><span>経営</span><strong id="shortage" hidden></strong></button></section>
  <section class="bar" id="found">
   <button data-kit="royal">領主のテント</button>
   <button data-kit="hearth">調理用焚き火</button>
@@ -68,12 +68,15 @@
  </section>
 </header>
 <section id="flowinfo" hidden></section>
-<section id="news" hidden></section>
-<section id="finds" hidden aria-live="polite"></section>
+<div id="bulletins">
+ <section id="news" hidden aria-live="polite"></section>
+ <section id="finds" hidden aria-live="polite"></section>
+</div>
 <div id="corner">
  <button id="theo" hidden><canvas data-glyph="shop" width="32" height="32" aria-hidden="true"></canvas>テオの店</button>
- <button id="letter" hidden data-i="mail">テオからの相談</button>
+ <button id="letter" hidden data-i="mail">便り <b id="unread" hidden></b></button>
 </div>
+<section class="bar" id="visit" hidden><div id="memoryName"></div><button id="returnView">元の景色へ</button><button id="stayHere" aria-label="この場所で続ける">×</button></section>
 <div class="bar" id="zoom">
  <button id="plus" data-i="plus" aria-label="拡大" title="拡大"></button>
  <button id="fit" data-i="fit" aria-label="全景" title="地図全体　M"></button>
@@ -125,31 +128,33 @@
 <div id="save" hidden></div>
 </main>
 <button id="back" hidden>戻る　H</button>
-<dialog id="book"><button id="close" aria-label="閉じる">×</button><div id="pages"></div></dialog>
+<dialog id="book" aria-labelledby="subject"><button id="close" aria-label="閉じる">×</button><div id="pages"></div></dialog>
 <template id="assets">
-<link rel="stylesheet" href="css/camp.css?v=0.3.1" integrity="sha256-SjA2Nta/gWFzAe9abL+VLIXKfAw10CVOiNSV0YUlCsA= sha256-6TCfCLJ2KBnzX2j3a2NDIEQJXxtNf4XRrsqLHDwqW0Q=">
-<link rel="stylesheet" href="css/title.css?v=0.3.1" integrity="sha256-anSWmrbE+NYa2w2EoNun2A6aYLK8NYWun9AJdvGyGz4= sha256-/m2qEc8/4zZUV0E6vJnygCP1RfA/xge4exVlrNROlu8=">
-<script src="js/core/terrain.js?v=0.3.1" integrity="sha256-4DJWzDTFQaUMk67SehLWN2I6o4MLNNqd7cOCsCBxG5Q= sha256-zHUl3WhaVRLTK8xMPtdayw+8DNynWlzqnDE7ITB7+RI="></script>
-<script src="js/core/map.js?v=0.3.1" integrity="sha256-ub1NxEBwSrR9KKxumfqyQvZ/I6iW2lTgej7mdHN6U6Q= sha256-ghraRlJGnM+6r8ehylzh8qx4unPn4z6P6oC1OfU6hCs="></script>
-<script src="js/core/company.js?v=0.3.1" integrity="sha256-g9wFlzP6ktMIdUzs+cRr9wXizNg7wqbT+FRq/ksoKto= sha256-USafOxSvdi1absbPnz/Kv2qq25uSpa6276Xcqj/KRcs="></script>
-<script src="js/core/craft.js?v=0.3.1" integrity="sha256-J8G4PBCu7DtFJ/SydrgJ+nCnDcvFvDkxK5glPr/wOVY= sha256-/fNHrrbaqTpTz2ZTIeclYUfn8CJENRPzDEDKnCDFcUU="></script>
-<script src="js/core/wilds.js?v=0.3.1" integrity="sha256-nMKzi/qeC2sVNLGb9LiMBV22sP50/k513AYrqZeRTNI= sha256-UYCRNvb+srl51I8SHeIzPnNRTE4a8E3vQ1kaGA7e3NI="></script>
-<script src="js/core/trade.js?v=0.3.1" integrity="sha256-ql//VtAZnibvo7kpG+UuvRnRdDk88qmO1jaRbg6m+vA= sha256-Y5wUomyfzQQz1u16ABwfeqgWRto5nivizlRpigyS48Q="></script>
-<script src="js/core/camp.js?v=0.3.1" integrity="sha256-0bYNBY+ED+BwrLj6ojsBbH/xwrCDgyOcjYJGjRt8fug= sha256-vgX1Ns6U6v8ZGdU7oJkj8YLSuWv4Njpxep0iIvAHlmk="></script>
-<script src="js/art/architecture.js?v=0.3.1" integrity="sha256-256x+EcqmDY5DCdMtaHnS22w9KleAVqn8R241yaVkSk= sha256-HEefzlqSPIzEgssclwM8qe7uzEyN8Ja6SXfdKfQ8fhA="></script>
-<script src="js/art/ink.js?v=0.3.1" integrity="sha256-Mrt1St1gebp55Vr0dya/UwUpiPvzWdMvvt4te0OIKC4= sha256-lHtn4NHKN8M8kWtTU0x7gY8Tb0YhLBJQ6cdJfLIZy/o="></script>
-<script src="js/art/furniture.js?v=0.3.1" integrity="sha256-L6WurNjTOlhumMkhXm2Je0YCLRQE8PyqYgdG1iIXFug= sha256-kW1PyIyuE8AkiQ5DOFsXCVgzfqv9PNHhaswtdU18Hvk="></script>
-<script src="js/art/cast.js?v=0.3.1" integrity="sha256-hq2+fmBHPDc+lweEHbzJj/jBXN36nZ3MYmT08a7qcyw= sha256-dUjTlEi9Qycg+ZCslsm+c9TbjrZUpAdSdluxV1iYZG4="></script>
-<script src="js/art/seats.js?v=0.3.1" integrity="sha256-pZB5RdaCrrijoO6egO+4q05juLvWkuDdumqw7v2kHtc= sha256-EzkHT60E8frURmHWMQcmeM4gifJbLYH1eSTBSl+KWpY="></script>
-<script src="js/art/props.js?v=0.3.1" integrity="sha256-sPyT+o4279LCd1kNCXgVxwrefguM4gBaWpoprGNO9yY= sha256-4tzP2QgYWO7v3vSJbCzV1e+cXHgZOB6H6egdVmwJAxI="></script>
-<script src="js/art/caravan.js?v=0.3.1" integrity="sha256-q8GpmW6WWHkJiXBmkBNenlX550HGigad4z34lDPFZew= sha256-+eGT6Q2ddRrnlTnCgaGvLkSDrLVinqXf51njgSsta9o="></script>
-<script src="js/audio/music.js?v=0.3.1" integrity="sha256-TUzNEIV5ZLmIXjxxsG5SB+CwiIub5dDpakTSGcLjzKs= sha256-KQg8obDKoIXAlBF2qYphZLIaRHHhcvAzoY8SZv55PfY="></script>
-<script src="js/render/land.js?v=0.3.1" integrity="sha256-6CczYCl81NWnilZtgWmvsvxN/XVh/I0SpRDxPOlD16M= sha256-YAodHkUaNhvL5lQ/Vg5mNspZURWxCvsbFZZnIY7UjwE="></script>
-<script src="js/render/scene.js?v=0.3.1" integrity="sha256-dbb3u1tZI4USIDIFPmnQKwht/QYEssUnwpxTxln36jA= sha256-oSNBYQfkYbEMKcd9ZrWTw7D9BTgsKuLaQ8bEMenYTlw="></script>
-<script src="js/ui/glyphs.js?v=0.3.1" integrity="sha256-rMgt47jH4XrQYKf6Kw1LUtDR3kSUbp4LiuTiqRb5Eb0= sha256-0eTq6zLHGiDitpGlsFpWFW5OteFawgrr2jUbLlnPq0k="></script>
-<script src="js/ui/panels.js?v=0.3.1" integrity="sha256-0t0l1ZLiZ2ZrzZandyQfjeUBn5UekSOncEPfvn6yYBk= sha256-tXHGYW83hGPn71S4hy2hgsCwUI3et4HHGJ5duyvyQcs="></script>
-<script src="js/ui/talk.js?v=0.3.1" integrity="sha256-KPo/gv4V8Q6BlY+vQE0jzt8X3gxSy0rsQ316CmVeY2Y= sha256-SWuKclQPgxfAEIb6ZMHWSmqtUdIQP6acX+GTFhxVLU4="></script>
-<script src="js/ui/play.js?v=0.3.1" integrity="sha256-5dDodkbtLpS0+rlSQoG0NNzPIs9+Caebl+LhAObAbms= sha256-0THC1DLahXIGiuiV7DsX3hlmCyjTDLi2lN9oAOXTmNw="></script>
+<link rel="stylesheet" href="css/camp.css?v=0.4.0" integrity="sha256-irDhHMaOEBkoZvbe+G3YEibmpNxAXVHCQ15+tQLBk0Y= sha256-qObkFgUlgY4zOMbOzf4dpAkXjo8FeFZnGKNUxLHECnk=">
+<link rel="stylesheet" href="css/title.css?v=0.4.0" integrity="sha256-anSWmrbE+NYa2w2EoNun2A6aYLK8NYWun9AJdvGyGz4= sha256-/m2qEc8/4zZUV0E6vJnygCP1RfA/xge4exVlrNROlu8=">
+<link rel="stylesheet" href="css/stories.css?v=0.4.0" integrity="sha256-fxTR3HOUr1ZO+jGjF2iHfoOhDEnFX3x2lDbF7jdVH+k= sha256-T4LUhXtGRlFQGJOnoUusJS2fvo4Igzf2/WbcLH06FXk=">
+<script src="js/core/terrain.js?v=0.4.0" integrity="sha256-4DJWzDTFQaUMk67SehLWN2I6o4MLNNqd7cOCsCBxG5Q= sha256-zHUl3WhaVRLTK8xMPtdayw+8DNynWlzqnDE7ITB7+RI="></script>
+<script src="js/core/map.js?v=0.4.0" integrity="sha256-rYifEULtN89ImAEHe0+L/ycA2PQFyZRKusFTuf8Yf8s= sha256-Cbxh0WEMlcENFDb7dN2rGP4simegwvcsq2JBnNdwsGo="></script>
+<script src="js/core/company.js?v=0.4.0" integrity="sha256-g9wFlzP6ktMIdUzs+cRr9wXizNg7wqbT+FRq/ksoKto= sha256-USafOxSvdi1absbPnz/Kv2qq25uSpa6276Xcqj/KRcs="></script>
+<script src="js/core/craft.js?v=0.4.0" integrity="sha256-CouXSBccPU9WqNOEFktObgzNvmNLdM8qwfzCgN0G/zc= sha256-VnkxFXbQurZe/A3OV2iQo5q57n8guRT4m770L8OvFjQ="></script>
+<script src="js/core/wilds.js?v=0.4.0" integrity="sha256-nMKzi/qeC2sVNLGb9LiMBV22sP50/k513AYrqZeRTNI= sha256-UYCRNvb+srl51I8SHeIzPnNRTE4a8E3vQ1kaGA7e3NI="></script>
+<script src="js/core/trade.js?v=0.4.0" integrity="sha256-dkZHiEunX+dpJ/gIUn1pRHcNWFpsaT1Ga3rbuKDchXQ= sha256-7G7+RDxjq/EOTsLGJdSeUiPTyQ2s+0AAvYF5P51Wq9w="></script>
+<script src="js/core/camp.js?v=0.4.0" integrity="sha256-cuwqhHDgbWbOtgf0xiw7Payw7zGQX8oUuPTURrPUWUg= sha256-a75DtVkD3t+8gcTJ1BYmLKmQu4MatIdYDyLHhv9V4Qk="></script>
+<script src="js/art/architecture.js?v=0.4.0" integrity="sha256-256x+EcqmDY5DCdMtaHnS22w9KleAVqn8R241yaVkSk= sha256-HEefzlqSPIzEgssclwM8qe7uzEyN8Ja6SXfdKfQ8fhA="></script>
+<script src="js/art/ink.js?v=0.4.0" integrity="sha256-Mrt1St1gebp55Vr0dya/UwUpiPvzWdMvvt4te0OIKC4= sha256-lHtn4NHKN8M8kWtTU0x7gY8Tb0YhLBJQ6cdJfLIZy/o="></script>
+<script src="js/art/furniture.js?v=0.4.0" integrity="sha256-L6WurNjTOlhumMkhXm2Je0YCLRQE8PyqYgdG1iIXFug= sha256-kW1PyIyuE8AkiQ5DOFsXCVgzfqv9PNHhaswtdU18Hvk="></script>
+<script src="js/art/cast.js?v=0.4.0" integrity="sha256-hq2+fmBHPDc+lweEHbzJj/jBXN36nZ3MYmT08a7qcyw= sha256-dUjTlEi9Qycg+ZCslsm+c9TbjrZUpAdSdluxV1iYZG4="></script>
+<script src="js/art/seats.js?v=0.4.0" integrity="sha256-pZB5RdaCrrijoO6egO+4q05juLvWkuDdumqw7v2kHtc= sha256-EzkHT60E8frURmHWMQcmeM4gifJbLYH1eSTBSl+KWpY="></script>
+<script src="js/art/props.js?v=0.4.0" integrity="sha256-sPyT+o4279LCd1kNCXgVxwrefguM4gBaWpoprGNO9yY= sha256-4tzP2QgYWO7v3vSJbCzV1e+cXHgZOB6H6egdVmwJAxI="></script>
+<script src="js/art/caravan.js?v=0.4.0" integrity="sha256-q8GpmW6WWHkJiXBmkBNenlX550HGigad4z34lDPFZew= sha256-+eGT6Q2ddRrnlTnCgaGvLkSDrLVinqXf51njgSsta9o="></script>
+<script src="js/audio/music.js?v=0.4.0" integrity="sha256-SIEXQGcXDMuqI5ZtqdVGNpkrCWw7eus4OW5mrvw/bLs= sha256-tU2IE/PfVHqNPhmqq+X8wQmildLF3VjruxALtyxeTsQ="></script>
+<script src="js/render/land.js?v=0.4.0" integrity="sha256-6CczYCl81NWnilZtgWmvsvxN/XVh/I0SpRDxPOlD16M= sha256-YAodHkUaNhvL5lQ/Vg5mNspZURWxCvsbFZZnIY7UjwE="></script>
+<script src="js/render/scene.js?v=0.4.0" integrity="sha256-lAWujX0F7teUXHuGBN/iGk1AU09B+U07NdV7JFoqDfE= sha256-BmfSOTro7JP/J836T+HkZfYcjac4wdIY8Ma6MkIFSkg="></script>
+<script src="js/ui/glyphs.js?v=0.4.0" integrity="sha256-rMgt47jH4XrQYKf6Kw1LUtDR3kSUbp4LiuTiqRb5Eb0= sha256-0eTq6zLHGiDitpGlsFpWFW5OteFawgrr2jUbLlnPq0k="></script>
+<script src="js/ui/panels.js?v=0.4.0" integrity="sha256-NH5F0e2yiEC1zTeZoQoiYCS4defhkD07AMhaRqqTGmg= sha256-OB9oQXNiVjp6NnpZ2YRwT4AAQH2CYyakELudaGjKCNw="></script>
+<script src="js/ui/talk.js?v=0.4.0" integrity="sha256-7VQqdGYqEKkuFEUZs/j7o2yUddwHzS02YQdj7qc3hL0= sha256-8s5viS5b03N4eCidGN7RS3pOWdNVsuYB+RajOBXkiMY="></script>
+<script src="js/ui/stories.js?v=0.4.0" integrity="sha256-98oSDCYFvETO5XXEuNUzjdzaAT93jsJGYnjy+XTOKEQ= sha256-ap7AOMH+9lpTz8FLSa+PiEGABtsb/s9mBu63blWLLYk="></script>
+<script src="js/ui/play.js?v=0.4.0" integrity="sha256-JoeIJNAk9CtTOt9bKeJaoJtERASzWUjbXj5c8nb1y8s= sha256-I6iLExUAnGzLDiEdhy7S1hAj9/n4V78IG2mRusy6nGI="></script>
 </template>
 <script>
  // 配信版は新しい入口を確認し、検査を通った一式でだけゲームを始める。

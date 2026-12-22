@@ -57,7 +57,7 @@ function plan(read=file=>fs.readFileSync(path.join(root,file),'utf8')){
  change('index.html',html=>{
   html=once(html,/data-version="[^"]*"/,'data-version="'+version+'"');
   html=once(html,/<title>[^<]*<\/title>/,()=>'<title>LITTLE LIEVE — リーヴェの街角 ｜ '+title+'　v'+version+'</title>');
-  html=once(html,/(<small class="edition">[^<]*?)v[\d.]+/,(_,start)=>start+'v'+version);
+  html=once(html,/(<small class="edition">[^<]*?)v[\d.]+(?:「[^」]+」)?/,(_,start)=>start+label);
   return assets(html,version,read)
  });
  change('../assets/js/beyond.js',src=>once(src,/\{\s*title: 'LITTLE LIEVE',[^{}]*\}/,entry=>{
@@ -66,10 +66,8 @@ function plan(read=file=>fs.readFileSync(path.join(root,file),'utf8')){
   return once(entry,/updatedDate: '[^']*'/,"updatedDate: '"+date+"'")
  }));
  change('../beyond.html',src=>once(src,/src="assets\/js\/beyond\.js(?:\?beyond5=[^"]*)?"/,'src="assets/js/beyond.js?beyond5='+version+'"'));
- for(const file of ['README.md','VERIFICATION.md','docs/03_技術設計.md'])
+ for(const file of ['README.md','VERIFICATION.md','docs/00_開発方針.md','docs/02_開発ロードマップ.md','docs/03_技術設計.md'])
   change(file,src=>once(src,/正式開発版 v[\d.]+「[^」]+」/,()=>'正式開発版 '+label));
- for(const file of ['docs/00_開発方針.md','docs/02_開発ロードマップ.md'])
-  change(file,src=>once(src,/\[正式開発版 v[\d.]+/,'[正式開発版 v'+version));
  change('docs/01_ゲームコンセプト.md',src=>once(src,/(## 今遊べること[^\n]*（v)[\d.]+）/,(_,start)=>start+version+'）'));
  const changes=new Map();
  for(const [file,after] of files){

@@ -254,6 +254,38 @@ const Scene=(()=>{
   a.addColorStop(0,c);a.addColorStop(1,'#ef732200');
   rect(x-r,y-r,2*r,2*r,a)
  }
+ // 初夜の光は外側を藍色に落とし、火の周りにだけ琥珀色を残す。
+ // 鍋の湯気と火の粉は実時間。停止中も商い・足取りの時計には触れない。
+ function firelight(g,c,fire,t,hits){
+  const {x,y}=fire;
+  const shade=g.createRadialGradient(x,y-10,26,x,y-10,max(102,min(c.w*.46,c.h)));
+  shade.addColorStop(0,'#211e4b00');shade.addColorStop(.45,'#1a194e46');shade.addColorStop(1,'#0d113ac4');
+  rect(c.l,c.top,c.w,c.h,shade);
+  const flicker=sin(t*8)*.5+cos(t*5)*.28+sin(t*13)*.22;
+  g.globalCompositeOperation='screen';
+  glow(g,x,y-2,76+flicker*4,'#ff782328');
+  glow(g,x,y,21+flicker*3,'#ff651462');
+  // 火明かりの縁から草むらへ。ときどき、蛍が瞬く。
+  for(let i=0;i<19;i++){
+   const a=R(x+cos(i*2.4)*(67+i%5*14)+sin(t+i)*6);
+   const b=R(y-8+sin(i*2.4)*(39+i%3*15)+cos(t*1.3+i)*4);
+   const flash=sin(t*1.7+i*8);
+   if(flash<0)continue;
+   g.globalAlpha=flash;
+   glow(g,a,b,8,'#ffd2418c');
+   star(a,b,flash>.95?1:0,'#ffef84')
+  }
+  for(let i=0;i<18;i++){
+   const u=(t*(.29+.04*(i%4))+i*.618)%1;
+   const a=R(x+(i%2?1:-1)*(11+sin(i*11)*5)+u*(9+sin(i+t*3)*13));
+   const b=R(y-4-u*(38+i%5*8));
+   if(hits.some(h=>h.f&&abs(a-h.u)<10&&abs(b-h.v+16)<12))continue;
+   g.globalAlpha=clamp((1-u)*4)*(.82+.17*sin(t*9+i));
+   glow(g,a,b,4,'#ff6033a8');
+   rect(a,b,1,u<.54?2:1,u<.6?'#ffec89':'#ff9a44')
+  }
+  g.globalAlpha=1;g.globalCompositeOperation='source-over'
+ }
  function covers(p,q){
   if(!q||q===p)return false;
   const w=p.k==='tree'?24:p.k==='royal'?45:tent(p.k)||p.k==='wagon'?36:18;
@@ -298,12 +330,88 @@ const Scene=(()=>{
    Seats.draw(g,chair.k,chair.s,chair.r,f.who,t,posture,f.task!=='rise',dx,dy);
    return
   }
-  People.draw(g,f.who,t+f.id*.27,f.dir,f.act);
+  People.draw(g,f.who,(hit.idleTime??t)+f.id*.27,hit.dir||f.dir,f.act);
   if(f.bowl){
    const d=f.dir==='left'?-5:5;
    oval(d,-8,4,2,'#542d38');oval(d,-9,4,2,'#fff5c3');oval(d,-9,3,1,'#e89437');
    dot(d,-12-R(sin(t*7)),'#fffeed')
   }
+ }
+ // 旅人が実際に鍋へ向かってから着席するまで、器の絵で視線を導く。
+ function firstGuest(g,hit,t){
+  const {f}=hit,served=f.bowl;
+  const x=hit.u+(hit.dx||0),y=R(hit.v+(hit.dy||0)-40+sin(t*5)*1.3);
+  const ink='#4c2b35',paper='#fff4d2';
+  diamond(x,y+8,5,6,ink);oval(x,y,12,10,ink);
+  diamond(x,y+8,4,4,paper);oval(x,y,11,9,paper);
+  oval(x,y+2,6,4,ink);oval(x,y+2,5,3,'#be6335');
+  oval(x,y,7,3,ink);oval(x,y,6,2,'#ffc566');oval(x,y,5,1,'#ee7629');
+  rect(x-3,y,2,1,'#fff6b4');dot(x+1,y-1,'#569a42');
+  rect(x-2,y+4,5,1,'#ffbd73');
+  for(const d of [-1,1]){
+   const dx=x+d*2+R(sin(t*7+d));
+   rect(dx,y-6,1,2,'#b27e5c');dot(dx-1,y-7,'#d3a47b');
+   if(served){star(x+d*12,y-6,3,'#ffe373');star(x+d*12,y-6,1,'#ffffff')}
+  }
+ }
+ function heartAt(x,y){
+  for(let i=0;i<8;i++){
+   const r=[3,4,5,4,3,2,1,0][i];
+   rect(x-r,y+i,r*2+1,1,'#802439');
+   if(r>0)rect(x-r+1,y+i,r*2-1,1,i<3?'#ff9290':'#ed425b')
+  }
+  rect(x-1,y,3,1,'#802439');dot(x,y+1,'#802439');dot(x-2,y+1,'#fff7d0')
+ }
+ // 初めての精算だけ、ひと口目の喜びと銀貨の照りを実時間で見せる。
+ function firstCoin(g,a,u,hits,popups,c){
+  const {x,y}=a;
+  const ink='#41283a',cream='#fff7bb';
+  if(x<c.l-22||x>c.l+c.w+22||y<c.top||y>c.top+c.h+45)return;
+  const side=a.side??=(x+55>c.l+c.w||x-55>=c.l&&hits.some(z=>z.f&&abs(z.u-x-34)<23&&abs(z.v-y+24)<22)?-1:1);
+  const cx=x+side*34,cy=max(c.top+12,R(y-26-min(1,u*5)*8-u*8));
+  popups.push({x:cx-10,y:cy});
+  g.globalAlpha=clamp((1-u)*5);
+  if(a.first.task==='eat')heartAt(x,R(y-37+sin(u*18)*1.5));
+  // 金糸を縫った小さな飾り枠。
+  for(const [r,color] of [[0,ink],[1,'#ffc76e'],[2,'#163c40']]){
+   rect(cx-19+r,cy-7+r,39-2*r,15-2*r,color);
+   rect(cx-16+r,cy-10+r,33-2*r,21-2*r,color)
+  }
+  oval(cx-9,cy,6,6,'#787da7');oval(cx-9,cy-1,6,5,'#fff9e8');
+  oval(cx-9,cy-1,5,4,'#adc6de');diamond(cx-9,cy-1,3,4,'#7384ad');
+  diamond(cx-9,cy-2,2,3,'#fff8dd');star(cx-13,cy-5,2,'#ffffff');
+  g.font='bold 13px Georgia';g.fillStyle=cream;g.fillText('+'+a.value,cx-1,cy+4,15);
+  for(let i=0;i<7;i++){
+   const p=(i*.67+u*2)%1;
+   star(cx+cos(i*2.4)*(21+p*6),cy+sin(i*2.4)*(11+p*5)-p*4,R(sin(p*3.14)*2),cream)
+  }
+ }
+ // 記録当時の敷地を復元する。移設・撤去後の物件や選択中の道具とは独立。
+ function landmark(g,m,age){
+  const p=Ground.make(m.k,I(m.cell),J(m.cell),m.r),{x,y,w,h}=p;
+  const corners=[point(p.i-.5,p.j-.5),point(p.i+w-.5,p.j-.5),
+   point(p.i+w-.5,p.j+h-.5),point(p.i-.5,p.j+h-.5)];
+  const ink='#462539',gold='#ffb859',ivory='#fff9c7';
+  g.globalAlpha=clamp((5-age)*2);
+  glow(g,x,y,38,'#ffb03f72');
+  for(let i=0;i<4;i++){
+   const a=corners[i],b=corners[(i+1)%4];
+   line(a.x,a.y-1,b.x,b.y-1,ink,1,3);
+   line(a.x,a.y,b.x,b.y,ivory)
+  }
+  for(const a of corners){
+   diamond(a.x,a.y,4,3,ink);diamond(a.x,a.y,3,2,gold);dot(a.x-1,a.y-1,ivory)
+  }
+  const top=R(y-(p.k==='hearth'?52:41)+sin(age*4)*2);
+  for(let i=y-3;i>top+12;i-=4)rect(x-1,i,2,2,ivory);
+  diamond(x,y,5,3,ink);diamond(x,y,4,2,ivory);
+  glow(g,x,top,24,'#ffdb698c');
+  for(const [r,color] of [[0,ink],[1,gold],[3,'#164146']]){
+   diamond(x,top+4,11-r,13-r*2,color);oval(x,top,10-r,10-r,color)
+  }
+  star(x,top,5,gold);star(x,top,3,ivory);
+  for(const d of [-1,1])star(x+d*15,top+d*3,2,ivory);
+  g.globalAlpha=1
  }
  // 光は一枚に重ね、強度の上限を決めてからスクリーン合成する。
  const lightSheet=Ink.canvas(1,1);
@@ -313,6 +421,19 @@ const Scene=(()=>{
   ctx.resetTransform();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   ctx.clearRect(0,0,c.w,c.h);use(ctx);
   ctx.translate(-c.l,-c.top);return ctx
+ }
+ // 炎の明滅で伸び縮みする影。重なる影は一度だけ暗くし、人物や手前の建物には被せない。
+ function castShadows(g,c,fire,rows,t){
+  const layer=buffer(lightSheet,c),length=1.13+.04*sin(t*4)+.025*cos(t*9);
+  for(const {x,y,f} of rows){
+   if(f?.task!=='night'&&!(f?.who===3&&f.task==='work'))continue;
+   const dx=x-fire.x,dy=2*(y-fire.y),r=Math.hypot(dx,dy)||1;
+   layer.save();layer.translate(x,y);
+   layer.transform(dy/r,-dx/(2*r),-dx*length/r,-dy*length/(2*r),0,0);
+   People.draw(layer,f.who,t,f.dir,'idle');layer.restore()
+  }
+  layer.globalCompositeOperation='source-in';rect(c.l,c.top,c.w,c.h,'#20183d7e');use(g);
+  g.drawImage(lightSheet,c.l,c.top)
  }
  function lamplight(g,hits,c,t,night){
   if(!night)return;
@@ -373,13 +494,14 @@ const Scene=(()=>{
   return [R(x),R(y)]
  }
  function draw(g,e,t){
-  const {cam:c,world:w,quiet}=e,s=w.s,b=w.b,h=Camp.hour(s.time);
+  const {cam:c,world:w,fireside}=e,s=w.s,b=w.b,h=Camp.hour(s.time),quiet=e.quiet||fireside;
+  const now=performance.now(),ambience=fireside?now/1000:t,fire=w.fire;
   const dusk=clamp(1-abs(17.7-h)/2.5)+clamp(1-abs(6-h)/1.5)*.62;
   const night=max(clamp((h-17)/3),clamp((7.25-h)/2.6));
   const focus=quiet?null:e.ghost||e.hover;
   const visible=(x,y)=>abs(x-c.x)<c.w/2+60&&abs(y-c.y)<c.h/2+94;
   use(g);g.save();g.translate(-c.l,-c.top);
-  Land.draw(g,c,t);wildflowers(g,s,b,visible);stumps(g,s,visible);
+  Land.draw(g,c,ambience);wildflowers(g,s,b,visible);stumps(g,s,visible);
   const rows=[],lights=[],hits=e.hits=[],seated=new Map(),beds=new Set();
   const company=[...s.roster,s.horse];
   const watch=company.find(f=>!quiet&&f.id===e.person);
@@ -393,7 +515,7 @@ const Scene=(()=>{
    if(visible(x,y)){
     const cook=f.who===3&&f.task==='work';
     const reach=cook&&f.act==='serve'?clamp(min(f.until-t,t+1.25-f.until)*4):0;
-    const rear=(cook||f.task==='receive')&&w.fire.r>=2;
+    const rear=(cook||f.task==='receive')&&fire.r>=2;
     const receive=rear&&f.task==='receive'?clamp(min(f.until-t,t+.85-f.until)*5):0;
     const direction=f.dir==='right'?1:-1;
     const [hand,offset]=f.who===3?
@@ -403,6 +525,7 @@ const Scene=(()=>{
    }
   }
   for(const p of b.paths.values())if(visible(p.x,p.y))g.drawImage(sprite(p,false,0),p.x-56,p.y-90);
+  if(fireside)castShadows(g,c,fire,rows,ambience);
   const counts=!quiet&&e.flow&&(e.flow===2?s.previous:s.tracks);
   if(counts)visitMap(g,counts,c);
   if(!quiet&&e.harvest)region(g,{...e.harvest,off:e.unmark},c);
@@ -417,9 +540,9 @@ const Scene=(()=>{
    if(watch){origin=watch.at;route=watch.path}
    else if(e.ghost&&!e.error&&e.previewPath){
     origin=e.previewPath.start;route=e.previewPath.steps
-   }else if(w.fire&&!e.ghost){
+   }else if(fire&&!e.ghost){
     const chair=e.sel;
-    origin=door(w.fire);
+    origin=door(fire);
     if(chair&&seat(chair.k)){
      const a=b.seatPoint(chair,origin);
      if(a!==undefined)route=b.routes(origin).path(a)
@@ -436,7 +559,11 @@ const Scene=(()=>{
   }
   // 奥の欄干は地面と一緒に焼き込み、手前の欄干だけを通行人の後に重ねる。
   rows.push({rail:true,z:e.journey?1:-45});
-  const now=performance.now(),landing=new Map();
+  const landing=new Map();
+  const circle=fireside?[fire,...rows.filter(row=>row.f?.task==='night'||row.f?.who===3)]:null;
+  const first=!quiet&&s.open&&!s.total.food&&s.roster.find(f=>f.visitor&&f.seat&&!f.paid);
+  const diner=first||(!quiet&&e.effects.find(a=>a.first?.task==='eat')?.first);
+  const mealSpot=diner&&e.auto?w.position(diner):null;
   // 置いた直後の物は、少し上から地面に収まる。入力は待たせない。
   if(!quiet)for(const a of e.effects)if(a.placed&&now-a.time<210)landing.set(a.id,R(-4*(1-max(0,now-a.time)/210)**2));
   for(const row of rows.sort((a,z)=>a.z-z.z)){
@@ -446,15 +573,21 @@ const Scene=(()=>{
    if(f){
     shadow(g,x,y,f.who===8?19:7,dusk);
     const hit={f,u:x,v:y};
+    if(fireside&&f.task==='night'){
+     hit.idleTime=ambience;
+     if(x===fire.x&&y<fire.y)hit.dir='down'
+    }
     g.save();g.translate(x,y);actor(g,hit,t);g.restore();hits.push(hit);continue
    }
    const {k,r}=p;
    const lit=(k==='guest'?beds.has(p.id):night>.15);
-   const img=sprite(p,lit,t),patron=seated.get(p.id);
+   const img=sprite(p,lit,ambience),patron=seated.get(p.id);
    const tall=height[k]>=30;
    const behind=focus&&b.obj(focus.a)!==p&&covers(p,focus);
-   const hide=!quiet&&tall&&((e.auto&&(behind||covers(p,e.sel)))||covers(p,watched));
-   const opacityNow=opacity(p,hide,now,quiet);
+   const hide=tall&&(fireside?p!==fire&&circle.some(q=>covers(p,q)):
+    !quiet&&((e.auto&&(behind||covers(p,e.sel)))||covers(p,watched)));
+   const shade=mealSpot&&tall&&p!==fire&&covers(p,mealSpot);
+   const opacityNow=opacity(p,hide||shade,now,quiet&&!fireside);
    g.globalAlpha=!quiet&&p===e.moving ? .24 : opacityNow;
    if(patron){
     const loc=w.position(patron),dx=R(loc.x-x),dy=R(loc.y-y);
@@ -503,8 +636,8 @@ const Scene=(()=>{
     const {x,y}=w.position(f);glow(layer,x,y-13,24,'#ffc88134')
    }
    for(let i=0;i<110;i++){
-    const x=R(462*cos(15*i)+9*sin(t+i)),y=R(249*sin(73*i)+6*cos(t*2+i));
-    if(sin(i+t*2)>.27){star(x,y,1,'#ffe77a');glow(layer,x,y,7,'#ffd44f8f')}
+    const x=R(462*cos(15*i)+9*sin(ambience+i)),y=R(249*sin(73*i)+6*cos(ambience*2+i));
+    if(sin(i+ambience*2)>.27){star(x,y,1,'#ffe77a');glow(layer,x,y,7,'#ffd44f8f')}
    }
    layer.globalAlpha=1;use(g);
    g.globalCompositeOperation='screen';g.globalAlpha=.86;
@@ -514,11 +647,12 @@ const Scene=(()=>{
   g.globalCompositeOperation='lighter';
   for(const {p,alpha} of lights){
    g.globalAlpha=alpha;
-   if(p.k==='hearth'||p.k==='fire')glow(g,p.x,p.y-6,44+R(sin(t*8)*3),'#ff761927');
+   if(p.k==='hearth'||p.k==='fire')glow(g,p.x,p.y-6,44+R(sin(ambience*8)*3),'#ff761927');
    if(p.k==='lamp'){g.globalAlpha=night*alpha;star(p.x,p.y-21,3,'#fff5b5')}
   }
   g.globalAlpha=1;g.globalCompositeOperation='source-over';
   lamplight(g,hits,c,t,night);
+  if(fireside)firelight(g,c,fire,ambience,hits);
   if(counts)labels(g,counts);
   if(!quiet&&s.marks.length)flags(g,s,b,t,visible);
   if(!quiet){
@@ -526,12 +660,7 @@ const Scene=(()=>{
    const heart=!e.journey&&(s.horse.loved>s.time||e.pat>now);
    if(heart){
     const loc=w.position(s.horse),x=R(loc.x),y=R(loc.y-54+sin(now/195)*2);
-    for(let i=0;i<8;i++){
-     const r=[3,4,5,4,3,2,1,0][i];
-     rect(x-r,y+i,r*2+1,1,'#802439');
-     if(r>0)rect(x-r+1,y+i,r*2-1,1,i<3?'#ff9290':'#ed425b')
-    }
-    rect(x-1,y,3,1,'#802439');dot(x,y+1,'#802439');dot(x-2,y+1,'#fff7d0')
+    heartAt(x,y)
    }
    if(selected&&!ghost){highlight(selected,'#ffda5926','#fff5aa');mark(b,selected)}
    if(focus){
@@ -571,10 +700,15 @@ const Scene=(()=>{
    }
   }
   const popups=[];
+  if(first){
+   const guest=hits.find(h=>h.f===first);
+   if(guest)firstGuest(g,guest,t)
+  }
   if(!quiet)for(const a of e.effects){
-   const u=(performance.now()-a.time)/1300;if(u>1)continue;
+   const u=(now-a.time)/(a.first?3400:1300);if(u>1)continue;
    if(u<0)continue;
-   if(a.value)proceeds(g,a,u,hits,popups,c);
+   if(a.first)firstCoin(g,a,u,hits,popups,c);
+   else if(a.value)proceeds(g,a,u,hits,popups,c);
    else if(a.gain)gains(g,a,u);
    else if(a.placed)settle(g,a,u);
    else if(a.mark!==undefined){
@@ -588,6 +722,7 @@ const Scene=(()=>{
    }
    g.globalAlpha=1
   }
+  if(!quiet&&e.landmark&&now-e.landmark.time<5000)landmark(g,e.landmark,(now-e.landmark.time)/1000);
   g.restore()
  }
  return {draw,icon,pick,height}

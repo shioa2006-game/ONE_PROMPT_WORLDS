@@ -12,7 +12,6 @@ const Panels=(()=>{
  const left=(t,now)=>{const h=(t-now)/4;return h<=.05?'まもなく':h<1?'あと1時間足らず':'あと約'+Math.round(h)+'時間'};
  const unit=g=>Craft.units[g]||'';
  const amount=o=>Object.entries(o||{}).filter(([,n])=>n).map(([g,n])=>Craft.names[g]+n).join('・');
- const why={blocked:'鍋の前がふさがっていた',food:'食材が切れていた',far:'席まで遠かった',full:'満席だった',seat:'座れる席がなかった'};
 
  // 建築の一覧。知らない作り方は並べず、棚ごとの残りの数だけを示す。
  function listed(w,k){
@@ -68,7 +67,8 @@ const Panels=(()=>{
    if(Object.keys(short).length)need+='<p class="lack">足りない：'+Object.entries(short).map(([g,n])=>Craft.names[g]+n+'（'+(Craft.sources[g]||'')+'）').join('、')+'</p>';
    else need+='<p class="ok">撤去すると、使った素材が荷馬車に戻ります。</p>'
   }else need='<p class="lack">持参品はすべて置きました。置いたものを選ぶと移動できます。</p>';
-  return '<h3>'+esc(Craft.title(k))+'<small>'+size+'</small></h3><p class="use">'+esc(Ground.specs[k][4])+'</p>'+need
+  const use=k==='fire'&&!w.fire?'暖を取る火。置いたあと「見る」で選び、調理鍋をかけると営業できます。':Ground.specs[k][4];
+  return '<h3>'+esc(Craft.title(k))+'<small>'+size+'</small></h3><p class="use">'+esc(use)+'</p>'+need
  }
 
  // 資材：荷馬車の倉庫、持参品、加工、荷駄隊、テオの店、朝の仕入れ。
@@ -127,20 +127,30 @@ const Panels=(()=>{
   if(!theo||!s.shop)return html+'<p>'+esc(Trade.absence(w))+'</p><p class="note">テオが立ち寄ったときに、木材・布・鉄・食材・苗木を買えます。素材の買い取りもしてくれます。</p></section>';
   return html+'<p>テオが荷を広げています。取引のあいだは時間が止まります。</p>'+act('shop','品物を見る','', 'gold')+'</section>'
  }
- function farm(s){
-  const n=s.farmTarget??Trade.farmTarget;
-  // 設定はすぐ反映され、代金は翌朝6時に補った分だけ払う。今の残りでの見込みを添える。
-  const next=Math.floor(s.time/96+1)*96,need=Math.max(0,n-s.stock.food);
-  return '<section><h3>'+G('food',24)+'朝の仕入れ</h3><div class="row">'+act('farm',(s.farm?'✔ ':'')+'毎朝受け取る','',s.farm?'on':'',s.farm?'受け取らないに切り替え':'毎朝受け取るに切り替え')+
-   '<span>食材の残り <b>'+s.stock.food+'</b>食分</span></div>'+
-   '<div class="stepper">'+act('farmTarget','−4食','-4','','4食分減らす')+'<b>'+n+'食</b>'+act('farmTarget','＋4食','4','','4食分増やす')+'<span>まで毎朝補う</span></div>'+
-   '<p class="note">'+(s.farm?'次の仕入れは '+when(next)+'。'+(need?'今の残りなら'+need+'食分・銀貨'+need*Trade.farmPrice+'枚。':'今の残りなら仕入れはありません。'):'いまは受け取っていません。')+
-   '毎朝6時、川上の村から'+n+'食分まで補い、補った分だけ払います（1食分 銀貨'+Trade.farmPrice+'枚）。スープ一杯に1食分。余っても傷みません。</p></section>'
+ function foodStock(w){
+  const food=w.s.stock.food,available=w.availableFood(),t=w.s.trip;
+  let html='<p class="sum">倉庫 '+food+'食　予約済み '+(food-available)+'食　<b>使える分 '+available+'食</b></p>';
+  if(t?.buy?.food){
+   const phase={wait:'出発前',out:'往路',away:'買い付け中',back:'帰り道',unload:'荷下ろし中'};
+   html+='<p class="note">荷駄隊の食材 '+esc(t.buy.food)+'食分（'+phase[t.phase]+'）は入庫後に使えます。</p>'
+  }
+  return html
+ }
+ function farm(w){
+  const s=w.s,{target,n,need,cost}=Trade.farmOrder(s),next=Math.floor(s.time/96+1)*96;
+  const preview=!s.farm?'毎朝の受け取りを止めています。':!target?'目標が0食のため仕入れはありません。':
+   '次回 '+when(next)+'<br>今の在庫と所持金なら'+(!need?'仕入れはありません。':
+    !n?'銀貨が足りず仕入れられません。':n+'食分・銀貨'+cost+'枚。'+(n<need?'所持金の範囲で補います。':''));
+  return '<section id="farmSettings"><h3>'+G('food',24)+'朝の仕入れ</h3>'+foodStock(w)+
+   '<div class="row">'+act('farm',(s.farm?'✔ ':'')+'毎朝受け取る','',s.farm?'on':'',s.farm?'受け取らないに切り替え':'毎朝受け取るに切り替え')+
+   '<span>1食分 銀貨'+Trade.farmPrice+'枚</span></div>'+
+   '<div class="stepper">'+act('farmTarget','−4食','-4','','4食分減らす')+'<b>'+target+'食</b>'+act('farmTarget','＋4食','4','','4食分増やす')+'<span>まで毎朝補う</span></div>'+
+   '<p>'+preview+'</p><p class="note">朝6時、川上の村から倉庫の食材を目標まで補い、補った分だけ払います。予約分も倉庫に含みます。スープ一杯に1食分。余っても傷みません。</p></section>'
  }
  function stock(w,draft){
   const s=w.s;
   return '<section><h3>'+G('stock',24)+'荷馬車の倉庫</h3>'+goods(s)+'<p class="note">素材は荷馬車にまとめて置き、建築・加工・取引に使います。品物に指を置くと入手方法が分かります。</p></section>'+
-   '<section><h3>持参品</h3>'+carried(s)+'</section>'+farm(s)+mill(w)+shop(w)+trip(w,draft)
+   '<section><h3>持参品</h3>'+carried(s)+'</section>'+farm(w)+mill(w)+shop(w)+trip(w,draft)
  }
 
  // 仲間：開拓団と旅人。
@@ -151,22 +161,30 @@ const Panels=(()=>{
  }
 
  // 経営：売上と仕入れ、投資と素材の購入を分けて、所持金の増減に二重に数えない。
+ function supply(w){
+  const s=w.s,short=s.open&&!w.pantry(),buy=Trade.room(w,'food','buy');
+  const heading=short?s.stock.food?'予約分のみ':'食材切れ':'食材';
+  const reasons=Talk.reasons(s.tracks).map(([k,n])=>Talk.why[k]+' '+n+'人').join('・');
+  return '<section><h3>'+G('food',24)+heading+'<small>朝の仕入れ　'+(s.farm?(s.farmTarget??Trade.farmTarget)+'食まで':'停止中')+'</small></h3>'+
+   foodStock(w)+'<div class="row">'+act('toFarm','朝の仕入れを見る','',short?'gold':'')+
+   (buy.n?act('shop','テオの店へ','','','今は食材を'+buy.n+'食分まで買えます'):'')+'</div>'+
+   '<p>今日の食事 '+s.today.food/8+'杯　見送り '+s.tracks.missed+'人</p>'+
+   (reasons?'<p class="note">見送りの内訳　'+reasons+'</p>':'')+'</section>'
+ }
  function money(w){
   const s=w.s,values=[s.today,s.yesterday,s.total];
   const sign=n=>n>0?'+'+n:n<0?'−'+(-n):'0';
   const sales=q=>q.food+q.stay+(q.sales||0),op=Camp.profit;
   const invest=q=>q.build-q.refund,net=q=>op(q)-invest(q)-(q.goods||0);
   const row=(title,fn,cls='')=>'<tr class="'+cls+'"><th>'+title+'</th>'+values.map(v=>'<td>'+(v?fn(v):'—')+'</td>').join('')+'</tr>';
-  let html='<table class="ledger"><tr><th>銀貨</th><th>今日</th><th>昨日</th><th>累計</th></tr>'+
+  let html=supply(w)+'<table class="ledger"><tr><th>銀貨</th><th>今日</th><th>昨日</th><th>累計</th></tr>'+
    row('　スープ',q=>q.food,'sub')+row('　宿泊',q=>q.stay,'sub')+row('　素材の売却',q=>q.sales||0,'sub')+
    row('売上',sales,'sum')+row('食材などの仕入れ',q=>sign(-q.supply))+row('営業利益',q=>sign(op(q)),'total')+
    row('建築への投資',q=>sign(-invest(q)))+row('素材の購入',q=>sign(-(q.goods||0)))+row('所持金の増減',q=>sign(net(q)),'total')+'</table>';
   html+='<p>所持金 <b>'+s.cash+'枚</b>　（開拓資金 '+s.fund+'枚から）</p>';
-  html+='<p>今日の食事 '+s.today.food/8+'杯　宿泊 '+s.today.stay/16+'人　食材の残り '+s.stock.food+'食分</p>';
+  html+='<p>今日の宿泊 '+s.today.stay/16+'人　客用テント　'+(Talk.lodging(w)||'未設置')+'</p>';
   const fame=Math.round(s.fame);
   html+='<div class="fame"><span>評判</span><span class="meter"><i style="width:'+fame+'%"></i></span><b>'+fame+'</b></div><p class="note">居心地のよい席で食べた人、朝まで泊まった人が噂を広め、街道から立ち寄る旅人が増えます。見送った人がいると少し下がります。</p>';
-  const reasons=Object.entries(s.tracks.why||{}).filter(([,n])=>n);
-  html+='<h3>今日の見送り '+s.tracks.missed+'人</h3>'+(reasons.length?'<ul class="why">'+reasons.map(([k,n])=>'<li>'+why[k]+'<b>'+n+'</b></li>').join('')+'</ul>':'<p class="note">食事を希望して、案内できなかった人はいません。</p>');
   if(s.total.aid)html+='<p class="note">王国の開拓支援で届いた食材　累計 '+s.total.aid+'食分</p>';
   html+='<p class="note">建築への投資は、建てるときに払った銀貨から撤去で戻った分を引いた額です。素材の消費は銀貨に含めず、資材の数で管理します。日付は朝6時に変わります。</p>';
   return html
@@ -175,8 +193,7 @@ const Panels=(()=>{
  // 旅日誌：ひらめきの記録、テオ、キャンプの便り。
  function journal(w,opened){
   const s=w.s,t=s.theo;
-  let html='';
-  if(s.advice)html+='<div class="row">'+act('letter','テオからの相談を読む','', 'gold')+'</div>';
+  let html=Stories.list(s,true);
   html+='<h3>'+G('spark',24)+'ひらめきの記録</h3>';
   const fresh=f=>!f.seen||opened?.has(f.id);
   html+=s.finds.length?s.finds.map(f=>'<article class="record'+(fresh(f)?' unseen':'')+'">'+face(f.who,true,64)+'<div><div class="date">'+f.day+'日目 '+f.at+'　'+names[f.who]+
@@ -184,7 +201,7 @@ const Panels=(()=>{
    '</div><small>きっかけ：'+esc(f.cause)+'</small></div></article>').join(''):'<p class="note">新しい作り方を思いついたら、ここに残ります。</p>';
   if(t.visits)html+='<h3>行商人 テオ</h3><p>立ち寄り '+t.visits+'回　食事 '+t.meals+'杯　泊まった夜 '+t.stays+'回</p>'+t.memories.map(a=>'<div class="date">'+a.day+'日目　'+esc(a.text)+'</div>').join('');
   if(!s.open)html+='<p>開拓団は王国から授かった領地に到着しました。いまは朝の設営中です。</p>';
-  if(s.events.length)html+='<h3>キャンプの便り</h3>'+s.events.map(a=>'<article class="record">'+face(a.who,a.important,48)+'<div><div class="date">'+a.day+'日目　'+a.at+'　'+names[a.who]+'</div>'+esc(a.text)+'</div></article>').join('');
+  if(s.events.length)html+='<h3>キャンプのひとこと</h3>'+s.events.map(a=>'<article class="record">'+face(a.who,a.important,48)+'<div><div class="date">'+a.day+'日目　'+a.at+'　'+names[a.who]+'</div>'+esc(a.text)+'</div></article>').join('');
   return html
  }
 
@@ -202,7 +219,7 @@ const Panels=(()=>{
    deals('buy',g)+'</td></tr>').join('');
   const sell=Craft.goods.filter(g=>p[g][2]&&s.stock[g]).map(g=>'<tr><th>'+G(g,24)+Craft.names[g]+'</th><td>'+p[g][2]+'枚</td><td>手持ち'+s.stock[g]+'</td><td>'+
    deals('sell',g)+'</td></tr>').join('');
-  const patterns=shop.patterns.map(k=>'<tr><th>'+art(k,48,36)+esc(Craft.title(k))+'の型紙</th><td>'+Trade.pattern+'枚</td><td></td><td>'+act('pattern','型紙を買う',k)+'</td></tr>').join('');
+  const patterns=Trade.patterns(w).map(k=>'<tr><th>'+art(k,48,36)+esc(Craft.title(k))+'の型紙</th><td>'+Trade.pattern+'枚</td><td></td><td>'+act('pattern','型紙を買う',k)+'</td></tr>').join('');
   return '<article class="speech small">'+face(4,true)+'<div><h2>テオ <small>旅の行商人</small></h2><p>峠の向こうの品を少しね。要らない素材があれば、引き取るよ。</p></div></article>'+
    (note?'<p class="result'+(note.warn?' warn':'')+'" role="status">'+esc(note.text)+'</p>':'')+
    '<h3>買う</h3><table class="order">'+buy+patterns+'</table>'+
@@ -221,5 +238,5 @@ const Panels=(()=>{
    rest.slice(0,3).map(q=>'<button class="more" data-act="recipe" data-arg="'+q.items[0]+'">'+G('spark',16,'mini')+'ほかのひらめき　'+q.items.map(Craft.title).join('・')+'</button>').join('')+
    (rest.length>3?'<button class="more" data-act="tab" data-arg="journal">ほか '+(rest.length-3)+'件は旅日誌に</button>':'')
  }
- return {esc,act,face,art,when,shelves,items,detail,stock,people,money,journal,market,finding,amount,why}
+ return {esc,act,face,art,when,shelves,items,detail,stock,people,money,journal,market,finding,amount}
 })();
