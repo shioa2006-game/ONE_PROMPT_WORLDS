@@ -717,5 +717,19 @@ window.OPW_GAMES = [
     ai: 'Claude Opus 5.6',
     createdDate: '2026-12-22',
     accent: '#ff9a52'
+  },
+  {
+    title: 'ほねおこし',
+    subtitle: '― 眠る竜の背をころがって ―',
+    genre: '発掘・ころがりアクション',
+    description: '土の中に眠る、大きな竜の背骨。つるはしで掘りだしたら、アンモナイトの殻にくるまって、その上を転がろう。骨は一本ずつちがう音で鳴り、灯りがともる。速く転がれば、演奏も速くなる。竜を起こしに、地の底へ。',
+    path: 'game52/index.html',
+    thumbnail: 'assets/thumbs/game52.webp',
+    thumbnailSmall: 'assets/thumbs/game52-640.webp',
+    thumbnailAlt: '夕焼けの丘から地中へつづく竜の背骨の上を、アンモナイトの殻が転がり、通った骨が金色に光って音符が舞う『ほねおこし』のプレイ画面。',
+    controls: 'マウス＋キーボード',
+    ai: 'Claude Opus 5.6',
+    createdDate: '2026-12-23',
+    accent: '#d8a4e6'
   }
 ];

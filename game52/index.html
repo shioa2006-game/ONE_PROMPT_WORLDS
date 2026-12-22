@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ほねおこし ― 眠る竜の背をころがって ―</title>
+<meta name="description" content="土を掘って竜の背骨を出し、その上をころがって鳴らし、灯す。地の底に眠る竜を起こす物語。">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div id="hud" class="hide">
+    <div id="spine">
+      <div class="sp-head"><span id="spName"></span><span id="spCount"></span></div>
+      <canvas id="spCv" width="1240" height="92"></canvas>
+      <div id="goal"></div>
+    </div>
+    <div id="amber"><canvas id="ambIcon" width="52" height="52"></canvas><b id="ambN">0</b><div id="ambBar"><i></i></div><small id="ambLv"></small></div>
+    <div id="palRow"></div>
+    <div id="keys"></div>
+    <div id="chain"></div>
+    <div id="hint"></div>
+  </div>
+  <div id="card"><small></small><b></b><span></span></div>
+  <div id="toast"></div>
+  <div id="story"></div>
+  <div id="title" class="screen">
+    <canvas id="logo"></canvas>
+    <p class="sub">掘って、ころがって、骨を鳴らす。<br>地の底で眠る竜を、起こしにいこう。</p>
+    <div class="menu" id="titleMenu"></div>
+    <p class="foot">マウスとキーボードで遊びます　／　音あり推奨</p>
+  </div>
+  <div id="panel" class="screen hide"></div>
+  <div id="err" class="hide"></div>
+</div>
+<script src="js/util.js"></script>
+<script src="js/text.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/art.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/view.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ending.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
