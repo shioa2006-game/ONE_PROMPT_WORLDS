@@ -139,7 +139,7 @@
    return page
  }
  function paint(canvas,id,ms,freed){
-   const c=canvas.getContext('2d');
+   const c=Surfaces.context(canvas);
    c.save();c.scale(canvas.width/800,canvas.height/560);
    c.lineCap=c.lineJoin='round';
    const book=id==='prologue'||id==='epilogue'?Fable:

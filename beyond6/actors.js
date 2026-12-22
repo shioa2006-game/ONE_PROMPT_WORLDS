@@ -1193,9 +1193,9 @@
   const pieces = {cat:lila, push:knight, gun:witch, hook:spider, swap:fox, jump:hare, king:lord, crown:grove,
     mio, echo:songbird, shirabe, moon:regent, horn:()=>stitch(true), bell:()=>stitch(false)};
   function draw(ctx,kind,x,y,size,t=0,opt={}) {
-    c=ctx;
     const drawPiece=pieces[kind];
     if (!drawPiece) return;
+    c=ctx;
     const power=opt.power||0, hit=opt.hit||0, pose=opt.pose||still;
     const {react=0,wind=0,drive=0,pull=0,cast=0}=pose;
     if (opt.idle===false) t=0;
@@ -1208,7 +1208,7 @@
     c.scale(1+.04*hit+power*.02+.05*wind-.05*react,1-.09*hit-.035*power-.07*wind+.09*react);
     c.translate(-100,-188);
     const anchor=drawPiece(t,bob,power,hit,blink,pose,opt.bow||0,opt.skill,opt.ally);
-    pop();
+    pop();c=null;
     return anchor;
   }
 
@@ -1529,9 +1529,9 @@
   const echoes={push:knightEcho,gun:witchEcho,hook:spiderEcho,swap:foxEcho,jump:hareEcho,king:lordEcho,crown:groveEcho,
     mio:mioEcho,echo:songbirdEcho,shirabe:shirabeEcho,moon:regentEcho,horn:hornEcho,bell:bellEcho};
   function echo(ctx,kind,x,y,size,t=0,opt={}) {
-    c=ctx;
     const piece=echoes[kind];
     if(!piece)return;
+    c=ctx;
     const {wind=0,drive=0}=opt.pose||still;
     put(x,y,0,(opt.face===-1?-1:1)*size/200,size/200);
     c.lineCap=c.lineJoin='round';
@@ -1544,7 +1544,7 @@
       l('M5 70Q36 47 65 45',thread,2);
     });
     const anchor=piece(t,wind,drive,opt.pose?.launch||0,opt.skill,opt.side||-1,opt.ally);
-    pop();
+    pop();c=null;
     return anchor;
   }
 

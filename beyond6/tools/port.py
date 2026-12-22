@@ -1,4 +1,4 @@
-"""過去14版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
+"""過去15版の記録を同一URLで移行する。各検査で隔離したブラウザ環境を使う。"""
 import json
 import io
 import tarfile
@@ -22,7 +22,7 @@ BASES = {'0.1.0': '1213b2c:beyond6', '0.2.0': 'e47d6ea:beyond6',
          '0.8.0': 'c1af7be:beyond6', '0.8.1': '7a06e96:beyond6',
          '0.9.0': 'b30746d:beyond6', '1.0.0': '34377a0:beyond6',
          '1.0.1': '2dd39c8:beyond6', '1.1.0': 'e0b7cad:beyond6'}
-VERSION = '1.2.0'
+VERSION = '1.2.1'
 BOOKS = ('1.1.0', VERSION)
 V2_STAGES = [stage for stage in PATHS if not stage.startswith('X')]
 REVISED = {'N10', 'O07'}
@@ -208,6 +208,38 @@ def turn(page, src, d):
         page.keyboard.press(src)
     page.keyboard.press(['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'][int(d)])
     page.keyboard.press('Space')
+
+
+def verify_patch(server, page):
+    """保存形式が同じ v1.2.0 の実データは、更新・描画復旧で書き変わらない。"""
+    server.files = historical_files('99f8af0:beyond6')
+    page.goto(f'http://127.0.0.1:{server.server_port}/beyond6/')
+    assert page.locator('html').get_attribute('data-version') == '1.2.0'
+    for command in ['begin', 'first', 'speed', 'sound']:
+        click_button(page, command)
+    turn(page, '1', 1)
+    click_button(page, 'next')
+    turn(page, '0', 2)
+    data = current(page)
+    assert data['path'] == [[0, 2]] and data['record'] == {'O01': gold('O01')}
+    assert not data['sound'] and data['fast'] and raw(page, STORY + 'prologue') == '1'
+    snapshot = 'Object.fromEntries(Object.entries(localStorage))'
+    before = page.evaluate(snapshot)
+    server.files = CURRENT_FILES
+    page.reload()
+    assert page.locator('html').get_attribute('data-version') == VERSION
+    click_button(page, 'begin')
+    page.evaluate("""() => {
+        const board = document.querySelector('#board');
+        board.getContext('2d').reset();
+        board.dispatchEvent(new Event('contextrestored'))
+    }""")
+    page.wait_for_function("document.querySelector('#board').getContext('2d').getImageData(160,130,1,1).data[3]===255")
+    assert page.evaluate(snapshot) == before
+    assert 'リラ' in page.locator('[data-p="17"]').get_attribute('aria-label')
+    click_button(page, 'undo')
+    assert current(page) == dict(data, path=[])
+    print('v1.2.0 第2面の途中から更新・再開・描画復旧、全保存値の一致と一手戻しを確認')
 
 
 def checkpoints(server, page, version):
@@ -1011,7 +1043,8 @@ if __name__ == '__main__':
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch()
         try:
-            server.files = CURRENT_FILES
+            with session(browser) as page:
+                verify_patch(server, page)
             with session(browser) as page:
                 checkpoints(server, page, VERSION)
                 assert all(raw(page, STORY + scene) == '1' for scene in PAGES)

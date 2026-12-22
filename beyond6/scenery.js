@@ -2,10 +2,9 @@
 (() => {
   'use strict';
   const H = 900, tau = Math.PI * 2;
-  const sheet = document.createElement('canvas');
-  let c = sheet.getContext('2d', {alpha:false});
+  const sheet=Surfaces.cache();
   const glows = new Map(), petals = new Map();
-  let W, seed, key, sparks;
+  let c, W, seed, sparks;
   const rnd = () => (seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 4294967296;
   const pick = a => a[Math.floor(rnd()*a.length)];
 
@@ -39,7 +38,7 @@
       if (!glows.has(color)) {
         const stamp=document.createElement('canvas');
         stamp.width=stamp.height=128;
-        const ctx=stamp.getContext('2d');
+        const ctx=Surfaces.context(stamp);
         ctx.fillStyle=gradient(ctx.createRadialGradient(64,64,0,64,64,64),[color,color.slice(0,7)+'00']);
         ctx.fillRect(0,0,128,128);
         glows.set(color,stamp);
@@ -402,7 +401,7 @@
   function makeFlower(top,base) {
     const stamp=document.createElement('canvas');
     stamp.width=stamp.height=144;
-    const ctx=stamp.getContext('2d');
+    const ctx=Surfaces.context(stamp);
     ctx.translate(72,72); ctx.scale(2,2);
     const grad=gradient(ctx.createLinearGradient(0,-34,0,4),[top,base]);
     for(let j=0;j<5;j++){
@@ -609,35 +608,36 @@
     }
   }
 
-  // 地図は同じ絵筆で別構図に描き、背景の寸法と瞬く星は元に戻す。
-  const cards=new Map();
-  function postcard(canvas,chapter){
-    if(!cards.has(chapter)){
-      const image=document.createElement('canvas');
-      image.width=canvas.width;image.height=canvas.height;
-      const prev={c,W,seed,sparks};
-      try{
-        c=image.getContext('2d');W=H*image.width/image.height;
-        c.scale(image.width/W,image.height/H);
-        render(chapter,'card');
-        cards.set(chapter,image)
-      }finally{({c,W,seed,sparks}=prev)}
+  // 星の位置は下絵と一緒に更新。花と星雲の小さな版は一枚を描き終えたら手放す。
+  function landscape(pen,width,zone,mode){
+    const prev={W,seed,sparks};
+    try{
+      c=pen;W=width;c.scale(c.canvas.width/W,c.canvas.height/H);
+      render(zone,mode);
+      return sparks
+    }finally{
+      c=null;glows.clear();petals.clear();
+      ({W,seed,sparks}=prev)
     }
-    canvas.getContext('2d').drawImage(cards.get(chapter),0,0)
+  }
+  const cards=Array.from({length:4},Surfaces.cache);
+  function card(chapter){
+    return cards[chapter-1].get(chapter,960,420,
+      pen=>landscape(pen,H*960/420,chapter,'card'))
+  }
+  function postcard(canvas,chapter){
+    Surfaces.context(canvas).drawImage(card(chapter),0,0)
   }
   function draw(ctx,w,h,t=0,chapter=1,mode='title',position=0) {
     if(!(w>0&&h>0))return;
     const ratio=Math.min(2,Math.abs(ctx.getTransform().a)||1,2600/w,1800/h);
     const zone=mode==='end'?5:mode==='title'?0:chapter;
     const id=[w,h,ratio,mode,zone].join('/');
-    if(key!==id) {
-      W=H*w/h;
-      sheet.width=Math.ceil(w*ratio); sheet.height=Math.ceil(h*ratio);
-      c.scale(sheet.width/W,sheet.height/H);
-      render(zone,mode);
-      key=id;
-    }
-    ctx.drawImage(sheet,0,0,w,h);
+    const image=sheet.get(id,Math.ceil(w*ratio),Math.ceil(h*ratio),pen=>{
+      sparks=landscape(pen,H*w/h,zone,mode);
+      W=H*w/h
+    },true);
+    ctx.drawImage(image,0,0,w,h);
     ctx.save(); ctx.scale(h/H,h/H);
     for(const {x,y,r,phase} of sparks){
       const a=.5+.5*Math.sin(t*1.42+phase), k=r*(.28+.72*a);
@@ -659,5 +659,5 @@
     }
     ctx.restore();
   }
-  window.Scenery={draw,postcard};
+  window.Scenery={draw,postcard,card};
 })();

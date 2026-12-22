@@ -347,7 +347,7 @@ window.Guardians=(()=>{
    if(id==='N06'||id==='grove')grove(ms/1000,id==='grove');
    else if(id==='N12'||id==='gate')canal(ms/1000,id==='gate');
    else tower(ms/1000,id==='bridge');
-   c.restore()
+   c.restore();c=null
   }
   return {draw}
 })();

@@ -55,7 +55,7 @@ function gem(c,x,y,r,lit){
 }
 // 解放した場所を縫い継ぐ、小さな刺繍枠。
 function dial(canvas,hour,marks){
-  const c=canvas.getContext('2d'),size=canvas.width;
+  const c=Surfaces.context(canvas),size=canvas.width;
   c.save();c.clearRect(0,0,size,size);c.translate(size/2,size/2);c.scale(size/160,size/160);
   c.lineCap=c.lineJoin='round';
   const gold=grad(c,-75,145,'#ffeb98','#b87c53','#fff1aa','#db945f');
@@ -164,7 +164,7 @@ function pairBadge(c,q,opening=1,size=1){
   c.translate(0,2);c.scale(.41,.41);lotus(c,'#c0fff1',opening);c.restore()
 }
 function pairIcon(canvas){
-  const c=canvas.getContext('2d');
+  const c=Surfaces.context(canvas);
   c.save();c.translate(60,60);pairTile(c);c.restore()
 }
 // 伝わる先は狙えるマスとは別の二重の波。端から端を線でつながない。
@@ -206,12 +206,13 @@ function embroidery(c,royal){
     circle(c,-2,0,2,'#fff');c.restore()
   }
 }
-let cache,tileKey;
+const floor=Surfaces.cache();
 function tiles(walls,pair,loan,royal){
   const key=walls.join()+'|'+(pair?.join()||'')+(royal?'|moon':loan?'|loan':'');
-  if(cache&&tileKey===key)return cache;
-  tileKey=key;cache=document.createElement('canvas');cache.width=cache.height=1320;
-  const c=cache.getContext('2d');c.scale(2,2);c.lineJoin=c.lineCap='round';
+  return floor.get(key,1320,1320,c=>paintTiles(c,walls,pair,loan,royal))
+}
+function paintTiles(c,walls,pair,loan,royal){
+  c.scale(2,2);c.lineJoin=c.lineCap='round';
   const gold=grad(c,2,656,'#fff4bf','#c58b55','#ffeda5','#a56842','#ffde94');
   box(c,2,3,656,655,24,'#181933','#070d24',3.5);
   box(c,4,4,652,651,22,grad(c,0,660,'#29315b','#203f5b','#1e284a'),gold,2.6);
@@ -289,7 +290,6 @@ function tiles(walls,pair,loan,royal){
     gem(c,16.5,16.5,9.6,true);c.restore()
   }
   if(loan)embroidery(c,royal);
-  return cache;
 }
 function arrow(c,x,y,d,len,color,width=6,cap=14,outline='#4e1821'){
   c.save();c.translate(x,y);c.rotate(d*pi/2);c.lineJoin='round';
@@ -433,8 +433,9 @@ function halo(c,p,color,edge,weight=4){
 }
 function draw(board,vm,t){
   const {s,select,hover,hot,actions,aim,active,progress,off,steal}=vm;
-  const c=board.getContext('2d');c.save();c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,660,660);
-  c.lineJoin='round';c.drawImage(tiles(s.walls,s.pair,s.loan,s.units.at(-1).skin==='moon'),0,0,660,660);
+  const base=tiles(s.walls,s.pair,s.loan,s.units.at(-1).skin==='moon');
+  const c=Surfaces.context(board);c.save();c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,660,660);
+  c.lineJoin='round';c.drawImage(base,0,0,660,660);
   const opening=vm.visit?ease((vm.visit.p-.75)/.16):1;
   if(opening<1)for(const q of s.pair){
     c.save();c.translate(...xy(q));pairTile(c,opening);c.restore()
@@ -665,13 +666,13 @@ function draw(board,vm,t){
 let dirty=false;
 function clearEffects(canvas){
  if(!dirty)return;
- canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+ Surfaces.context(canvas).clearRect(0,0,canvas.width,canvas.height);
  dirty=false
 }
 function effects(canvas,vm,t,health){
  clearEffects(canvas);
  if(!vm.active||vm.active.kind==='cat')return;
- const c=canvas.getContext('2d');
+ const c=Surfaces.context(canvas);
  dirty=true;
  c.save();c.setTransform(2,0,0,2,90,90);c.lineJoin='round';c.lineCap='round';
  Strikes.draw(c,vm);
@@ -683,5 +684,5 @@ function effects(canvas,vm,t,health){
  if(health)hpBar(c,health.x,health.y,health.u,health.hp);
  c.restore()
 }
-return {draw,effects,clearEffects,dial,xy,exchange,ease,pairIcon,alongRim};
+return {draw,effects,clearEffects,dial,xy,exchange,ease,pairIcon,alongRim,dropTiles:floor.drop};
 })();

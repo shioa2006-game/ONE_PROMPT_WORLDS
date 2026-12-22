@@ -76,13 +76,13 @@
   }
 
   function start(canvas,w,h){
-    c=canvas.getContext('2d');
+    c=Surfaces.context(canvas);
     c.save(); c.scale(canvas.width/w,canvas.height/h); c.clearRect(0,0,w,h);
     c.lineCap=c.lineJoin='round';
   }
   function map(canvas,n,freed){
     start(canvas,360,300);
-    if(!keys[n]){ pop(); return }
+    if(!keys[n]){ pop();c=null;return }
     const seen=freed[keys[n]];
     at(180,259,seen?1:.72);
     if(seen){
@@ -111,7 +111,7 @@
       bridge(0,-1,1);
       star(97,seen?-140:-76,13); star(-120,seen?-120:-100,7);
     }
-    pop(); pop();
+    pop();pop();c=null;
   }
 
   // 帰り道では二人の後ろ姿を手前に。鐘には耳、水音にはひげ、森ではお辞儀で応える。
@@ -175,11 +175,8 @@
       freed.crown?'リラとノクスが、角冠のアルクとおじぎ。':'木立にのぞく白い耳。'
     ].join(''));
     start(canvas,960,240);
-    const land=document.createElement('canvas');
-    land.width=960; land.height=420;
     for(const n of [3,2,1]){
-      Scenery.postcard(land,n);
-      at(480+(2-n)*316,120); patch(n,freed[keys[n]],land); pop();
+      at(480+(2-n)*316,120); patch(n,freed[keys[n]],Scenery.card(n)); pop();
     }
     // 星を縫う一本の金糸で、三つの刺繍の端を渡す。
     const thread='M6 177Q32 147 59 182T155 205Q247 193 269 167C320 116 336 210 395 210Q465 210 510 199T653 181Q698 195 790 209T944 155';
@@ -187,7 +184,7 @@
     for(const [x,y] of [[27,164],[318,166],[636,178],[937,165]]){
       halo(x,y,35,'#ffb44aee'); star(x,y,20,'#ffffdb');
     }
-    pop();
+    pop();c=null;
   }
   // 王城。盤と札の間を渡る2本の糸は、配置の変わる端末でも同じ印に結ぶ。
   function destinations(game){
@@ -252,7 +249,7 @@
       }
       c.restore()
     }
-    pop()
+    pop();c=null
   }
   window.Reunion={map,farewell,give};
 })();

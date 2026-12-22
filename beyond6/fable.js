@@ -58,17 +58,18 @@ window.Fable = (() => {
     }
   }
   // 下絵の細かな窓や星は、紙を切り替えたときだけ描く。現在の一枚だけ保持する。
-  const sheet=document.createElement('canvas');
-  sheet.width=1200;sheet.height=840;
-  let sheetId='';
+  const sheet=Surfaces.cache(),leaf=Surfaces.cache();
+  function pageLayer(layer,key,paint){
+    return layer.get(key,1200,840,pen=>{
+      const dest=c;
+      try{
+        c=pen;place(0,0,1.5);c.lineJoin=c.lineCap='round';
+        paint();pop()
+      }finally{c=dest}
+    })
+  }
   function paper(key,paint){
-    if(sheetId!==key){
-      const ctx=c;
-      c=sheet.getContext('2d');place(0,0,1.5);
-      c.lineJoin=c.lineCap='round';
-      paint();pop();c=ctx;sheetId=key
-    }
-    c.drawImage(sheet,0,0,800,560)
+    c.drawImage(pageLayer(sheet,key,paint),0,0,800,560)
   }
   function sky(day){
     rect(0,0,800,560,day?wash(0,512,'#568cc5','#97dbed','#ffd1b6','#ffedb8','#fa917b'):
@@ -549,9 +550,6 @@ window.Fable = (() => {
   }
   // 袖と黒月の間は溶かして重ね、朝の村は続けて映し、他は金糸がページをめくる。
   // 前の場面は切り替わりの瞬間を焼き、送り・途中表示でも同じ絵を参照する。
-  const leaf=document.createElement('canvas');
-  leaf.width=1200;leaf.height=840;
-  let fold='';
   function paint(n,t,day){
     if(n===0)day?sunrise(t):sleeve(t);
     else if(n===1)square(t,day);
@@ -566,19 +564,14 @@ window.Fable = (() => {
     const cutTime=n===1?a:(n===2||day)?b:d;
     const u=ease(t,cutTime,cutTime+.4);
     if(n>0&&u<1&&!(day&&n===1)){
-      const key=id+n;
-      if(fold!==key){
-        c=leaf.getContext('2d');place(0,0,1.5);c.lineJoin=c.lineCap='round';
-        paint(day?1:n-1,cutTime,day);
-        pop();c=ctx;fold=key
-      }
+      const previous=pageLayer(leaf,id+n,()=>paint(day?1:n-1,cutTime,day));
       paint(n,t,day);
       if(n===1&&!day){
-        c.globalAlpha*=1-u;c.drawImage(leaf,0,0,800,560)
+        c.globalAlpha*=1-u;c.drawImage(previous,0,0,800,560)
       }else{
         const x=-165+1130*u;
         const seam='M'+(x+115)+' -18q-225 182 -142 334t-107 277';
-        c.save();c.clip(new Path2D(seam+'H1010V-20Z'));c.drawImage(leaf,0,0,800,560);pop();
+        c.save();c.clip(new Path2D(seam+'H1010V-20Z'));c.drawImage(previous,0,0,800,560);pop();
         thread(seam,1.42);
         for(let i=1;i<7;i++)spark(x+sin(5*i)*46,i*77,7+i%4*3)
       }
@@ -594,5 +587,5 @@ window.Fable = (() => {
     crownedShadow(10+t);
     pop()
   }
-  return {draw,companion}
+  return {draw,companion,release(){sheet.drop();leaf.drop();c=null}}
 })();

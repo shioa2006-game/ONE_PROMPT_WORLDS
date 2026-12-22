@@ -442,7 +442,7 @@ window.Embroidery=(()=>{
     if(id==='stitch')cloth(t);
     if(id==='N24')mirror(t);
     if(id==='release')release(t,freed);
-    pop()
+    pop();c=null
   }
   return {star,draw}
 })();

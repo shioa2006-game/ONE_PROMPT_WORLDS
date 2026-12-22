@@ -4,7 +4,8 @@ window.Crossing=(()=>{
  const {sin,cos,PI}=Math,ink='#141337',ivory='#fff7c0',gold='#ffcb78',aqua='#a2fff5';
  const clamp=x=>Math.min(1,Math.max(0,x));
  function ease(x,a,b){const u=clamp((x-a)/(b-a));return u*u*(3-2*u)}
- let c,back;
+ let c;
+ const back=Surfaces.cache();
  function at(x=0,y=0,s=1,a=0){c.save();c.translate(x,y);c.rotate(a);c.scale(s,s)}
  function pop(){c.restore()}
  function grad(y,h,...colors){
@@ -36,17 +37,15 @@ window.Crossing=(()=>{
  }
  // 静止している遠景は章を移るときに差し替える。三章ぶんは保持しない。
  function backdrop(id,w,h,draw){
-   if(back?.id!==id){
-     const sheet=document.createElement('canvas'),dest=c;
-     const dpi=id==='castle'?2.25:1.5;
-     sheet.width=w*dpi;sheet.height=h*dpi;
+   const dpi=id==='castle'?2.25:1.5;
+   const sheet=back.get(id,w*dpi,h*dpi,pen=>{
+     const dest=c;
      try{
-       c=sheet.getContext('2d',{alpha:false});
+       c=pen;
        c.lineCap=c.lineJoin='round';c.scale(dpi,dpi);draw();
-       back={id,sheet}
      }finally{c=dest}
-   }
-   c.drawImage(back.sheet,0,0,w,h)
+   },true);
+   c.drawImage(sheet,0,0,w,h)
  }
  function firmament(w,h,...colors){
    rect(0,0,w,h,grad(0,h,...colors));
@@ -567,5 +566,5 @@ window.Crossing=(()=>{
    chapters[id](ms/1000,freed);
    pop()
  }
- return {draw}
+ return {draw,release(){back.drop();c=null}}
 })();

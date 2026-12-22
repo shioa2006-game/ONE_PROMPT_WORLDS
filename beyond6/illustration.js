@@ -95,7 +95,7 @@ window.Storybook = (() => {
   function nox(ctx,x,y,size,t,mood='guide'){
     c=ctx;at(x,y,0,size/176);c.lineCap=c.lineJoin='round';
     noxFace(t,mood);
-    pop()
+    pop();c=null
   }
   function spirit(t){
     at(169,94+6*sin(t*1.9+.4),-.17+sin(t*1.3)*.05,1.03);
@@ -347,7 +347,7 @@ window.Storybook = (() => {
   function draw(ctx,x,y,size,t,end=false,jump=1){
     c=ctx;at(x,y+size*.009*sin(1.76*t),0,size/630);
     c.lineCap=c.lineJoin='round';
-    if(end){home(t,jump);pop();return}
+    if(end){home(t,jump);pop();c=null;return}
     at(0,0,.04*sin(t*.88));
     thread('M-221 -122C-330 -230 -305 138 -5 178S390 -62 240 -151C179 -183 157 -156 201 -132',false);
     thread('M-289 174C-196 6 289 17 279 -111Q260 -167 226 -119',false);
@@ -369,7 +369,7 @@ window.Storybook = (() => {
       const r=(2+i%5)*(.62+.5*sin(t*2+i));
       if(r>.3)spark(xx,yy,r,i%4?'#ffeab2':'#a3ffed',a*.08)
     }
-    pop()
+    pop();c=null
   }
   return {draw,nox};
 })();
