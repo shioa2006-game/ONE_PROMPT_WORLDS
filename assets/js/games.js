@@ -703,5 +703,19 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-20',
     accent: '#ffcf78'
+  },
+  {
+    title: '名残火',
+    subtitle: '― 灯守の決闘 ―',
+    genre: '3D武器格闘',
+    description: '縦に振りかぶったら、横へ踏む。横に薙いできたら、弾き返す。細身の曲刀の剣士ルーチェで、長柄の戦斧をふるう灯守ガランに挑む一対一の決闘。相手の振りを読めた瞬間に、重い返しを叩き込め。',
+    path: 'game51/index.html',
+    thumbnail: 'assets/thumbs/game51.webp',
+    thumbnailSmall: 'assets/thumbs/game51-640.webp',
+    thumbnailAlt: '夕暮れの海に立つ灯台の上で、赤い髪の剣士ルーチェと、灯籠の兜をかぶった灯守ガランが並ぶ『名残火 ― 灯守の決闘 ―』のタイトル画面。',
+    controls: 'キーボード（ゲームパッド対応）',
+    ai: 'Claude Opus 5.6',
+    createdDate: '2026-12-22',
+    accent: '#ff9a52'
   }
 ];

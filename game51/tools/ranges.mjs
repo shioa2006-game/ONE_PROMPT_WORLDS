@@ -1,0 +1,2 @@
+// 技の間合いを実測し、CPU が参照する表 src/ranges.js を作る（動作や技を変えたら実行）
+import fs from 'node:fs'; if (!fs.existsSync('src/ranges.js')) fs.writeFileSync('src/ranges.js', 'export const RANGES={};\n'); const { measure } = await import('../src/sim.js'); const R = measure(); for (const w in R) for (const m in R[w]) { const r = R[w][m]; r.lo = +r.lo.toFixed(2); r.hi = +r.hi.toFixed(2); console.log(w, m.padEnd(4), r.lo, r.hi, Object.values(r.ff)[0]); } fs.writeFileSync('src/ranges.js', '// 自動生成（tools/ranges.mjs）：正面の相手に当たる距離[m]と、当たるコマ\nexport const RANGES = ' + JSON.stringify(R) + ';\n');
