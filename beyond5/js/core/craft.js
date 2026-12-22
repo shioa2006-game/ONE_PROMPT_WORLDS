@@ -123,6 +123,13 @@ const Craft=(()=>{
   for(const g of goods)if(!count(s.stock[g]))bad();
   for(const [k,n] of Object.entries(s.carried))if(!Object.hasOwn(issued,k)||!count(n))bad();
   for(const k of s.recipes)if(!recipes[k])bad();
+  // 旧版には shown がない。未確認の印を残したまま読み込み、明示的な false だけを自動演出の対象にする。
+  for(const f of s.finds){
+   if(!f||typeof f.id!=='string'||!/^[a-zA-Z0-9]+$/.test(f.id)||!count(f.who)||f.who>4||
+      typeof f.text!=='string'||typeof f.cause!=='string'||
+      !Array.isArray(f.items)||!f.items.length||f.items.some(k=>!Object.hasOwn(recipes,k)||!known(s,k))||
+      typeof f.seen!=='boolean'||f.shown!==undefined&&typeof f.shown!=='boolean')bad()
+  }
   for(const p of b.list()){
    if(p.kit!==undefined&&p.kit!==1)bad();
    if(p.use!==undefined){
@@ -140,16 +147,16 @@ const Craft=(()=>{
   {id:'seats',who:2,items:['chair','bench'],
    when:(s,w)=>s.stats.logMeals>=3||s.stats.missFull>=1&&s.stats.bowls>=2,
    story:s=>s.stats.logMeals>=3?
-    {cause:'丸太の席で旅人が食事を重ねた',text:'丸太に座って飯を食うのも悪くないが、そろそろ背もたれのある椅子でもこしらえるか？'}:
-    {cause:'食事の席がいっぱいになった',text:'この間は席が埋まっちまったな。今度は背もたれのある椅子なんてどうだ？　荷を下ろして、ふうっと一息つけるぞ。'},
+    {cause:'丸太の席で旅人が食事を重ねた',text:'あの丸太、ずいぶん気に入られたな。\n背もたれをつけてみるか。……肘掛けも悪くねえぞ。'}:
+    {cause:'食事の席がいっぱいになった',text:'この間は、あっという間に席が埋まっちまったな。\n次は背もたれをつけよう。旅の荷も下ろせるようにさ。'},
    hint:'丸太に腰掛けて食べる旅人を、もう少し眺めていたいんだ。座り心地ってのは、使う奴を見ないと分からねえ。'},
   {id:'table',who:3,items:['table'],cause:'卓のそばで旅人が食事をした',
    when:s=>s.stats.tableMeals>=3,
-   text:'お皿を置いて、ほっとひと息。布を掛けた長い卓があったら、みんなで囲めるね！',
+   text:'お皿を置いたら、両手があくでしょ？\n長い卓を囲んでさ、隣の人にパンを渡せたらいいなあ。',
    hint:'お皿を置ける卓のそばで食べてもらうと、みんなの顔がほころぶの。もっと見てみたいな。'},
   {id:'desk',who:1,items:['desk'],cause:'最初の商いを帳簿にまとめた',
    when:s=>s.stats.bowls>=12||day(s.time)>=2&&s.stats.bowls>=4,
-   text:'帳簿を荷台の上で書くのは、もう窮屈です。腰を落ち着けて書ける机があれば、日々の商いがもっとよく見えるはず。',
+   text:'帳簿の一行目を、つい読み返してしまうんです。\nそろそろ荷台を卒業して、私の机が欲しくなりました。',
    hint:'スープが何杯売れたか、毎晩ここに書き留めていますね。頁が埋まってきたら、ご相談したいことがあります。'},
   {id:'lamp',who:0,items:['lamp'],cause:'夜更けに旅人が食事をした',
    when:(s,w)=>s.stats.nightMeals>=2&&(w.b.list().some(p=>p.k==='lantern')||day(s.time)>=3),
@@ -174,7 +181,7 @@ const Craft=(()=>{
    hint:'お泊まりのお客様に、朝まで気持ちよく過ごしていただけたら、何かお返しを考えたいですね。'},
   {id:'parasol',who:3,items:['parasol'],cause:'昼の川辺で旅人が食事をした',
    when:s=>s.stats.noonRiver>=2,
-   text:'お昼の川辺、日差しがまぶしそうだったよ。布を張った日傘があったら、ゆっくり食べてもらえるね。',
+   text:'お昼の川辺、きらきらして、まぶしいくらいだね。\nあの席に、布で小さな木陰を作ってあげたいな。',
    hint:'川辺の席って、お昼はどうなんだろう。日差しの中で食べる人を見てみたいな。'},
   {id:'pot',who:3,items:['pot'],
    when:s=>s.stats.picked>=1||s.stats.beds>=1,
@@ -225,10 +232,10 @@ const Craft=(()=>{
   delete s.ideas[idea.id];
   s.lastFind=s.time;
   const h=hour(s.time),entry={id:idea.id,day:day(s.time),at:String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(s.time*15)%60).padStart(2,'0'),
-   who,items,text,cause,seen:false};
+   who,items,text,cause,shown:false,seen:false};
   s.finds.unshift(entry);
   if(s.finds.length>40)s.finds.length=40;
-  Camp.line(s,who,'新しい作り方　'+items.map(title).join('・')+'　（'+cause+'）',true,false);
+  Camp.line(s,who,'新しい作り方　'+items.map(title).join('・')+'　（'+cause+'）',true,false,{findId:idea.id});
   w.fx('discover',entry);
   return entry
  }

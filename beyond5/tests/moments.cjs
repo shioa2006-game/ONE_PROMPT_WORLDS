@@ -1,4 +1,4 @@
-// 日誌を見たかにかかわらず、世界で実際に起きた二つの節目だけが残る。
+// 日誌を見たかにかかわらず、世界で実際に起きた節目だけが残る。
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -17,7 +17,8 @@ module.exports=({Camp,Ground,Trade,build,street,open,until,audit})=>{
    const f=s.roster[4],a=key(26,j);
    for(const task of ['soup','receive','carry','sit']){
     until(w,()=>f.task===task);
-    assert.equal(s.moments,undefined);
+    assert.ok(s.moments.opening);
+    assert.equal(s.moments.firstMeal,undefined);
     assert.equal(s.total.food,0)
    }
    until(w,()=>f.paid);
@@ -46,7 +47,7 @@ module.exports=({Camp,Ground,Trade,build,street,open,until,audit})=>{
   until(w,()=>theo.task==='receive');
   assert.equal(w.remove(w.b.find('log')),'');
   until(w,()=>theo.task==='leave');
-  assert.equal(s.moments,undefined);
+  assert.equal(s.moments.firstMeal,undefined);
   assert.equal(Trade.order(w,{food:2}),'');
   build(w,'log',26,22);
   until(w,()=>s.total.food===8);
@@ -139,7 +140,7 @@ module.exports=({Camp,Ground,Trade,build,street,open,until,audit})=>{
   until(w,()=>s.time>=60);
   assert.equal(s.trip.phase,'away');
   until(w,()=>!s.trip);
-  assert.ok(!s.firstFire&&!s.moments);
+  assert.ok(!s.firstFire&&!s.moments.firstFire&&!s.moments.firstMeal);
   until(w,()=>s.firstFire);
   assert.equal(s.moments.firstFire.cups,0);
   assert.equal(s.moments.firstMeal,undefined);

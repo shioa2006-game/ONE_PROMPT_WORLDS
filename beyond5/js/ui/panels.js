@@ -1,7 +1,7 @@
 // 建築の一覧、右側の帳面、取引の画面。HTML の文字列だけを組み立て、操作は Play が data-act で受ける。
 const Panels=(()=>{
  const {day,hh,names,roles,label}=Camp;
- const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
  const G=Glyphs.html;
  const act=(id,text,arg='',cls='',title='')=>'<button data-act="'+id+'"'+(arg!==''?' data-arg="'+esc(arg)+'"':'')+
   (cls?' class="'+cls+'"':'')+(title?' title="'+esc(title)+'"':'')+'>'+text+'</button>';
@@ -190,18 +190,36 @@ const Panels=(()=>{
   return html
  }
 
- // 旅日誌：ひらめきの記録、テオ、キャンプの便り。
- function journal(w,opened){
+ // 見たい記録へ直接戻る。日誌を開いたことと、各発見を確かめたことは別。
+ function journal(w,part='memories'){
   const s=w.s,t=s.theo;
-  let html=Stories.list(s,true);
-  html+='<h3>'+G('spark',24)+'ひらめきの記録</h3>';
-  const fresh=f=>!f.seen||opened?.has(f.id);
-  html+=s.finds.length?s.finds.map(f=>'<article class="record'+(fresh(f)?' unseen':'')+'">'+face(f.who,true,64)+'<div><div class="date">'+f.day+'日目 '+f.at+'　'+names[f.who]+
-   (fresh(f)?'<em>NEW</em>':'')+'</div><p>'+esc(f.text)+'</p><div class="arts">'+f.items.map(k=>'<button data-act="recipe" data-arg="'+k+'">'+art(k,56,40)+esc(Craft.title(k))+'</button>').join('')+
-   '</div><small>きっかけ：'+esc(f.cause)+'</small></div></article>').join(''):'<p class="note">新しい作り方を思いついたら、ここに残ります。</p>';
+  const groups=[['memories','便り',Stories.unread(s)],['ideas','ひらめき',s.finds.filter(f=>!f.seen).length],['voices','ひとこと',0]];
+  let html='<nav class="chapters" aria-label="旅日誌">'+groups.map(([k,name,n])=>
+   act('chapter',name+(n?'<b>'+n+'</b>':''),k,k===part?'on':'')).join('')+'</nav>';
+  if(part==='ideas'){
+   html+='<h3>'+G('spark',24)+'ひらめきの記録</h3>';
+   if(!s.finds.length)return html+'<p class="note">仲間が思いついた作り方が、ここに残ります。</p>';
+   // 未確認を先に。同じ区分の中は新着順。
+   for(const f of [...s.finds].sort((a,b)=>Number(a.seen)-Number(b.seen))){
+    html+='<article class="record idea'+(f.seen?'':' unseen')+'">'+face(f.who,true,48)+'<div><div class="date">'+
+     esc(Stories.date(f))+'　'+names[f.who]+(f.seen?'':'<em>未確認</em>')+'</div>'+
+     act('discover',esc(f.items.map(Craft.title).join('・'))+'　〉',f.id,'findName')+
+     '<small>'+esc(f.cause)+'</small><div class="arts">'+
+     f.items.map(k=>act('recipe',art(k,56,40)+'棚で見る',k,'','建築で'+Craft.title(k)+'を見る')).join('')+
+     '</div></div></article>'
+   }
+   return html
+  }
+  if(part==='voices'){
+   html+='<h3>仲間のひとこと</h3>';
+   const entries=s.events.map((a,i)=>a.moment||a.findId?'':act('recall',face(a.who,a.smile??a.important,48)+
+    '<span><small>'+esc(Stories.date(a))+'　'+esc(a.name||names[a.who])+'</small>'+esc(a.text)+'</span><b>〉</b>',i,'utterance')).join('');
+   return html+(entries||'<p class="note">仲間の言葉を、ここで読み返せます。</p>')
+  }
+  html+=Stories.list(s,true);
+  if(s.moments?.opening)html+=act('arrivalAgain','リーヴェの朝を読み返す');
   if(t.visits)html+='<h3>行商人 テオ</h3><p>立ち寄り '+t.visits+'回　食事 '+t.meals+'杯　泊まった夜 '+t.stays+'回</p>'+t.memories.map(a=>'<div class="date">'+a.day+'日目　'+esc(a.text)+'</div>').join('');
   if(!s.open)html+='<p>開拓団は王国から授かった領地に到着しました。いまは朝の設営中です。</p>';
-  if(s.events.length)html+='<h3>キャンプのひとこと</h3>'+s.events.map(a=>'<article class="record">'+face(a.who,a.important,48)+'<div><div class="date">'+a.day+'日目　'+a.at+'　'+names[a.who]+'</div>'+esc(a.text)+'</div></article>').join('');
   return html
  }
 
@@ -227,16 +245,14 @@ const Panels=(()=>{
    '<p>所持金 <b>'+s.cash+'枚</b>　<span class="note">取引のあいだは時間が止まります。</span></p>'
  }
 
- // ひらめきの知らせ。新しい順に一枚を開き、残りは一行で並べる。
- function finding(list){
+ // 直近の一件は顔と作例を並べる。遅れて開いたときも、未確認の一覧から選べる。
+ function finding(list,compact=false){
   if(!list.length)return '';
-  const [f,...rest]=list;
-  return '<article class="find" data-find="'+f.id+'"><header>'+face(f.who,true,48)+'<div><b>'+G('spark',16,'mini')+'ひらめき</b><small>'+f.day+'日目 '+f.at+'　'+names[f.who]+'</small></div>'+
-   act('seen','×',f.id,'close','閉じる')+'</header><p class="quote">「'+esc(f.text)+'」</p>'+
-   '<div class="arts">'+f.items.map(k=>'<figure>'+art(k,72,54)+'<figcaption>'+esc(Craft.title(k))+'</figcaption></figure>').join('')+'</div>'+
-   '<footer><span>新しく製作できるようになりました<small>きっかけ：'+esc(f.cause)+'</small></span>'+act('recipe','建築メニューで見る',f.items[0],'gold')+'</footer></article>'+
-   rest.slice(0,3).map(q=>'<button class="more" data-act="recipe" data-arg="'+q.items[0]+'">'+G('spark',16,'mini')+'ほかのひらめき　'+q.items.map(Craft.title).join('・')+'</button>').join('')+
-   (rest.length>3?'<button class="more" data-act="tab" data-arg="journal">ほか '+(rest.length-3)+'件は旅日誌に</button>':'')
+  const [f]=list;
+  if(compact)return act('allIdeas',G('spark',24)+'ひらめき　'+list.length+'件 〉','','more');
+  return act('discover',face(f.who,true,64)+'<span><small>'+G('spark',24)+names[f.who]+'のひらめき</small>'+
+   '<strong>'+esc(f.items.map(Craft.title).join('・'))+'</strong></span>'+art(f.items[0],84,62)+'<b>〉</b>',f.id,'find','仲間の話と作り方を見る')+
+   (list.length>1?act('allIdeas','未確認のひらめき　'+list.length+'件を見る 〉','','more'):'')
  }
  return {esc,act,face,art,when,shelves,items,detail,stock,people,money,journal,market,finding,amount}
 })();

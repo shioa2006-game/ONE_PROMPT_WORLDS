@@ -494,7 +494,7 @@ const Scene=(()=>{
   return [R(x),R(y)]
  }
  function draw(g,e,t){
-  const {cam:c,world:w,fireside}=e,s=w.s,b=w.b,h=Camp.hour(s.time),quiet=e.quiet||fireside;
+  const {cam:c,world:w,fireside}=e,s=w.s,b=w.b,h=Camp.hour(s.time),quiet=e.quiet||fireside||!!e.diner;
   const now=performance.now(),ambience=fireside?now/1000:t,fire=w.fire;
   const dusk=clamp(1-abs(17.7-h)/2.5)+clamp(1-abs(6-h)/1.5)*.62;
   const night=max(clamp((h-17)/3),clamp((7.25-h)/2.6));
@@ -562,8 +562,8 @@ const Scene=(()=>{
   const landing=new Map();
   const circle=fireside?[fire,...rows.filter(row=>row.f?.task==='night'||row.f?.who===3)]:null;
   const first=!quiet&&s.open&&!s.total.food&&s.roster.find(f=>f.visitor&&f.seat&&!f.paid);
-  const diner=first||(!quiet&&e.effects.find(a=>a.first?.task==='eat')?.first);
-  const mealSpot=diner&&e.auto?w.position(diner):null;
+  const diner=e.diner||first||(!quiet&&e.effects.find(a=>a.first?.task==='eat')?.first);
+  const mealSpot=diner&&(e.diner||e.auto)?w.position(diner):null;
   // 置いた直後の物は、少し上から地面に収まる。入力は待たせない。
   if(!quiet)for(const a of e.effects)if(a.placed&&now-a.time<210)landing.set(a.id,R(-4*(1-max(0,now-a.time)/210)**2));
   for(const row of rows.sort((a,z)=>a.z-z.z)){
@@ -587,7 +587,7 @@ const Scene=(()=>{
    const hide=tall&&(fireside?p!==fire&&circle.some(q=>covers(p,q)):
     !quiet&&((e.auto&&(behind||covers(p,e.sel)))||covers(p,watched)));
    const shade=mealSpot&&tall&&p!==fire&&covers(p,mealSpot);
-   const opacityNow=opacity(p,hide||shade,now,quiet&&!fireside);
+   const opacityNow=opacity(p,hide||shade,now,quiet&&!fireside&&!e.diner);
    g.globalAlpha=!quiet&&p===e.moving ? .24 : opacityNow;
    if(patron){
     const loc=w.position(patron),dx=R(loc.x-x),dy=R(loc.y-y);
@@ -703,6 +703,11 @@ const Scene=(()=>{
   if(first){
    const guest=hits.find(h=>h.f===first);
    if(guest)firstGuest(g,guest,t)
+  }
+  if(e.diner){
+   // 読書中も精算の印と湯気のそばのハートを残す。再読では表示しない。
+   const a=e.effects.find(q=>q.first===e.diner);
+   if(a)firstCoin(g,a,.38+.08*sin(now/650),hits,popups,c)
   }
   if(!quiet)for(const a of e.effects){
    const u=(now-a.time)/(a.first?3400:1300);if(u>1)continue;

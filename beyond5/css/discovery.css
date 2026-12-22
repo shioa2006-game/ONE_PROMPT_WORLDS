@@ -1,0 +1,99 @@
+/* 作り方を記した見開き。ひらめいた人と、棚に並ぶ実物の絵を一緒に眺める。 */
+body:has(#book.discovery[open]) #ui>:not(#save){visibility:hidden}
+#book.discovery{
+ position:fixed;inset:0;margin:auto;width:min(824px,94vw);max-height:95vh;padding:0;
+ color:#fff5d9;border:2px solid #efc27a;border-radius:14px;
+ background:radial-gradient(ellipse at 50% 0,#316657,transparent 52%),linear-gradient(#103938,#112d35);
+ box-shadow:0 0 0 3px #10292d,0 0 0 4px #ffdd9166,inset 0 0 0 4px #0d2529,inset 0 0 0 5px #dcb66db3,0 16px 48px #0319229c
+}
+#book.discovery[open]{animation:unfold .23s ease-out}
+#book.discovery::backdrop{background:radial-gradient(ellipse,#11343644,#091e2cb8)}
+#book.discovery #close{top:14px;right:14px;min-height:32px;width:32px;padding:0;border:0;color:#f3d29c;z-index:1}
+.folio{padding:23px 24px 20px;text-align:center}
+.folio h2,.folio h3{font:700 28px/1.3 "Yu Mincho",serif;margin:0;letter-spacing:.12em}
+.folio h2{display:flex;align-items:center;justify-content:center;gap:20px;color:#ffe3a2;text-shadow:0 2px #062430}
+.folio h2 svg{width:102px;color:#eac17b}
+.folio h2 svg:last-child{transform:scaleX(-1)}
+.folio .origin{display:flex;align-items:center;justify-content:center;gap:12px;font-size:16px;margin:12px 0 17px}
+.folio .origin .face{height:54px;width:54px;border-radius:50%;border:2px solid #ffe2a1;box-shadow:0 0 0 2px #081f28}
+.folio .origin strong{font-size:18px;letter-spacing:.1em;color:#ffdd8e}
+.folio .origin span:before{content:'✦';margin-right:12px;color:#e4b96e;font-size:13px}
+.folio .leaves{position:relative;display:grid;grid-template-columns:repeat(2,1fr);border:1px solid #ffdf90;
+ background:#ffeccb;color:#453124;border-radius:7px;box-shadow:0 4px 0 #af7541,0 7px 0 #513125,0 13px 20px #05151b66}
+.folio .design{min-width:0;padding:16px 12px 20px;border-radius:inherit;
+ background:radial-gradient(ellipse at 50% 35%,#fffcea,#ffebbb 68%,#e8bd7c);
+ box-shadow:inset 0 0 0 5px #fff1cf66,inset 0 0 0 6px #b3793d80}
+.folio .design:only-child{grid-column:1/-1;display:grid;grid-template-columns:42% 1fr;align-items:center;padding:28px 28px 28px 20px;
+ background:radial-gradient(ellipse at 30% 48%,#fffcea,#ffebbb 68%,#e8bd7c)}
+.folio .leaves:has(.design+.design):after{content:'';position:absolute;inset:0 auto 0 50%;width:24px;transform:translateX(-50%);
+ background:linear-gradient(90deg,transparent,#b6753b70 38%,#885024 49%,#fff4c2 51%,#bd824965 62%,transparent)}
+.folio .leaves:before{content:'✦';position:absolute;top:-4px;left:20px;padding:5px 0 12px;width:26px;
+ color:#ffdd9c;background:linear-gradient(90deg,#7b3426,#b24a31,#8b2f26);font-size:16px;
+ clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);z-index:1}
+.folio .drawing{position:relative;display:grid;place-items:center;isolation:isolate;height:154px;margin-bottom:8px}
+.folio .design:only-child .drawing{height:218px;margin:0}
+.folio .drawing:before,.folio .drawing:after{content:'';position:absolute;z-index:-1;aspect-ratio:1;height:96%;border-radius:50%}
+.folio .drawing:before{background:repeating-conic-gradient(from 0deg,#f2bc4f61 0deg 6deg,transparent 6deg 15deg);
+ transform:scale(1.65,1.03);mask-image:radial-gradient(#000,transparent 72%)}
+.folio .drawing:after{height:23%;width:64%;max-width:194px;bottom:calc((100% - var(--picture,100%))/2 - 8%);
+ background:radial-gradient(ellipse,#bd6e3166,#e3aa3e44 51%,transparent 69%)}
+.folio .drawing canvas{image-rendering:pixelated;position:absolute;max-width:100%;max-height:100%;object-fit:contain;
+ filter:drop-shadow(0 5px 0 #8c54332e);animation:revealArt .32s ease-out}
+.folio .drawing i{position:absolute;top:22%;left:12%;width:16px;height:20px;z-index:-1;
+ background:#db912e;clip-path:polygon(50% 0,64% 37%,100% 50%,64% 63%,50% 100%,36% 63%,0 50%,36% 37%);
+ animation:twinkle 2.4s ease-in-out infinite alternate}
+.folio .drawing i:last-of-type{left:auto;right:12%;top:62%;animation-delay:-1.5s}
+.folio .plan{display:grid;justify-items:center;justify-content:center;align-content:start}
+.folio h3{color:#582c1d;font-size:24px}
+.folio .plan>p{font-size:16px;line-height:1.5;margin:5px auto 8px;max-width:22em;font-weight:600;text-wrap:balance}
+.folio .purpose{word-break:keep-all;overflow-wrap:anywhere}
+.folio .design:not(:only-child) .purpose{max-width:17em;min-height:3em}
+.folio .materials{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:14px;
+ color:#79492b;padding:8px 12px 0;border-top:1px solid #b8773f80}
+.folio .materials span{display:inline-flex;align-items:center;white-space:nowrap;gap:5px;font-size:16px;color:#402b21}
+.folio .materials canvas{width:24px;height:24px}
+.folio .plan p.ready,.folio .plan p.missing{font-size:15px;margin:6px 0 12px}
+.folio .plan p.ready{color:#11603e}
+.folio .plan p.ready:before{content:'✓　'}
+.folio .plan p.missing{color:#92291e}
+.folio .design button{background:linear-gradient(#296356,#16443f);color:#fff7d8;font-size:16px;padding:5px 16px;
+ border-color:#16302e;box-shadow:inset 0 0 0 1px #ffe09d95,0 2px 1px #64301b75}
+.folio .design button span{font-size:24px;line-height:1;color:#ffdc8a}
+.folio .design button:hover:enabled,.folio .design button:focus-visible{background:linear-gradient(#3a7865,#18544b);color:#fffdd8}
+.folio footer{display:flex;align-items:center;gap:12px;margin-top:26px;padding:0 2px}
+.folio footer small{margin-right:auto;font-size:14px;letter-spacing:.06em;color:#d1e6da}
+.folio footer button{min-width:80px;min-height:36px;font-size:15px;letter-spacing:.08em}
+#book.discovery button:focus-visible{outline:2px solid #ffdf8c;outline-offset:3px}
+#book.discovery .gold:focus-visible{background:linear-gradient(#fff2bc,#efbe68);color:#37271d}
+#book.discovery .design button:focus-visible{outline-color:#8b5328}
+@keyframes unfold{from{opacity:.25;transform:translateY(8px)}}
+@keyframes revealArt{from{opacity:.2;transform:translateY(6px)}}
+@keyframes twinkle{from{opacity:.58;transform:scale(.72)}to{opacity:1;transform:scale(1.1)}}
+@media(max-height:740px){
+ .folio{padding-block:19px 16px}
+ .folio .drawing{height:138px}
+ .folio .origin{margin:9px 0 12px}
+ .folio footer{margin-top:21px}
+}
+@media(min-width:1600px) and (min-height:920px){
+ #book.discovery{width:924px}
+ .folio{padding:30px}
+ .folio .drawing{height:196px}
+ .folio .design:only-child .drawing{height:260px}
+ .folio .origin .face{width:64px;height:64px}
+ .folio .plan>p{font-size:18px}
+ .folio h2{font-size:32px}
+ .folio h3{font-size:28px}
+}
+@media(max-width:790px){
+ .folio .leaves,.folio .design:only-child{grid-template-columns:1fr}
+ .folio h2{font-size:20px;letter-spacing:.04em}
+ .folio h2 svg,.folio .leaves:after{display:none}
+ .folio .origin{flex-wrap:wrap}
+ .folio .design:only-child .drawing{height:155px}
+ .folio footer{gap:6px;flex-wrap:wrap;justify-content:center}
+ .folio footer small{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ #book.discovery,#book.discovery *{animation:none!important}
+}

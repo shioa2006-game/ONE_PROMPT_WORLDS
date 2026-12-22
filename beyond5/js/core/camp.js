@@ -9,10 +9,12 @@ const Camp=(()=>{
   fell:'木を伐っている',quarry:'岩を割っている',pick:'野花を摘んでいる',saw:'原木を挽いている'};
  const hour=t=>(6+t/4)%24,day=t=>1+Math.floor(t/96);
  const hh=t=>[Math.floor(hour(t)),Math.floor(t*15)%60].map(x=>String(x).padStart(2,'0')).join(':');
- const line=(s,who,text,important=false,announce=true)=>{
-  s.events.unshift({day:day(s.time),at:hh(s.time),who,text,important});
+ // 同じ一言を表示中でも日誌でも開けるように、節目・発見への参照も一緒に記録する。
+ const line=(s,who,text,important=false,announce=true,link)=>{
+  const entry={day:day(s.time),at:hh(s.time),who,text,important,...link};
+  s.events.unshift(entry);
   s.events.length=Math.min(48,s.events.length);
-  if(announce)s.news={who,text,important,until:s.time+(important?8:5)};
+  if(announce)s.news={...entry,until:s.time+(important?8:5)};
  };
  // 近さと居心地の両方を評価。表示も同じ距離の上限を使う。席の種類で座り心地が変わる。
  const cushion={log:0,logbench:6,chair:10,bench:12};
@@ -30,21 +32,35 @@ const Camp=(()=>{
  const night=t=>hour(t)>=20||hour(t)<5;
  function checkMoments(s,bad){
   const count=n=>Number.isSafeInteger(n)&&n>=0,flag=v=>typeof v==='boolean';
-  if(s.firstFire!==undefined&&!flag(s.firstFire))bad();
+  if(s.firstFire!==undefined&&!flag(s.firstFire)||s.firstStay!==undefined&&!flag(s.firstStay))bad();
   if(s.tracks.river!==undefined&&!flag(s.tracks.river))bad();
   const a=s.advice;
   if(a!=null&&(!count(a.day)||a.day<1||a.day>day(s.time)||typeof a.at!=='string'||
      typeof a.first!=='string'||typeof a.text!=='string'||!flag(a.read)||a.shown!==undefined&&!flag(a.shown)))bad();
   // 旧版でこの一言を経験していたら再演しない。日時や場所は補わない。
   if(!s.firstFire&&s.events.some(e=>e?.who===0&&e.text==='この火を囲んだこと、いつか町ができても覚えていよう。'))s.firstFire=true;
+  // 前の版で宿泊した事実があれば、入室中・返金後も新しい初回の記録を作らない。
+  if(s.firstStay===undefined&&(s.firstRest||s.total.stay>0||s.roster.some(f=>f.slept)||
+     s.events.some(e=>e?.text==='客用テントに灯りがついたわ。今夜から、ここも小さな宿ね。'||
+                      e?.text==='夜のうちにお部屋を空けてもらったので、宿代16枚をお返ししました。')))s.firstStay=true;
   if(s.moments===undefined)return;
   if(!s.open||!s.moments||typeof s.moments!=='object'||Array.isArray(s.moments))bad();
   for(const [id,m] of Object.entries(s.moments)){
    if(!m||!Number.isFinite(m.time)||m.time<0||m.time>s.time||m.day!==day(m.time)||m.at!==hh(m.time)||
       !count(m.cell)||m.cell>=48*48||!count(m.r)||m.r>=Ground.turns(m.k)||!flag(m.read)||!flag(m.shown)||m.read&&!m.shown)bad();
-   if(id==='firstMeal'){
+   if(id==='firstMeal'||id==='firstStay'){
+    if(![4,5,6,7].includes(m.who)||typeof m.guest!=='string'||!m.guest.length||m.guest.length>32)bad();
+    // v0.4.0 の初杯には個体番号がない。後から同じ席を使う客へ演出を向けない。未読は維持。
+    const legacy=id==='firstMeal'&&m.visitorId===undefined&&m.seatId===undefined;
+    if(!legacy&&(!count(m.visitorId)||!m.visitorId||m.visitorId>s.serial))bad()
+   }
+   if(id==='opening'){
+    if(m.k!=='hearth')bad()
+   }else if(id==='firstStay'){
+    if(!s.firstStay||m.k!=='guest'||!count(m.roomId)||!m.roomId||hour(m.time)<15)bad()
+   }else if(id==='firstMeal'){
     if(!seat(m.k)||!(s.total.food>=m.amount)||m.amount!==8||!flag(m.elna)||
-       ![4,5,6,7].includes(m.who)||typeof m.guest!=='string'||!m.guest.length||m.guest.length>32||
+       m.visitorId!==undefined&&(!count(m.seatId)||!m.seatId)||
        !['川辺','食卓','焚き火のそば','花のそば','街道沿い','野営地'].includes(m.place))bad()
    }else if(id==='firstFire'){
     if(m.k!=='hearth'||!s.firstFire||!night(m.time)||!count(m.cups)||!count(m.full)||
@@ -282,7 +298,8 @@ const Camp=(()=>{
    for(const f of s.roster)this.staff(f);
    const i=I(access(this.b,this.fire).gate),east=i>=5;
    this.spawn(4,east,i+(east?-5:5),true,true);
-   line(s,3,'さあ、火を入れるよ。最初のお客さんは誰かな？',true);
+   (s.moments??={}).opening=moment(s,this.fire);
+   line(s,3,'火もいい具合。最初のお客さんは誰かな？',true,true,{moment:'opening'});
    return ''
   }
   reserved(id){return this.s.roster.find(f=>f.seat===id||f.bed===id)}
@@ -415,10 +432,9 @@ const Camp=(()=>{
    if(q.river)s.tracks.river=true;
    if(s.total.food===8){
     const elna=!this.away(1);
-    (s.moments??={}).firstMeal={...moment(s,p),who:f.who,guest:label(f),place:f.place,elna,amount:8};
-    line(s,elna?1:0,elna?'シオンさん、最初の一杯です！　銀貨が八枚、入りましたよ。':'最初の一杯が売れた！　エルナが戻ったら知らせよう。',true);
-    s.news.moment='firstMeal'
-   }
+    (s.moments??={}).firstMeal={...moment(s,p),who:f.who,guest:label(f),visitorId:f.id,seatId:p.id,place:f.place,elna,amount:8};
+    line(s,elna?1:0,elna?'シオンさん、最初の一杯です！　銀貨が八枚、入りましたよ。':'最初の一杯が売れた！　エルナが戻ったら知らせよう。',true,true,{moment:'firstMeal'})
+   }else this.noticeSeat(q);
    this.fx('food',f);
    if(f.who===4){
     const t=s.theo;t.meals++;t.lastSeat=p.id;
@@ -426,6 +442,29 @@ const Camp=(()=>{
     f.words=f.place==='川辺'?'水の音を聞きながら食べると、旅の疲れもほどけるね。':'ああ、豆がほろほろだ。もうひと晩ここにいたいな。';
     this.memory(f,'豆のスープを味わった。'+f.place+'の'+name(p.k)+'でひと休み。');
     this.ask(f)
+   }
+  }
+  // 初杯の演出は、座って食事をしているその人と当時の席がともに揃う間だけ。
+  firstDiner(){
+   const m=this.s.moments?.firstMeal;
+   if(!m?.visitorId)return null;
+   const p=this.b.objects.get(m.seatId),f=this.reserved(m.seatId);
+   return p&&key(p.i,p.j)===m.cell&&p.k===m.k&&p.r===m.r&&f?.id===m.visitorId&&f.task==='eat'&&f.paid?f:null
+  }
+  // 実際に使われた席の景色を一日一度だけ話題にする。ほかの一言の途中は次の食事まで待つ。
+  noticeSeat(q){
+   const s=this.s;
+   if(s.tracks.noticed||s.news?.until>s.time||s.time-s.lastHint<7)return;
+   const lines=[
+    [q.river,3,'川辺の席で飲んでくれたよ。あたしもあそこで休もうっと。'],
+    [q.bloom,0,'花のそばの席を選んでくれたね。僕もそこで一杯、もらおうかな。'],
+    [q.lamp&&night(s.time),0,'灯りの下で、湯気が白く見えるね。あの席まで照らせてよかった。'],
+    [q.table,3,'卓のそばで食べてくれたよ。お皿の隣に、パンも並べたくなるね。']
+   ];
+   for(const [fits,who,text] of lines)if(fits&&!s.events.some(e=>e.text===text)){
+    s.tracks.noticed=true;
+    line(s,who,text);
+    break
    }
   }
   guest(f){
@@ -466,7 +505,7 @@ const Camp=(()=>{
     '峠の向こうでも、あの豆のスープが恋しくてね。ここを通るのが、いつの間にか旅の楽しみになっていたよ。';
    s.advice={day:day(s.time),at:hh(s.time),shown:false,read:false,first,
     text:'僕はずっと、荷をほどいて自分の店を開ける場所を探していたんだ。シオンさん、僕もここで暮らしてみていいかな？'};
-   line(s,4,'シオンさん、ここで暮らすこと、相談してもいいかな？',true);
+   line(s,4,'シオンさん、ここで暮らすこと、相談してもいいかな？',true,true,{moment:'advice'});
    this.fx('wish',f)
   }
   visit(f){
@@ -526,8 +565,13 @@ const Camp=(()=>{
    if(!p||f.slept||door(p)!==f.at||hour(s.time)<15){f.bed=0;this.depart(f);return}
    f.slept=true;f.checkDay=day(s.time);money(s,'stay',16);
    this.stop(f,'sleep',96-s.time%96+.8+f.id%4*.6);
+   // 入室の思い出は宿代の返金や、翌朝まで泊まった実績（firstRest）と分ける。
+   if(!s.firstStay){
+    s.firstStay=true;
+    (s.moments??={}).firstStay={...moment(s,p),who:f.who,guest:label(f),visitorId:f.id,roomId:p.id};
+    line(s,3,'初めて、うちのテントにお泊まりのお客さんだよ。',true,true,{moment:'firstStay'})
+   }
    this.fx('stay',f);
-   if(s.total.stay===16)line(s,1,'客用テントに灯りがついたわ。今夜から、ここも小さな宿ね。',true);
   }
   wake(f){
    const s=this.s;
