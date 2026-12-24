@@ -3,7 +3,7 @@ const Trade=(()=>{
  const {key,I,J,adj,area,door}=Ground;
  // [テオの売値, 荷駄隊の売値, 買い取り値]。0 は扱わない。
  const prices={timber:[0,2,1],lumber:[4,3,2],stone:[0,2,1],cloth:[4,3,2],iron:[7,5,3],bloom:[0,0,1],sapling:[3,2,0],food:[3,2,0]};
- const capacity=30,farmPrice=3,farmTarget=16,awayTime=24,pattern=8;
+ const capacity=30,farmPrice=3,farmTarget=16,awayTime=24,pattern=8,maxBatches=12;
  const hour=t=>(6+t/4)%24,day=t=>1+Math.floor(t/96);
  const spend=g=>g==='food'?'supply':'goods';
  function bought(s,g,n){
@@ -58,7 +58,7 @@ const Trade=(()=>{
   const s=w.s,t=s.theo,f=s.roster.find(q=>q.who===4&&!q.done);
   if(!s.open)return '旅人を迎えると、最初のお客として立ち寄ります。';
   const today=day(s.time),next=today>(t.lastDay??0)?today:(t.lastDay??0)+1;
-  const when=next===today&&hour(s.time)>=13?'まもなく街道に姿を見せるころです。':'次に立ち寄るのは '+next+'日目 13時すぎ。';
+  const when=next===today&&hour(s.time)>=13?'まもなく街道に姿を見せるころです。':'次の目安は'+next+'日目の13時以降です。';
   if(f?.task==='sleep')return '客用テントで休んでいます。朝はそのまま発つので、'+when;
   if(f)return '旅支度を済ませて出発するところです。'+when;
   return when
@@ -91,8 +91,11 @@ const Trade=(()=>{
  }
  // 到着の目安。往復の歩きと荷下ろしを含めた概算。
  const eta=t=>t.depart+awayTime+16;
- function order(w,buyList,sellList={}){
+ const phaseName=t=>({wait:'出発待ち',out:'宿駅へ移動中',away:'買い付け中',back:'帰還中',unload:'荷下ろし中'})[t.phase];
+ // 比較・下書きも確定直前も同じ条件で調べる。売り荷の代金は帰着まで使えない。
+ function orderError(w,buyList,sellList={}){
   const s=w.s;
+  if(!s.open)return '旅人を迎えてから注文できます';
   if(s.trip)return '荷駄隊はもう出ています';
   for(const [g,n] of [...Object.entries(buyList),...Object.entries(sellList)])if(!Number.isSafeInteger(n)||n<0||!prices[g])return '数量を確認してください';
   for(const [g,n] of Object.entries(buyList))if(n&&!prices[g][1])return Craft.names[g]+'は宿駅で扱っていません';
@@ -101,6 +104,12 @@ const Trade=(()=>{
   if(!q.load&&!q.out)return '品物を選んでください';
   if(q.load>capacity||q.out>capacity)return 'マロンが運べるのは'+capacity+'個までです';
   if(s.cash<q.cost)return '銀貨が足りません';
+  return ''
+ }
+ function order(w,buyList,sellList={}){
+  const error=orderError(w,buyList,sellList);
+  if(error)return error;
+  const s=w.s,q=quote(buyList,sellList);
   for(const [g,n] of Object.entries(buyList))if(n)Camp.money(s,spend(g),prices[g][1]*n);
   for(const [g,n] of Object.entries(sellList))s.stock[g]-=n;
   const clean=o=>Object.fromEntries(Object.entries(o).filter(([,n])=>n>0));
@@ -183,7 +192,7 @@ const Trade=(()=>{
   erna.task='idle';erna.until=s.time+.3;erna.away=false;
   const list=Object.entries(t.buy).map(([g,n])=>Craft.names[g]+n).join('・');
   Camp.line(s,1,'ただいま戻りました。'+(list?list+'を荷馬車に入れておきますね。':'')+(income?'売り荷は銀貨'+income+'枚になりました。':''),true);
-  w.fx('delivery',{f:horse,gain:t.buy,income});
+  w.fx('delivery',{f:horse,gain:t.buy,income,sell:t.sell});
   return t
  }
  // 見込みと翌朝の会計で同じ数を使う。村は倉庫の残りを見て補い、別途届く支援は含めない。
@@ -211,7 +220,8 @@ const Trade=(()=>{
   const b=w.b,p=b.find('sawmill');
   return p&&b.reach(door(p))?p:null
  }
- function recipe(w){return mill(w)?{timber:1,lumber:2,time:3}:{timber:2,lumber:1,time:4}}
+ const sawRate=machine=>machine?{timber:1,lumber:2,time:3}:{timber:2,lumber:1,time:4};
+ function recipe(w){return sawRate(mill(w))}
  function batch(w,f){
   const s=w.s;
   if(f.who!==2||s.make<1)return null;
@@ -237,5 +247,5 @@ const Trade=(()=>{
   w.fx('gain',{x:site.x,y:site.y,gain:{lumber:q.lumber},who:2});
   return q
  }
- return {prices,capacity,farmPrice,farmTarget,farmOrder,pattern,patterns,stockTheo,theo,buy,sell,room,deal,absence,learnPattern,quote,order,cancel,departure,eta,tick,deliver,morning,mill,recipe,batch,startBatch,finishBatch,exits}
+ return {prices,capacity,farmPrice,farmTarget,farmOrder,pattern,patterns,stockTheo,theo,buy,sell,room,deal,absence,learnPattern,quote,orderError,order,cancel,departure,eta,phaseName,tick,deliver,morning,mill,maxBatches,sawRate,recipe,batch,startBatch,finishBatch,exits}
 })();

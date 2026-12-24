@@ -95,7 +95,7 @@ module.exports=({Camp,Ground,Stories,Panels,street,open,until})=>{
    assert.ok(html.includes('data-act="chapter"'));
    if(page==='ideas'){
     assert.equal(html.split('data-act="discover"').length-1,s.finds.length);
-    assert.ok(html.includes('未確認')&&html.includes('棚で見る'))
+    assert.ok(html.includes('未確認')&&html.includes('配置を試す'))
    }
    if(page==='voices')assert.ok(html.includes('data-act="recall"')&&html.includes('ねこ&lt;料理人&gt;'))
   }

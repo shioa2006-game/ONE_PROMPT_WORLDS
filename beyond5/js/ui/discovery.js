@@ -26,7 +26,7 @@ const Discovery=(()=>{
    '<div class="drawing" aria-hidden="true"><i></i><canvas data-sketch="'+k+'"></canvas><i></i></div>'+
    '<div class="plan"><h3>'+esc(title)+'</h3><p class="purpose">'+esc(Ground.specs[k][4]).replace(/([。 、])(?=.)/g,'$1<wbr>')+'</p>'+
    supplies(s,k,placed)+
-   '<button data-act="tryItem" data-arg="'+k+'" aria-label="'+title+'を建築メニューで見る">'+G('build',32)+'建築メニューで見る<span> ›</span></button></div></section>'
+   '<button data-act="tryItem" data-arg="'+k+'" aria-label="'+title+'の配置を試す">'+G('build',32)+'配置を試す<span> ›</span></button></div></section>'
  }
  function page(s,f,b){
   const items=f.items.filter(k=>Object.hasOwn(Ground.specs,k)&&Craft.known(s,k));

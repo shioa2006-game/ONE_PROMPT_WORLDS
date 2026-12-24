@@ -15,7 +15,7 @@ const Play=(()=>{
  let bulletin=null,chapter='memories',events=[],mealAt=0,ideaAfter=0,autoAfter=0;
  const down=new Set();
  let w,s,b,speed=1,pointer,drag,scale,wide=false,notice,wakeTimer,safe=true,lastNews,tab=null;
- const draft={buy:{},sell:{}};
+ let draft={buy:{},sell:{}},supplyRoute=null,plan=null,arrival=null,shopGood='',recalled=null;
  const member=id=>id===-1?s.horse:s.roster.find(f=>f.id===id);
  const pressed=new Set();
  const icons={
@@ -51,7 +51,7 @@ const Play=(()=>{
    const ctx=el.getContext('2d'),n=+el.dataset.face;
    if(n===8)Caravan.portrait(ctx);else People.portrait(ctx,n,0,!!+el.dataset.smile)
   }
-  for(const el of parent.querySelectorAll('[data-art]'))Scene.icon(el,el.dataset.art,0,0);
+  for(const el of parent.querySelectorAll('[data-art]'))Scene.icon(el,el.dataset.art,+el.dataset.style||0,+el.dataset.r||0);
   Glyphs.fill(parent)
  }
  function render(el,html){
@@ -67,6 +67,7 @@ const Play=(()=>{
     $('save').textContent='別の画面で記録が変わりました。上書きせず一時プレイ中';
     return
    }
+   Supply.store(s,plan,draft);
    const data=w.pack();
    if(data!==lastRecord)localStorage.setItem(storageKey,data);
    lastRecord=data;$('save').hidden=true
@@ -93,6 +94,7 @@ const Play=(()=>{
    }
   }
   saved=!!data;s=w.s;b=w.b;e.world=w;e.effects=[];e.pat=0;
+  ({draft,plan}=Supply.restore(s));supplyRoute=arrival=null;shopGood='';
   bulletin=e.diner=null;mealAt=ideaAfter=autoAfter=0;chapter='memories';events=[];
   lastNews=s.news;newsUntil=0;$('news').hidden=true;
   reader=returnTo=pan=e.landmark=null;e.fireside=false;$('visit').hidden=true;
@@ -110,6 +112,7 @@ const Play=(()=>{
    }else if(type==='gain')e.effects.push({x:f.x,y:f.y,time:now,gain:f.gain});
    else if(type==='discover'){ideaAfter=Math.max(ideaAfter,now+850);Music.fx('wish')}
    else if(type==='delivery'){
+    arrival={buy:f.gain,sell:f.sell,time:s.time};
     const q=w.position(s.horse);
     e.effects.push({x:q.x,y:q.y,time:now,gain:f.gain});
     if(f.income)e.effects.push({x:q.x,y:q.y-14,time:now+300,value:f.income});
@@ -144,6 +147,7 @@ const Play=(()=>{
   position(0,e.quiet?0:36/scale);wide=true
  }
  function clear(){
+  e.peek=e.guided=recalled=null;
   e.sel=e.person=e.moving=e.ghost=e.target=e.hover=e.bloom=e.harvest=e.rest=null;
   e.tool=e.mode==='wilds'?'wilds':'select';e.r=0;e.s=0;e.error='';e.caution=false
  }
@@ -234,6 +238,7 @@ const Play=(()=>{
  }
  // 建築の品を選ぶ。置いた持参品や一つしかない物は、置いてあるものの移動になる。
  function tool(k){
+  if(!Panels.revealed(s,k))return;
   const item=permanent(k)&&b.find(k);
   if(!item&&!Craft.price(s,k)){
    const p=b.list().find(q=>q.k===k);
@@ -280,12 +285,21 @@ const Play=(()=>{
    // 新しく置くのか移動なのか、何をどの向きで置くのか、やめ方を一行に。
    const k=e.tool,many=!e.moving&&!permanent(k);
    const dir=Ground.turns(k)===4?'<small>'+Ground.directions[Ground.front({k,r:e.r})]+'向き</small>':'';
-   const tip=k==='path'?'なぞって敷く。草地より早く歩けます':k==='hearth'?'緑は受け渡し口、金は料理人の場所。両方を空けましょう':
+   const short=!e.moving&&Supply.materials(s,k).some(q=>q.missing);
+   const tip=short?'':k==='path'?'なぞって敷く。草地より早く歩けます':k==='hearth'?'緑は受け渡し口、金は料理人の場所。両方を空けましょう':
     k==='fire'&&!w.fire?'暖を取る火です。あとで「見る」から調理鍋をかけられます':
     k==='royal'?'緑の印が入口です':seat(k)?'前か横を一歩空け、鍋から通れる場所へ':'';
    msg='<strong>'+(e.moving?'移動':'新しく置く')+'　'+esc(k==='tree'?'若木':name(k))+'</strong>'+dir+'　'+
-    (e.moving?'置き場所をクリック':many?'クリックで置く・続けて置けます':'クリックで置く')+(tip?'　'+tip:'')+
+    (e.moving?'置き場所をクリック':short?'候補地をクリックして調達へ':many?'クリックで置く・続けて置けます':'クリックで置く')+(tip?'　'+tip:'')+
     '　<small>'+(turnable(k)?'R 向き　':'')+(colorable(k)?'C 外観　':'')+'右クリック・Esc '+(e.moving?'移動をやめる':'置くのをやめる')+'</small>'
+  }else if(e.mode==='wilds'&&e.guided&&e.filter[e.guided]){
+   const x=Wilds.kinds[e.guided],marks=s.marks.filter(m=>m.kind===e.guided);
+   const doing=s.roster.filter(f=>f.markKind===e.guided&&marks.some(m=>m.id===f.mark));
+   const status=doing.map(f=>label(f)+' '+(f.task===x.task?'作業中':'移動中')).join('・');
+   const have=Object.keys(x.gain).map(g=>Craft.names[g]+s.stock[g]).join('・');
+   msg='<strong>'+x.label+'を選ぶ</strong>　'+Wilds.yieldText(e.guided)+'　｜　手持ち '+have+
+    '　<small>待ち '+Math.max(0,marks.length-doing.length)+(status?'　'+esc(status):'')+'</small>'+
+    (e.guided==='tree'?action('sourceMill','加工へ'):'')
   }else if(e.mode==='wilds')msg='';
   else if(!s.open&&!e.sel&&!e.person&&!e.bloom){
    const r=w.readiness();
@@ -331,7 +345,7 @@ const Play=(()=>{
     (p.k==='wagon'?action('tab','資材を見る','stock','gold'):'')+
     (p.k==='fire'&&!w.fire&&s.carried.kettle?action('cook','調理鍋をかける','','gold'):'')+
     (p.k==='hearth'&&!s.open&&p.use?.kettle?action('uncook','鍋を下ろす'):'')+
-    (p.k==='sawmill'?action('tab','加工画面を開く','stock','gold'):'')+
+    (p.k==='sawmill'?action('sourceMill','加工画面を開く','','gold'):'')+
     (p.k!=='path'?action('move','移動'):'')+(turnable(p.k)?action('rotate','向き'):'')+(colorable(p.k)?action('color','外観'):'')+
     (w.canRemove(p)?action('remove','撤去'):'')+action('cancel','閉じる')+'</div>'
   }else if(bl){
@@ -348,9 +362,9 @@ const Play=(()=>{
  function buildPanel(){
   if(e.mode!=='build')return;
   render($('shelves'),Panels.shelves(w,e.shelf));
-  const k=e.peek||(specs[e.tool]?e.tool:null);
-  if(render($('items'),Panels.items(w,e.shelf,e.tool)))paintActive();
-  render($('detail'),Panels.detail(w,k,e.moving&&k===e.tool));
+  const k=specs[e.tool]?e.tool:e.peek;
+  if(!down.size&&render($('items'),Panels.items(w,e.shelf,e.tool)))paintActive();
+  if(!down.size)render($('detail'),Panels.detail(w,k,e.moving&&k===e.tool,k===e.tool));
   $('undo').disabled=!w.undo.length
  }
  function paintActive(){
@@ -367,15 +381,75 @@ const Play=(()=>{
    (s.marks.length?action('clearMarks','印をすべて外す'):'')+action('menu','閉じる','wilds');
   render($('wildsbar'),html)
  }
+ // 比べる素材（g）と、実際に注文する素材（focus）は原木を経由する場合に異なる。
+ function showStock(part='',g='',k=null,focus=g){
+  supplyRoute=part?{part,k,g,focus}:null;
+  tab='stock';shown=null;pointer=null;ui()
+ }
+ function inspectGood(g,cell=null){
+  if(!specs[e.tool]||e.moving||!Supply.materials(s,e.tool).some(x=>x.g===g))return;
+  // 他の棚を眺めた場合も、対象は実際に選んだ品。以前クリックした候補地を上書きしない。
+  const same=plan?.k===e.tool;
+  const target=cell??(same?plan.cell:null);
+  // すでに開いた台帳で素材を切り替えても、細くなった棚の位置では上書きしない。
+  const keep=same&&supplyRoute?.k===e.tool&&cell===null;
+  plan=Supply.plan(s,e,keep?plan.view:view(),keep?plan.left:$('items').scrollLeft,target);
+  if(!plan)return;
+  plan.shelf=Craft.shelf(plan.k);
+  showStock('compare',g,plan.k);save()
+ }
+ function comparePlan(){
+  if(!plan)return;
+  const rows=Supply.materials(s,plan.k),g=(rows.find(x=>x.missing)||rows[0])?.g;
+  if(g)showStock('compare',g,plan.k);else resumePlan()
+ }
+ function supplyStep(part,focus=''){
+  const r=tab==='stock'?supplyRoute:null;
+  showStock(part,r?.g,r?.k,focus)
+ }
+ function beginHarvest(kind){
+  if(!Object.hasOwn(Wilds.kinds,kind))return;
+  tab=null;e.mode='wilds';clear();e.unmark=false;
+  for(const key in e.filter)e.filter[key]=key===kind;
+  e.guided=kind;pointer=null;ui()
+ }
+ function beginTrade(g=''){
+  if(!Trade.theo(w)||!s.shop){
+   if(g)showStock('compare',g,supplyRoute?.k);
+   else{showStock();$('shopStatus').scrollIntoView({block:'start'})}
+   return
+  }
+  shopNote=null;shopGood=g;modal('shop')
+ }
+ function resumePlan(){
+  if(!plan||drag)return;
+  if(book.open)closeBook();
+  const {k,shelf,r,style,left,cell,view:camera}=plan;
+  if(!Craft.price(s,k)||permanent(k)&&b.find(k)){
+   plan=null;tab=null;ui();save();say('今は新しく置けません。棚から選び直してください');return
+  }
+  if(returnTo)leavePlace(false);
+  pointer=null;tab=null;supplyRoute=null;e.mode='build';clear();
+  e.tool=k;e.shelf=shelf;e.r=r;e.s=style;setView(camera);
+  recalled=cell;ui();$('items').scrollLeft=left;paintActive();
+  if(e.error)say('候補地　'+e.error);
+  else if(cell!=null)say('前に選んだ場所です。置きたいところをクリック')
+ }
+ function progress(){
+  const el=$('blueprint');
+  el.hidden=!plan||e.flow>0||!!returnTo||(!s.open&&!!tab)||(tab==='stock'&&!!supplyRoute?.k);
+  if(!el.hidden&&!down.size)render(el,Supply.ribbon(w,plan))
+ }
  function ledger(){
   const el=$('ledger');
   el.hidden=!tab||e.quiet;
   $('ui').classList.toggle('side',!!tab);
+  if(tab!=='stock')supplyRoute=null;
   if(!tab){shown=null;return}
   for(const btn of document.querySelectorAll('#ledgertabs [data-arg]'))on(btn,btn.dataset.arg===tab);
   // 押してから離すまでの間に新着で履歴の添字がずれないよう、描画した行と対応づける。
-  if(tab==='journal'&&down.size&&shown===tab)return;
-  const html=tab==='stock'?Panels.stock(w,draft):tab==='people'?Panels.people(w):tab==='money'?Panels.money(w):Panels.journal(w,chapter);
+  if((tab==='journal'||tab==='stock')&&down.size&&shown===tab)return;
+  const html=tab==='stock'?(supplyRoute?Supply.page(w,draft,supplyRoute,arrival):Panels.stock(w,draft)):tab==='people'?Panels.people(w):tab==='money'?Panels.money(w):Panels.journal(w,chapter);
   const sheet=$('sheet'),top=shown===tab?sheet.scrollTop:0;
   if(render(sheet,html)||shown!==tab){
    if(tab==='journal')events=s.events.slice();
@@ -400,7 +474,7 @@ const Play=(()=>{
    '<br><i>◆</i> 歩いた回数　<em>1</em> 席の場所ごとの杯数<br><small>よく通るほど印が大きくなります</small>')
  }
  function badges(){
-  const fresh=s.fresh.some(k=>Craft.listed(s,k)),unseen=s.finds.some(f=>!f.seen);
+  const fresh=s.fresh.some(k=>Craft.listed(s,k)&&Panels.revealed(s,k)),unseen=s.finds.some(f=>!f.seen);
   const list={build:fresh,journal:unseen||Stories.unread(s),stock:s.trip?.phase==='unload'};
   for(const el of document.querySelectorAll('#mainmenu [data-arg]')){
    const id=el.dataset.arg;
@@ -435,8 +509,9 @@ const Play=(()=>{
   }
   // 初回の答えを、本人が話すより先に札で明かさない。作業で保留中なら件数だけは残す。
   const list=s.finds.filter(f=>!f.seen);
-  const compact=!!e.flow||list.length===1&&s.finds.length===1&&list[0].shown===false;
-  render($('finds'),Panels.finding(list,compact));
+  const first=s.finds.at(-1);
+  const waiting=first?.shown===false&&!first.seen;
+  render($('finds'),waiting?action('discover',Glyphs.html('spark',24)+names[first.who]+'のひらめきを聞く 〉',first.id,'more'):Panels.finding(list,!!e.flow));
   $('finds').hidden=!list.length||tab==='journal'&&chapter==='ideas';
   $('bulletins').classList.toggle('tracking',!!e.flow)
  }
@@ -462,7 +537,7 @@ const Play=(()=>{
   if($('shortage').textContent!==reason)$('shortage').textContent=reason;
   $('theo').hidden=!(s.open&&Trade.theo(w)&&s.shop);
   if(!down.size)bulletins(performance.now());
-  badges();buildPanel();wildsBar();card();hint();ledger()
+  badges();buildPanel();wildsBar();card();hint();ledger();progress()
  }
  function ui(){
   const k=e.sel?.k||e.tool;
@@ -518,7 +593,15 @@ const Play=(()=>{
  function preview(){
   const label=$('hover');
   e.target=e.hover=e.ghost=e.previewPath=null;e.error='';e.caution=false;label.hidden=true;
-  if(stage!=='play'||!pointer||e.quiet||drag?.pan||book.open)return;
+  if(stage!=='play'||e.quiet||drag?.pan||book.open)return;
+  if(!pointer){
+   if(recalled!=null&&specs[e.tool]){
+    const p=e.ghost=make(e.tool,I(recalled),J(recalled),e.r,e.s);
+    e.error=w.check(p);e.caution=!e.error&&w.survey(p).warn
+   }
+   return
+  }
+  recalled=null;
   const q=e.hover=aim(pointer);if(!q)return;
   const {a,wx,wy}=q,k=e.tool;
   // 置いた直後は、カーソルが別のマスへ移るまで次の予告を出さず、同じ場所の再クリックも受け付けない。
@@ -532,9 +615,8 @@ const Play=(()=>{
    const note=e.error?null:w.survey(p,e.moving);
    e.caution=!!note?.warn;state=e.error?'warn':e.caution?'caution':'ok';
    text=e.error||note.text||(e.moving?'ここへ移動できます':'設置できます');
-   if(e.error.startsWith('素材が足りません')){
-    const short=Craft.lacking(s,Craft.price(s,k)),first=Object.keys(short)[0];
-    if(first)text+='　→ '+Craft.sources[first]
+   if(!e.moving&&/^(素材|銀貨)が足りません/.test(e.error)){
+    text+='　クリックで調達へ'
    }
    if(!e.error&&(seat(k)||tent(k)||['hearth','desk','wagon','sawmill'].includes(k)))e.previewPath=w.sample?.path;
   }else if(k==='wilds'){
@@ -574,7 +656,7 @@ const Play=(()=>{
  function select(p){
   clear();e.sel=p;
   // 荷馬車は倉庫。選ぶと資材の欄を開く。
-  if(p?.k==='wagon')tab='stock';
+  if(p?.k==='wagon'){tab='stock';supplyRoute=null;shown=null}
   ui()
  }
  function person(f,center=false){
@@ -584,6 +666,10 @@ const Play=(()=>{
  }
  function edited(error,p=null){
   if(error){say(error);return false}
+  if(p&&!e.moving&&!e.sel&&e.tool===p.k){
+   if(plan?.k===p.k){plan=null;if(supplyRoute?.k){supplyRoute=null;tab=null}}
+   recalled=null
+  }
   if(p)e.effects.push({...p,time:performance.now(),placed:true});
   Music.fx(p?'build':'undo',p?.k);save();
   if(e.moving||e.sel)select(p);else if(p&&permanent(p.k))choose('select');
@@ -620,7 +706,12 @@ const Play=(()=>{
   if(e.tool==='erase')erase(e.target.p);
   else if(e.tool==='wilds')markAt();
   else if(e.ghost){
-   const p=e.ghost;edited(w.put(p,e.moving),p)
+   const p=e.ghost;
+   if(!e.moving&&/^(素材|銀貨)が足りません/.test(e.error)){
+    const row=Supply.materials(s,p.k).find(x=>x.missing);
+    if(row){inspectGood(row.g,e.hover.a);return}
+   }
+   edited(w.put(p,e.moving),p)
   }else if(e.target.f){person(e.target.f);Music.fx('talk')}
   else if(e.target.p)select(e.target.p);
   else{
@@ -666,7 +757,9 @@ const Play=(()=>{
   else clearSel()
  }
  canvas.oncontextmenu=ev=>ev.preventDefault();
- canvas.onpointerleave=()=>{if(!drag){pointer=null;preview()}};
+ canvas.onpointerleave=()=>{if(!drag){
+  pointer=null;preview()
+ }};
  canvas.onpointerdown=ev=>{
   if(drag||book.open||performance.now()<blockedUntil)return;
   pointer=ev;canvas.setPointerCapture(ev.pointerId);
@@ -707,7 +800,7 @@ const Play=(()=>{
    e.peek=k;buildPanel();
    // 説明を読める間だけ指した品は「見た」ことにして NEW を外す。通りすがりは数えない。
    clearTimeout(peekTimer);
-  if(s.fresh.includes(k))peekTimer=setTimeout(()=>{if(!book.open&&e.peek===k&&e.mode==='build'){seen(k);hud()}},700)
+  if(s.fresh.includes(k))peekTimer=setTimeout(()=>{if(!book.open&&e.peek===k&&e.mode==='build'&&(!specs[e.tool]||e.tool===k)){seen(k);hud()}},700)
   }
  });
  let peekTimer=0;
@@ -753,7 +846,7 @@ const Play=(()=>{
  function presentMoment(now){
   if(book.open||e.quiet||e.flow||e.moving||drag||down.size||pressed.size||e.landmark||
      document.hidden||tab||now<guardUntil||now<autoAfter)return;
-  const kind=Stories.automatic(w,!mealAt||now-mealAt>=530,now>=ideaAfter);
+  const kind=Stories.automatic(w,!mealAt||now-mealAt>=530,now>=ideaAfter&&e.tool==='select');
   if(kind==='idea'&&now<ideaAfter+1600&&($('news').matches(':hover')||$('finds').matches(':hover')))return;
   if(!kind)return;
   if(kind==='idea'){discover(s.finds.at(-1),true);return}
@@ -885,7 +978,7 @@ const Play=(()=>{
   let title='',html='';
   if(mode==='shop'){
    if(!Trade.theo(w)||!s.shop){if(book.open)closeBook();say('テオとはいま取引できません。'+Trade.absence(w));return}
-   title='テオの店';html=Panels.market(w,shopNote)
+   title='テオの店';html=Panels.market(w,shopNote,shopGood,Supply.gap(w,supplyRoute?.k,shopGood),!!supplyRoute?.k)
   }else if(mode==='reset'){
    title='新しい領地で始めますか？';
    html='<p>この開発版の旅の記録を置き換えます。今の旅には戻れません。</p>'+action('begin','新しい旅を始める')
@@ -893,20 +986,21 @@ const Play=(()=>{
    title='LITTLE LIEVE';
    html='<h3>リーヴェの街角　開拓のはじまり</h3><p>王国から領地を授かったシオンたちが、森を抜けて街道へ。通りかかる旅人に、ミルカのスープをどうぞ。</p>'+
    '<p>設営の朝は時が止まっています。持参品と荷馬車の素材で、領主のテント・調理用焚き火・席を好きな順で置き「旅人を迎える」で出発します。</p>'+
-   '<p><b>建築</b>　棚から品を選んで置きます。足りない素材と入手先は右の欄に出ます。置いたものは「見る」で選んで移動・撤去でき、撤去すると使った素材と持参品が戻ります。</p>'+
+   '<p><b>建築</b>　棚から品を選んで置きます。右の欄で材料の手持ちと必要数を比べられます。置いたものは「見る」で選んで移動・撤去でき、撤去すると使った素材と持参品が戻ります。</p>'+
    '<p><b>開拓</b>　木・岩・野花に印を付けると、仲間が日中の手の空いたときに伐ったり摘んだりします。ドラッグで範囲をまとめて指示できます。</p>'+
-   '<p><b>資材</b>　荷馬車の倉庫です。原木の加工、峠の宿駅への荷駄隊、立ち寄ったテオとの取引、朝の食材の仕入れもここから。</p>'+
+   '<p><b>調達</b>　棚で選んだ品の材料を押すと、値段と時間を比べられます。足りないまま候補地をクリックすれば、その場所も覚えます。上の控えから配置に戻れます。別の品で調べると控えは入れ替わります。</p>'+
+   '<p><b>資材</b>　加工、テオの店、荷駄隊、朝の仕入れもここから。荷駄隊は注文確定で支払い、出発前まで取り消せます。加工・輸送中の材料は入庫した分から使えます。</p>'+
    '<p><b>仲間・経営・足あと・旅日誌</b>　仲間と話すと、その時の一言や、温めていた思いつきが聞けます。経営では売上と仕入れ、建築への投資を分けて見られます。足あとは旅人が歩いたマスと、見送った理由を残します。</p>'+
    '<p><b>便り</b>　右上の封筒と旅日誌に思い出や手紙が残ります。読む間は時間が止まります。本文クリックか矢印キーでページを送り、Enter・Space で選択。「あとで」や Esc なら未読のままです。</p>'+
    '<p><b>仲間のひとこと</b>　左上の顔を押すと、時間を止めて全文を読めます。J で旅日誌を開き、ひとことや作り方をもう一度聞けます。</p>'+
-   '<p><b>ひらめき</b>　仲間の話に続いて、品物と材料を確かめられます。「あとで」なら未確認のまま。建築棚の NEW は、品物を選ぶか、指して説明を読むと消えます。</p>'+
+   '<p><b>ひらめき</b>　仲間の話に続いて、品物と材料を確かめられます。「あとで」なら未確認のまま。建築棚の「新」は、まだ棚で見ていない品の印です。品物を選ぶか、指して説明を読むと消えます。</p>'+
    '<p>普通の焚き火は暖を取る火です。設営中は「見る」で選び、調理鍋をかければスープを出せます。</p>'+
    '<p>鍋の緑の印は受け渡し口、金は料理人の場所。赤は通れない場所です。席の前か横に一歩分の空きを。夕方には寝床を探す人もいます。</p>'+
    '<p>置く前の足元は、緑なら置けてそのまま使えます。黄は置けますが、入口や席、作業場所が使えなくなります。赤は置けません。</p>'+
    '<p class="note">B 建築　X 開拓　I 資材　P 仲間　E 経営　F 足あと　J 旅日誌<br>R 向き　C 外観　Del 撤去　G 格子　T 自動透過　H 鑑賞<br>ドラッグ・WASDで移動　ホイールで拡縮　M 全景　Home 帰還<br>Space 停止・再開　1／2／4 倍速　Ctrl＋Z 戻す　右クリック・Esc 解除</p>'+
    '<p class="note">正式開発版 v'+document.documentElement.dataset.version+' の自動保存。設営の完了時と再開時に、取り消し履歴はリセットされます。</p><div class="actions">'+action('toTitle','タイトルへ')+action('save','今すぐ保存')+'</div>'
   }
-  body.innerHTML='<h2 id="subject">'+title+'</h2>'+html+'<div class="actions">'+action('close',stage==='title'?'戻る':'地図に戻る')+'</div>';
+  body.innerHTML='<h2 id="subject">'+title+'</h2>'+html+'<div class="actions">'+action('close',stage==='title'?'戻る':mode==='shop'&&supplyRoute?'調達に戻る':'地図に戻る')+'</div>';
   portraits(body);
   if(!book.open)openBook(mode==='shop'?'market':'')
  }
@@ -927,6 +1021,7 @@ const Play=(()=>{
    e.mode=e.mode===id?'menu':id;clear();ui();return
   }
   if(id==='steps'){actions.flow();return}
+  if(id==='stock'&&tab===id&&supplyRoute){showStock();return}
   tab=tab===id?null:id;ui()
  }
  function tempo(n){if(s.open){speed=n;ui()}else say('設営中です。「旅人を迎える」で時が動きます')}
@@ -939,8 +1034,8 @@ const Play=(()=>{
   money:()=>menu('money'),letter:letters,help:()=>modal('help'),close:closeBook,
   read:id=>read(id),next,prev:()=>{if(reader?.index){reader.index--;showPage()}},
   visitPlace,returnView:()=>leavePlace(true),stayHere:()=>leavePlace(false),
-  toFarm:()=>{tab='stock';ui();$('farmSettings')?.scrollIntoView({block:'start'})},
-  theo:()=>{shopNote=null;modal('shop')},
+  toFarm:()=>{showStock();$('farmSettings')?.scrollIntoView({block:'start'})},
+  theo:()=>beginTrade(),
   begin,welcome,toTitle:()=>{
    save();if($('save').hidden){book.close();title()}else say('保存できませんでした。')
   },
@@ -956,20 +1051,39 @@ const Play=(()=>{
   use:()=>{const f=member(e.person);if(f)select(b.objects.get(f.seat||f.bed))},
   undo:()=>{const error=w.back();if(!error)clear();edited(error)},
   menu,shelf:id=>{e.shelf=id;e.peek=null;ui()},
-  tab:id=>{tab=id;ui()},ledgerclose:()=>{tab=null;ui()},
+  tab:id=>{if(id==='stock')showStock();else{tab=id;ui()}},ledgerclose:()=>{tab=null;ui()},
   locate:id=>{const f=member(+id);if(f)person(f,true)},
   talkTo:id=>talk(member(+id)),
-  make:n=>{s.make=Math.max(0,Math.min(12,s.make+Number(n)));save();ui()},
-  buyDraft:arg=>{const [g,n]=arg.split(':');draft.buy[g]=Math.max(0,Math.min(Trade.capacity,(draft.buy[g]||0)+Number(n)));ui()},
-  sellDraft:arg=>{const [g,n]=arg.split(':');draft.sell[g]=Math.max(0,Math.min(s.stock[g],(draft.sell[g]||0)+Number(n)));ui()},
+  inspectGood:g=>inspectGood(g),comparePlan,resumePlan,
+  forgetPlan:()=>{plan=null;save();ui()},
+  stockHome:()=>showStock(),stockGood:g=>g==='food'?actions.toFarm():showStock('compare',g),
+  compareGood:g=>showStock('compare',g,supplyRoute?.k),
+  backCompare:()=>showStock('compare',supplyRoute.g,supplyRoute.k),
+  sourceTrip:g=>supplyStep('trip',g),
+  sourceMill:()=>{
+   if(e.guided==='tree'&&plan?.k&&Supply.materials(s,plan.k).some(q=>q.g==='lumber'))showStock('mill','lumber',plan.k);
+   else supplyStep('mill')
+  },
+  sourceShop:beginTrade,
+  sourceSell:()=>beginTrade(supplyRoute?.k?'coin':''),
+  openTheo:()=>beginTrade(),
+  sourceWild:beginHarvest,
+  tool:k=>{tab=null;tool(k)},
+  fillDraft:g=>{
+   const msg=Orders.fill(w,draft,g,Supply.gap(w,supplyRoute?.k,g,supplyRoute?.g));
+   if(msg)say(msg);else save();ui()
+  },
+  make:n=>{s.make=Math.max(0,Math.min(Trade.maxBatches,s.make+Number(n)));save();ui()},
+  buyDraft:arg=>{const [g,n]=arg.split(':');draft.buy[g]=Math.max(0,Math.min(Trade.capacity,(draft.buy[g]||0)+Number(n)));save();ui()},
+  sellDraft:arg=>{const [g,n]=arg.split(':');draft.sell[g]=Math.max(0,Math.min(Trade.capacity,s.stock[g],(draft.sell[g]||0)+Number(n)));save();ui()},
   order:()=>{
    const error=Trade.order(w,draft.buy,draft.sell);
-   if(error)say(error);else{draft.buy={};draft.sell={};save();say('荷駄隊の注文を受けました。代金は前払いです');Music.fx('ready')}
+   if(error)say(error);else{draft.buy={};draft.sell={};arrival=null;shown=null;save();say('荷駄隊の注文を受けました。代金は前払いです');Music.fx('ready')}
    ui()
   },
-  clearOrder:()=>{draft.buy={};draft.sell={};ui()},
+  clearOrder:()=>{draft.buy={};draft.sell={};save();ui()},
   cancelTrip:()=>{const error=Trade.cancel(w);say(error||'注文を取り消し、代金と売り荷を戻しました');save();ui()},
-  shop:()=>{shopNote=null;modal('shop')},
+  shop:()=>beginTrade(),
   buy:arg=>trade('buy',arg),sell:arg=>trade('sell',arg),
   pattern:k=>{
    const error=Trade.learnPattern(w,k);
@@ -984,11 +1098,11 @@ const Play=(()=>{
   arrivalAgain:()=>read('arrival',{replay:true}),
   recall:i=>recall(events[+i]),
   discover:id=>discover(s.finds.find(f=>f.id===id)),
-  recipe:k=>tool(k),
+  recipe:k=>{tab=null;tool(k)},
   tryItem:k=>{
    const f=reader?.find;
    if(!f?.items.includes(k)||reader.index!==1||!Craft.known(s,k))return;
-   f.seen=true;save();closeBook();tool(k)
+   f.seen=true;save();closeBook();tab=null;tool(k)
   },
   cook:()=>{const p=e.sel;if(p&&edited(w.cook(p)))select(w.fire)},
   uncook:()=>{const p=e.sel;if(p&&edited(w.uncook(p)))select(b.objects.get(p.id))},
@@ -1005,11 +1119,13 @@ const Play=(()=>{
  for(const [id,fn] of Object.entries(actions))if($(id)&&!$(id).dataset.act)$(id).onclick=()=>fn();
  document.addEventListener('click',ev=>{
   const btn=ev.target.closest('button');if(!btn)return;
+  if(ev.detail>1&&['order','cancelTrip','buy','sell','pattern','fillDraft'].includes(btn.dataset.act))return;
   if(btn.dataset.act&&actions[btn.dataset.act])actions[btn.dataset.act](btn.dataset.arg);
-  if(btn.dataset.item){tool(btn.dataset.item);Music.fx('select')}
+  if(btn.dataset.item){if(supplyRoute)tab=null;tool(btn.dataset.item);Music.fx('select')}
  });
  function escape(){
   if(e.quiet){hide();return}
+  if(tab==='stock'&&supplyRoute){tab=null;ui();return}
   if(returnTo){leavePlace(true);return}
   if(e.harvest){e.harvest=null;drag=null;return}
   if(e.sel||e.person||e.bloom){clearSel();return}

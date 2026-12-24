@@ -1,0 +1,31 @@
+/* 材料の調達先。支払いは移動先で行う。比較段階ではどの手段も同じ重みで見せる。 */
+#sheet .sourcePaths{display:grid;gap:7px;padding:6px 0 3px;font-variant-numeric:tabular-nums}
+#sheet .sourcePaths .sourcePath{
+ display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;width:100%;padding:9px;
+ border:1px solid #d4b67499;border-radius:8px;box-shadow:inset 0 1px #fff1c318;
+ background:linear-gradient(120deg,#306158,#1a4643);
+ color:var(--cream);line-height:1.48;letter-spacing:0;white-space:normal;text-align:left
+}
+#sheet button.sourcePath:hover,#sheet button.sourcePath:focus-visible{
+ border-color:var(--gold);background:linear-gradient(120deg,#416f5b,#285749);box-shadow:inset 0 0 0 1px #ffd8876e
+}
+#sheet .sourcePath .glyph{image-rendering:pixelated;margin:0 4px}
+#sheet .sourcePath i{font:700 24px Georgia,serif;color:var(--gold)}
+#sheet .sourceBody{display:grid;gap:1px;color:#e0f2e7;line-break:strict;word-break:auto-phrase;text-wrap:pretty}
+#sheet .sourceHead{display:flex;align-items:baseline;gap:2px 6px;justify-content:space-between;flex-wrap:wrap}
+#sheet .sourceHead strong{color:var(--cream);font-size:15px;letter-spacing:.025em}
+#sheet .sourceHead b{color:#ffe393;font-size:14px}
+#sheet .sourcePath.unavailable{border-color:#8aada74d;box-shadow:none;background:#112e30ae}
+#sheet .unavailable .sourceHead b,#sheet .batchLack{color:#ffbe96}
+#sheet .unavailable .sourceBody{color:#c9dad7}
+#sheet .sourceWork .batchSteps{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;
+ margin:7px 0;padding:6px;background:#0f302f8c;border-radius:8px;color:#ffebac;font-size:15px
+}
+#sheet .batchSteps button{min-height:32px;font-size:14px}
+#sheet .batchState,#sheet .sourceWork b{color:#fff0b0}
+@media (min-height:820px){
+ #sheet .sourcePaths{gap:10px}
+ #sheet .sourcePaths .sourcePath{padding:13px 10px;font-size:14px}
+ #sheet .sourceBody{gap:3px}
+}

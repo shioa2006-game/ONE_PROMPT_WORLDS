@@ -141,9 +141,11 @@ const Camp=(()=>{
    const place=[q.river?'川辺':'',q.table?'食卓':'',q.fire?'火のそば':'',q.flowers?'緑と花':'',q.lamp?'灯り':''].filter(Boolean).join('・');
    if(!fire)return fine((place?place+'　':'')+'鍋を置くと配膳の道が分かります');
    const d=door(fire),o=serving(b,p,d,'river',h);
-   if(!o?.ok)return caution('鍋から遠すぎます。小道で近づけましょう');
+   if(!o)return caution('鍋から席への道が塞がれています');
+   if(!o.ok)return caution('鍋から遠すぎます。小道で近づけましょう');
    const few=o.dist>carryLimit(comfort(q,'near',h,k));
-   return fine('鍋から'+b.routes(d).path(o.a).length+'歩'+(few?'　川好きの人なら届きます':place?'　'+place:''))
+   const steps=b.routes(d).path(o.a).length;
+   return fine('鍋から'+steps+'歩'+(few?'　川好きの人なら届きます':'で届きます'+(place?'　'+place:'')))
   }
   if(k==='hearth'){
    const note=fireNote(b,p,guide);
@@ -893,6 +895,13 @@ const Camp=(()=>{
    if(Wilds.wild(p))return (p.k==='tree'?'伐ると':'割ると')+Wilds.yieldText(p.k)+'　'+(Wilds.marked(s,p)?'開拓の指示済み':'「開拓」で指示できます');
    if(p.k==='hitch')return !Company.around(b,p).length||!Company.around(b,b.find('wagon')).length?
     '荷馬車と馬つなぎ場の脇に通り道を空けましょう':s.horse.delivered?'マロンの寝床。荷馬車の荷も運び終えました。':'開営後、マロンが荷馬車から荷物を運びます。';
+   if(seat(p.k)&&s.open){
+    // 予約は席に、精算した杯数はその日の地面に残る。席を移した後も足あとと同じ数を示す。
+    const cups=s.tracks.bowls[key(p.i,p.j)]||0;
+    const state=f?(f.task==='eat'?'食事中':f.task==='rise'?'席を立つところ':'予約中')+'　'+label(f):
+     fireNote(b,this.fire,Craft.known(s,'guide'))||outlook(b,p,hour(s.time)).text;
+    return state+'　／　この場所で今日'+cups+'杯'
+   }
    if(f)return (f.task==='sleep'?'宿泊中':f.task==='eat'?'食事中':'予約中')+'　'+label(f);
    const note=outlook(b,p,hour(s.time),Craft.known(s,'guide')).text;
    if(p.k==='hearth')return '豆のスープ 一杯8枚・食材1　'+note;

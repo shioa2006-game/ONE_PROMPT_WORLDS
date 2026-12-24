@@ -1,0 +1,72 @@
+/* 棚の材料札。暗い地色に手持ちと費用、調達を促す部分だけを明るくする。 */
+#detail{flex-basis:288px;padding-inline:10px}
+#detail .billHead{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#b6edc9;margin:1px 0 3px}
+.billHead small{color:#eee2bb;font-size:12px}
+.billHead .seek{color:#ffdb95}
+.bill{display:grid;gap:3px}
+#detail .ingredient{
+ display:grid;grid-template-columns:23px auto minmax(43px,1fr) auto auto;
+ justify-content:stretch;align-items:center;gap:5px;font-size:14px;letter-spacing:0;text-align:left;
+ border:1px solid #81bf9a5c;border-radius:5px;background:#092d3080;line-height:1.1;min-height:28px;padding:1px 4px;color:#fff6df;white-space:nowrap
+}
+#detail .ingredient canvas{width:23px;height:23px}
+.ingredient b{font-variant-numeric:tabular-nums;text-align:center}
+.ingredient strong{color:#a5edc9;font-size:13px;text-align:right;grid-column:5}
+.ingredient small{font-size:11px;color:#a5e5df;letter-spacing:-.03em}
+#detail .wanted{background:#563731;color:#ffeec4;border-color:#efbc7a82}
+.wanted strong{color:#ffcf97}
+#detail button.wanted{background:linear-gradient(100deg,#ffedc1,#ffce91);border-color:#ffc56b;color:#552d19}
+#detail button.wanted strong{color:#902c19}
+#detail button.wanted small{color:#125454}
+#detail button.ingredient:hover,#detail button.ingredient:focus-visible{border-color:#ffe3a4;box-shadow:0 0 0 1px #fff5c0;filter:brightness(1.12)}
+#items .item.fresh:before{content:"新";background:#24604b;color:#fff3bd;font:700 12px/1.2 "Yu Gothic UI",sans-serif;padding:2px 5px;border:1px solid #ffe2a5}
+#shelves button.fresh:after,#mainmenu button[data-arg=build].dot:after{
+ content:"新";font:700 11px/16px "Yu Gothic UI",sans-serif;color:#fff8bd;background:#296448;
+ width:16px;height:16px;border:1px solid #ffda86;top:-5px;right:-3px;border-radius:4px
+}
+#ui #ledger #sheet .storeLinks,#sheet .supplyTitle,#sheet .pickMaterial{display:flex;align-items:center;gap:5px}
+#sheet .storeLinks button,#sheet .pickMaterial button{flex:1;min-width:0;gap:4px;padding:4px 3px;font-size:14px}
+#sheet .storeLinks{margin:2px 0 8px}
+#sheet .trackTrip{color:#ffde9c;margin-bottom:5px;width:100%;white-space:normal}
+#sheet .good{gap:1px}
+#sheet .good.none{opacity:.9}
+#sheet .good>small{color:#96e7dc;font-size:11px;white-space:normal}
+#sheet .good:hover,#sheet .good:focus-visible{background:#49614a;border-color:#ffcd7d}
+#sheet .supplyHead{position:sticky;top:-2px;padding:2px 0 7px;z-index:2;background:#193f3c}
+#sheet .supplyTitle{justify-content:space-between;gap:6px}
+#sheet .supplyTitle b{font-size:16px;color:var(--gold);flex:1;line-height:1.2}
+#sheet .supplyTitle button{min-height:32px}
+#sheet .supplyTitle canvas{width:52px;height:36px;background:#fff0c7;border-radius:5px}
+#sheet .pickMaterial{margin:6px 0 0}
+#sheet .pickMaterial canvas{width:20px;height:20px}
+#sheet .pickMaterial:has(button:nth-child(4)) button{font-size:13px;gap:2px;padding:4px 1px}
+#sheet .pickMaterial:has(button:nth-child(4)) canvas{display:none}
+#blueprint{gap:4px;padding:4px 5px;background:linear-gradient(150deg,#36584c,#143539)}
+#blueprint button{padding:1px 6px;font-size:13px;min-height:32px}
+#blueprint button[data-act=comparePlan]{border:var(--line);color:#ffe1aa}
+#blueprint button[data-act=forgetPlan]{font-size:18px;color:#ebd8ae}
+#blueprint .backToBuild{text-align:left;line-height:1.25;padding-inline:3px 7px;color:#ffebbf;font-size:14px}
+#blueprint .art{width:47px;height:33px;background:radial-gradient(#fff7d7,#e6b774);border-radius:5px}
+#blueprint small{display:block;color:#ace4bd;font-size:12px;letter-spacing:0;margin-top:2px}
+#found:not([hidden])~#blueprint{position:absolute;top:66px;right:6px}
+#ui.side #card{max-width:100%}
+#ui.side #wildsbar{flex-wrap:wrap;justify-content:center;max-width:100%}
+#ui.side #wildsbar p{width:auto;max-width:100%}
+@media(max-width:1280px){
+ #ui #detail,#ui.side #detail{flex-basis:257px;padding-inline:7px}
+ #detail .ingredient{gap:3px;font-size:13px}
+ #ui.side #shelves button{padding-inline:10px}
+ #wildsbar{gap:7px}
+ #wildsbar .group button{padding-inline:5px}
+}
+@media(max-width:1160px){
+ #blueprint .art{display:none}
+ #blueprint .backToBuild{font-size:13px}
+ #ui #detail,#ui.side #detail{flex-basis:244px}
+ #detail .ingredient small{font-size:11px}
+ #wildsbar p{width:min(260px,25vw)}
+}
+@media(max-width:1030px){
+ #blueprint{position:absolute;top:66px;left:45%}
+ #ui.side #shelves button{padding-inline:4px}
+}

@@ -1,0 +1,73 @@
+/* 峠の宿駅へ。品目をスクロールしても未確定の内訳と前払い額は見える。 */
+#sheet .maron{font-variant-numeric:tabular-nums}
+#sheet .maron h3{font-size:17px;gap:10px}
+#sheet .maron h3 small{margin-left:auto}
+.maron .schedule{display:flex;align-items:center;justify-content:space-evenly;border-block:1px solid #edc48852;background:#0b242848;color:var(--gold);padding:4px 0}
+.maron .schedule span{text-align:center;font-size:12px}
+.maron .schedule b{display:block;color:#fff8df;font-size:14px;white-space:nowrap}
+.maron .request,.market .offer{background:linear-gradient(115deg,#ffde9c,#fff2ce 55%,#f6da9e);color:#4e2a1b;border-radius:7px;
+ box-shadow:inset 0 0 0 2px #ffe5a5,inset 0 0 0 3px #ba824b}
+.maron .request{margin:8px 0 6px;padding:6px 9px 9px}
+.maron .request>div,.maron .checkout>div,.maron .loadLine{display:flex;align-items:center;gap:6px}
+.maron .request strong{font-size:17px}
+.maron .request div>b,.maron .stepper{margin-left:auto}
+.maron .request div+div{margin-top:3px}
+#sheet .request button,#book .offer button{color:#522e19;border:1px solid #9c7349;background:#fff9eb99}
+#sheet .request [data-act="fillDraft"],#book .offer button.exact{background:linear-gradient(#277666,#11524c);color:#fff1c9;
+ border:1px solid #986746;box-shadow:0 2px #90592e,inset 0 0 0 1px #ffd8876e}
+#sheet .maron button:hover:enabled,#sheet .maron button:focus-visible,#book .offer button:hover,#book .offer button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#sheet .maron .request button:hover:enabled,#sheet .maron .request button:focus-visible,#book .offer button:enabled:hover,#book .offer button:focus-visible{outline-color:#914722}
+#sheet .maron .stepper button{padding:0 6px;min-height:28px;font-size:13px}
+#sheet .maron .request .stepper b{color:#74371e}
+#sheet .maron .request [data-act="fillDraft"]{padding:1px 6px}
+.maron .checkout,.maron .journey{border:1px solid #b49b65;border-radius:7px;background:#113234;padding:8px 10px}
+.maron .checkout{position:sticky;top:-2px;z-index:1;box-shadow:0 4px 4px #08252b6b}
+#sheet .supplyHead+.maron .checkout{top:39px}
+.maron .checkout>div{justify-content:space-between}
+.maron .checkout b,.maron .journey strong,.maron .journey b{color:var(--gold)}
+.maron .checkout>div:first-child span{font-size:12px;color:#d5e7e1}
+.maron .checkout>div:last-child{margin-top:5px;gap:10px}
+.maron .checkout>div:last-child button{flex:1}
+.maron .problem,.market .problem{color:#ffb9a3}
+.maron .journey strong{font-size:16px}
+#sheet .maron .steps{margin:6px 0 10px;justify-content:space-between}
+#sheet .maron .steps li{padding:2px 5px;font-size:12px}
+#sheet .maron .receipt{margin:8px 0;padding:5px 10px;background:#265e4b;color:#d8ffcc;border-radius:6px}
+.maron h4{margin:10px 0 4px;color:var(--gold);font-size:14px}
+.maron h4 small{margin-left:14px;font-weight:500}
+.maron .loadLine{font-size:14px;padding:3px;border-top:1px solid #ffedb62b}
+.maron .loadLine small{color:#d1e6de;font-size:12px}
+.maron .loadLine.marked{background:#ffedb617}
+
+/* テオの敷物に買い物と売り物を並べ、目的の品は一番上の見積もりに。 */
+#book.market{width:min(890px,96vw);max-height:94vh;padding:23px 26px;font-variant-numeric:tabular-nums}
+#book.market #pages{display:grid;grid-template-columns:auto 1fr auto;column-gap:18px;align-items:center}
+.market #subject{grid-column:2;grid-row:1;margin:0;font-size:24px;align-self:end}
+.market #pages>.face{grid-column:1;grid-row:1/3;width:76px;height:76px}
+.market .greeting{grid-column:2;grid-row:2;align-self:start;margin-top:4px;line-height:1.5;font-size:15px}
+.market .purse{grid-column:3;grid-row:1/3;display:grid;grid-template-columns:auto auto auto;align-items:center;gap:0 7px;margin-right:50px;color:#ffe2a0}
+.market .purse b{font:700 20px Georgia,"Yu Mincho",serif}
+.market .purse small{grid-column:1/-1;font-size:12px;color:#bfe0d7;text-align:center}
+.market .offer,.market .wares,.market .actions{grid-column:1/-1}
+.market .offer{display:flex;align-items:center;gap:12px;margin-top:14px;padding:10px 16px}
+.market .offer strong{display:block;font-size:18px}
+.market .offer small{display:block;font-size:13px}
+.market .offer div+div{margin-left:16px}
+.market .offer button:first-of-type{margin-left:auto}
+#book .offer button{min-height:38px}
+#book .offer button:disabled{opacity:.72}
+#book .offer button.exact{font-size:16px;padding:6px 15px}
+.market .wares{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin:16px 0 5px}
+.market .wares h3{display:flex;align-items:baseline;gap:18px;font-size:18px;margin:0;padding:0 5px 6px;border-bottom:var(--line)}
+.market .wares h3 small{font:500 13px "Yu Gothic UI",sans-serif;color:#d4e5db;letter-spacing:.04em}
+.market .wares tr.wanted{background:#fff4b719;color:#ffe2a0}
+#book.market table.order :is(td,th){padding:5px 6px;font-size:14px}
+#book.market table.order .glyph{height:32px;width:32px}
+#book.market table.order button{min-height:30px;font-size:13px}
+#book.market .actions{margin-top:14px}
+@media(max-width:870px){
+ #book.market #pages{grid-template-columns:auto 1fr}
+ .market .purse{grid-column:1/-1;grid-row:3;display:flex;margin:8px 0 0}
+ .market .offer{flex-wrap:wrap}
+ .market .wares{grid-template-columns:1fr}
+}
