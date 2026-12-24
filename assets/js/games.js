@@ -731,5 +731,19 @@ window.OPW_GAMES = [
     ai: 'Claude Opus 5.6',
     createdDate: '2026-12-23',
     accent: '#d8a4e6'
+  },
+  {
+    title: '夜光図譜',
+    subtitle: '― 灯をわたす魚と、眠る巨きなもの ―',
+    genre: '光をつなぐ海中探索',
+    description: '灯の消えた海を泳ぐ、小さなチョウチンアンコウの子「ともし」。助けた魚は泳いだ跡に列をつくり、その列が光の導火線になる。並びを整えて、ひと押し。光が列を走って海の生きものへ飛び移り、線画の海に色がもどっていく。',
+    path: 'game53/index.html',
+    thumbnail: 'assets/thumbs/game53.webp',
+    thumbnailSmall: 'assets/thumbs/game53-640.webp',
+    thumbnailAlt: '線画で描かれた暗い海の洞に、魚とくらげの列をつたって青白い光が広がり、右手には色のもどった緑の藻の森が見える『夜光図譜』のプレイ画面。',
+    controls: 'マウス / キーボード',
+    ai: 'Claude Opus 5.6',
+    createdDate: '2026-12-25',
+    accent: '#6fe0d0'
   }
 ];
