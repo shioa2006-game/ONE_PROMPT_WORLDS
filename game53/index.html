@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>夜光図譜 ― 灯をわたす魚と、眠る巨きなもの ―</title>
+<meta name="description" content="灯の消えた海を、小さなチョウチンアンコウの子が泳ぐ。うしろにつづく魚の列が光の導火線になる、連鎖と探索のゲーム。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23081a2a'/%3E%3Ccircle cx='21' cy='11' r='4' fill='%23ffd98a'/%3E%3Ccircle cx='21' cy='11' r='7.5' fill='none' stroke='%23ffd98a' stroke-opacity='.45'/%3E%3Cpath d='M6 21q6-7 13-1-6 8-13 1l-3 3v-6z' fill='%23d8694a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="loading">
+<canvas id="sea" aria-label="夜光図譜 ゲーム画面"></canvas>
+
+<div id="ui">
+  <div id="hud" class="hidden">
+    <div id="place"><div class="nm"></div><div class="en"></div><div class="bar"><i></i></div><div class="ct"></div></div>
+    <div id="caps"></div>
+    <div id="counts"><span id="cFish" title="列にいる仲間"><svg viewBox="0 0 34 18"><path d="M3 9q9-9 19-2 5 2 5 2t-5 2q-10 7-19-2z"/><path d="M27 9l6-5v10z"/><circle cx="9" cy="8" r="1.3"/></svg><b>0</b></span><span id="cJel" class="mate" title="列にいる くらげ"><svg viewBox="0 0 20 20"><path d="M2.500 10q0-7.500 7.500-7.500t7.500 7.500q-1.900 1.600-3.750 0-1.850 1.600-3.750 0-1.900 1.600-3.750 0-1.850 1.600-3.750 0z"/><path d="M6 12.500q-1.200 2.400 0 5M10 12.500q1.200 2.400 0 5.500M14 12.500q1.200 2.400 0 5"/></svg><b>0</b></span><span id="cSqu" class="mate" title="列にいる いか"><svg viewBox="0 0 34 18"><path d="M31 9l-7-5q-9 0-13 3v4q4 3 13 3z"/><path d="M11 7.500L2 5M11 9H1M11 10.500L2 13"/></svg><b>0</b></span><span id="cCry" title="結晶。右の数までたまると、列の灯が とおくまで とどくようになる"><svg viewBox="0 0 24 24"><path d="M12 1.5l9 5.2v10.6l-9 5.2-9-5.2V6.700z"/><path d="M12 6l5 3v6l-5 3-5-3V9z"/></svg><b>0</b><small id="cNext"></small></span></div>
+    <div id="tools"><button id="bBook" type="button">図譜<kbd>Tab</kbd></button><button id="bMenu" type="button">設定<kbd>Esc</kbd></button></div>
+    <div id="hint" role="status"></div>
+    <div id="talk" role="status"></div>
+    <div id="chap" role="status"><div class="no"></div><div class="nm"></div><div class="en"></div><div class="fw"></div></div>
+    <div id="chain"><span class="n"></span><span id="pips" class="pips"></span><span class="t"></span></div>
+    <div id="reach"><b></b><span id="rpips" class="pips"></span><em id="rlamp"></em></div>
+    <div id="arrow"><svg viewBox="0 0 40 40"><path d="M20 4l9 22-9-6-9 6z"/></svg></div>
+    <button id="tFire" type="button">灯す</button>
+    <button id="skip" type="button">とばす<kbd>Esc</kbd></button>
+  </div>
+  <div id="plate"><div class="no"></div><div class="nm"></div><div class="la"></div><div class="nt"></div></div>
+
+  <div id="title" class="screen">
+    <div class="frame"><i></i><i></i><i></i><i></i></div>
+    <h1><span>夜</span><span>光</span><span>図</span><span>譜</span></h1>
+    <p class="sub">灯をわたす魚と、眠る巨きなもの</p>
+    <div class="go"><button id="bGo" type="button">はじめる</button><button id="bNew" type="button" class="quiet">はじめから</button></div>
+    <p class="keys"><span>マウスの方へ <b>およぐ</b></span><span>魚に かさねると <b>とまる</b></span><span>クリック／Space で <b>灯す</b></span><span class="dim">WASD・矢印キーでも およげます　音が出ます</span></p>
+  </div>
+
+  <div id="book" class="screen sheet" hidden>
+    <div class="page"><header><h2>図譜</h2><nav><button type="button" data-t="life" class="on">いのち</button><button type="button" data-t="giant">巨きなもの</button><button type="button" data-t="cry">結晶</button></nav><button type="button" class="x" data-close>とじる</button></header>
+      <div class="body"><div class="grid"></div><aside><canvas width="520" height="440"></canvas><div class="no"></div><h3></h3><div class="la"></div><p></p><div class="mt"></div></aside></div></div>
+  </div>
+
+  <div id="menu" class="screen sheet" hidden>
+    <div class="page small"><header><h2>設定</h2><button type="button" class="x" data-close>とじる</button></header>
+      <div class="rows">
+        <label>音楽<input id="sMusic" type="range" min="0" max="100"></label>
+        <label>効果音<input id="sSfx" type="range" min="0" max="100"></label>
+        <label class="ck"><input id="sMute" type="checkbox">音を消す（M）</label>
+        <label class="ck"><input id="sSoft" type="checkbox">光を控えめにする</label>
+        <label>画質<select id="sQual"><option value="auto">自動</option><option value="1">高い</option><option value="0.75">ふつう</option><option value="0.55">軽い</option></select></label>
+      </div>
+      <table><tr><th>およぐ</th><td>マウスの方へ ／ WASD・矢印キー</td></tr><tr><th>灯す</th><td>クリック ／ Space ／ Enter</td></tr><tr><th>とどまる</th><td>ともしに ポインターを かさねる ／ 右ボタン・Shift</td></tr><tr><th>図譜をひらく</th><td>Tab ／ B</td></tr><tr><th>設定・とじる</th><td>Esc ／ P</td></tr></table>
+      <div class="ft"><button type="button" id="bReset" class="quiet">はじめからやり直す</button><span id="resetAsk" hidden>記録がすべて消えます。<button type="button" id="bResetYes">消してはじめる</button><button type="button" id="bResetNo">やめる</button></span></div>
+    </div>
+  </div>
+
+  <div id="end" class="screen" hidden>
+    <p class="ln"></p>
+    <dl></dl>
+    <div id="seas"></div><p class="wish"></p>
+    <div class="go"><button id="eBack" type="button">海へもどる</button><button id="eBook" type="button">図譜をひらく</button><button id="eNew" type="button" class="quiet">はじめから</button></div>
+  </div>
+  <div id="load"><span>図版を刷っています</span><i></i></div>
+  <div id="fatal" hidden></div>
+</div>
+
+<script src="js/util.js"></script><script src="js/species.js"></script><script src="js/world.js"></script><script src="js/maps.js"></script><script src="js/sim.js"></script><script src="js/beasts.js"></script><script src="js/finale.js"></script><script src="js/save.js"></script>
+<script src="js/gl.js"></script><script src="js/pen.js"></script><script src="js/plates.js"></script><script src="js/plates2.js"></script><script src="js/giants.js"></script><script src="js/shaders.js"></script><script src="js/view.js"></script><script src="js/giantview.js"></script>
+<script src="js/audio.js"></script><script src="js/book.js"></script><script src="js/ui.js"></script><script src="js/main.js"></script>
+</body>
+</html>

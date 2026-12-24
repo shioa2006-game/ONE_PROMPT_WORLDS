@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>図版の見本（制作用）</title>
+<style>body{margin:0;background:#0a1626;color:#cde;font:12px serif}canvas{display:block;max-width:none}</style>
+<div id="o"></div>
+<script src="../js/util.js"></script><script src="../js/species.js"></script><script src="../js/pen.js"></script><script src="../js/plates.js"></script><script src="../js/plates2.js"></script><script src="../js/giants.js"></script>
+<script>
+// ?m=0..2 で版を選ぶ / m=3 は「灯った状態」の合成見本
+const q=new URLSearchParams(location.search), m=+(q.get('m')||3);
+const t0=performance.now(), A=YZ.printPlates(); window.ms=performance.now()-t0; window.rects=A.rects; window.usedY=A.y+A.row;
+const out=document.createElement('canvas'); out.width=A.w; out.height=A.h; const c=out.getContext('2d');
+c.fillStyle=m===3?'#0b1c30':'#0a1626'; c.fillRect(0,0,out.width,out.height);
+if(m===3){c.drawImage(A.cv[1],0,0);c.globalCompositeOperation='lighter';c.drawImage(A.cv[2],0,0);}
+else if(m===0){ // 線画を実際の色に置きかえて見る
+  const d=A.cx[0].getImageData(0,0,A.w,A.h), p=d.data; for(let i=0;i<p.length;i+=4){const r=p[i]/255,g=p[i+1]/255,b=p[i+2]/255; const l=Math.min(1,r*.75+g*.42); p[i]=10+l*150+b*90; p[i+1]=22+l*178+b*120; p[i+2]=38+l*190+b*140;} 
+  const t=document.createElement('canvas');t.width=A.w;t.height=A.h;t.getContext('2d').putImageData(d,0,0);c.drawImage(t,0,0);}
+else c.drawImage(A.cv[m],0,0);
+document.getElementById('o').appendChild(out); window.ready=true;
+</script>
