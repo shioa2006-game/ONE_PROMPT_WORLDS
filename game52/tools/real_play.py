@@ -74,10 +74,10 @@ with sync_playwright() as pw:
     print(T(), '結果', res, pg.evaluate('()=>JSON.stringify(__HO.sim.stat)'))
     fr = pg.evaluate('()=>{const f=__want.fr.slice(5).sort((a,b)=>a-b),n=f.length;return {n,med:f[n>>1],p95:f[(n*.95)|0],p99:f[(n*.99)|0],max:f[n-1],over25:f.filter(x=>x>25).length}}'); print('こま間隔ms', json.dumps(fr))
     if res == 'end':
-        pg.wait_for_timeout(1500); pg.screenshot(path=str(out / 'end.png')); print('終わりの画面', pg.evaluate('()=>[...document.querySelectorAll("button")].filter(b=>b.offsetParent).map(b=>b.textContent)'))
+        pg.wait_for_timeout(1500); pg.screenshot(path=str(out / 'end.png')); print('終わりの画面', pg.evaluate('()=>[...document.querySelectorAll("button")].filter(b=>b.checkVisibility({visibilityProperty:true,opacityProperty:true})).map(b=>b.textContent)'))
     else: pg.screenshot(path=str(out / 'fail.png'))
     pg.evaluate('()=>{__want.stop=1}')
-    bt = pg.evaluate('()=>[...document.querySelectorAll("button")].filter(b=>b.offsetParent).map(b=>b.textContent)')
+    bt = pg.evaluate('()=>[...document.querySelectorAll("button")].filter(b=>b.checkVisibility({visibilityProperty:true,opacityProperty:true})).map(b=>b.textContent)')
     if res == 'end' and bt:
         pg.get_by_role('button', name=bt[0]).first.click(); pg.wait_for_timeout(2500); print('一つ目のボタンのあと', pg.evaluate('()=>[__HO.mode,__HO.sim.phase,[...__HO.sim.awake]]')); pg.screenshot(path=str(out / 'after_end.png'))
     for l in logs[:20]: print(l[:400])

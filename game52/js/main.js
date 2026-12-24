@@ -7,7 +7,7 @@
   root.__HO = app;
   app.applyOpt = function () { const o = app.opt; app.audio.set('music', o.music); app.audio.set('sfx', o.sfx); app.view.shakeOn = !!o.shake; app.view.quality = o.quality; store.set(OKEY, o); };
   app.save = function () { if (app.mode === 'title' || app.noSave) return; const s = app.sim.save(); s.tut = app.tut; if (app.sim.cleared && app.sim.phase === 'end') s.done = 1; store.set(KEY, s); app.saveT = 0; };
-  app.newSim = function (save) { app.sim = new HO.Sim(save); app.view.attach(app.sim); app.layerSeen = app.sim.here(); app.audio.layer = app.layerSeen; app.ui.palSig = app.ui.spSig = ''; app.lastFail = null; };
+  app.newSim = function (save) { app.sim = new HO.Sim(save); app.view.attach(app.sim); app.layerSeen = app.sim.here(); app.audio.layer = app.layerSeen; app.ui.palSig = app.ui.spSig = ''; app.eggNear = 0; app.eggSayT = app.eggHi = 0; app.lastFail = null; };
 
   /* ---------- 題 ---------- */
   app.toTitle = function () {
@@ -54,7 +54,7 @@
     const s = app.sim, ui = app.ui, tut = app.tut; app.view.on(e); app.audio.on(e, s);
     switch (e.t) {
       case 'amber': ui.amber(s, true); break;
-      case 'level': ui.amber(s); ui.toast(`つるはしが <b>${s.level + 1}段</b>になった！　ひと振りが大きくなる`); break;
+      case 'level': ui.amber(s); if (s.phase !== 'ride') ui.toast(`つるはしが <b>${s.level + 1}段</b>になった！　ひと振りが大きくなる`); break;
       case 'pal': { const T = TX.pal[W.PALS[e.i].id]; ui.toast(`<b>${T.name}</b>（${T.kind}）が起きた！　${T.out}`, true, 5600); app.save(); break; }
       case 'loose': ui.toast('はずれた骨が、もとの場所へもどっていく'); break;
       case 'find': { const T = TX.find[W.FINDS[e.i].id]; ui.toast(`<b>${T.name}</b>を掘りあてた　<small>${T.memo}</small>`, true, 5600); app.save(); break; }
@@ -69,25 +69,45 @@
       case 'nocurl': ui.toast('まだ、まるくなれない。まずは化石を掘りだそう'); break;
       case 'curl': tut.curl = 1; break;
       case 'headroom': app.headScene(); break;
-      case 'ridestart': ui.card('最後のひと転がり', '尾の先から、頭まで', 'Space で跳ねて、光をうけとめよう', 4200); app.view.quake(8); break;
+      case 'ridestart': ui.egg(null); app.rollT = 0; ui.card(TX.last.name, '尾の先から、頭まで', '今まで掘り出した骨を、ひとつの歌にして', 5200, true); app.view.quake(8); break;
       case 'finale': app.mode = 'cine'; app.ui.hint(''); app.ui.chain(0); HO.Ending(app); break;
       case 'warp': app.layerSeen = s.here(); app.audio.layer = app.layerSeen; break;
     }
   };
-  app.headScene = function () { app.mode = 'cine'; app.ui.toasts.innerHTML = ''; $('#card').classList.remove('on'); app.ui.hudFaint(true); app.ui.hint(''); app.save(); const v = app.view; let t = 0; const c0 = Object.assign({}, v.cam); app.audio.on({ t: 'gongsoft' }, app.sim); v.cine = (dt) => { t += dt * (app.skipHeld ? 4 : 1); const f = U.smooth(0, 2.4, t); v.cam.x = U.lerp(c0.x, 830, f); v.cam.y = U.lerp(c0.y, 3400, f); v.cam.z = U.lerp(c0.z, .86, f); v.size(); if (t > 1 && !v._h1) { v._h1 = 1; app.ui.story('竜の頭だ。――でも、まだ眠っている。', 3); } const f2 = U.smooth(4.4, 6.2, t) * (1 - U.smooth(8.4, 10, t)); if (f2 > 0) { v.cam.x = U.lerp(830, 480, f2); v.cam.y = U.lerp(3400, 3560, f2); v.cam.z = U.lerp(.86, 1.35, f2); v.size(); } if (t > 4.7 && !v._h2) { v._h2 = 1; app.ui.story('鼻先に、たまごがひとつ。', 3.2); } if (t > 8.8 && !v._h3) { v._h3 = 1; app.ui.story('尾の先から頭まで、とぎれずに響けば、<br>きっと目をさます。', 4.2); } if (t > 13.2 || app.skipNow) { app.skipNow = 0; v._h1 = v._h2 = v._h3 = 0; v.cine = null; app.mode = 'play'; app.ui.storyOff(); app.ui.hudFaint(false); } }; };
+  app.headScene = function () {
+    app.mode = 'cine'; app.ui.toasts.innerHTML = ''; $('#card').classList.remove('on'); app.ui.hudFaint(true); app.ui.hint(''); app.ui.egg(null); app.save(); const v = app.view, L = TX.last.scene; let t = 0, i = 0, knock = 0; const c0 = Object.assign({}, v.cam); app.audio.on({ t: 'gongsoft' }, app.sim);
+    v.cine = (dt) => {
+      t += dt * (app.skipHeld ? 4 : 1); const f = U.smooth(0, 2.4, t); v.cam.x = U.lerp(c0.x, 830, f); v.cam.y = U.lerp(c0.y, 3400, f); v.cam.z = U.lerp(c0.z, .86, f); const f2 = U.smooth(4.4, 6.2, t) * (1 - U.smooth(9.4, 11, t)); if (f2 > 0) { v.cam.x = U.lerp(830, 480, f2); v.cam.y = U.lerp(3400, 3560, f2); v.cam.z = U.lerp(.86, 1.35, f2); } v.size();
+      while (i < L.length && t > L[i][0]) { app.ui.story(L[i][2], L[i][1]); i++; } if (t > 7.1 && !knock) { knock = 1; v.eggT = 1.1; app.audio.on({ t: 'spark', n: 2 }, app.sim); }
+      if (t > 17.7 || app.skipNow) { app.skipNow = 0; v.cine = null; app.mode = 'play'; app.ui.storyOff(); app.ui.hudFaint(false); }
+    };
+  };
+  /* 最後のひと転がりへ（E キーと、画面の「E」のボタンの両方から） */
+  app.startLast = function () { if (app.mode !== 'play' || app.sim.phase !== 'head') return; app.sim.startRide(); };
+  /* たまごそのものをクリックしたか。土を掘るだけのクリックでは反応しない */
+  app.eggAt = function (mx, my) { const v = app.view, w = v.toWorld(mx, my); return app.sim.phase === 'head' && !!v.nestY && U.hyp((w[0] - 330) / 54, (w[1] - (v.nestY - 54)) / 68) < 1; };
+  app.eggTap = function () { const v = app.view; if (v.eggT > .35) return; v.eggT = .7; app.audio.on({ t: 'spark', n: 3 }, app.sim); app.eggN = (app.eggN || 0) + 1; app.eggSay = app.eggN > 3 ? TX.last.taps : TX.last.tap; app.eggSayT = v.time + 8; };
 
   /* ---------- いますること・案内 ---------- */
   app.guide = function () {
     const s = app.sim, p = s.p, g = s.g, ui = app.ui, v = app.view, tut = app.tut; const here = s.here(), k = Math.min(5, here); const S = g.secs[k]; const now = v.time;
+    let last = null; if (s.phase === 'head') { // たまごのそばでは吹き出しに、ほかの所では上の目標に、E のボタンを出す（どちらか片方だけ）
+      const d = U.hyp(p.x - 330, p.y - 3640); if (d < 330 && !app.eggNear) { app.eggNear = 1; app.eggN = 0; if (now > (app.eggHi || 0)) { app.eggSay = TX.last.near; app.eggSayT = now + 5; if (!(v.eggT > 0)) { v.eggT = 1.1; app.audio.on({ t: 'spark', n: 2 }, s); } } app.eggHi = now + 25; } else if (d > 430) app.eggNear = 0;
+      const say = now < (app.eggSayT || 0) ? app.eggSay : ''; const y = v.nestY || 3690, ex = v.toScreen(330, y - 54)[0]; const on = (app.eggNear || (say && here === 6)) && ex > 0 && ex < innerWidth; last = on ? 'near' : here === 6 ? 'here' : 'away'; app.eggUp = U.damp(app.eggUp || 0, Math.abs(p.x - 330) < 280 && p.y < y - 130 ? Math.max(0, y - 190 - p.y) : 0, 7, v.dt || 1 / 60); ui.egg(!!on, say, TX.last.call, 330, y - 112, y - 262 - app.eggUp);   // 主人公が鼻先にのぼったら、よける
+    } else ui.egg(null);
     let goal = '', h = null; const C = S.count, lit = s.litCount(k), out = s.outCount(k); const miss = g.loose.filter((q) => q.sec === k && s.looseSt[q.i] === 0).length; const rocks = g.rocks.filter((r) => r.rail && r.sec === k && s.rockSt[r.i]).length;
-    if (p.onRail) app.railT = now; if (s.phase === 'ride') goal = p.ball ? `うけとめた光　<b>${s.stat.sparks}</b> / ${s.sparks.length}` : '<b>右クリック</b>で、ころがりだそう';
-    else if (s.phase === 'head') { goal = '<kbd>E</kbd>　風にのって尾の先へ。最後のひと転がりをはじめる'; }
+    if (p.onRail) app.railT = now; if (s.phase === 'ride') goal = `竜の頭まで、骨を鳴らしていこう${p.ball || s.stat.sparks ? `<small>　うけとめた光 <b>${s.stat.sparks}</b>${s.cleared ? ` / ${s.sparks.length}` : ''}</small>` : ''}`;
+    else if (s.phase === 'head') goal = (s.cleared ? TX.last.again : TX.last.goal) + (last === 'near' ? '' : ui.go(last === 'here' ? TX.last.from : TX.last.name));
     else if (s.palSt[0] !== 2) goal = '丘の化石を掘りだそう';
     else if (s.awake[k]) { const fn = g.finds.filter((q) => q.sec === k), fg = fn.filter((q) => s.findSt[q.i]).length, pl = g.pals.some((q, i) => q.sec === k && s.palSt[i] !== 2); goal = (here < 5 ? '関門がひらいた。先の層へ' : '関門がひらいた。竜の頭へ') + (fg < fn.length || pl ? `<small>　この層には、まだなにか埋まっている</small>` : ''); }
     else if (out + rocks < C - miss && out < C) goal = miss && out >= C - miss - rocks * 2 ? 'はずれた骨を、土の中からさがそう' : `竜の背骨にそって掘り、骨を出そう（あと${C - out}本）`;
     else if (miss) goal = g.loose.some((q) => q.sec === k && q.float && !s.looseSt[q.i]) ? '骨が1本、足りない。風に舞う骨へ、転がって飛びこもう' : `骨が${miss}本、足りない。青白い波紋の出る所を掘ろう`; else if (rocks) goal = '勢いをつけて転がり、黒岩を砕こう'; else if (lit < C) goal = '骨がそろった！　節の頭から転がって、全部の骨を灯そう';
-    ui.goal(goal);
+    ui.goal(goal, last);
     if (app.lastFail && now - app.lastFail.t < 3.4) { const f = app.lastFail; if (f.k === 'rock') h = ['rock' + (tut.woke || 0), `勢い <i class="pw"><u style="width:${Math.round(f.f * 100)}%"></u></i> ${f.f < .65 ? 'が足りない' : 'もう少し'}。灯った骨が背中を押してくれる　<kbd>R</kbd>で頭からもう一度`, f.x, f.y]; else h = ['gate' + f.left, `関門はまだ閉じている。灯っていない骨が、あと <b>${f.left}本</b>`, f.x, f.y]; }
+    else if (s.phase === 'ride') { // 転がるまでは転がり方を、転がりだしたら跳ね方を。どちらも、できたら消える
+      if (!p.ball) { app.rollT = 0; if (p.ground || p.stillT > .3) h = ['rl', '<kbd>右クリック</kbd>（<kbd>Shift</kbd>）で、まるくなって転がる', p.x, p.y - 40]; }
+      else { if (!app.rollT) { app.rollT = now; $('#card').classList.remove('on'); } if (now - app.rollT > .5 && now - app.rollT < 7 && !s.stat.rideHops) h = ['sp', '<kbd>Space</kbd>で跳ねて、光をうけとめよう<small>　とりこぼしても、歌はつづく</small>', p.x, p.y - 86]; }
+    }
     else if (s.phase === 'dig' && here === 0 && !tut.woke) {
       const m = g.pals[0]; if (s.palSt[0] === 0) { if (p.x < 1238 && s.palP[0] === 0) h = ['mv', '<kbd>D</kbd>で右へ。光っている所に、なにか埋まっている', p.x, p.y - 34]; else h = ['dg', '<kbd>左ボタン</kbd>を押しつづけて、化石のまわりを掘る', m.x, m.y - 60]; }
       else if (s.palSt[0] === 2 && !tut.curl) { if (p.x < 1455) h = ['up', '竜のしっぽへ。骨の上まで行ってみよう', p.x, p.y - 40]; else h = ['cl', '<kbd>右クリック</kbd>（<kbd>Shift</kbd>）で、まるくなって転がる', p.x, p.y - 40]; }
@@ -100,10 +120,9 @@
     if (!h && p.ball && p.onRail && s.phase === 'dig' && k >= 1 && !s.awake[k] && !tut.hop && p.spd > 260) { tut.hopN = (tut.hopN || 0) + 1; if (tut.hopN < 300) h = ['hop', '<kbd>Space</kbd>で跳ねて骨に着地すると、和音が鳴って勢いがつく', p.x, p.y - 58]; }
     if (!h && !p.ball && s.phase === 'dig' && !s.findSt.some((q) => q)) { const q = g.finds.find((q) => q.sec === k && U.hyp(q.x - p.x, q.y - p.y) < 300); if (q) h = ['fd' + q.i, 'なにか光っている', q.x, q.y - 30]; }
     if (!h && !p.ball && s.phase === 'dig' && app.mouse.l && p.aimy < -.5 && app.miss && now - app.miss < .3) { app.upN = (app.upN || 0) + 1; if (app.upN > 40 && app.upN < 900) h = ['up', 'とどかない。<kbd>Space</kbd>を押したまま上を掘ると、のぼっていける', p.x, p.y - 44]; }
-    if (h && $('#card').classList.contains('on')) { if (h[0].startsWith('rock') || h[0].startsWith('gate')) $('#card').classList.remove('on'); else h = null; }
-    if (s.phase === 'head' && !p.ball) { const d = U.hyp(p.x - 330, p.y - 3630); if (d < 150 && !app.eggNear) { app.eggNear = 1; v.eggT = 1.1; app.audio.on({ t: 'spark', n: 2 }, s); ui.toast('ことり、と、たまごがゆれた'); } else if (d > 260) app.eggNear = 0; if (d < 150 && app.mouse.l && v.eggT <= 0) { v.eggT = .7; app.audio.on({ t: 'spark', n: 3 }, s); } }
+    if (h && $('#card').classList.contains('on')) { if (h[0].startsWith('rock') || h[0].startsWith('gate')) $('#card').classList.remove('on'); else if (h[0] !== 'rl') h = null; }
     if (h && app.mode === 'play') ui.hint(h[0], h[1], h[2], h[3]); else ui.hint('');
-    const K = []; if (p.ball) { K.push(['A / D', 'かたむける'], ['Space', s.palSt[2] === 2 ? 'はねる・長押しで飛ぶ' : 'はねる'], ['右クリック', 'もとの姿に']); } else { K.push(['A / D', 'あるく'], ['左ボタン', '掘る'], ['Space', 'とぶ・壁でのぼる']); if (now - (app.railT || -9) < .5) K.push(['S', '骨の下へ']); if (s.palSt[0] === 2) K.push(['右クリック', '転がる']); } if (s.palSt[0] === 2) K.push(['R', p.ball ? '頭から' : '節の頭へ']); K.push(['M', '地図'], ['Esc', 'メニュー']); ui.keys(K);
+    const K = []; if (p.ball) { K.push(['A / D', 'かたむける'], ['Space', s.palSt[2] === 2 ? 'はねる・長押しで飛ぶ' : 'はねる'], ['右クリック', 'もとの姿に']); } else { K.push(['A / D', 'あるく'], ['左ボタン', '掘る'], ['Space', 'とぶ・壁でのぼる']); if (now - (app.railT || -9) < .5) K.push(['S', '骨の下へ']); if (s.palSt[0] === 2) K.push(['右クリック', '転がる']); } if (s.palSt[0] === 2) K.push(['R', p.ball ? '頭から' : '節の頭へ']); if (s.phase === 'head') K.push(['E', TX.last.name]); K.push(['M', '地図'], ['Esc', 'メニュー']); ui.keys(K);
     ui.spine(s, k, app.lastNote && app.lastNote.sec === k && now - app.noteT < .25 ? app.lastNote.i : null, now); ui.pals(s); ui.chain(p.ball ? s.chain : 0, p.x, p.y, HO.SC[k]);
     if (here !== app.layerSeen) { app.layerSeen = here; app.audio.layer = here; if (here < 6 && s.phase === 'dig' && here > (app.deep || 0)) { setTimeout(() => ui.card(`第${TX.num[here]}の地層`, TX.layer[here], TX.layerSub[here], 3400), 900); } } app.deep = Math.max(app.deep || 0, here);
   };
@@ -124,11 +143,13 @@
   /* ---------- 入力 ---------- */
   function bind() {
     const cv = $('#gl'); addEventListener('mousemove', (e) => { app.mouse.x = e.clientX; app.mouse.y = e.clientY; }); addEventListener('contextmenu', (e) => e.preventDefault());
-    cv.addEventListener('mousedown', (e) => { app.audio.start(); app.mouse.x = e.clientX; app.mouse.y = e.clientY; if (app.mode === 'cine') { if (e.button === 0) app.skipHeld = true; return; } if (e.button === 0) app.mouse.l = true; if (e.button === 2 && app.mode === 'play') app.press.roll = 1; e.preventDefault(); });
-    addEventListener('mouseup', (e) => { if (e.button === 0) { app.mouse.l = false; app.skipHeld = false; } }); addEventListener('blur', () => { app.keys = {}; app.mouse.l = false; app.skipHeld = false; if (app.mode === 'play' && !app.noBlur) { app.save(); app.pause('menu'); } });
+    cv.addEventListener('mousedown', (e) => { app.audio.start(); app.mouse.x = e.clientX; app.mouse.y = e.clientY; if (app.mode === 'cine') { if (e.button === 0) app.skipHeld = true; return; } if (e.button === 0) { app.mouse.l = true; app.digAt = performance.now(); if (app.mode === 'play' && app.eggAt(e.clientX, e.clientY)) app.eggTap(); } if (e.button === 2 && app.mode === 'play') app.press.roll = 1; e.preventDefault(); });
+    /* 画面の「E」のボタン。掘るために続けて押している手が、たまたま重なっても始まらないように、直前に掘っていたら受けつけない */
+    const hud = $('#hud'), go = (e) => e.target.closest && e.target.closest('.go'); hud.addEventListener('mousedown', (e) => { if (!go(e)) return; e.preventDefault(); e.stopPropagation(); app.audio.start(); if (e.button === 2 && app.mode === 'play') app.press.roll = 1; }); hud.addEventListener('click', (e) => { if (!go(e)) return; e.stopPropagation(); if (app.mouse.l || performance.now() - (app.digAt || 0) < 400) return; app.startLast(); });
+    addEventListener('mouseup', (e) => { if (e.button === 0) { if (app.mouse.l) app.digAt = performance.now(); app.mouse.l = false; app.skipHeld = false; } }); addEventListener('blur', () => { app.keys = {}; app.mouse.l = false; app.skipHeld = false; if (app.mode === 'play' && !app.noBlur) { app.save(); app.pause('menu'); } });
     addEventListener('keydown', (e) => { if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code) && app.mode !== 'title' && app.mode !== 'end' && app.mode !== 'pause') e.preventDefault(); if (e.repeat) return; app.audio.start(); if (app.mode === 'cine') { if (e.code === 'Space' || e.code === 'Enter') app.skipHeld = true; if (e.code === 'Escape' && !app.view.under) app.skipNow = 1; return; }
       if (app.mode === 'pause') { if (e.code === 'Escape' || e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); app.resume(); } return; } if (app.mode === 'title') { if (e.code === 'Escape') app.ui.closePanel(); return; } if (app.mode !== 'play') return; app.keys[e.code] = true;
-      if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') app.press.jump = 1; if (e.code === 'KeyS' || e.code === 'ArrowDown') app.press.down = 1; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') app.press.roll = 1; if (e.code === 'KeyR' && app.sim.palSt[0] === 2) app.sim.home(); if (e.code === 'KeyE' && app.sim.phase === 'head') app.sim.startRide(); if (e.code === 'KeyM' || e.code === 'Tab') app.pause('map'); if (e.code === 'Escape') app.pause('menu'); });
+      if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') app.press.jump = 1; if (e.code === 'KeyS' || e.code === 'ArrowDown') app.press.down = 1; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') app.press.roll = 1; if (e.code === 'KeyR' && app.sim.palSt[0] === 2) app.sim.home(); if (e.code === 'KeyE') app.startLast(); if (e.code === 'KeyM' || e.code === 'Tab') app.pause('map'); if (e.code === 'Escape') app.pause('menu'); });
     addEventListener('keyup', (e) => { app.keys[e.code] = false; if (e.code === 'Space' || e.code === 'Enter') app.skipHeld = false; }); addEventListener('resize', () => { if (app.mode === 'title') app.ui.logo(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode === 'play') app.save(); }); addEventListener('beforeunload', () => { if (app.mode === 'play' || app.mode === 'pause') app.save(); });
   }
   addEventListener('load', () => { try { app.audio = new HO.Audio(); app.view = new HO.View($('#gl')); app.ui = new HO.UI(app); app.applyOpt(); bind(); app.toTitle(); root.requestAnimationFrame(loop); } catch (e) { console.error(e); app.lastErr = String(e.stack || e); $('#err').innerHTML = 'このゲームには WebGL2 の使えるブラウザが必要です。<br>Chrome・Edge・Firefox・Safari の新しい版でお試しください。'; $('#err').classList.remove('hide'); } });
