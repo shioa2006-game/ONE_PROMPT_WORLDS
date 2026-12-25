@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#222"><canvas id="c" width="1500" height="640"></canvas>
+<script src="../js/art.js"></script><script>
+const x=c.getContext('2d');const gr=x.createLinearGradient(0,0,0,640);gr.addColorStop(0,'#f6c56a');gr.addColorStop(1,'#e8893c');x.fillStyle=gr;x.fillRect(0,0,1500,640);
+for(let r=1;r<=9;r++){const i=r-1;Art.drawCreature(x,r,150+(i%5)*300,290+(i/5|0)*310,260);}
+Art.drawCreature(x,8,1350,600,200,{soft:5});
+</script>

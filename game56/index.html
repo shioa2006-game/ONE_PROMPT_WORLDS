@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ねずみ、虎に見ゆ ― 思い紙の影くらべ ―</title>
+<meta name="description" content="小さな人形に灯を寄せて、虎に見せる。相手の思いこみを育てて裏切る、一対一の影絵の札遊び。">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="1280" height="720"></canvas>
+  <div id="ui">
+    <section id="duel" hidden>
+      <div id="cntP" class="cnt"><span>こより</span><b></b></div>
+      <div id="cntO" class="cnt"><b></b><span></span></div>
+      <div id="capP" class="cap"></div>
+      <div id="capO" class="cap"></div>
+      <div id="notes" aria-label="相手の見立て"></div>
+      <div id="mid">
+        <p id="prompt" aria-live="polite"></p>
+        <div id="hand"></div>
+        <p id="hint"></p>
+      </div>
+      <div id="right">
+        <div id="foe"></div>
+        <div id="acts"></div>
+      </div>
+      <div id="bubble" hidden></div>
+      <div id="banner" hidden></div>
+      <div id="big" hidden></div>
+    </section>
+    <section id="titleUI" hidden>
+      <h1><span>ねずみ、</span><span>虎に見ゆ</span></h1>
+      <p id="subtitle">思い紙の影くらべ</p>
+      <div id="titleBtns"></div>
+    </section>
+    <section id="townUI" hidden></section>
+    <section id="endUI" hidden></section>
+    <section id="talk" hidden><b></b><p></p><i>▼</i></section>
+    <button id="skip" hidden>とばす</button>
+    <div id="tools">
+      <button id="bHow" title="あそびかた">？</button>
+      <button id="bSnd" title="音を消す／鳴らす">音</button>
+      <button id="bSet" title="設定">設</button>
+    </div>
+    <section id="over" hidden></section>
+  </div>
+</div>
+<noscript>このゲームは JavaScript で動きます。</noscript>
+<script src="js/rules.js"></script>
+<script src="js/art.js"></script>
+<script src="js/cast.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/story.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

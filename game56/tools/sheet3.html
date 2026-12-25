@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#222"><script src="../js/rules.js"></script><script src="../js/art.js"></script><script src="../js/cast.js"></script><script src="../js/scene.js"></script><script>
+Scene.setScale(1);
+function cv(f){const c=document.createElement('canvas');c.width=1280;c.height=720;c.style.cssText='display:block;float:left;width:960px';document.body.append(c);f(c.getContext('2d'));}
+document.body.style.width='1920px';
+const s=(o)=>Object.assign({lv:0,on:1,shadow:1,reveal:0,rank:0,grow:0,push:0,fall:0,veil:0,card:1},o);
+const base=o=>Object.assign({opp:'toro',total:22,lights:12,acts:6,act:3,log:[{win:'p',moved:1,p:1,o:null,raisedP:true},{win:'o',moved:3,p:null,o:7,raisedO:true}],stake:1,stakeA:1,stakeP:0,mix:[.07,.25,.68],seenP:[],myRank:1,enter:1,parts:[],moodP:'calm',moodO:'calm',tiltP:0,tiltO:0,p:s({lv:1}),o:s({})},o);
+cv(x=>Scene.drawTitle(x,{near:.8,tiger:1,parts:[]},1));
+cv(x=>Scene.drawDuel(x,base({}),1));
+cv(x=>Scene.drawDuel(x,base({opp:'osumi',total:24,acts:7,stake:3,mix:[.64,.12,.24],myRank:8,moodO:'doubt'}),2));
+cv(x=>Scene.drawDuel(x,base({opp:'tetsu',total:24,acts:7,stake:6,moodO:'wide',p:s({lv:2,reveal:1,rank:9,grow:1}),o:s({lv:2,reveal:1,rank:6,fall:.5})}),2));
+cv(x=>Scene.drawDuel(x,base({opp:'ookage',total:24,acts:8,stake:12,mix:[.3,.3,.4],p:s({lv:2}),o:s({lv:2})}),2));
+cv(x=>Scene.drawTown(x,{lit:[1,1,0,0],shadow:1,koyori:[590,500],parts:[]},2));
+cv(x=>Scene.drawTown(x,{lit:[1,1,1,1],shadow:0,dawn:1,koyori:[1000,300],parts:[]},2));
+cv(x=>{x.fillStyle='#33203a';x.fillRect(0,0,1280,720);Cast.draw(x,'himushi',260,640,560,{mood:'calm',t:1});for(let r=1;r<=9;r++)x.drawImage(Scene.cardFace(r),520+(r-1)%5*130,20+((r-1)/5|0)*180,116,160);x.drawImage(Scene.portrait(8,'toro'),540,400,208,272);x.drawImage(Scene.portrait(4,'osumi'),780,400,208,272);x.drawImage(Scene.portrait(1,'ookage'),1020,400,208,272);});
+</script>

@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#222"><canvas id="c" width="1700" height="900"></canvas>
+<script src="../js/art.js"></script><script src="../js/cast.js"></script><script>
+const x=c.getContext('2d');const gr=x.createLinearGradient(0,0,0,900);gr.addColorStop(0,'#3a3f6e');gr.addColorStop(.5,'#c97a4a');gr.addColorStop(1,'#f3b35c');x.fillStyle=gr;x.fillRect(0,0,1700,900);
+const D=Cast.draw;D(x,'koyori',130,430,330,{mood:'calm',look:[.4,0]});D(x,'toro',430,430,400,{mood:'calm'});D(x,'osumi',760,430,410,{mood:'doubt'});D(x,'tetsu',1090,430,400,{mood:'sharp'});D(x,'ookage',1480,440,420,{mood:'calm'});
+for(let r=1;r<=9;r++)Art.drawCreature(x,r,80+(r-1)*150,640,140);
+let i=0;for(const m of ['calm','wide','doubt','smile','sharp','down']){D(x,'toro',90+i*280,880,200,{mood:m});D(x,'tetsu',230+i*280,880,200,{mood:m});i++;}
+</script>
