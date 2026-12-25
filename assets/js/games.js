@@ -785,5 +785,18 @@ window.OPW_GAMES = [
     ai: 'Claude Opus 5.6',
     createdDate: '2026-12-26',
     accent: '#ff8a5c'
+  },
+  {
+    title: '狐火夜行',
+    genre: 'はったりカードゲーム',
+    description: '夜行列車で出会う四人と、一対一の札勝負。相手が降りたら、その一枚を見せる？　伏せる？　わざと癖を覚えさせて、ここぞというところで読みを裏切ろう。',
+    path: 'game57/index.html',
+    thumbnail: 'assets/thumbs/game57.webp',
+    thumbnailSmall: 'assets/thumbs/game57-640.webp',
+    thumbnailAlt: '月夜の車窓を背に、赤いスカーフの狐の車掌が三枚の絵札を広げる『狐火夜行』のタイトル画面。',
+    controls: 'マウス / キーボード',
+    ai: 'Codex Astra',
+    createdDate: '2026-12-26',
+    accent: '#ffcf72'
   }
 ];
