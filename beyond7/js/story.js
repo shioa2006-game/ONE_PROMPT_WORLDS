@@ -115,8 +115,11 @@
     if (b.type === 'mill') unlock(S, 'mill');
     S.lanternDirty = true;
   }
-  function onJob(S, a, s) {
-    note(S, a.name + 'が' + D.B[s.type].name + 'で働きはじめた。', 'job', SIM().bSpot(s), { who: a.id });
+  function onJob(S, a, s, from) {
+    note(S, a.name + 'が' + (from ? D.B[from.type].name + 'から' + D.B[s.type].name + 'へ移って、' : D.B[s.type].name + 'で') + '働きはじめた。', 'job', SIM().bSpot(s), { who: a.id });
+  }
+  function onJobless(S, s) {
+    note(S, D.B[s.type].name + 'は、つぎの働き手が見つかるまでお休み。', 'job', SIM().bSpot(s));
   }
 
   function onBuild(S, s, moved) {
@@ -281,7 +284,15 @@
   }
 
   // ---------------- 新しい住民 ----------------
-  const ENTRY = { fish: [5, 98], fire: [130, 81], vine: [110, 24], bee: [198, 25] };
+  // 一族ごとの、町への入り口（はじめの地形で、地面の上のマス）
+  const ENTRY = { fish: [5, 98], fire: [130, 83], vine: [110, 25], bee: [198, 25] };
+  // 引っ越してきた人が最初に立つマス。入り口が建物や掘った跡でふさがっていれば、近くの足場。
+  // そこから家まで歩いて行けない人（はしごを使えないお年寄りなど）は、家の前から暮らしはじめる
+  function entryCell(S, a) {
+    const e = ENTRY[a.com], home = SIM().homeCell(S, a);
+    const c = Wd.passAt(S.w, e[0], e[1]) && (S.w.F[idx(e[0], e[1])] & Wd.STAND) ? idx(e[0], e[1]) : Wd.snapNode(S.w, e[0], e[1], a.prof);
+    return c >= 0 && Wd.findPath(S.w, c, home, a.prof) ? c : home;
+  }
   function dawnNewcomers(S) {
     if (SIM().dayOf(S) < 2) return;
     if (S.agents.length >= 44) return;
@@ -305,13 +316,13 @@
       const name = U.pick(S.rng, pool);
       const a = SIM().spawnAgent(S, { name, com: c, age, sex, traits: [U.pick(S.rng, D.TRAITS)], courage: age === 'child' ? 12 + Math.floor(S.rng() * 6) : undefined, look: { skin: Math.floor(S.rng() * 4), hair: Math.floor(S.rng() * 7), beard: sex === 'm' && age !== 'child' && S.rng() < 0.4 ? 1 : 0, hat: S.rng() < 0.5 ? 1 : 0 }, newcomer: true }, h.id);
       h.residents.push(a.id);
-      const e = ENTRY[c];
-      SIM().setCell(S, a, idx(e[0], e[1]));
+      const at = entryCell(S, a);
+      SIM().setCell(S, a, at);
       a.bubble = { icon: 'star', t: 0, dur: 3 };
       const how = { fish: '舟に乗って', fire: '坑道の奥の村から', vine: '風に乗って', bee: '東の野をこえて' }[c];
-      event(S, how + '、' + CN(c) + 'の' + name + 'が引っ越してきた。新しい家に住むらしい。', 'arrive', idx(e[0], e[1]), { who: a.id, title: '新しい住民' });
+      event(S, how + '、' + CN(c) + 'の' + name + 'が引っ越してきた。新しい家に住むらしい。', 'arrive', at, { who: a.id, title: '新しい住民' });
       S.stats.arrivals++;
-      SIM().gain(S, 4, idx(e[0], e[1]), 'arrive', name + 'の引っ越し');
+      SIM().gain(S, 4, at, 'arrive', name + 'の引っ越し');
       made++;
     }
   }
@@ -828,7 +839,7 @@
   }
 
   FM.Story = {
-    event, note, discover, checkTavern, onMeet, onNewZone, onVisit, onTrade, onArrive, firstCraft, onJob, onBuild,
+    event, note, discover, checkTavern, onMeet, onNewZone, onVisit, onTrade, onArrive, firstCraft, onJob, onJobless, onBuild,
     onWorldChange, periodic, dawn, dreamFor, testDream, setHint, unlock, updateLanterns, structName, structCell, DISC, HINTS,
     dreamGoal, placeName, reactOf, painDoneNear,
     // 検証用（tools/dream_audit.js）

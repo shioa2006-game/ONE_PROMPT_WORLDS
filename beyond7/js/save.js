@@ -104,6 +104,8 @@
     for (const a of S.agents) {
       if (a.cell < 0 || !(w.F[a.cell] & (Wd.STAND | Wd.LADDER | Wd.LIFT | Wd.STAIR | Wd.CLIMB))) FM.Sim.rescue(S, a);
       else FM.Sim.setCell(S, a, a.cell);
+      // v0.3.1 までに引っ越してきて、到着した所から一度も家へ行けていない人は、家の前へ
+      if (a.newcomer && a.stats && !a.stats.trips && !Wd.findPath(w, a.cell, FM.Sim.homeCell(S, a), a.prof)) FM.Sim.setCell(S, a, FM.Sim.homeCell(S, a));
     }
     // 夜市が途中なら、いったん準備に戻す
     if (S.market.state === 'on') S.market.state = 'prep';

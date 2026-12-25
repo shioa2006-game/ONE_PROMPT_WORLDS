@@ -713,6 +713,16 @@
     } else if (UI.gazeCount <= 3 && !d.done) h += '<div class="sub2" style="margin-top:4px">チョークの絵は、この人の想像のひとつです。【願い】がかなえば、別のかたちでもかまいません。</div>';
     return h;
   }
+  // 仕事場に働き手がいない理由（働ける人が、いまどうしているか）
+  function workerLack(st, s) {
+    const y = Sim.whyNoWorker(st, s), who = y.com ? CN(y.com) + 'の大人' : '大人';
+    if (y.soon) return 'まもなく働きに来る。';
+    let t = y.com ? '働けるのは' + who + 'だけ。' : '';
+    if (!y.adults) return t + 'いまの町には、まだいない。';
+    if (y.cut.length) t += y.cut.slice(0, 3).map(a => a.name).join('と') + (y.cut.length > 3 ? 'など' + y.cut.length + '人' : '') + 'は、家からここへ通えない（道がつながっていないか、遠すぎる）。';
+    if (y.busy.length) t += y.busy.slice(0, 3).map(o => o.a.name + 'は' + D.B[o.at.type].name).join('、') + 'で働いている' + (y.busy.length > 3 ? '（ほか' + (y.busy.length - 3) + '人も仕事がある）' : '') + '。';
+    return t + (y.cut.length ? '' : '空き家があると新しい人が引っ越してきて、働き手も増える。');
+  }
   function structPanel(st, s) {
     const btn = (s.nature ? '' : (s.kind === 'building' ? '<button data-act="move">移動</button>' : '') + '<button data-act="del">撤去（資材 +' + (s.cost || 0) + '）</button>');
     if (s.kind !== 'building') {
@@ -732,7 +742,7 @@
     }
     if (def.workers) {
       const names = s.workers.map(id => Sim.agentById(st, id)).filter(Boolean).map(a => esc(a.name));
-      lines.push('<span class="lab">働き手</span>' + (names.length ? names.join('、') : (s.noWorker ? '<span style="color:#ff9a80">通ってこられる働き手がいない</span>' : 'まだいない')));
+      lines.push('<span class="lab">働き手</span>' + (names.length ? names.join('、') : '<b style="color:#a8321f">いない</b><div class="sub2">' + esc(workerLack(st, s)) + '</div>'));
     }
     if (def.sells) lines.push('<span class="lab">品</span>' + def.sells.map(g => esc(D.GOODS[g].name)).join('・') + '（在庫 ' + (s.goods || 0) + '）');
     if (def.special) lines.push('<span class="lab">商い</span>ほかの一族に売れた数：' + (s.sales || 0) + (st.lantern[def.special] && !st.lantern[def.special].goods ? '（2つで「品」の灯）' : ''));
@@ -1018,6 +1028,9 @@
     h += ok(L.road) + ' <b>道</b>：お年寄りも、<b>' + esc(hubPlace(st, c)) + '</b>から歩いて風見の広場へ行ける <button class="lh" data-act="lanhub" title="その場所を見る">見る</button>' + (L.road && L.roadCost ? '<span class="sm">（約' + Math.round(L.roadCost) + '秒）</span>' : '<br><span class="sm">はしごやよじ登りでは、お年寄りは通れない</span>') + '<br>';
     h += ok(L.bond) + ' <b>縁</b>：' + (c === 'bee' ? 'ほかの一族に' : 'ほかの一族それぞれに') + '「仲よし」がいる<span class="sm">（3回以上会った相手）</span><br><span class="sm">　' + others.map(o => esc(CN(o)) + ((L.friends || []).includes(o) ? '◯' : '×')).join('　') + '</span><br>';
     h += ok(L.goods) + ' <b>品</b>：自慢の工房の品が、ほかの一族に2回以上売れる<br><span class="sm">　自慢の工房：' + esc(spec) + '　売れた数：' + (L.sales || 0) + '</span>';
+    // 工房はあるのに、どこにも働き手がいないとき
+    const shops = L.goods ? [] : Sim.buildings(st, s => D.B[s.type].special === c);
+    if (shops.length && shops.every(s => !s.workers.length)) h += '<br><span class="sm">　<span class="ng">' + esc(D.B[shops[0].type].name) + 'に働き手がいない</span>　' + esc(workerLack(st, shops[0])) + '</span>';
     if (st.market.state === 'prep') h += '<br><b>夜市</b>：' + (st.market.day === Sim.dayOf(st) ? '今日' : 'あした') + 'の夕方、風見の広場で！';
     h = '<button class="x" data-act="lanclose" title="とじる（Esc）">×</button>' + h;
     // 同じ内容なら書きかえない（×ボタンを押している途中で消えないように）

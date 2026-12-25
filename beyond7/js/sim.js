@@ -924,38 +924,77 @@
     assignJobs(S);
   }
 
-  // 働き手の割り当て
+  // ---- 働き手の割り当て ----
+  // 家から仕事場までの道のり（遠すぎるか、道がなければ null）
+  const COMMUTE = 140;
+  function commute(S, a, s) {
+    const r = Wd.findPath(S.w, homeCell(S, a), bSpot(s), a.prof);
+    return r && r.cost <= COMMUTE ? r.cost : null;
+  }
+  const canWork = (a, s) => a.age === 'adult' && (!D.B[s.type].com || D.B[s.type].com === a.com);
+  // cands のうち、いちばん近くから通える人（extra：後まわしにしたい分の上乗せ）
+  function nearestWorker(S, s, cands, extra) {
+    let best = null, bc = 1e9;
+    for (const a of cands) {
+      const d = commute(S, a, s);
+      if (d === null) continue;
+      const c = d + extra(a);
+      if (c < bc) { bc = c; best = a; }
+    }
+    return best;
+  }
+  function hire(S, a, s) {
+    const from = a.job ? S.w.structs.get(a.job) : null;
+    if (from) from.workers = from.workers.filter(id => id !== a.id);
+    if (a.act && (a.act.type === 'work' || (from && a.act.job === from.id))) { a.act = null; a.path = null; a.carry = null; }
+    a.job = s.id; s.workers.push(a.id);
+    FM.Story.onJob(S, a, s, from);
+    return from;
+  }
   function assignJobs(S) {
     const w = S.w;
     const shops = buildings(S, s => !s.nature && D.B[s.type].workers);
     // 消えた職場を外す
     for (const a of S.agents) if (a.job && !w.structs.has(a.job)) a.job = null;
     for (const s of shops) s.workers = s.workers.filter(id => { const a = agentById(S, id); return a && a.job === s.id; });
-    for (const s of shops) {
+    // 手のあいている人から選ぶ
+    const hireFree = (s) => {
       const def = D.B[s.type];
-      while (s.workers.length < def.workers) {
-        const cands = S.agents.filter(a => a.age === 'adult' && !a.job && (!def.com || a.com === def.com) && !a.newArrive);
-        if (!cands.length) break;
-        let best = null, bc = 1e9;
-        const target = bSpot(s);
-        for (const a of cands) {
-          // 家からの距離で選ぶ
-          const from = homeCell(S, a);
-          const r = Wd.findPath(w, from, target, a.prof);
-          if (!r || r.cost > 140) continue;
-          // 一族に自然の仕事が一人は残るように
-          const left = S.agents.filter(b => b.com === a.com && b.age === 'adult' && !b.job && b !== a).length;
-          const c = r.cost + (left === 0 && def.com !== a.com ? 200 : 0);
-          if (c < bc) { bc = c; best = a; }
-        }
-        if (!best) { s.noWorker = true; break; }
-        s.noWorker = false;
-        best.job = s.id; s.workers.push(best.id);
-        if (best.act && best.act.type === 'work') { best.act = null; best.path = null; }
-        FM.Story.onJob(S, best, s);
-      }
-      if (s.workers.length) s.noWorker = false;
+      const a = nearestWorker(S, s, S.agents.filter(o => canWork(o, s) && !o.job), (o) => {
+        // 一族に自然の仕事が一人は残るように
+        const left = S.agents.filter(b => b.com === o.com && b.age === 'adult' && !b.job && b !== o).length;
+        return left === 0 && def.com !== o.com ? 200 : 0;
+      });
+      if (a) hire(S, a, s);
+      return !!a;
+    };
+    // 一：一族の自慢の工房には、まず一人。手のあいた人がいなければ、一族の人にほかの仕事場から移ってもらう
+    //     （人の減る仕事場は、二人いる所 → 一人の所の順。粉を待つパン窯があるうちは、風車はその後）
+    const left = [];
+    for (const s of shops) {
+      if (!D.B[s.type].special || s.workers.length || hireFree(s)) continue;
+      const jobOf = (a) => w.structs.get(a.job);
+      const a = nearestWorker(S, s, S.agents.filter(o => canWork(o, s) && o.job && (jobOf(o).workers.length > 1 || !D.B[jobOf(o).type].special)), (o) => {
+        const f = jobOf(o);
+        if (f.workers.length > 1) return 0;
+        return 200 + (f.type === 'mill' && shops.some(b => b.type === 'bakery' && b.workers.length) ? 200 : 0);
+      });
+      if (a) left.push(hire(S, a, s));
     }
+    // 二：だれもいない仕事場に一人ずつ。三：残りの席
+    for (const s of shops) if (!s.workers.length) hireFree(s);
+    for (const s of shops) while (s.workers.length < D.B[s.type].workers && hireFree(s)) { /* 席がうまるまで */ }
+    for (const s of shops) s.noWorker = !s.workers.length;
+    for (const s of left) if (s && !s.workers.length) FM.Story.onJobless(S, s);
+  }
+  // 働き手がいない仕事場について、働ける人がいまどうしているか（画面の説明用。町は変えない）
+  function whyNoWorker(S, s) {
+    const adults = S.agents.filter(a => canWork(a, s)), at = (a) => a.job ? S.w.structs.get(a.job) : null;
+    // ここへ来られるはずの人：手があいているか、（自慢の工房なら）移ってこられる仕事場にいる人
+    const could = adults.filter(a => !at(a) || (D.B[s.type].special && (at(a).workers.length > 1 || !D.B[at(a).type].special)));
+    const cut = could.filter(a => commute(S, a, s) === null);
+    const busy = adults.filter(a => !could.includes(a)).map(a => ({ a, at: at(a) }));
+    return { com: D.B[s.type].com, adults: adults.length, busy, cut, soon: could.length > cut.length };
   }
 
   // 家の持ち主（一族）を決める
@@ -1169,7 +1208,7 @@
   }
 
   FM.Sim = {
-    newGame, update, tick, build, demolish, moveBuilding, undo, choose, assignJobs, assignHouse,
+    newGame, update, tick, build, demolish, moveBuilding, undo, choose, assignJobs, whyNoWorker, assignHouse,
     hourOf, dayOf, isNight, metComs, agentById, buildings, bSpot, bFloorCell, homeCell, comHub, anchor,
     planPath, startAct, gain, spawnAgent, shopsFor, ledger, canRestore, setCell, rescue, afterWorldChange, secPerHour, isViewSpot,
     COM_KEYS, CI, xy,
