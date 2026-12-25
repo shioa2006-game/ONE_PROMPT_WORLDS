@@ -14,6 +14,7 @@
 <div id="title" class="screen">
   <div class="tbox">
     <div class="logo">ふみあと崖町</div>
+    <canvas id="logoC" width="328" height="104" aria-hidden="true"></canvas>
     <div class="sub">― 風の大工と はじめての夜市 ―</div>
     <div class="tbtns">
       <button id="btnNew" class="big">はじめから</button>
@@ -53,11 +54,12 @@
   <div id="topR">
     <div id="lanterns" class="bar"></div>
     <div id="menuBtns">
-      <button id="btnTrail" title="ふみあと表示（T）">ふみあと</button>
-      <button id="btnBook" title="思い出帳（B）">思い出帳</button>
-      <button id="btnPeople" title="住民の一覧（P）">住民</button>
+      <button id="btnView" title="鑑賞モード（C）：道具や表示をしまって、町をゆっくり眺める"><i class="ic ic-eye"></i>鑑賞</button>
+      <button id="btnTrail" title="ふみあと表示（T）"><i class="ic ic-foot"></i>ふみあと</button>
+      <button id="btnBook" title="思い出帳（B）"><i class="ic ic-book"></i>思い出帳</button>
+      <button id="btnPeople" title="住民の一覧（P）"><i class="ic ic-folk"></i>住民</button>
       <button id="btnHelp" title="遊び方（H）">？</button>
-      <button id="btnSet" title="設定">⚙</button>
+      <button id="btnSet" title="設定"><i class="ic ic-gear"></i></button>
     </div>
     <div id="lanTip" class="tip hidden"></div>
   </div>
@@ -68,14 +70,25 @@
     <div id="cats"></div>
     <div id="tools"></div>
     <div id="ops">
-      <button id="opMove" title="建物を動かす（V）">移動</button>
-      <button id="opDel" title="撤去する（X）。資材は全額もどる">撤去</button>
-      <button id="opUndo" title="ひとつ前に戻す（Ctrl+Z）">もとに戻す</button>
+      <button id="opMove" title="建物を動かす（V）"><i class="ic ic-hand"></i>移動</button>
+      <button id="opDel" title="撤去する（X）。資材は全額もどる"><i class="ic ic-axe"></i>撤去</button>
+      <button id="opUndo" title="ひとつ前に戻す（Ctrl+Z）"><i class="ic ic-undo"></i>もとに戻す</button>
     </div>
   </div>
   <div id="miniWrap"><canvas id="mini" width="200" height="120"></canvas><div id="miniLabel"></div></div>
   <div id="tip" class="tip hidden"></div>
   <div id="gazeBar" class="hidden"></div>
+</div>
+
+<!-- 鑑賞モードの帯 -->
+<div id="viewFade"></div>
+<div id="viewNote" class="hidden"><span class="vt"></span><button class="vgo">見に行く</button></div>
+<div id="viewBar" class="hidden">
+  <div class="vg"><button data-v="prev" title="前の住民（B）">◀</button><div class="vwho"><canvas width="72" height="72"></canvas><div><b></b><span></span></div></div><button data-v="next" title="次の住民（N）">▶</button></div>
+  <button data-v="auto" title="町のあちこちを、順に見てまわる（O）">おまかせ</button>
+  <div class="vg"><button data-sp="0" title="とめる（スペース）">❚❚</button><button data-sp="1" title="ふつう（1）">▶</button><button data-sp="2" title="はやい（2）">▶▶</button><button data-sp="3" title="とてもはやい（3）">▶▶▶</button></div>
+  <div class="vg"><button data-v="out" title="引く（−）">−</button><button data-v="in" title="寄る（＋）">＋</button></div>
+  <button data-v="exit" class="on" title="鑑賞を終える（C か Esc）">もどる（C）</button>
 </div>
 
 <!-- いろいろな窓 -->
@@ -89,11 +102,18 @@
 <script src="js/sim.js"></script>
 <script src="js/story.js"></script>
 <script src="js/save.js"></script>
-<script src="js/art.js"></script>
-<script src="js/art2.js"></script>
+<script src="js/px.js"></script>
+<script src="js/people.js"></script>
+<script src="js/nature.js"></script>
+<script src="js/build.js"></script>
+<script src="js/trinkets.js"></script>
+<script src="js/ways.js"></script>
+<script src="js/backdrop.js"></script>
 <script src="js/render.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/skin.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/viewing.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

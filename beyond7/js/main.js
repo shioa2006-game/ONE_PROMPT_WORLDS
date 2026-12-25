@@ -14,6 +14,7 @@
     Rn.init($('cv'));
     $('edition').textContent = D.EDITION + '　v' + D.VERSION;
     G.addEventListener('resize', () => Rn.resize());
+    FM.Skin.init();
     UIm.loadSettings();
     UIm.init(M);
     M.demo = Sim.newGame(31415);
@@ -167,6 +168,7 @@
     const UI = UIm.UI;
     if (S.market.state === 'on' && S.market.count === 1 && !S.flags.marketSeen) {
       S.flags.marketSeen = 1;
+      if (FM.Viewing.V.on) FM.Viewing.release();   // 鑑賞中でも、はじめての夜市は見のがさないように広場へ
       UIm.selectTool(null);
       UIm.endGaze();
       UI.glide = { x: 86 * CS, y: 21 * CS };
@@ -174,6 +176,7 @@
     }
     if (S.flags.ending && !S.flags.endingShown && !M.ending) {
       M.ending = { t: 0, phase: 0 };
+      if (FM.Viewing.V.on) FM.Viewing.leave(true, true);   // 鑑賞中なら、先にふつうの画面へもどしてから
       UIm.selectTool(null);
       UIm.endGaze();
       UIm.hideBanner();
@@ -181,10 +184,12 @@
       document.body.classList.add('cine');
       Rn.R.endingFx = true;
       // 浜 → 坑道 → 蔦の森 → 風見の広場 と、ふみあとをたどる
-      const P = [D.COMS.fish.hub, D.COMS.fire.hub, D.COMS.vine.hub, D.PLAZA].map(([x, y]) => [x * CS + 8, y * CS - 24]);
-      M.ending.path = P;
       M.ending.zoom = Rn.R.zd;
       Rn.setZoom(Math.max(1, Math.round(Rn.R.dpr)));
+      // 坑道のほかは、町並みが画面の下寄りに来るようにして、夜空（題字と灯籠と花火）を広く見せる
+      const up = Rn.R.vh / Rn.R.zd * 0.17;
+      const P = [D.COMS.fish.hub, D.COMS.fire.hub, D.COMS.vine.hub, D.PLAZA].map(([x, y], k) => [x * CS + 8, y * CS - 24 - (k === 1 ? 0 : up)]);
+      M.ending.path = P;
       Rn.centerOn(P[0][0], P[0][1]);
     }
     if (M.ending) {

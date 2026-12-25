@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
   const FM = G.FM;
-  const D = FM.D, U = FM.U, Wd = FM.World, Sim = FM.Sim, Story = FM.Story, Rn = FM.Render, A = FM.Art, A2 = FM.Art2;
+  const D = FM.D, U = FM.U, Wd = FM.World, Sim = FM.Sim, Story = FM.Story, Rn = FM.Render, A = FM.Art, Pp = FM.People, Bu = FM.Build;
   const CS = D.CS, W = D.W, H = D.H;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -43,6 +43,8 @@
     uiScale: 1, wishOn: true, hoverWish: null, resTip: false, lastGainObj: undefined, resGainT: 0,
     // v0.2.1：願いが集まった所から選んだ住民たち（右の板で順に切りかえる）・一時停止中の案内を出したか
     group: null, pauseNoted: false,
+    // v0.3.0：鑑賞モードのあいだに届いた知らせ（もどったときに左へ並べる）
+    missed: [],
   };
   const SPEED_NAMES = ['一時停止', 'ふつうの速さ', 'はやい速さ', 'とてもはやい速さ'];
   // 一時停止中に町を変えたとき、一度だけ添える案内（願いと夜市の灯は、時間が進むと確かめられる）
@@ -59,6 +61,7 @@
   }
   G.addEventListener('resize', () => applyUiScale(UI.uiScale));
   const S = () => UI.M.S;
+  const viewing = () => !!(FM.Viewing && FM.Viewing.V.on);   // 鑑賞モードのあいだ（js/viewing.js）
 
   // ---------------- 初期化 ----------------
   function init(M) {
@@ -127,24 +130,28 @@
       c.appendChild(b);
     }
   }
+  const lightCol = (h) => { const n = parseInt(h.slice(1), 16), k = (v) => Math.min(255, Math.round(v * 1.05 + 60)); return 'rgb(' + k((n >> 16) & 255) + ',' + k((n >> 8) & 255) + ',' + k(n & 255) + ')'; };
+  // 肖像の表情：気持ちに合わせ、ときどきまばたきする
+  const faceOf = (st, a) => { const m = Pp.moodOf(st, a); return m === 'normal' && (Date.now() % 4200) < 160 ? 'blink' : m === 'talk' && (Date.now() % 700) < 330 ? 'normal' : m; };
   const iconCache = {};
+  let iconW = null; const iconWorld = () => { if (!iconW) { iconW = Wd.create(1); iconW.ter.fill(0); iconW.bg.fill(0); } return iconW; };
   function toolIcon(k) {
     if (iconCache[k]) return iconCache[k];
-    const [c, g] = A.mk(96, 72);
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 144; c.height = 108;
     if (D.B[k]) {
-      const art = A2.building({ type: k, com: k === 'house' ? 'fish' : null, id: -3 });
-      const w = art.back.width, h = art.back.height;
-      const s = Math.min(1.4, 92 / w, 70 / h);
-      g.imageSmoothingEnabled = s < 1;
-      const dx = (96 - w * s) / 2, dy = 72 - h * s;
-      g.drawImage(art.back, dx, dy, w * s, h * s); g.drawImage(art.front, dx, dy, w * s, h * s);
+      const art = Bu.building({ type: k, com: k === 'house' ? 'fish' : null, id: -3 }, 0), w = art.back.width, h = art.back.height;
+      // 余白を切りつめて、絵を大きく見せる
+      const pr = document.createElement('canvas'); pr.width = w; pr.height = h; const pg = pr.getContext('2d', { willReadFrequently: true }); pg.drawImage(art.back, 0, 0); if (art.goods) pg.drawImage(art.goods, 0, 0); if (k === 'lamp') pg.drawImage(art.lit, 0, 0); pg.drawImage(art.front, 0, 0);
+      const d = pg.getImageData(0, 0, w, h).data; let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const cw = x1 - x0 + 1, ch = y1 - y0 + 1, z = Math.min(2, 140 / cw, 106 / ch); g.imageSmoothingEnabled = z % 1 !== 0; g.drawImage(pr, x0, y0, cw, ch, (144 - cw * z) / 2, 107 - ch * z, cw * z, ch * z);
     } else {
-      const wood = '#b0804e', dark = '#5e4026', rope = '#d8b070';
-      if (k === 'stairs') { for (let i = 0; i < 6; i++) { A.R(g, 14 + i * 12, 56 - i * 9, 14, 4, wood); A.R(g, 14 + i * 12, 60 - i * 9, 14, 3, dark); } A.line(g, 14, 66, 86, 12, dark, 3); }
-      else if (k === 'ladder') { A.R(g, 34, 6, 5, 62, wood); A.R(g, 58, 6, 5, 62, wood); for (let y = 12; y < 66; y += 10) A.R(g, 39, y, 19, 4, dark); }
-      else if (k === 'plat') { A.R(g, 6, 40, 84, 7, wood); for (let x = 6; x < 90; x += 10) A.R(g, x, 47, 2, 3, dark); A.R(g, 10, 24, 4, 16, dark); A.R(g, 82, 24, 4, 16, dark); for (let x = 12; x < 84; x++) A.P(g, x, 26 + Math.round(Math.sin((x - 12) / 72 * Math.PI) * 6), rope); }
-      else if (k === 'lift') { A.R(g, 20, 6, 56, 6, wood); A.R(g, 24, 12, 5, 56, dark); A.R(g, 68, 12, 5, 56, dark); A.circ(g, 48, 16, 7, '#8a8f98'); A.R(g, 44, 16, 2, 30, rope); A.R(g, 51, 16, 2, 30, rope); A.R(g, 36, 46, 26, 14, wood); A.R(g, 36, 46, 26, 3, '#d8a870'); }
-      else if (k === 'dig') { A.R(g, 8, 30, 80, 40, '#8a7160'); A.R(g, 30, 44, 40, 26, '#3b302b'); A.line(g, 24, 10, 64, 42, '#7d5432', 4); A.line(g, 50, 6, 78, 26, '#9aa0a8', 4); }
+      const S1 = { w: iconWorld(), tr: { walk: new Float32Array(D.W * D.H), climb: new Float32Array(D.W * D.H) }, agents: [] }, W1 = FM.Ways; g.imageSmoothingEnabled = false;
+      const V = (cx, cy, z) => g.setTransform(z, 0, 0, z, 72 - cx * 16 * z, 54 - cy * 16 * z);
+      if (k === 'stairs') { V(12.5, 12.4, 2); W1.draw(g, S1, 'stairs', [[11, 13], [12, 12], [13, 11]], { id: 1, dir: 1 }); }
+      else if (k === 'ladder') { V(12.5, 12.4, 2); W1.draw(g, S1, 'ladder', [[12, 11], [12, 12], [12, 13]], { id: 1 }); }
+      else if (k === 'plat') { V(13, 11.9, 1.5); W1.draw(g, S1, 'plat', [[11, 12], [12, 12], [13, 12], [14, 12]], { id: 1, span: 'bridge' }); }
+      else if (k === 'lift') { V(12.5, 11.6, 1); for (const part of ['back', 'front']) W1.draw(g, S1, 'lift', [[12, 11], [12, 12], [12, 13]], { id: 1 }, { basketY: 13.4 * 16, part }); }
+      else if (k === 'dig') { g.setTransform(3, 0, 0, 3, 0, 0); g.drawImage(FM.Px.halfOf(FM.Nature.prop('oldbeam', 0).c), 60, 60, 0, 0); const b = new FM.Px.Buf(48, 36), P = FM.Px.PAL; b.ball(16, 27, 14, 9, P.rockD, { d: 0.3 }); b.ball(32, 29, 12, 7, P.rockC, { d: 0.3 }); b.ball(25, 20, 8, 6, P.rockA, { d: 0.3 }); b.line(12, 22, 34, 6, P.wood[4], 3); b.line(12, 21, 33, 6, P.wood[6]); b.sag(22, 3, 43, 13, -5, P.iron[4], 4); b.sag(23, 3, 42, 11, -5, P.iron[5]); g.drawImage(b.outline(P.plum).canvas(), 0, 0); }
     }
     iconCache[k] = c;
     return c;
@@ -258,7 +265,7 @@
       if (panBtn && p.moved) {
         const R = Rn.R;
         R.cam.x = p.camX - dx * R.dpr / R.zd; R.cam.y = p.camY - dy * R.dpr / R.zd;
-        Rn.clampCam(); UI.glide = null; UI.follow = false; p.panned = true; if (UI.gaze) UI.gaze.free = true;
+        Rn.clampCam(); UI.glide = null; UI.follow = false; p.panned = true; if (UI.gaze) UI.gaze.free = true; if (viewing()) FM.Viewing.release();
       }
     }
     const m = mouseCell(e);
@@ -277,6 +284,7 @@
       tryBuild({ kind: d.kind, x0: d.x0, y0: d.y0, x1: m.cx, y1: m.cy });
       return;
     }
+    if (viewing()) { if (!p.panned && p.btn === 0) FM.Viewing.click(m); return; }   // 鑑賞中のクリックは、住民を追いかけるだけ
     if (p.panned) return;
     if (p.btn === 2) { // 右クリック：取り消し
       if (UI.tool || UI.mode || UI.moving) { selectTool(null); setModeQuiet(null); }
@@ -304,6 +312,7 @@
     if (!$('modal').classList.contains('hidden')) { if (k === 'escape') closeModal(); return; }
     if (cine()) return;
     UI.keys[k] = true;
+    if (viewing()) { if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) FM.Viewing.key(k, e); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); doUndo(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     switch (k) {
@@ -318,6 +327,7 @@
         else if (UI.lanPinned) { UI.lanPinned = null; renderLanTip(); }
         else closePanel();
         break;
+      case 'c': FM.Viewing.set(true); break;
       case 't': toggleTrail(); break;
       case 'b': openBook(); break;
       case 'p': openPeople(); break;
@@ -567,7 +577,8 @@
     const lv = Rn.zoomLevels();
     let z = R.zd;
     UI.gazeZoom = { before: UI.gazeZoom ? UI.gazeZoom.before : R.zd, set: UI.gazeZoom ? UI.gazeZoom.set : null };
-    while (z > lv[0] && ((x1 - x0) * z / R.dpr > uw || (y1 - y0) * z / R.dpr > uh)) z = lv[Math.max(0, lv.indexOf(z) - 1)];
+    const zMin = Math.max(lv[0], 1);   // いちばん引いた全景までは下げない（だれの想像か分からなくなるため）
+    while (z > zMin && ((x1 - x0) * z / R.dpr > uw || (y1 - y0) * z / R.dpr > uh)) z = lv[Math.max(0, lv.indexOf(z) - 1)];
     if (z !== R.zd) { Rn.setZoom(z); UI.gazeZoom.set = z; }
     // 見えている部分のまん中に来るように
     const ucx = (L + G.innerWidth - Rt) / 2, ucy = (T0 + G.innerHeight - B0) / 2;
@@ -634,7 +645,7 @@
       p.innerHTML = html;
       p.dataset.html = html;
       const pc = p.querySelector('canvas.por');
-      if (pc && UI.sel) { const a = Sim.agentById(st, UI.sel); const g = pc.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 48, 48); g.drawImage(A.portrait(a), 0, 0, 48, 48); }
+      if (pc && UI.sel) { const a = Sim.agentById(st, UI.sel); const g = pc.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(Pp.portrait(a, faceOf(st, a)), 0, 0); }
     }
     p.classList.remove('hidden');
     positionLanTip();
@@ -669,7 +680,7 @@
         (nx ? '<span class="gn">次：' + esc(nx.name) + '</span>' : '') + '</div>';
     }
     return '<button class="x" data-act="close">×</button>' +
-      '<h3><canvas class="por" width="48" height="48"></canvas><span>' + esc(a.name) + '<br><span class="sub2">' + esc(CN(a.com)) + '・' + AGE[a.age] + (a.traits.length ? '・' + esc(a.traits.join('・')) : '') + '</span></span></h3>' + nav +
+      '<h3><canvas class="por" width="72" height="72"></canvas><span>' + esc(a.name) + '<br><span class="sub2">' + esc(CN(a.com)) + '・' + AGE[a.age] + (a.traits.length ? '・' + esc(a.traits.join('・')) : '') + '</span></span></h3>' + nav +
       '<div class="row"><span class="lab">気分</span><span class="mood"><i style="width:' + Math.round(a.mood) + '%"></i></span></div>' +
       '<div class="row"><span class="lab">いま</span>' + esc(act) + '</div>' +
       board +
@@ -779,7 +790,8 @@
     if (UI.keys['d'] || UI.keys['arrowright']) mx += 1;
     if (UI.keys['w'] || UI.keys['arrowup']) my -= 1;
     if (UI.keys['s'] || UI.keys['arrowdown']) my += 1;
-    if (mx || my) { R.cam.x += mx * sp * 1.4; R.cam.y += my * sp * 1.4; Rn.clampCam(); UI.glide = null; UI.follow = false; if (UI.gaze) UI.gaze.free = true; }
+    if (mx || my) { R.cam.x += mx * sp * 1.4; R.cam.y += my * sp * 1.4; Rn.clampCam(); UI.glide = null; UI.follow = false; if (UI.gaze) UI.gaze.free = true; if (viewing()) FM.Viewing.release(); }
+    if (viewing()) FM.Viewing.update(dt);
     // 目線のあいだ、本人がパネルや道具箱のうしろへ歩いて行ったら、そっと追う
     if (UI.gaze && !UI.gaze.free && !UI.glide) {
       const a = Sim.agentById(st, UI.gaze.agent);
@@ -807,15 +819,14 @@
       if (Math.abs(UI.glide.x - nx) < 1 && Math.abs(UI.glide.y - ny) < 1 && !UI.follow) UI.glide = null;
     }
     if (UI.mouse.cell && UI.mouse.in) { const m = { wx: UI.mouse.w[0], wy: UI.mouse.w[1], cx: UI.mouse.cell[0], cy: UI.mouse.cell[1] }; if (!UI.press) updateHover(m); }
-    computeGhost();
-    updateTip();
+    if (viewing()) { UI.ghost = null; $('cv').style.cursor = UI.hover ? 'pointer' : 'default'; } else { computeGhost(); updateTip(); }
     consumeFeed(st);
     UI.panelT += dt;
     if (UI.panelT > 0.3) { UI.panelT = 0; if (UI.sel || UI.selStruct || UI.selMarker) renderPanel(false); }
     UI.hudT += dt;
-    if (UI.hudT > 0.25) { UI.hudT = 0; updateHUD(st); }
-    if (UI.bannerT > 0) { UI.bannerT -= dt; if (UI.bannerT <= 0) hideBanner(); }
-    if (!UI.curBanner && UI.banners.length && !document.body.classList.contains('cine')) showBanner(UI.banners.shift());
+    if (UI.hudT > 0.25 && !viewing()) { UI.hudT = 0; updateHUD(st); }
+    if (UI.bannerT > 0 && !viewing()) { UI.bannerT -= dt; if (UI.bannerT <= 0) hideBanner(); }
+    if (!UI.curBanner && UI.banners.length && !document.body.classList.contains('cine') && !viewing()) showBanner(UI.banners.shift());
     if (UI.toastT > 0) { UI.toastT -= dt; if (UI.toastT <= 0) $('toast').classList.add('hidden'); }
     // 資材の増え方の一行。大きな知らせ（バナー）が出ている間は、そちらに「資材 +n」が出るので重ねない
     if (UI.resGainT > 0) UI.resGainT -= dt;
@@ -849,7 +860,7 @@
     const job = UI.pendingThumb.shift();
     const e = job.entry;
     if (!e || e.thumb || job.cell < 0) return;
-    const url = Rn.snapshot(st, job.cell, 176, 110);
+    const url = Rn.snapshot(st, job.cell, 208, 130);
     if (url) e.thumb = url;
   }
   function updateTip() {
@@ -914,8 +925,7 @@
     $('timeText').textContent = U.fmtTime(h);
     const di = $('dayIcon');
     const night = h >= 19.5 || h < 5.5;
-    di.style.background = night ? 'radial-gradient(circle at 35% 35%, #fffbe0, #d8d0a0)' : (h < 7 || h > 17.5 ? 'radial-gradient(#ffd0a0, #ff8a40)' : 'radial-gradient(#fff8c0, #ffc840)');
-    di.style.boxShadow = night ? 'inset -5px -2px 0 #2a2a4a' : '0 0 6px #ffd060';
+    di.className = night ? 'moon' : h < 7 || h > 17.5 ? 'dawn' : '';
     const rt = $('resText');
     if (+rt.textContent !== st.res) { rt.textContent = st.res; rt.classList.add('flash'); setTimeout(() => rt.classList.remove('flash'), 300); }
     const Lg = Sim.ledger(st), last = Lg.recent[Lg.recent.length - 1] || null;
@@ -987,7 +997,7 @@
     let h = '<span class="lt">夜市の灯</span>';
     for (const c of coms) {
       const L = st.lantern[c];
-      h += '<div class="lan' + (L.lit ? ' lit' : '') + '" data-com="' + c + '" title="クリックでくわしく"><div class="li"></div><div class="ln" style="color:' + A.shade(D.COMS[c].color, 1.3) + '">' + esc(CN(c)) + (c === 'bee' ? '' : '') + '</div><div class="pips"><span class="pip' + (L.road ? ' ok' : '') + '">道</span><span class="pip' + (L.bond ? ' ok' : '') + '">縁</span><span class="pip' + (L.goods ? ' ok' : '') + '">品</span></div></div>';
+      h += '<div class="lan' + (L.lit ? ' lit' : '') + '" data-com="' + c + '" title="クリックでくわしく"><div class="li"></div><div class="ln" style="color:' + lightCol(D.COMS[c].color) + '">' + esc(CN(c)) + (c === 'bee' ? '' : '') + '</div><div class="pips"><span class="pip' + (L.road ? ' ok' : '') + '">道</span><span class="pip' + (L.bond ? ' ok' : '') + '">縁</span><span class="pip' + (L.goods ? ' ok' : '') + '">品</span></div></div>';
     }
     box.innerHTML = h;
   }
@@ -1043,8 +1053,10 @@
       if (f.id <= UI.lastFeed) continue;
       UI.lastFeed = f.id;
       if (f.kind === 'day') { toast(f.text); continue; }
+      const vw = viewing();
+      if (vw) { FM.Viewing.note(f); UI.missed.push(f); if (UI.missed.length > 4) UI.missed.shift(); }   // 鑑賞中は、もどるまで取っておく
       if (f.big) {
-        UI.banners.push(f);
+        if (!vw) UI.banners.push(f);
         if (UI.banners.length > 4) { const old = UI.banners.shift(); addFeedItem(old); }
         if (f.cell >= 0) {
           for (let k = st.book.length - 1; k >= Math.max(0, st.book.length - 20); k--) {
@@ -1052,7 +1064,7 @@
             if (e.text === f.text && !e.thumb) { UI.pendingThumb.push({ entry: e, cell: f.cell }); break; }
           }
         }
-      } else addFeedItem(f);
+      } else if (!vw) addFeedItem(f);
       if (KIND_SFX[f.kind] && !f.big) FM.Audio.sfx(KIND_SFX[f.kind]);
       if (f.kind === 'unlock') refreshTools(true);
     }
@@ -1097,10 +1109,10 @@
     if (el.dataset.txt !== key) {
       el.dataset.txt = key;
       // 案内している住民がいるときは、顔と名前を添える（「見る」でその人の所へ）
-      const who = ag ? '<div class="hwho"><canvas class="hpor" width="24" height="24"></canvas><b>' + esc(ag.name) + '</b><span class="hsub">' + esc(CN(ag.com)) + '・' + AGE[ag.age] + '</span><button class="hfind">' + esc(ag.name) + 'を見る</button></div>' : '';
+      const who = ag ? '<div class="hwho"><canvas class="hpor" width="72" height="72"></canvas><b>' + esc(ag.name) + '</b><span class="hsub">' + esc(CN(ag.com)) + '・' + AGE[ag.age] + '</span><button class="hfind">' + esc(ag.name) + 'を見る</button></div>' : '';
       el.querySelector('.htext').innerHTML = who + esc(txt).replace(/\n/g, '<br>');
       const pc = el.querySelector('canvas.hpor');
-      if (pc) { const g = pc.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(A.portrait(ag), 0, 0, 24, 24); }
+      if (pc) { const g = pc.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(Pp.portrait(ag, 'talk'), 0, 0); }
     }
     el.classList.remove('hidden');
   }
@@ -1121,7 +1133,7 @@
   }
 
   // ---------------- 窓 ----------------
-  function openModal(html) { $('modal').querySelector('.mbody').innerHTML = html; $('modal').classList.remove('hidden'); FM.Audio.sfx('page'); }
+  function openModal(html) { $('toast').classList.add('hidden'); $('modal').querySelector('.mbody').innerHTML = html; $('modal').classList.remove('hidden'); FM.Audio.sfx('page'); }
   function closeModal() { $('modal').classList.add('hidden'); if (UI.onModalClose) { const f = UI.onModalClose; UI.onModalClose = null; f(); } }
   function openBook() {
     const st = S();
@@ -1148,12 +1160,12 @@
         const act = a.hidden && a.act && a.act.type === 'home' ? '眠っている' : a.act ? (a.act.label || '') : '';
         const g = a.dream && !a.dream.done && !a.dream.muse ? Story.dreamGoal(st, a, a.dream) : null;
         const gs = g ? (g.goal.length > 40 ? g.goal.slice(0, 39) + '…' : g.goal) : '';
-        h += '<div class="pe" data-id="' + a.id + '"><canvas width="24" height="24" data-por="' + a.id + '"></canvas><div><div class="pn">' + esc(a.name) + ' <span style="font-weight:normal;font-size:calc(12 * var(--u))">' + AGE[a.age] + '</span></div><div>' + esc(act) + '</div>' + (g ? '<div class="pw">✎ ' + esc(gs) + '</div>' : '') + '</div></div>';
+        h += '<div class="pe" data-id="' + a.id + '"><canvas width="72" height="72" data-por="' + a.id + '"></canvas><div><div class="pn">' + esc(a.name) + ' <span style="font-weight:normal;font-size:calc(12 * var(--u))">' + AGE[a.age] + '</span></div><div>' + esc(act) + '</div>' + (g ? '<div class="pw">✎ ' + esc(gs) + '</div>' : '') + '</div></div>';
       }
       h += '</div>';
     }
     openModal(h);
-    $('modal').querySelectorAll('canvas[data-por]').forEach(cv => { const a = Sim.agentById(st, cv.dataset.por); cv.getContext('2d').drawImage(A.portrait(a), 0, 0); });
+    $('modal').querySelectorAll('canvas[data-por]').forEach(cv => { const a = Sim.agentById(st, cv.dataset.por); cv.getContext('2d').drawImage(Pp.portrait(a, Pp.moodOf(st, a)), 0, 0); });
     $('modal').querySelectorAll('.pe').forEach(el => el.addEventListener('click', () => {
       const a = Sim.agentById(st, el.dataset.id);
       closeModal();
@@ -1168,6 +1180,7 @@
       '<h3>資材</h3><p>住民が働くと少しずつ増え、願いを叶える・ちがう一族が出会う・発見があると、まとまって増えます。左上の資材の数にマウスを乗せると、内訳が見られます。撤去すると資材は全額もどります。</p>' +
       '<h3>建てる</h3><table class="kv"><tr><td>道</td><td>階段＝斜めにドラッグ／はしご・滑車＝縦にドラッグ／橋・テラス＝横にドラッグ／掘る＝囲む</td></tr><tr><td>建物</td><td>道具を選んでクリック。緑なら置ける、赤なら理由が表示されます</td></tr><tr><td>とめて建てる</td><td>時間をとめたままでも建てられます。願いや夜市の灯は、時間を進めると確かめられます</td></tr><tr><td>つながり方</td><td>階段は、上と下の端でだけ足場につながります（途中の段からは乗り移れません）。はしごは、両側に足場があれば、どの高さでも横に渡れます（お年寄りも）。滑車は、上と下の端でだけ乗り降りできます。建てる前に橙の印が出たところは、ふれていてもつながっていません</td></tr><tr><td>取り消し</td><td><kbd>Esc</kbd>・右クリック（移動中の建物 → 道具 → 目線 の順に一つずつ）／ <kbd>Ctrl</kbd>+<kbd>Z</kbd> もとに戻す ／ <kbd>X</kbd> 撤去 ／ <kbd>V</kbd> 移動（資材は全額もどります）</td></tr></table>' +
       '<h3>夜市の灯</h3><p>右上の三つの灯は、三つの一族の準備です。〈道〉お年寄りも歩いて広場へ行ける、〈縁〉ほかの一族に仲よしがいる、〈品〉自慢の工房の品がほかの一族に売れる――三つそろうと灯がともり、三つの灯がそろうと夜市がひらかれます。〈道〉は、その一族の集まり場所から確かめます。灯をクリックすると、どこから確かめているかが分かります。</p>' +
+      '<h3>鑑賞モード</h3><p><kbd>C</kbd> か右上の「鑑賞」で、道具や表示をしまって、町だけをゆっくり眺められます（建てたり撤去したりはできません。時間はふだんどおり流れます）。住民をクリックすると追いかけ、<kbd>N</kbd>／<kbd>B</kbd> で次・前の住民へ、<kbd>O</kbd> の「おまかせ」で町のあちこちを順に見てまわります。もう一度 <kbd>C</kbd>（か <kbd>Esc</kbd>）で、元の画面にもどります。</p>' +
       '<h3>そのほか</h3><table><tr><td><kbd>B</kbd> 思い出帳</td><td><kbd>P</kbd> 住民の一覧</td></tr><tr><td><kbd>F</kbd> 選んだ住民を追いかける</td><td><kbd>G</kbd> 目線をのぞく／とじる</td></tr><tr><td><kbd>M</kbd> 音を消す</td><td><kbd>I</kbd> 願いの吹き出しを出す／しまう</td></tr><tr><td colspan="2">朝になると自動でセーブされます。文字の大きさは〈設定〉の「表示の大きさ」で変えられます</td></tr></table>' +
       '<div class="verline">' + esc(D.EDITION) + '　v' + esc(D.VERSION) + '</div>');
   }
@@ -1224,7 +1237,7 @@
       ghost: UI.ghost, ghostId: UI.moving ? UI.moving.id : null, demolish: UI.mode === 'del',
       grid: (UI.tool || UI.moving) && UI.mouse.in && UI.mouse.cell ? UI.mouse.cell : null,
       trailView: UI.trailView, gaze: UI.gaze ? Object.assign({}, UI.gaze, { dim: !UI.tool }) : null,
-      wish: { on: UI.wishOn && !cine(), dim: !!(UI.tool || UI.mode || UI.moving), hide: UI.gaze ? UI.gaze.agent : null, sel: UI.sel, hover: UI.hover, guide: guideId() },
+      wish: { on: UI.wishOn && !cine() && !viewing(), dim: !!(UI.tool || UI.mode || UI.moving), hide: UI.gaze ? UI.gaze.agent : null, sel: UI.sel, hover: UI.hover, guide: guideId() },
       guide: guideId(),
       glowTrails: UI.glowTrails,
       lanHub: UI.lanPinned && !cine() ? { cell: Sim.comHub(UI.lanPinned), label: '灯の〈道〉はここから' } : null,
@@ -1233,10 +1246,25 @@
   // チュートリアルで案内している住民（案内が終われば、光も名前も消える）
   function guideId() {
     const st = S();
-    if (!st || !st.hint || !st.hint.agent || UI.gaze || cine()) return null;
+    if (!st || !st.hint || !st.hint.agent || UI.gaze || cine() || viewing()) return null;
     return st.hint.agent;
   }
+  // 鑑賞モードに入るとき：道具を手からはなす（効果音や案内は出さない）
+  function quietTool() {
+    UI.press = null; UI.missed = [];
+    if (UI.curBanner) { UI.banners.unshift(UI.curBanner); hideBanner(); }
+    selectTool(null); setModeQuiet(null);
+  }
+  // 鑑賞モードからもどるとき：板・灯の説明・知らせを元どおりに出す
+  function afterViewing() {
+    if (UI.sel || UI.selStruct || UI.selMarker) renderPanel(true); else $('panel').classList.add('hidden');
+    renderLanTip(); refreshOps();
+    UI.missed.forEach(addFeedItem); UI.missed = [];
+    UI.hudT = 1; $('zone').style.opacity = 0;
+  }
   function reset() {
+    if (FM.Viewing) FM.Viewing.leave(false);
+    UI.missed = [];
     UI.tool = null; UI.mode = null; UI.sel = null; UI.selStruct = null; UI.selMarker = null; UI.gaze = null; UI.follow = false;
     UI.trailView = false; UI.drag = null; UI.moving = null; UI.ghost = null; UI.glide = null; UI.lastFeed = 0; UI.banners = []; hideBanner();
     UI.seenUnlock = {}; UI.gazeCount = 0; UI.pendingThumb = []; UI.glowTrails = 0; UI.lanPinned = null;
@@ -1246,5 +1274,5 @@
     $('lanterns').dataset.key = ''; $('tools').dataset.key = '';
   }
 
-  FM.UI = { UI, init, update, afterFrame, renderOpts, reset, setSpeed, selectAgent, selectStruct, selectTool, tryBuild, toast, openModal, closeModal, openSettings, loadSettings, glideToCell, refreshTools, endGaze, startGaze, hideBanner, SPEEDS };
+  FM.UI = { UI, init, update, afterFrame, renderOpts, reset, setSpeed, selectAgent, selectStruct, selectTool, tryBuild, toast, openModal, closeModal, openSettings, loadSettings, glideToCell, refreshTools, endGaze, startGaze, hideBanner, SPEEDS, setMode, zoomStep, quietTool, afterViewing };
 })(window);

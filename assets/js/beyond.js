@@ -154,18 +154,18 @@ window.OPW_BEYOND = [
     title: 'ふみあと崖町',
     subtitle: '風の大工と はじめての夜市',
     genre: '街づくり・生活シミュレーション',
-    description: '海に面した大きな崖を、ドールハウスのように横から見る町づくり。浜の漁師、坑道の火使い、崖上の蔦編みが、それぞれの暮らしを営んでいる。住民がよじ登る岩肌の〈ふみあと〉と、頭の上に浮かぶ願いを手がかりに、階段や橋や工房を建てて、三つの一族をつなごう。',
+    description: '海に面した大きな崖を、ドールハウスのように横から見る町づくり。浜の漁師、坑道の火使い、崖上の蔦編みが、それぞれの暮らしを営んでいる。住民がよじ登る岩肌の〈ふみあと〉と、頭の上に浮かぶ願いを手がかりに、階段や橋や工房を建てて、三つの一族をつなごう。道具をしまって暮らしだけを眺める〈鑑賞モード〉つき。',
     path: 'beyond7/index.html',
     basedOn: ['game49'],
     status: 'dev',
-    version: '0.2.2',
-    updatedDate: '2026-12-21',
+    version: '0.3.0',
+    updatedDate: '2026-12-25',
     changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond7/CHANGELOG.md',
     thumbnail: 'assets/thumbs/beyond7.webp',
     thumbnailSmall: 'assets/thumbs/beyond7-640.webp',
-    thumbnailAlt: '『ふみあと崖町』のプレイ画面。崖の岩棚に鍛冶場と火の祭壇が建ち、木の階段と吊り橋を行き来する住民たちの頭の上に、願いを描いた小さな黒板の吹き出しが浮かんでいる。',
+    thumbnailAlt: '『ふみあと崖町』のプレイ画面。青い屋根の漁師の家が並ぶ浜辺から、崖の上へ長い木の階段がのび、住民たちが列になって上っていく。海の向こうには、灯台のある島が見える。',
     controls: 'マウス・キーボード',
-    ai: 'Claude Opus 5.5',
+    ai: 'Claude Opus 5.5・Claude Opus 5.6',
     accent: '#9cc9e8'
   }
 ];
