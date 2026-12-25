@@ -420,7 +420,8 @@ a { color: inherit; }
     border-color 0.35s,
     box-shadow 0.45s var(--ease-out);
   animation: rise 0.8s var(--ease-out) both;
-  animation-delay: calc(0.42s + var(--i, 0) * 0.08s);
+  /* 遅れは6枚目までで頭打ちにする（作品が増えても、後ろのカードをすぐ見せる） */
+  animation-delay: calc(0.42s + min(var(--i, 0), 5) * 0.08s);
 }
 
 @supports (grid-template-rows: subgrid) {
