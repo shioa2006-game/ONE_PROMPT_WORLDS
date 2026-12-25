@@ -745,5 +745,18 @@ window.OPW_GAMES = [
     ai: 'Claude Opus 5.6',
     createdDate: '2026-12-25',
     accent: '#6fe0d0'
+  },
+  {
+    title: '星すくいの海',
+    genre: '星を囲むパズル',
+    description: '同じ魚を２匹結ぶと、四角い網がふわりと広がる。海に落ちた星を一度にすくう？　それとも、次の網に使う魚を残す？　猫の漁師と５つの海をめぐり、出会った仲間を図鑑に集めよう。',
+    path: 'game55/index.html',
+    thumbnail: 'assets/thumbs/game55.webp',
+    thumbnailSmall: 'assets/thumbs/game55-640.webp',
+    thumbnailAlt: '満月と灯台の光を背に猫の漁師が小舟に乗り、水面の下を色とりどりの魚が泳ぐ『星すくいの海』のタイトル画面。',
+    controls: 'マウス',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-25',
+    accent: '#ffdb79'
   }
 ];

@@ -1,0 +1,4 @@
+# 音源の継続用データと効果音の編集前素材、試験の一時キャプチャ
+audio/*.dat
+audio/music-10s-*.wav
+tools/*.png
