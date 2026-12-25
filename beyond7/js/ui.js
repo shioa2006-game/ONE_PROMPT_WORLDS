@@ -563,6 +563,7 @@
       if (p.at) add(p.at[0], p.at[1]);
       if (p.t === 'ladder' || p.t === 'lift') { add(p.x, p.y0); add(p.x, p.y1); }
       if (p.t === 'bridge' || p.t === 'stalls') { add(p.x0, p.y); add(p.x1, p.y); }
+      if (p.t === 'dig') { add(p.x0, p.y0); add(p.x1, p.y1); }
       if (p.site && D.B[p.b]) { add(p.site.x, p.site.y - 2); add(p.site.x + D.B[p.b].w, p.site.y + D.B[p.b].h); }
     }
     return pts;
@@ -701,11 +702,14 @@
     h += '</div>';
     const bk = !d.done && UI.gaze && UI.gaze.agent === a.id ? Rn.sketchCheck(st, d) : null;
     if (bk && (bk.n || bk.bld.length)) {
-      const WHY = { rock: '岩', basalt: '玄武岩', bld: '建物', water: '水' };
+      const WHY = { rock: '岩', basalt: '玄武岩', bld: '建物', water: '水', way: 'ほかの道' };
+      const hit = bk.whys.filter(w => WHY[w]).map(w => WHY[w]).join('や');
       let t = 'チョークの絵は、' + esc(a.name) + 'が思い描いた形です。';
-      if (bk.n) t += '点線のところは、いまのままでは' + bk.whys.map(w => WHY[w] || w).join('や') + 'にぶつかって建てられません。' + (bk.whys.includes('rock') && st.unlocked.dig ? '岩を掘ってトンネルにしたり、' : '') + 'よけて別の所に架けたり、ほかの道具を使ったりしてもかまいません。';
+      if (bk.n) t += '点線のところは、いまのままでは' + (hit ? hit + 'にぶつかって' : '足場につながらず、') + '建てられません。' + (bk.whys.includes('rock') && st.unlocked.dig ? '岩を掘ってトンネルにしたり、' : '') + 'よけて別の所に架けたり、ほかの道具を使ったりしてもかまいません。';
       if (bk.bld.length) t += 'チョークの建物の場所には、いまは建てられません。ほかの場所でもかまいません。';
       h += '<div class="sub2 blk">' + t + '</div>';
+    } else if (!d.done && UI.gaze && UI.gaze.agent === a.id && (d.sketch || []).some(p => p.t === 'path')) {
+      h += '<div class="sub2" style="margin-top:4px">' + (d.key.indexOf('long_') === 0 ? 'チョークの矢印は、いまの売り場をさしています。道をつないでも、近くに店を建ててもかまいません。' : 'チョークの矢印は、' + esc(a.name) + 'が行ってみたい先です。どんな道でつなぐかは、おまかせします。') + '</div>';
     } else if (UI.gazeCount <= 3 && !d.done) h += '<div class="sub2" style="margin-top:4px">チョークの絵は、この人の想像のひとつです。【願い】がかなえば、別のかたちでもかまいません。</div>';
     return h;
   }
@@ -793,7 +797,8 @@
     if (mx || my) { R.cam.x += mx * sp * 1.4; R.cam.y += my * sp * 1.4; Rn.clampCam(); UI.glide = null; UI.follow = false; if (UI.gaze) UI.gaze.free = true; if (viewing()) FM.Viewing.release(); }
     if (viewing()) FM.Viewing.update(dt);
     // 目線のあいだ、本人がパネルや道具箱のうしろへ歩いて行ったら、そっと追う
-    if (UI.gaze && !UI.gaze.free && !UI.glide) {
+    // （道具を持っているあいだは追わない。絵をなぞって引いている途中に画面が動くと、終わりの位置がずれるため）
+    if (UI.gaze && !UI.gaze.free && !UI.glide && !UI.tool && !UI.press) {
       const a = Sim.agentById(st, UI.gaze.agent);
       if (a && !a.hidden) {
         const [sx, sy] = Rn.worldToScreen(a.x, a.y - 12);
@@ -811,7 +816,7 @@
     }
     // 追いかける・すべる
     if (UI.follow && UI.sel) { const a = Sim.agentById(st, UI.sel); if (a && !a.hidden) UI.glide = { x: a.x, y: a.y - 20 }; }
-    if (UI.glide) {
+    if (UI.glide && !(UI.tool && UI.press)) {
       const cx = R.cam.x + R.vw / R.zd / 2, cy = R.cam.y + R.vh / R.zd / 2;
       const k = Math.min(1, dt * 4.5);
       const nx = cx + (UI.glide.x - cx) * k, ny = cy + (UI.glide.y - cy) * k;
@@ -1176,7 +1181,7 @@
     openModal('<h2>遊び方</h2>' +
       '<p>あなたは〈風の大工〉。海に面した大きな崖の断面に、三つの一族が別々に暮らしています。住民の暮らしを見守り、どこに何を建てるかを考えて、崖のてっぺん〈風見の広場〉で、はじめての夜市をひらきましょう。</p>' +
       '<h3>見る</h3><table class="kv"><tr><td>見渡す</td><td>ドラッグ（右・中ドラッグでも）／ <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>・矢印キー／ 右下の地図をクリック</td></tr><tr><td>拡大・縮小</td><td>マウスホイール ／ <kbd>+</kbd> <kbd>-</kbd></td></tr><tr><td>時間</td><td><kbd>スペース</kbd> とめる・再開 ／ <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 速さ（とめている間は、左上に「一時停止中」と出ます）</td></tr><tr><td>ふみあと表示</td><td><kbd>T</kbd>　一族ごとの人の流れを色で見る</td></tr></table>' +
-      '<h3>住民の願いと目線</h3><p>頭の上のチョークの吹き出しは、住民の願いです（絵は願いの種類：道・建物・居場所・会いに行く・夜市）。吹き出しか住民をクリックすると、その人の〈目線〉をのぞけます。【願い】に叶う条件、【お礼】にもらえる資材が書いてあります。チョークの絵は想像のひとつなので、そのとおりに建てても、別のやり方で叶えてもかまいません。絵のうち点線のところは、いまのままでは岩などにぶつかって建てられない部分です。吹き出しが重なっているときは、板の <b>◀ ▶</b> で、集まった人の願いを順に見られます。吹き出しは <kbd>I</kbd> でしまえます。白いすじ〈ふみあと〉は、住民が何度もよじ登った跡です。朝になると、よく登られた場所に〈ふみあとの札〉が立ちます。</p>' +
+      '<h3>住民の願いと目線</h3><p>頭の上のチョークの吹き出しは、住民の願いです（絵は願いの種類：道・建物・居場所・会いに行く・夜市）。吹き出しか住民をクリックすると、その人の〈目線〉をのぞけます。【願い】に叶う条件、【お礼】にもらえる資材が書いてあります。チョークの絵は想像のひとつなので、そのとおりに建てても、別のやり方で叶えてもかまいません。矢印は、その人が行ってみたい先です。絵のうち点線のところは、いまのままでは建てられない部分です。吹き出しが重なっているときは、板の <b>◀ ▶</b> で、集まった人の願いを順に見られます。吹き出しは <kbd>I</kbd> でしまえます。白いすじ〈ふみあと〉は、住民が何度もよじ登った跡です。朝になると、よく登られた場所に〈ふみあとの札〉が立ちます。</p>' +
       '<h3>資材</h3><p>住民が働くと少しずつ増え、願いを叶える・ちがう一族が出会う・発見があると、まとまって増えます。左上の資材の数にマウスを乗せると、内訳が見られます。撤去すると資材は全額もどります。</p>' +
       '<h3>建てる</h3><table class="kv"><tr><td>道</td><td>階段＝斜めにドラッグ／はしご・滑車＝縦にドラッグ／橋・テラス＝横にドラッグ／掘る＝囲む</td></tr><tr><td>建物</td><td>道具を選んでクリック。緑なら置ける、赤なら理由が表示されます</td></tr><tr><td>とめて建てる</td><td>時間をとめたままでも建てられます。願いや夜市の灯は、時間を進めると確かめられます</td></tr><tr><td>つながり方</td><td>階段は、上と下の端でだけ足場につながります（途中の段からは乗り移れません）。はしごは、両側に足場があれば、どの高さでも横に渡れます（お年寄りも）。滑車は、上と下の端でだけ乗り降りできます。建てる前に橙の印が出たところは、ふれていてもつながっていません</td></tr><tr><td>取り消し</td><td><kbd>Esc</kbd>・右クリック（移動中の建物 → 道具 → 目線 の順に一つずつ）／ <kbd>Ctrl</kbd>+<kbd>Z</kbd> もとに戻す ／ <kbd>X</kbd> 撤去 ／ <kbd>V</kbd> 移動（資材は全額もどります）</td></tr></table>' +
       '<h3>夜市の灯</h3><p>右上の三つの灯は、三つの一族の準備です。〈道〉お年寄りも歩いて広場へ行ける、〈縁〉ほかの一族に仲よしがいる、〈品〉自慢の工房の品がほかの一族に売れる――三つそろうと灯がともり、三つの灯がそろうと夜市がひらかれます。〈道〉は、その一族の集まり場所から確かめます。灯をクリックすると、どこから確かめているかが分かります。</p>' +

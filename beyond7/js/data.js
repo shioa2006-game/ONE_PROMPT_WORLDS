@@ -126,5 +126,5 @@
 
   FM.D = { W, H, CS, T, COMS, MAIN_COMS, PLAZA, B, R, GOODS, UNLOCKS, ROSTER, NAMES, TRAITS, ZONES, SEA: 100, ECON, GAIN_KINDS,
     // Beyond7 の版（タイトル画面・設定に表示し、セーブにも記録する）
-    EDITION: 'BEYOND 07', VERSION: '0.3.0' };
+    EDITION: 'BEYOND 07', VERSION: '0.3.1' };
 })(typeof window !== 'undefined' ? window : globalThis);

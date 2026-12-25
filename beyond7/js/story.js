@@ -328,11 +328,21 @@
 
   // ---------------- 想像（目線モード） ----------------
   // sketch: 描く絵の部品。test: 叶ったかどうかの判定
+  // 道の絵は、いまの地形でそのとおりに架けられる形だけを描く（road の候補を、本物の建設の判定で確かめる）。
+  // 長い道のりは、作り方を描かずに、行ってみたい先への矢印にする
   const P = (x, y) => idx(x, y);
+  const ROAD = { stairs: 1, ladder: 1, lift: 1, bridge: 1, dig: 1 };
+  const stair = (x0, y0, x1, y1) => ({ t: 'stairs', from: [x0, y0], to: [x1, y1] });
+  const arrow = (from, to) => ({ t: 'path', from, to });
+  function road(S, cands, from, to) {
+    for (const c of cands) if (Wd.planSketch(S.w, c).ok) return c;
+    return [arrow(from, to)];
+  }
+  const VALLEY = [{ t: 'bridge', x0: 158, x1: 165, y: 25 }];
   const SCRIPT = {
     piko: [
-      (S, a) => ({ key: 'piko_up', kind: 'connect', text: 'あの上で、ちらちら光ってるのはなんだろう。だれかのおうちかな。のぼってみたいなあ……でも、ここから上はこわくて登れないや。', sketch: [{ t: 'stairs', from: [56, 86], to: [58, 70] }, { t: 'glow', at: [63, 69] }, { t: 'people', at: [61, 70], com: 'fire', n: 1 }], focus: [58, 80], test: { t: 'reach', from: P(56, 86), to: P(59, 70) } }),
-      (S, a) => SIM().metComs(S, 'fish', 'fire') ? ({ key: 'piko_top', kind: 'connect', text: '崖のてっぺんからは、どこまで海が見えるんだろう！ いつか、いちばん上までのぼってみたい。', sketch: [{ t: 'stairs', from: [61, 70], to: [75, 46] }, { t: 'ladder', x: 74, y0: 26, y1: 45 }, { t: 'star', at: [80, 22] }], focus: [70, 50], test: { t: 'reach', from: P(30, 98), to: P(86, 25) } }) : null,
+      (S, a) => ({ key: 'piko_up', kind: 'connect', text: 'あの上で、ちらちら光ってるのはなんだろう。だれかのおうちかな。のぼってみたいなあ……でも、ここから上はこわくて登れないや。', sketch: road(S, [[stair(55, 86, 49, 80), stair(49, 79, 57, 71)]], [56, 86], [58, 70]).concat([{ t: 'glow', at: [63, 69] }, { t: 'people', at: [61, 70], com: 'fire', n: 1 }]), focus: [56, 78], test: { t: 'reach', from: P(56, 86), to: P(59, 70) } }),
+      (S, a) => SIM().metComs(S, 'fish', 'fire') ? ({ key: 'piko_top', kind: 'connect', text: '崖のてっぺんからは、どこまで海が見えるんだろう！ いつか、いちばん上までのぼってみたい。', sketch: [arrow([60, 70], [82, 25]), { t: 'people', at: [83, 25], com: 'fish', n: 1 }, { t: 'star', at: [80, 21] }], focus: [70, 50], test: { t: 'reach', from: P(30, 98), to: P(86, 25) } }) : null,
     ],
     ru: [
       (S, a) => ({ key: 'ru_altar', kind: 'build', text: '空の見えるこの岩棚で、炉の火をおまつりしたいな。火の祭壇があったら、みんなでここに来られるのに。', sketch: [{ t: 'bld', b: 'altar', site: siteNear(S, 'altar', 64, 56, 4) }], focus: [64, 54], test: { t: 'bld', types: ['altar'] } }),
@@ -343,14 +353,14 @@
       (S, a) => ({ key: 'gram_forge', kind: 'build', text: '炉の火は、ただ燃やしておくだけじゃもったいない。ここに鍛冶場があれば、道具も釣り針も打てるんだがな。', sketch: [{ t: 'bld', b: 'forge', site: siteNear(S, 'forge', 79, 70, 10) }], focus: [79, 66], test: { t: 'bld', types: ['forge', 'kiln'] } }),
     ],
     ilsa: [
-      (S, a) => S.unlocked.dig ? ({ key: 'ilsa_tunnel', kind: 'connect', text: 'この崩れた古い坑道、掘りなおせば崖の上まで抜けられるはず。縦穴に滑車をつければ、オーベンじいさんだって空の下に出られる。', sketch: [{ t: 'lift', x: 85, y0: 25, y1: 62 }, { t: 'star', at: [85, 23] }], focus: [85, 45], test: { t: 'reach', from: P(79, 70), to: P(86, 25) } }) : null,
+      (S, a) => S.unlocked.dig ? ({ key: 'ilsa_tunnel', kind: 'connect', text: 'この崩れた古い坑道、掘りなおせば崖の上まで抜けられるはず。縦穴に滑車をつければ、オーベンじいさんだって空の下に出られる。', sketch: road(S, [[{ t: 'dig', x0: 85, y0: 32, x1: 86, y1: 61 }, { t: 'dig', x0: 85, y0: 26, x1: 85, y1: 31 }, stair(76, 70, 84, 62), { t: 'lift', x: 85, y0: 25, y1: 60 }]], [79, 70], [86, 25]).concat([{ t: 'star', at: [85, 21] }]), focus: [85, 45], test: { t: 'reach', from: P(79, 70), to: P(86, 25) } }) : null,
     ],
     thomas: [
       (S, a) => ({ key: 'thomas_market', kind: 'build', text: '浜で獲れた魚を、もっといろんな人に食べてもらいたい。魚市場があれば、遠くからでも買いに来てくれるだろう。', sketch: [{ t: 'bld', b: 'market', site: siteNear(S, 'market', 43, 98, 8) }], focus: [43, 95], test: { t: 'bld', types: ['market', 'smoke'] } }),
       (S, a) => {
         const f = SIM().buildings(S, s => s.type === 'forge')[0];
         if (!f || !SIM().metComs(S, 'fish', 'fire')) return null;
-        return { key: 'thomas_hooks', kind: 'connect', text: '釣り針を買いに行くたびに、この崖をよじ登るのはこたえるな……。' + (S.unlocked.lift ? '滑車でもあればなあ。' : '楽にのぼれる道があればなあ。'), sketch: [{ t: S.unlocked.lift ? 'lift' : 'stairs', x: 53, y0: 72, y1: 97, from: [44, 98], to: [57, 71] }, { t: 'hook', at: [f.x + 1, f.y] }], focus: [55, 80], test: { t: 'reach', from: P(30, 98), to: SIM().bSpot(f), maxClimb: 2 } };
+        return { key: 'thomas_hooks', kind: 'connect', text: '釣り針を買いに行くたびに、この崖をよじ登るのはこたえるな……。' + (S.unlocked.lift ? '滑車でもあればなあ。' : '楽にのぼれる道があればなあ。'), sketch: hookRoad(S, a, f).concat([{ t: 'hook', at: [f.x + 1, f.y] }]), focus: [55, 80], test: { t: 'reach', from: P(30, 98), to: SIM().bSpot(f), maxClimb: 2 } };
       },
     ],
     nelly: [
@@ -358,11 +368,11 @@
         : ({ key: 'nelly_lamp', kind: 'place', text: '浜の夜はまっ暗。子どもたちが帰ってくる道に、灯りがひとつあったら安心なんだけど。', sketch: [{ t: 'bld', b: 'lamp', site: siteNear(S, 'lamp', 50, 98, 6) }], focus: [50, 95], test: { t: 'near', types: ['lamp'], at: P(50, 98), r: 14 } }),
     ],
     bobbin: [
-      (S, a) => ({ key: 'bobbin_top', kind: 'connect', text: 'わしももう足が弱って、岩はのぼれん。じゃが死ぬまでに一度、崖のてっぺんから海を見てみたいもんじゃ。', sketch: [{ t: 'stairs', from: [40, 98], to: [57, 71] }, { t: 'stairs', from: [62, 70], to: [74, 47] }, { t: 'stairs', from: [66, 45], to: [75, 26] }, { t: 'star', at: [80, 22] }], focus: [62, 62], test: { t: 'reach', from: P(30, 98), to: P(86, 25), elder: 1 } }),
+      (S, a) => ({ key: 'bobbin_top', kind: 'connect', text: 'わしももう足が弱って、岩はのぼれん。じゃが死ぬまでに一度、崖のてっぺんから海を見てみたいもんじゃ。', sketch: [arrow([40, 98], [82, 25]), { t: 'people', at: [83, 25], com: 'fish', n: 1 }, { t: 'star', at: [80, 21] }], focus: [62, 62], test: { t: 'reach', from: P(30, 98), to: P(86, 25), elder: 1 } }),
     ],
     oben: [
-      (S, a) => ({ key: 'oben_sky', kind: 'connect', text: 'もう一度、空の下で火を囲みたいのう。はしごも岩のぼりも、もうこの足では無理じゃがな。', sketch: [{ t: 'stairs', from: [62, 70], to: [67, 56] }, { t: 'star', at: [66, 52] }], focus: [64, 60], test: { t: 'reach', from: P(79, 70), to: P(64, 56), elder: 1 } }),
-      (S, a) => ({ key: 'oben_plaza', kind: 'connect', text: '崖の上の広場で夜市をやるんじゃと？ わしも歩いて行けたらのう。', sketch: [{ t: 'stairs', from: [64, 56], to: [74, 46] }, { t: 'stairs', from: [66, 45], to: [75, 26] }, { t: 'stalls', x0: 80, x1: 92, y: 25 }], focus: [72, 40], test: { t: 'reach', from: P(79, 70), to: P(86, 25), elder: 1 } }),
+      (S, a) => ({ key: 'oben_sky', kind: 'connect', text: 'もう一度、空の下で火を囲みたいのう。はしごも岩のぼりも、もうこの足では無理じゃがな。', sketch: road(S, [[stair(61, 70, 55, 64), stair(55, 63, 61, 57)]], [62, 70], [64, 56]).concat([{ t: 'flame', at: [65, 55] }, { t: 'star', at: [66, 51] }]), focus: [61, 62], test: { t: 'reach', from: P(79, 70), to: P(64, 56), elder: 1 } }),
+      (S, a) => ({ key: 'oben_plaza', kind: 'connect', text: '崖の上の広場で夜市をやるんじゃと？ わしも歩いて行けたらのう。', sketch: [arrow([62, 70], [79, 25]), { t: 'stalls', x0: 80, x1: 92, y: 25 }], focus: [72, 40], test: { t: 'reach', from: P(79, 70), to: P(86, 25), elder: 1 } }),
     ],
     silva: [
       (S, a) => ({ key: 'silva_market', kind: 'market', text: 'この広場で、いつか夜市を開けたら……。浜の人も、地の底の人も、みんなが歩いて来られる道さえあれば。', sketch: [{ t: 'stalls', x0: 79, x1: 93, y: 25 }], focus: [86, 22], test: { t: 'market' } }),
@@ -376,19 +386,57 @@
       (S, a) => ({ key: 'elda_bench', kind: 'place', text: '広場の縁にベンチがあれば、日がな一日、海を眺めていられるのにねえ。', sketch: [{ t: 'bld', b: 'bench', site: siteNear(S, 'bench', 77, 25, 3) }], focus: [77, 23], test: { t: 'disc', key: 'viewbench' } }),
     ],
     finn: [
-      (S, a) => ({ key: 'finn_bees', kind: 'connect', text: '谷の向こうで、ぶんぶん飛んでるのは何だろう？ 橋があったら、ひとっ跳びなのに！', sketch: [{ t: 'bridge', x0: 158, x1: 165, y: 25 }, { t: 'bee', at: [170, 36] }], focus: [162, 28], test: { t: 'reach', from: P(150, 25), to: P(170, 40) } }),
+      (S, a) => ({ key: 'finn_bees', kind: 'connect', text: '谷の向こうで、ぶんぶん飛んでるのは何だろう？ 橋があったら、ひとっ跳びなのに！', sketch: road(S, [VALLEY], [156, 25], [169, 40]).concat([{ t: 'bee', at: [170, 36] }]), focus: [162, 28], test: { t: 'reach', from: P(150, 25), to: P(170, 40) } }),
     ],
     hanika: [
       (S, a) => ({ key: 'hanika_flowers', kind: 'place', text: '巣箱のまわりに、もっと花があったらいいのに。蜂たちがきっと喜ぶわ。', sketch: [{ t: 'bld', b: 'flower', site: siteNear(S, 'flower', 184, 25, 6) }], focus: [184, 23], test: { t: 'near', types: ['flower'], at: P(184, 25), r: 10 } }),
       (S, a) => S.unlocked.mill ? ({ key: 'hanika_mill', kind: 'build', text: 'あの古い風車がまた回ったら……。粉をひいて、蜂蜜のパンが焼けるのに。', sketch: [{ t: 'bld', b: 'mill', site: siteNear(S, 'mill', 186, 25, 6) }], focus: [186, 22], test: { t: 'bld', types: ['mill'] } }) : null,
     ],
     bald: [
-      (S, a) => ({ key: 'bald_up', kind: 'connect', text: 'わしも、もう一度野原の花を見たい……。じゃが、このはしごはもう無理じゃ。', sketch: [{ t: 'stairs', from: [166, 52], to: [159, 26] }, { t: 'flower', at: [180, 24] }], focus: [164, 40], test: { t: 'reach', from: P(170, 52), to: P(180, 25), elder: 1 } }),
+      (S, a) => ({ key: 'bald_up', kind: 'connect', text: 'わしも、もう一度野原の花を見たい……。じゃが、このはしごはもう無理じゃ。', sketch: road(S, [[stair(165, 52, 159, 46), stair(159, 45, 165, 39), stair(165, 38, 159, 32), stair(159, 31, 165, 25)]], [167, 52], [178, 25]).concat([{ t: 'flower', at: [180, 24] }]), focus: [164, 40], test: { t: 'reach', from: P(170, 52), to: P(180, 25), elder: 1 } }),
     ],
     pom: [
-      (S, a) => ({ key: 'pom_bridge', kind: 'connect', text: '谷の向こうの森に、同じくらいの子がいるの！ いっしょに遊びたいなあ。', sketch: [{ t: 'bridge', x0: 158, x1: 165, y: 25 }, { t: 'people', at: [150, 25], com: 'vine', n: 1 }], focus: [160, 26], test: { t: 'reach', from: P(170, 40), to: P(140, 25) } }),
+      (S, a) => ({ key: 'pom_bridge', kind: 'connect', text: '谷の向こうの森に、同じくらいの子がいるの！ いっしょに遊びたいなあ。', sketch: road(S, [VALLEY], [169, 40], [152, 25]).concat([{ t: 'people', at: [150, 25], com: 'vine', n: 1 }]), focus: [160, 26], test: { t: 'reach', from: P(170, 40), to: P(140, 25) } }),
     ],
   };
+
+  // トマス：浜から鍛冶場まで。浜から坑道までの道がまだなければその絵、坑道から先がまだなら矢印
+  function hookRoad(S, a, f) {
+    const spot = SIM().bSpot(f), ok = (from, to) => testDream(S, a, { test: { t: 'reach', from, to, maxClimb: 2 } });
+    let out = [];
+    if (!ok(P(30, 98), P(59, 70))) {
+      const stairs = [stair(30, 98, 57, 71)], lifts = [{ t: 'lift', x: 54, y0: 86, y1: 98 }, { t: 'lift', x: 57, y0: 70, y1: 85 }];
+      out = road(S, S.unlocked.lift ? [lifts, stairs] : [stairs], [44, 98], [58, 70]);
+    }
+    if (!ok(P(59, 70), spot)) out = out.concat([arrow([60, 70], xy(spot))]);
+    return out;
+  }
+  // よじ登っている岩場のそばに、上下がちゃんととどくはしごを描く。架けられる所がなければ矢印
+  function climbRoad(S, a, test) {
+    const [bx, by] = xy(test.from), [tx, ty] = xy(test.to), seen = {};
+    const ya = Math.min(ty, by), yb = Math.max(ty, by);
+    for (const x of [tx, bx, tx - 1, tx + 1, bx - 1, bx + 1, tx - 2, tx + 2]) {
+      if (seen[x]) continue;
+      seen[x] = 1;
+      for (const [u, v] of [[ya, yb], [ya + 1, yb], [ya, yb - 1], [ya + 1, yb - 1]]) {
+        const L = v > u && Wd.fitLadder(S.w, x, u, v);
+        if (!L) continue;
+        const sk = [{ t: 'ladder', x: L.x, y0: L.y0, y1: L.y1 }], w = Wd.worldWith(S.w, sk);
+        if (w && testDream({ w }, a, { test })) return sk;
+      }
+    }
+    return [arrow([bx, by], [tx, ty])];
+  }
+  // 目線をのぞくとき：町が変わって（または古い版のセーブで）道の絵が架けられない形になっていたら、いまの町に合わせて描き直す
+  function freshRoad(S, a, d) {
+    if (!d || d.done || d.muse || !(d.sketch || []).some(p => ROAD[p.t]) || Wd.planSketch(S.w, d.sketch).ok) return d;
+    let n = null;
+    if (d.key.indexOf('pain_') === 0) n = { sketch: climbRoad(S, a, d.test) };
+    else for (const f of SCRIPT[a.id] || []) { const e = f(S, a); if (e && e.key === d.key) { n = e; break; } }
+    if (n) { d.sketch = n.sketch; if (n.focus) d.focus = n.focus; }
+    else d.sketch = [arrow(xy(d.test.from), xy(d.test.to))].concat(d.sketch.filter(p => !ROAD[p.t]));
+    return d;
+  }
 
   function siteNear(S, type, cx, cy, rad) {
     const s = Wd.findSite(S.w, type, cx, cy, rad);
@@ -445,7 +493,7 @@
         'この岩、もう何度のぼったかな。手がすべりそうで、ちょっとこわい。',
         '毎日この崖をのぼり下り……。荷物を持ったままだと、なおさらだよ。',
       ];
-      return { key: 'pain_' + top, kind: 'connect', text: U.pick(S.rng, texts), sketch: [{ t: Math.abs(tx - bx) < 3 ? 'ladder' : 'stairs', x: tx, y0: ty, y1: by, from: [bx, by], to: [tx, ty] }], focus: [(tx + bx) >> 1, (ty + by) >> 1], test: { t: 'reach', from: bot, to: top, maxClimb: 2 } };
+      return { key: 'pain_' + top, kind: 'connect', text: U.pick(S.rng, texts), sketch: climbRoad(S, a, { t: 'reach', from: bot, to: top, maxClimb: 2 }), focus: [(tx + bx) >> 1, (ty + by) >> 1], test: { t: 'reach', from: bot, to: top, maxClimb: 2 } };
     }
   }
   function genericDream2(S, a) {
@@ -514,7 +562,7 @@
   }
 
   function dreamFor(S, a) {
-    if (a.dream && !a.dream.done) return a.dream;
+    if (a.dream && !a.dream.done) return freshRoad(S, a, a.dream);
     const d = genDream(S, a);
     if (d) { d.created = S.time; d.who = a.id; a.dream = d; return d; }
     if (!a.muse || S.time - a.muse.created > 6) { a.muse = musing(S, a); a.muse.created = S.time; }
@@ -784,6 +832,6 @@
     onWorldChange, periodic, dawn, dreamFor, testDream, setHint, unlock, updateLanterns, structName, structCell, DISC, HINTS,
     dreamGoal, placeName, reactOf, painDoneNear,
     // 検証用（tools/dream_audit.js）
-    _SCRIPT: SCRIPT, _genericDream: genericDream, _genDream: genDream, _checkDreams: checkDreams,
+    _SCRIPT: SCRIPT, _genericDream: genericDream, _genDream: genDream, _checkDreams: checkDreams, _climbRoad: climbRoad,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1198,67 +1198,66 @@
   Chalk.prototype.circle = function (cx, cy, r, n) { const pts = []; n = n || 12; for (let k = 0; k <= n; k++) { const a = k / n * Math.PI * 2; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } this.poly(pts); };
   Chalk.prototype.arc = function (cx, cy, r, a0, a1, n) { const pts = []; n = n || 8; for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } this.poly(pts); };
 
-  // チョークの絵のマスが、いまの地形でそのまま建てられるか。ぶつかるなら理由を返す
-  // （建てるときの判定 World.checkConnector と同じく、岩・玄武岩・建物・水を見る。すでにある道とは重なってよい＝つなげばすむ）
-  function sketchBlock(w, x, y) {
-    if (!Wd.inb(x, y)) return 'rock';
-    const t = w.ter[Wd.idx(x, y)];
-    if (t === T.AIR) { if (w.bOcc[Wd.idx(x, y)] >= 0) return 'bld'; return y >= SEA ? 'water' : null; }
-    if (t === T.WATER) return 'water';
-    return t === T.BASALT ? 'basalt' : 'rock';
+  // 道の絵が、いまの町でそのとおりに架けられるか（World.planSketch ＝ 本物の建設の判定）。町か絵が変わったときだけ調べ直す
+  let planMemo = {};
+  function planOf(S, d) {
+    if (planMemo.w !== S.w || planMemo.ver !== S.w.ver || planMemo.sk !== d.sketch) planMemo = { w: S.w, ver: S.w.ver, sk: d.sketch, plan: Wd.planSketch(S.w, d.sketch) };
+    return planMemo.plan;
   }
   function sketchParts(S, d, ch, extras) {
     const C = (c) => [c[0] * CS + 8, c[1] * CS + 8];
     const w = S.w;
-    // マスの並び（道の絵ひとつ分）を確かめ、ぶつかる区間をまとめて覚える
+    // 道の絵ひとつ分のマスごとに、架けられない理由を返す（架けられるなら null）。架けられない区間はまとめて覚える
     // 叶ったあとの絵は、もう確かめない
-    const live = !d.done;
-    const runOf = (cells) => {
-      const res = cells.map(([x, y]) => live ? sketchBlock(w, x, y) : null);
+    const live = !d.done, plan = live ? planOf(S, d) : null;
+    const runOf = (k, cells) => {
+      const q = plan && plan.parts[k];
+      const res = !q || q.ok ? cells.map(() => null) : q.blk.some(b => b) ? q.blk : cells.map(() => q.why);
       let cur = null;
-      res.forEach((b, k) => {
-        if (b) { ch.nBlk++; if (cur && cur.why === b) cur.cells.push(cells[k]); else { cur = { why: b, cells: [cells[k]] }; ch.runs.push(cur); } }
+      res.forEach((b, j) => {
+        if (b) { ch.nBlk++; if (cur && cur.why === b) cur.cells.push(cells[j]); else { cur = { why: b, cells: [cells[j]] }; ch.runs.push(cur); } }
         else cur = null;
       });
       return res;
     };
-    for (const p of d.sketch || []) {
+    (d.sketch || []).forEach((p, pk) => {
       switch (p.t) {
         case 'stairs': {
-          // 急すぎるときは、つづら折りの階段として描く
-          const fl = [];
-          const X0 = p.from[0], Y0 = p.from[1], X1 = p.to[0], Y1 = p.to[1];
-          const ady = Math.abs(Y1 - Y0), adx = Math.abs(X1 - X0);
-          if (ady > adx * 1.3 + 2) {
-            const wd = U.clamp(Math.round(ady / 3), 4, 7), sy = Y1 > Y0 ? 1 : -1;
-            let cx = X0, cy = Y0, dir = X1 >= X0 ? 1 : -1;
-            while (Math.abs(Y1 - cy) > wd + 1) { const nx = cx + dir * wd, ny = cy + sy * wd; fl.push([cx, cy, nx, ny]); cx = nx; cy = ny; dir = -dir; }
-            fl.push([cx, cy, X1, Y1]);
-          } else fl.push([X0, Y0, X1, Y1]);
-          for (const [a0, b0, a1, b1] of fl) {
-            const x0 = a0 * CS + 8, y0 = (b0 + 1) * CS, x1 = a1 * CS + 8, y1 = (b1 + 1) * CS;
-            const n = U.clamp(Math.round(Math.abs(y1 - y0) / CS), 2, 18);
-            const dx = (x1 - x0) / n, dy = (y1 - y0) / n;
-            // 段 k が描くマス（下の端から上の端へ。いちばん上の段は、上の端のマスもふくむ）
-            const cells = [];
-            for (let k = 0; k <= n; k++) cells.push([Math.round(a0 + (a1 - a0) * k / n), Math.round(b0 + (b1 - b0) * k / n)]);
-            const bl = runOf(cells);
-            let x = x0, y = y0;
-            for (let k = 0; k < n; k++) {
-              const b = bl[k] || (k === n - 1 ? bl[n] : null);
-              ch.line(x, y, x + dx, y, b); ch.line(x + dx, y, x + dx, y + dy, b);
-              // 手すりと桁も、段ごとに分けて描く（ぶつかる段だけ点線にするため）
-              ch.line(x, y + 6, x + dx, y + dy + 6, b);
-              ch.line(x, y - 12, x + dx, y + dy - 12, b);
-              x += dx; y += dy;
-            }
+          // 実際の階段と同じく、1マスに1段。下の端から上の端へ
+          const cells = Wd.sketchCells(p), bl = runOf(pk, cells), n = cells.length;
+          const [ax, ay] = cells[0], [zx, zy] = cells[n - 1], s = zx >= ax ? 1 : -1;
+          const dx = ((zx - ax) + s) * CS / n, dy = (zy - ay - 1) * CS / n;
+          let x = (s > 0 ? ax : ax + 1) * CS, y = (ay + 1) * CS;
+          for (let k = 0; k < n; k++) {
+            const b = bl[k];
+            ch.line(x, y, x, y + dy, b); ch.line(x, y + dy, x + dx, y + dy, b);
+            // 手すりと桁も、段ごとに分けて描く（架けられない段だけ点線にするため）
+            ch.line(x, y + 6, x + dx, y + dy + 6, b);
+            ch.line(x, y - 12, x + dx, y + dy - 12, b);
+            x += dx; y += dy;
           }
+          break;
+        }
+        case 'dig': {
+          // 掘る所：囲みと斜めの線、つるはし。もう掘ってあれば描かない
+          const cells = Wd.sketchCells(p), q = plan && plan.parts[pk];
+          if (q && q.done) break;
+          const bl = runOf(pk, cells), wd = p.x1 - p.x0 + 1, b = bl.find(e => e) || null;
+          const X0 = p.x0 * CS, X1 = (p.x1 + 1) * CS;
+          for (let y = p.y0; y <= p.y1; y++) {
+            const Y = y * CS, br = bl[(y - p.y0) * wd];
+            ch.line(X0, Y, X0, Y + CS, br); ch.line(X1, Y, X1, Y + CS, br);
+            if ((y - p.y0) % 2 === 0) ch.line(X0 + 3, Y + CS - 3, X0 + 13, Y + 3, br);
+          }
+          if (!digAt(d, p, p.y0 - 1)) ch.line(X0, p.y0 * CS, X1, p.y0 * CS, b);
+          ch.line(X0, (p.y1 + 1) * CS, X1, (p.y1 + 1) * CS, b);
+          if (wd > 1) { const px = X1 + 14, py = ((p.y0 + p.y1 + 1) / 2) * CS; ch.line(px - 7, py + 9, px + 5, py - 5); ch.arc(px + 1, py + 1, 11, -Math.PI * 0.78, Math.PI * 0.05, 7); }
           break;
         }
         case 'ladder': {
           const X = p.x * CS;
           const cells = []; for (let y = p.y0; y <= p.y1; y++) cells.push([p.x, y]);
-          const bl = runOf(cells);
+          const bl = runOf(pk, cells);
           cells.forEach(([, y], k) => {
             const b = bl[k], Ya = y * CS - (k === 0 ? 4 : 0), Yb = (y + 1) * CS;
             ch.line(X + 3, Ya, X + 3, Yb, b); ch.line(X + 13, Ya, X + 13, Yb, b);
@@ -1269,7 +1268,7 @@
         case 'lift': {
           const X = p.x * CS + 8, Y0 = p.y0 * CS, Y1 = (p.y1 + 1) * CS;
           const cells = []; for (let y = p.y0; y <= p.y1; y++) cells.push([p.x, y]);
-          const bl = runOf(cells), bt = bl[0], bb = bl[bl.length - 1];
+          const bl = runOf(pk, cells), bt = bl[0], bb = bl[bl.length - 1];
           const c0 = new Chalk(); c0.circle(X, Y0 - 4, 5, 10); for (const s of c0.segs) ch.line(s[0], s[1], s[2], s[3], bt);
           ch.line(X - 12, Y0 - 10, X + 12, Y0 - 10, bt);
           cells.forEach(([, y], k) => { const ya = Math.max(Y0, y * CS), yb = Math.min(Y1 - 14, (y + 1) * CS); if (yb > ya) { ch.line(X - 3, ya, X - 3, yb, bl[k]); ch.line(X + 3, ya, X + 3, yb, bl[k]); } });
@@ -1281,7 +1280,7 @@
         case 'bridge': {
           const X0 = p.x0 * CS, X1 = (p.x1 + 1) * CS, Y = (p.y + 1) * CS;
           const cells = []; for (let x = p.x0; x <= p.x1; x++) cells.push([x, p.y]);
-          const bl = runOf(cells);
+          const bl = runOf(pk, cells);
           const bAt = (px) => bl[U.clamp(Math.floor(px / CS) - p.x0, 0, bl.length - 1)];
           cells.forEach(([x], k) => { ch.line(x * CS, Y, (x + 1) * CS, Y, bl[k]); ch.line(x * CS, Y + 3, (x + 1) * CS, Y + 3, bl[k]); });
           ch.line(X0, Y, X0, Y - 14, bl[0]); ch.line(X1, Y, X1, Y - 14, bl[bl.length - 1]);
@@ -1332,12 +1331,16 @@
         case 'path': {
           const [x0, y0] = C(p.from), [x1, y1] = C(p.to);
           const mx = (x0 + x1) / 2, my = Math.min(y0, y1) - Math.abs(x1 - x0) * 0.15 - 20;
-          for (let k = 0; k < 16; k += 2) {
-            const t0 = k / 16, t1 = (k + 1) / 16;
-            const q = (t) => [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mx + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * my + t * t * y1];
-            const a = q(t0), b = q(t1); ch.line(a[0], a[1], b[0], b[1]);
-          }
-          ch.poly([[x1 - 6, y1 - 6], [x1, y1], [x1 + 6, y1 - 6]]);
+          const q = (t) => [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mx + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * my + t * t * y1];
+          const n = U.clamp(Math.round(Math.hypot(x1 - x0, y1 - y0) / 18) * 2, 16, 96);
+          for (let k = 0; k < n; k += 2) { const a = q(k / n), b = q((k + 1) / n); ch.line(a[0], a[1], b[0], b[1]); }
+          // 矢じり。長い矢印は先が画面の外に出ることがあるので、途中にも小さく置く
+          const head = (t, r) => {
+            const [x, y] = q(t), [ux, uy] = q(t - 0.02), an = Math.atan2(y - uy, x - ux);
+            ch.poly([[x - Math.cos(an - 0.7) * r, y - Math.sin(an - 0.7) * r], [x, y], [x - Math.cos(an + 0.7) * r, y - Math.sin(an + 0.7) * r]]);
+          };
+          if (n > 40) for (let k = 1; k < 6; k++) head((Math.round(k * n / 12) * 2 + 1) / n, 8);
+          head(1, 10);
           break;
         }
         default: {
@@ -1347,8 +1350,10 @@
           smallSketch(ch, p.t === 'good' ? (D.GOODS[p.g] ? D.GOODS[p.g].icon : 'box') : p.t, x, y);
         }
       }
-    }
+    });
   }
+  // (x0, y) が、ほかの「掘る所」の中か（つながった掘り跡の間に線を引かないため）
+  function digAt(d, p, y) { return d.sketch.some(o => o !== p && o.t === 'dig' && y >= o.y0 && y <= o.y1 && o.x0 <= p.x0 && o.x1 >= p.x0); }
   function smallSketch(ch, k, x, y) {
     switch (k) {
       case 'fish': ch.poly([[x - 9, y], [x - 4, y - 5], [x + 4, y - 4], [x + 8, y], [x + 4, y + 4], [x - 4, y + 5]], true); ch.poly([[x + 8, y], [x + 13, y - 5], [x + 13, y + 5]], true); ch.circle(x - 5, y - 1, 1, 4); break;
@@ -1441,7 +1446,7 @@
         g.fillStyle = D.COMS[e.dot].color; g.beginPath(); g.arc(sx, sy, 3 * R.dpr, 0, Math.PI * 2); g.fill();
       }
     }
-    // 線（いまの地形でぶつかる区間は、点線で薄く描く）
+    // 線（いまの町では架けられない区間は、点線で薄く描く）
     let total = 0;
     for (const s of ch.segs) total += Math.hypot(s[2] - s[0], s[3] - s[1]);
     let budget = total * p;
@@ -1478,7 +1483,7 @@
     drawGoalMarks(g, S, d, S2, U.clamp((p - 0.5) * 2, 0, 1));
   }
   // ぶつかる区間に、短い札（最初の区間と、掘れない玄武岩の区間だけ。札だらけにしない）
-  const BLOCK_TAG = { rock: '岩にぶつかる', basalt: '玄武岩（掘れない）', bld: '建物にぶつかる', water: '水の中' };
+  const BLOCK_TAG = { rock: '岩にぶつかる', basalt: '玄武岩（掘れない）', bld: '建物にぶつかる', water: '水の中', way: 'ほかの道と重なる', end: '足場につながらない' };
   function drawBlockTags(g, ch, S2, al) {
     if (al <= 0 || !ch.runs.length) return;
     const pick = [ch.runs[0]];

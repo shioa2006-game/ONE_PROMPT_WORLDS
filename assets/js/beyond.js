@@ -158,7 +158,7 @@ window.OPW_BEYOND = [
     path: 'beyond7/index.html',
     basedOn: ['game49'],
     status: 'dev',
-    version: '0.3.0',
+    version: '0.3.1',
     updatedDate: '2026-12-25',
     changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond7/CHANGELOG.md',
     thumbnail: 'assets/thumbs/beyond7.webp',

@@ -233,6 +233,13 @@
   function passAt(w, x, y) { return inb(x, y) && (w.F[idx(x, y)] & PASS) !== 0; }
 
   function recompute(w) {
+    computeFlags(w);
+    buildLinks(w);
+    computePlumes(w);
+    w.ver++;
+  }
+
+  function computeFlags(w) {
     const F = w.F, ter = w.ter;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = idx(x, y);
@@ -263,9 +270,6 @@
       }
       F[i] = f;
     }
-    buildLinks(w);
-    computePlumes(w);
-    w.ver++;
   }
 
   function addLink(w, a, b, m) {
@@ -783,6 +787,91 @@
     return '置けません';
   }
 
+  // ---------------- 願いの絵（チョーク）の道を確かめる ----------------
+  // 絵の部品（階段・はしご・滑車・橋・掘る所）を、建てるときの指定に直す。道の部品でなければ null
+  function sketchSpec(p) {
+    if (p.t === 'stairs') return ['stairs', p.from[0], p.from[1], p.to[0], p.to[1]];
+    if (p.t === 'ladder' || p.t === 'lift') return [p.t, p.x, p.y0, p.x, p.y1];
+    if (p.t === 'bridge') return ['plat', p.x0, p.y, p.x1, p.y];
+    if (p.t === 'dig') return ['dig', p.x0, p.y0, p.x1, p.y1];
+    return null;
+  }
+  // 絵の部品が描くマス（階段は下の端から上の端へ）
+  function sketchCells(p) {
+    const s = sketchSpec(p), c = [];
+    if (!s) return c;
+    let [kind, x0, y0, x1, y1] = s;
+    if (kind === 'dig') { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) c.push([x, y]); return c; }
+    if (kind === 'stairs' && y1 > y0) { [x0, y0, x1, y1] = [x1, y1, x0, y0]; }
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let k = 0; k <= n; k++) c.push([Math.round(x0 + (x1 - x0) * k / (n || 1)), Math.round(y0 + (y1 - y0) * k / (n || 1))]);
+    return c;
+  }
+  function cellWhy(w, x, y) {
+    if (!inb(x, y)) return 'rock';
+    const i = idx(x, y), t = w.ter[i];
+    if (t === T.WATER) return 'water';
+    if (t !== T.AIR) return t === T.BASALT ? 'basalt' : 'rock';
+    if (w.bOcc[i] >= 0) return 'bld';
+    if (y >= SEA) return 'water';
+    return w.sOcc[i] >= 0 ? 'way' : null;
+  }
+  // ためしに架けてみるための、かるい写し（経路と煙は持たない）
+  function trialWorld(w) {
+    return Object.assign({}, w, { ter: w.ter.slice(), bg: w.bg.slice(), bOcc: w.bOcc.slice(), sOcc: w.sOcc.slice(), F: w.F.slice(), structs: new Map(w.structs), links: new Array(N).fill(null), plumes: [], warm: new Map() });
+  }
+  // 絵の道を、描かれた順に「架けたつもり」で進めながら、本物の建設の判定（checkConnector）で確かめる。
+  // parts[k]：{ ok, why, cells, blk, done }。blk はマスごとの理由（rock / basalt / bld / water / way）、
+  // マスはあいているのに架けられないときは why が 'end'（足場につながらない・角度や長さが合わない）。done はもう道がある・掘ってある
+  function planSketch(w, sketch) {
+    const res = { ok: true, parts: [], w: null };
+    const list = sketch || [];
+    const lastRoad = list.reduce((m, p, k) => sketchSpec(p) ? k : m, -1);
+    let t = w;
+    list.forEach((p, k) => {
+      const s = sketchSpec(p);
+      if (!s) { res.parts.push(null); return; }
+      const cells = sketchCells(p), q = { ok: false, why: '', cells, blk: cells.map(() => null), done: false };
+      res.parts.push(q);
+      if (s[0] === 'dig') q.done = cells.every(([x, y]) => inb(x, y) && t.ter[idx(x, y)] === T.AIR);
+      else q.done = cells.every(([x, y]) => inb(x, y) && t.sOcc[idx(x, y)] >= 0);
+      if (q.done) { q.ok = true; return; }
+      const r = checkConnector(t, s[0], s[1], s[2], s[3], s[4]);
+      if (s[0] === 'dig') {
+        q.ok = r.ok;
+        if (!r.ok) for (const [x, y] of r.bad) { const j = cells.findIndex(c => c[0] === x && c[1] === y); if (j >= 0) q.blk[j] = t.ter[idx(x, y)] === T.ROCK ? 'bld' : 'basalt'; }
+      } else {
+        q.ok = r.ok && r.cells.length === cells.length;
+        if (!q.ok) q.blk = cells.map(([x, y]) => cellWhy(t, x, y));
+      }
+      if (!q.ok) { q.why = q.blk.find(b => b) || 'end'; res.ok = false; return; }
+      if (k === lastRoad) { res.last = { spec: s, chk: r }; return; }
+      if (t === w) t = trialWorld(w);
+      addStruct(t, s[0] === 'dig' ? { kind: 'dig', cells: r.cells } : { kind: s[0], cells: r.cells, dir: r.dir, land: r.land }, true);
+      computeFlags(t);
+    });
+    res.w = t;
+    return res;
+  }
+  // 絵のとおりに全部架けたあとの町（経路つきの写し）。願いが叶うかを、建てる前に確かめるため
+  function worldWith(w, sketch) {
+    const pl = planSketch(w, sketch);
+    if (!pl.ok) return null;
+    const t = pl.w === w ? trialWorld(w) : pl.w;
+    if (pl.last) { const { spec: s, chk: r } = pl.last; addStruct(t, s[0] === 'dig' ? { kind: 'dig', cells: r.cells } : { kind: s[0], cells: r.cells, dir: r.dir, land: r.land }, true); }
+    computeFlags(t); buildLinks(t);
+    return t;
+  }
+  // 縦の列 x で、(ya〜yb) をふくみ、上下の端が歩ける場所にとどくはしごの長さをさがす
+  function fitLadder(w, x, ya, yb) {
+    const side = (y) => [-1, 1].some(d => inb(x + d, y) && (w.F[idx(x + d, y)] & STAND));
+    for (let y = ya; y <= yb; y++) if (!freeAir(w, x, y)) return null;
+    let a = ya, b = yb;
+    while (!side(a)) { if (!freeAir(w, x, a - 1)) return null; a--; }
+    while (!side(b) && !(inb(x, b + 1) && (solidAt(w, x, b + 1) || (w.F[idx(x, b + 1)] & STAND)))) { if (!freeAir(w, x, b + 1)) return null; b++; }
+    return b - a + 1 >= 2 && b - a + 1 <= 40 ? { x, y0: a, y1: b } : null;
+  }
+
   // 建物の候補地を探す（目線モードの絵の位置など）
   function findSite(w, type, cx, cy, rad, filter) {
     let best = null, bd = 1e9;
@@ -866,6 +955,7 @@
     idx, inb, create, recompute, solidAt, climbFaceAt, passAt, isNode,
     findPath, nearest, costField, search, snapNode, profFor,
     addStruct, removeStruct, checkBuilding, checkConnector, sideJoin, findSite, windAt,
+    sketchCells, planSketch, worldWith, fitLadder,
     plumeCellsFor, chimneyOf, zoneAt, freeAir, platCell, isSolidTer,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
