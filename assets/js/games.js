@@ -771,5 +771,19 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-25',
     accent: '#ffdb79'
+  },
+  {
+    title: 'ねずみ、虎に見ゆ',
+    subtitle: '― 思い紙の影くらべ ―',
+    genre: '影絵の読みあい・札遊び',
+    description: '小さなねずみの人形でも、灯を寄せれば大きな虎の影になる。幕に映るのは、相手が思いこんだあなたの姿。見せて疑わせるか、伏せて怖がらせるか。育てた思いこみを、ここ一番で裏切ろう。灯をかけた影くらべで、坂の町をのぼっていく。',
+    path: 'game56/index.html',
+    thumbnail: 'assets/thumbs/game56.webp',
+    thumbnailSmall: 'assets/thumbs/game56-640.webp',
+    thumbnailAlt: '夜の川べりの舞台で、小さなねずみの人形の後ろの幕に大きな虎の影が映り、向かいのかわうそが「これは、大物だぞ」と驚く『ねずみ、虎に見ゆ』のプレイ画面。',
+    controls: 'マウス / キーボード',
+    ai: 'Claude Opus 5.6',
+    createdDate: '2026-12-26',
+    accent: '#ff8a5c'
   }
 ];
