@@ -747,6 +747,19 @@ window.OPW_GAMES = [
     accent: '#6fe0d0'
   },
   {
+    title: '月まで、みずきり',
+    genre: '水切りアクション・湖わたり',
+    description: '月から落ちたうさぎが、夜の湖で石を投げる。石が水にふれる瞬間に押すと、金の蓮がひらいて高く跳ねる。跳ねた跡は、そのまま島へ渡る道になる。鳥居をくぐり、浮き灯籠をともして、欠けた月を満たしていこう。',
+    path: 'game54/index.html',
+    thumbnail: 'assets/thumbs/game54.webp',
+    thumbnailSmall: 'assets/thumbs/game54-640.webp',
+    thumbnailAlt: '夜の湖で、投げた石が赤い鳥居をくぐって跳ね、水面に金色の蓮と光の輪がひらく『月まで、みずきり』のプレイ画面。空には半分ほど満ちた月が浮かんでいる。',
+    controls: 'マウス / キーボード',
+    ai: 'Claude Opus 5.6',
+    createdDate: '2026-12-25',
+    accent: '#f4dc92'
+  },
+  {
     title: '星すくいの海',
     genre: '星を囲むパズル',
     description: '同じ魚を２匹結ぶと、四角い網がふわりと広がる。海に落ちた星を一度にすくう？　それとも、次の網に使う魚を残す？　猫の漁師と５つの海をめぐり、出会った仲間を図鑑に集めよう。',
