@@ -13,8 +13,9 @@
 
   // ---- 時間 ----
   class Cancel extends Error { }
-  g.wait = s => { const tk = g.token; return new Promise((ok, no) => g.waits.push({ at: g.t + s, ok, no, tk })); };
-  g.until = fn => { const tk = g.token; return new Promise((ok, no) => g.waits.push({ fn, ok, no, tk })); };
+  const hush = p => { p.catch(() => { }); return p; }; // 待たずに出した歩きなどが、場面の切りかえで取り消されても、エラー扱いにしない
+  g.wait = s => { const tk = g.token; return hush(new Promise((ok, no) => g.waits.push({ at: g.t + s, ok, no, tk }))); };
+  g.until = fn => { const tk = g.token; return hush(new Promise((ok, no) => g.waits.push({ fn, ok, no, tk }))); };
   g.run = fn => { const p = Promise.resolve().then(fn); p.catch(e => { if (!(e instanceof Cancel)) { console.error(e); } }); return p; };
   function stepWaits() { const q = g.waits; g.waits = []; q.forEach(x => { if (x.tk !== g.token) x.no(new Cancel('cancel')); else if (x.fn ? x.fn() : g.t >= x.at) x.ok(); else g.waits.push(x); }); }
 
@@ -116,7 +117,7 @@
   }
   async function react(r, who, tokens, o) {
     if (o.noReact) { clearHalo(); return; }
-    const G0 = g.giant, others = r.targets.filter(e => e.sp !== 'giant'), self = r.targets.find(e => e.sp === 'giant'); const entry = { who, tokens: tokens.slice(), kind: r.kind, pics: [] };
+    const G0 = g.giant, others = r.targets.filter(e => e.sp !== 'giant'), self = r.targets.find(e => e.sp === 'giant'); const entry = { who, tokens: tokens.slice(), kind: r.kind, pics: [] }; Otehon.focus(r.targets);
     const fast = g.opt.fast ? 0.7 : 1;
     if (who === 'me') { const s = whyNot(r); if (s) g.narr(s, 4); }
     if (r.kind === 'dangling' || r.kind === 'raOnly') { G0.mouth = 'puzz'; G0.browT = 1; G0.tiltT = 1; S.play('hm'); handTo(1, G0.x + 236, G0.y + 40, { curl: 0.2 }); g.fx.push({ k: 'dots', x: G0.x - 210, y: G0.y - 150, t: 0, d: 1.5 }); await g.wait(1.2 * fast); }
@@ -125,7 +126,7 @@
       entry.near = []; for (let i = 0; i < r.near.length; i++) { clearHalo(); if (r.near.length > 1) { halo(r.near[i]); const m = r.near[i][0]; if (m) G0.look = g.midOf(m); await g.wait(0.42 * fast); } }
       clearHalo(); G0.look = [300, 470]; await g.wait(0.22); G0.look = [980, 470]; await g.wait(0.22); G0.mouth = 'puzz'; G0.browT = 1; G0.tiltT = -1; S.play('puzz'); G0.look = g.midOf(ent(who)); g.fx.push({ k: 'none', x: G0.x + 205, y: G0.y - 160, t: 0, d: 1.4 }); await g.wait(0.95 * fast);
     } else if (r.kind === 'look' || r.kind === 'noPred') {
-      const T = r.targets; G0.browT = 0.7; entry.pics = T.slice(0, 5).map(e => ({ s: Wd.snap(e) })); entry.n = T.length; S.play('hm');
+      const T = r.targets; r.snaps = T.map(Wd.snap); G0.browT = 0.7; entry.pics = T.slice(0, 5).map(e => ({ s: Wd.snap(e) })); entry.n = T.length; S.play('hm');
       if (others.length) { const L0 = others.slice().sort((a, b) => a.vx - b.vx), pick = others.length > 1 ? [L0[0], L0[L0.length - 1]] : [L0[0]]; pick.forEach((e, i) => { const k = pick.length > 1 ? i : e.vx < G0.x ? 0 : 1, m = g.midOf(e), top = g.headOf(e)[1]; handTo(k, clamp(m[0] + (k ? 20 : -20), 50, 1230), Math.max(66, top - 78), { curl: 1, point: 1 }); }); G0.look = g.midOf(pick[0]); await g.wait(0.42 * fast); others.forEach(e => { e.pop = 0.6; if (A.P[e.sp].person && e.a.living) { e.hop = 1; e.armsT = 1; } }); if (pick[1]) G0.look = g.midOf(pick[1]); }
       if (self) { G0.blush = 1; G0.mouth = 'smile'; if (!others.length) { handTo(1, G0.x + 70, G0.y + 62, { curl: 1, point: 1 }); G0.look = [ent(who).vx, 470]; S.play('joy'); } }
       await g.wait((r.kind === 'noPred' ? 0.5 : 0.75) * fast);
@@ -135,7 +136,7 @@
     clearHalo(); handsDown(); G0.tiltT = 0; G0.browT = 0; if (G0.mouth !== 'smile' && G0.mouth !== 'laugh') G0.mouth = 'rest';
     if (who !== 'me' || r.kind !== 'empty') { g.log.push(entry); if (g.log.length > 160) g.log.splice(0, g.log.length - 160); }
     if (who === 'me' && entry.pics) sketch(entry);
-    g.idle = 0; UI.logged(entry); g.save();
+    g.idle = 0; UI.logged(entry, r); g.save();
     await g.wait(0.12);
   }
 
@@ -163,7 +164,7 @@
     }
     if (self) await selfAct(r, who, done, fast);
     entry.pics = done.slice(0, 5).map(d => ({ b: d.c.before, s: d.c.after, ch: d.c.changed })); entry.n = done.length;
-    const changed = done.filter(d => d.c.changed); r.changes = done.map(d => d.c); r.changed = changed.length;
+    const changed = done.filter(d => d.c.changed); r.done = done; r.changes = done.map(d => d.c); r.changed = changed.length;
     if (!changed.length && !done.some(d => d.c.cant) && !r.rumble) { S.play('nod'); G0.mouth = 'smile'; for (let i = 0; i < 2; i++) { G0.bob = 9; await g.wait(0.13); G0.bob = 0; await g.wait(0.13); } done.forEach(d => { const m = g.midOf(d.e); g.fx.push({ k: 'ring', x: m[0], y: m[1], r: hw(d.e) + 16, t: 0, d: 0.7 }); }); if (who === 'me') g.narr(`${NAME()}は、うなずいた。……もう、そうなっている。`, 3.4); await g.wait(0.3); }
     else if (!changed.length && !r.rumble && who === 'me') g.narr(`${NAME()}は、首を かしげた。それは、うごかせない みたい。`, 3.4);
     else if (changed.length) { G0.mouth = changed.length > 3 ? 'laugh' : 'smile'; if (changed.length > 3) S.play('joy'); }
@@ -191,17 +192,17 @@
 
   // ---- プレイヤーの発話 ----
   g.speak = tokens => {
-    if (!tokens.length || g.busy || g.speaking || !g.control) return false; S.init(); g.busy = true; UI.sync();
+    if (!tokens.length || g.busy || g.speaking || !g.control) return false; S.init(); g.busy = true; Otehon.before(); UI.sync();
     g.undo.push(g.w.ents.map(e => ({ id: e.id, a: Object.assign({}, e.a), size: e.size, owner: e.owner, x: e.id === 'me' ? null : e.x, y: e.y }))); if (g.undo.length > 12) g.undo.shift();
     g.run(async () => { try { const r = await utter('me', tokens, {}); if (g.sc.pause) g.meWait = g.t + g.sc.pause; if (g.sc.after) await g.sc.after(g, r); } finally { g.busy = false; UI.sync(); } }); return true;
   };
-  g.undoLast = () => { const u = g.undo.pop(); if (!u || g.busy || g.speaking) { if (u) g.undo.push(u); return; } u.forEach(q => { const e = ent(q.id); if (!e) return; const ch = JSON.stringify(e.a) !== JSON.stringify(q.a) || e.size !== q.size; e.a = Object.assign({}, q.a); e.size = q.size; e.owner = q.owner; if (q.x !== null) e.x = q.x; if (ch) { const m = g.midOf(e); g.puff(m[0], m[1], 7); e.pop = 0.7; } }); S.play('page'); syncSingers(); UI.sync(); };
+  g.undoLast = () => { const u = g.undo.pop(); if (!u || g.busy || g.speaking) { if (u) g.undo.push(u); return; } u.forEach(q => { const e = ent(q.id); if (!e) return; const ch = JSON.stringify(e.a) !== JSON.stringify(q.a) || e.size !== q.size; e.a = Object.assign({}, q.a); e.size = q.size; e.owner = q.owner; if (q.x !== null) e.x = q.x; if (ch) { const m = g.midOf(e); g.puff(m[0], m[1], 7); e.pop = 0.7; } }); Otehon.undone(); S.play('page'); syncSingers(); UI.sync(); };
 
   function ribbon(sp, id, who) { if (sp.sp === 'giant') return; const h = g.headOf(sp); g.ribbons.push({ x: h[0] + 8, y: h[1] + 18, to: sp.sp === 'giant' ? [sp.vx, 100] : earPos(h[0]), w: L.WORDS[id], t: 0, d: 0.95, c: hex(who === 'me' ? '#ffd9a0' : '#fff2d8'), e: hex(SPK[who] || '#d8574a') }); }
 
   // ---- 場面の切りかえ ----
   g.start = async (id, phase) => {
-    g.token++; stepWaits(); const sc = window.Scenes[id]; g.scene = id; g.phase = phase || 0; g.sc = sc; g.busy = g.speaking = false; g.control = false; g.halos = []; g.ribbons = []; g.fx = []; g.bubble = null; g.undo = []; g.auto = false; g.stopX = Infinity; g.wishes = []; g.timers = {}; g.meWait = 0; g.hintN = 0; g.idle = 0; g.shakeT = 0; g.free = !!sc.free; g.dance = 0; g.ending = null; g.sayPos = null; g.small = g.giants = g.paper = null; g.oneHand = !!sc.oneHand; g.noWish = false;
+    g.token++; stepWaits(); const sc = window.Scenes[id]; g.scene = id; g.phase = phase || 0; g.sc = sc; g.busy = g.speaking = false; g.control = false; g.halos = []; g.ribbons = []; g.fx = []; g.bubble = null; g.undo = []; g.auto = false; g.stopX = Infinity; g.wishes = []; g.timers = {}; g.meWait = 0; g.hintN = 0; g.hintPos = {}; g.idle = 0; g.shakeT = 0; g.free = !!sc.free; g.dance = 0; g.ending = null; g.sayPos = null; g.small = g.giants = g.paper = null; g.oneHand = !!sc.oneHand; g.noWish = false;
     const G0 = g.giant = Gi.make(); G0.awake = sc.asleep ? 0 : 1; G0.lid = G0.awake; Object.assign(G0, sc.giant || {});
     g.w = { ents: [], zoom: sc.zoom }; g.w = sc.world(g, g.phase); if (!ent('giant')) g.w.ents.push(Wd.make('giant', 'giant', 640, 420)); if (g.look && /^s[5-7]/.test(id)) { Object.assign(ent('me').a, g.look.me); Object.assign(ent('giant').a, g.look.giant); if (id === 's6') ent('giant').a.sound = false; } g.w.giantOk = !!sc.free; g.w.ents.forEach(dress); G0.vis = ent('giant').vis;
     g.setBG(sc.bg instanceof Array ? sc.bg[g.phase] : sc.bg); g.dark = g.darkT = sc.dark ? (sc.dark instanceof Array ? sc.dark[g.phase] : sc.dark) : 0; g.title = id === 'title';
@@ -273,13 +274,13 @@
   }
   function drawBubble() {
     const B = g.bubble; if (!B) return; const e = ent(B.who); if (!e) return; const a = B.end ? clamp(1 - (g.t - B.end) / 0.35, 0, 1) : clamp((g.t - B.t0) * 7, 0, 1); ctx.save(); ctx.globalAlpha = a; ctx.font = `23px ${FONT}`; const ws = B.tokens.map(id => Math.max(44, ctx.measureText(L.WORDS[id].kana).width + 16)), W = ws.reduce((p, q) => p + q, 0) + 22; let hx, hy; if (e.sp === 'giant') { [hx, hy] = g.sayPos || [g.giant.x + 210, g.giant.y - 90]; } else[hx, hy] = g.headOf(e);
-    let y = clamp(hy - 82, 44, 420); const under = hy < 118 && e.sp !== 'giant'; if (under) y = Math.max(96, g.midOf(e)[1] + (e.vy - g.midOf(e)[1]) + 22); const x = clamp(hx - W / 2, 10, 1270 - W); paper(x, y, W, 56, 14, [clamp(hx, x + 22, x + W - 22), 0, under]); let cx = x + 11; const col = SPK[B.who] || '#5a4030'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    let y = clamp(hy - 82, 44, 420); const under = hy < 118 && e.sp !== 'giant'; if (under) y = Math.max(96, g.midOf(e)[1] + (e.vy - g.midOf(e)[1]) + 22); let x = clamp(hx - W / 2, 10, 1270 - W); [x, y] = Otehon.avoid(x, y, W, 56); paper(x, y, W, 56, 14, [clamp(hx, x + 22, x + W - 22), 0, under]); let cx = x + 11; const col = SPK[B.who] || '#5a4030'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     B.tokens.forEach((id, i) => { const on = i <= B.cur, now = i === B.cur; if (now) { ctx.fillStyle = 'rgba(255,205,96,.55)'; ctx.beginPath(); ctx.roundRect(cx + 2, y + 5, ws[i] - 4, 46, 9); ctx.fill(); } ctx.fillStyle = on ? '#43302f' : 'rgba(67,48,47,.28)'; ctx.fillText(L.WORDS[id].kana, cx + ws[i] / 2, y + 30); drawContour(ctx, L.WORDS[id], cx + 9, y + 42, ws[i] - 18, 11, on ? col : 'rgba(120,90,80,.25)', 2.8); cx += ws[i]; }); ctx.restore();
   }
   function drawWishes() {
     g.wishes.forEach(q => {
       const e = ent(q.by); if (!e || e.ghost || q.hide) return; const [hx, hy] = g.headOf(e); if (g.bubble && g.bubble.who === q.by) return;
-      if (q.k > 0.03) { const w = 118, h = 88, x = clamp(hx - w / 2 + (q.dx || 0), 8, 1272 - w), y = clamp(hy - h - 24 + Math.sin(g.t * 1.7 + e.seed) * 3 + (q.dy || 0), 40, 400); ctx.save(); ctx.translate(x + w / 2, y + h); ctx.scale(q.k, q.k); ctx.translate(-x - w / 2, -y - h); ctx.fillStyle = 'rgba(255,250,234,.96)'; E(ctx, lerp(hx, x + w / 2, 0.25), y + h + 14, 4, 4); ctx.fill(); E(ctx, lerp(hx, x + w / 2, 0.55), y + h + 5, 6.5, 6); ctx.fill(); ctx.save(); ctx.shadowColor = 'rgba(40,24,40,.35)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3; A.blob(ctx, [[x, y + h * 0.5], [x + 8, y + 10], [x + w * 0.5, y], [x + w - 8, y + 10], [x + w, y + h * 0.5], [x + w - 8, y + h - 8], [x + w * 0.5, y + h], [x + 8, y + h - 8]]); ctx.fill(); ctx.restore(); ctx.save(); A.blob(ctx, [[x + 4, y + h * 0.5], [x + 12, y + 14], [x + w * 0.5, y + 4], [x + w - 12, y + 14], [x + w - 4, y + h * 0.5], [x + w - 12, y + h - 12], [x + w * 0.5, y + h - 4], [x + 12, y + h - 12]]); ctx.clip(); A.thumb(ctx, q.pic, x + 4, y + 4, w - 8, h - 8, g.t, { noGlow: false }); ctx.restore(); if (q.ok) { const u = clamp((g.t - q.t) * 5, 0, 1), s = lerp(1.7, 1, u); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.12); ctx.scale(s, s); ctx.globalAlpha = u; ctx.strokeStyle = '#e0503f'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, 30, -1.2, 5.3); ctx.stroke(); ctx.lineWidth = 4; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; ctx.beginPath(); ctx.arc(Math.cos(a) * 37, Math.sin(a) * 37, 9, a - 1.5, a + 1.5); ctx.stroke(); } } ctx.restore(); }
+      if (q.k > 0.03) { const w = 118, h = 88, y0 = clamp(hy - h - 24 + (q.dy || 0), 40, 400), [x, y1] = Otehon.avoid(clamp(hx - w / 2 + (q.dx || 0), 8, 1272 - w), y0, w, h), y = y1 + Math.sin(g.t * 1.7 + e.seed) * 3; ctx.save(); ctx.translate(x + w / 2, y + h); ctx.scale(q.k, q.k); ctx.translate(-x - w / 2, -y - h); ctx.fillStyle = 'rgba(255,250,234,.96)'; E(ctx, lerp(hx, x + w / 2, 0.25), y + h + 14, 4, 4); ctx.fill(); E(ctx, lerp(hx, x + w / 2, 0.55), y + h + 5, 6.5, 6); ctx.fill(); ctx.save(); ctx.shadowColor = 'rgba(40,24,40,.35)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3; A.blob(ctx, [[x, y + h * 0.5], [x + 8, y + 10], [x + w * 0.5, y], [x + w - 8, y + 10], [x + w, y + h * 0.5], [x + w - 8, y + h - 8], [x + w * 0.5, y + h], [x + 8, y + h - 8]]); ctx.fill(); ctx.restore(); ctx.save(); A.blob(ctx, [[x + 4, y + h * 0.5], [x + 12, y + 14], [x + w * 0.5, y + 4], [x + w - 12, y + 14], [x + w - 4, y + h * 0.5], [x + w - 12, y + h - 12], [x + w * 0.5, y + h - 4], [x + 12, y + h - 12]]); ctx.clip(); A.thumb(ctx, q.pic, x + 4, y + 4, w - 8, h - 8, g.t, { noGlow: false }); ctx.restore(); if (q.ok) { const u = clamp((g.t - q.t) * 5, 0, 1), s = lerp(1.7, 1, u); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.12); ctx.scale(s, s); ctx.globalAlpha = u; ctx.strokeStyle = '#e0503f'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, 30, -1.2, 5.3); ctx.stroke(); ctx.lineWidth = 4; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; ctx.beginPath(); ctx.arc(Math.cos(a) * 37, Math.sin(a) * 37, 9, a - 1.5, a + 1.5); ctx.stroke(); } } ctx.restore(); }
     });
   }
   function drawFx() {
@@ -316,9 +317,9 @@
 
   // ---- 保存 ----
   const KEY = 'opw58-nee-botam-v1';
-  g.save = () => { if (g.noSave || !g.scene) return; try { localStorage.setItem(KEY, JSON.stringify({ v: 1, scene: g.title ? g.saved && g.saved.scene : g.scene === 'field' ? (g.saved && g.saved.scene) : g.scene, phase: g.title || g.scene === 'field' ? (g.saved && g.saved.phase) || 0 : g.phase, known: g.known, memo: g.memo, log: g.log.slice(-90), sk: g.sk, opt: g.opt, cleared: g.cleared, ends: g.ends, seen: g.seen, spoken: g.spoken, plaza: g.plaza || null, peak: g.peakState || null, look: g.look || null, gwish: g.gwish || 0 })); } catch (e) { } };
-  g.load = () => { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!d || d.v !== 1) return null; g.saved = { scene: d.scene, phase: d.phase }; ['known', 'memo', 'log', 'sk', 'cleared', 'ends', 'seen', 'spoken', 'plaza', 'gwish'].forEach(k => { if (d[k] !== undefined && d[k] !== null) g[k] = d[k]; }); g.peakState = d.peak; g.look = d.look || null; Object.assign(g.opt, d.opt || {}); return d; } catch (e) { return null; } };
-  g.resetProgress = () => { g.known = []; g.log = []; g.memo = {}; g.seen = {}; g.spoken = 0; g.plaza = null; g.peakState = null; g.saved = null; g.look = null; };
+  g.save = () => { if (g.noSave || !g.scene) return; try { localStorage.setItem(KEY, JSON.stringify({ v: 1, scene: g.title ? g.saved && g.saved.scene : g.scene === 'field' ? (g.saved && g.saved.scene) : g.scene, phase: g.title || g.scene === 'field' ? (g.saved && g.saved.phase) || 0 : g.phase, known: g.known, memo: g.memo, log: g.log.slice(-90), sk: g.sk, opt: g.opt, cleared: g.cleared, ends: g.ends, seen: g.seen, spoken: g.spoken, plaza: g.plaza || null, peak: g.peakState || null, look: g.look || null, gwish: g.gwish || 0, ex: g.ex })); } catch (e) { } };
+  g.load = () => { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!d || d.v !== 1) return null; g.saved = { scene: d.scene, phase: d.phase }; ['known', 'memo', 'log', 'sk', 'cleared', 'ends', 'seen', 'spoken', 'plaza', 'gwish'].forEach(k => { if (d[k] !== undefined && d[k] !== null) g[k] = d[k]; }); g.peakState = d.peak; g.look = d.look || null; Object.assign(g.opt, d.opt || {}); Otehon.restore(d); return d; } catch (e) { return null; } };
+  g.resetProgress = () => { g.known = []; g.log = []; g.memo = {}; g.seen = {}; g.spoken = 0; g.plaza = null; g.peakState = null; g.saved = null; g.look = null; g.ex = Otehon.fresh(); };
 
   // ---- 画面の大きさ・ループ ----
   function fit() {
