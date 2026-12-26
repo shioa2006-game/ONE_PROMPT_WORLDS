@@ -317,8 +317,11 @@
 
   // ---- 保存 ----
   const KEY = 'opw58-nee-botam-v1';
-  g.save = () => { if (g.noSave || !g.scene) return; try { localStorage.setItem(KEY, JSON.stringify({ v: 1, scene: g.title ? g.saved && g.saved.scene : g.scene === 'field' ? (g.saved && g.saved.scene) : g.scene, phase: g.title || g.scene === 'field' ? (g.saved && g.saved.phase) || 0 : g.phase, known: g.known, memo: g.memo, log: g.log.slice(-90), sk: g.sk, opt: g.opt, cleared: g.cleared, ends: g.ends, seen: g.seen, spoken: g.spoken, plaza: g.plaza || null, peak: g.peakState || null, look: g.look || null, gwish: g.gwish || 0, ex: g.ex })); } catch (e) { } };
-  g.load = () => { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!d || d.v !== 1) return null; g.saved = { scene: d.scene, phase: d.phase }; ['known', 'memo', 'log', 'sk', 'cleared', 'ends', 'seen', 'spoken', 'plaza', 'gwish'].forEach(k => { if (d[k] !== undefined && d[k] !== null) g[k] = d[k]; }); g.peakState = d.peak; g.look = d.look || null; Object.assign(g.opt, d.opt || {}); Otehon.restore(d); return d; } catch (e) { return null; } };
+  // g.saved は「つづきから」の行き先。進むたびに覚えなおす（表紙と あそび野では、直前の章のまま）
+  g.save = () => { if (g.noSave || !g.scene) return; if (!g.title && g.scene !== 'field') g.saved = { scene: g.scene, phase: g.phase }; const at = g.saved || {}; try { localStorage.setItem(KEY, JSON.stringify({ v: 1, scene: at.scene, phase: at.phase || 0, known: g.known, memo: g.memo, log: g.log.slice(-90), sk: g.sk, opt: g.opt, cleared: g.cleared, ends: g.ends, seen: g.seen, spoken: g.spoken, plaza: g.plaza || null, peak: g.peakState || null, look: g.look || null, gwish: g.gwish || 0, ex: g.ex })); } catch (e) { } };
+  // v1.1.0 までは、表紙へもどると行き先が消えたり古くなったりした。見た章の記録（seen の is10〜is70）のほうが先なら、そちらへ
+  const place = d => { const far = Object.keys(d.seen || {}).filter(k => /^is[1-7]\d$/.test(k)).sort().pop(); return far && far > 'i' + (d.scene || '') + (d.phase || 0) ? { scene: far.slice(1, 3), phase: +far[3] } : { scene: d.scene, phase: d.phase }; };
+  g.load = () => { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!d || d.v !== 1) return null; g.saved = place(d); ['known', 'memo', 'log', 'sk', 'cleared', 'ends', 'seen', 'spoken', 'plaza', 'gwish'].forEach(k => { if (d[k] !== undefined && d[k] !== null) g[k] = d[k]; }); g.peakState = d.peak; g.look = d.look || null; Object.assign(g.opt, d.opt || {}); Otehon.restore(d); return d; } catch (e) { return null; } };
   g.resetProgress = () => { g.known = []; g.log = []; g.memo = {}; g.seen = {}; g.spoken = 0; g.plaza = null; g.peakState = null; g.saved = null; g.look = null; g.ex = Otehon.fresh(); };
 
   // ---- 画面の大きさ・ループ ----
