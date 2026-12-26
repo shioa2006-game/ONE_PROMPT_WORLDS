@@ -2,7 +2,7 @@
 
 ## 前提
 
-- 制作担当は Codex Astra（Codex、GPT-6）。実施日は2026年12月25日 UTC。実行環境はWindows、PowerShell、Chrome 159.0.8154.113、Edge 159.0.4402.78、Python 3.12.1、Playwright 1.55.0、Node.js 24.13.1。
+- 制作AIは GPT-6.3 Astra。実施日は2026年12月25日 UTC。実行環境はWindows、PowerShell、Chrome 159.0.8154.113、Edge 159.0.4402.78、Python 3.12.1、Playwright 1.55.0、Node.js 24.13.1。
 - 依頼指定の「Autonomous_Game_Design_Prompt.md」v1.5（2026-12-19）と「Concept_004R.md」を使用。企画指定、比較案なし、PC用、初見15〜30分を設計目標。4つの保管資料を開かず、作成物は game57 内。ギャラリー更新、コミット、プッシュ、公開なし。
 - 人物・札・風景はCanvas、操作部はDOMとCSS。画像生成AIと既存のゲーム素材は不使用。Soundで本作用のオリジナル器楽曲を生成し、ローカルのWAVを再生。札や硬貨、車輪等はWeb Audio。外部配信の画像・フォント・ライブラリは使っていない。
 

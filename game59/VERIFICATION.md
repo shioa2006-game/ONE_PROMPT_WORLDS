@@ -2,7 +2,7 @@
 
 ## 制作条件
 
-- ONE PROMPT WORLDS 第59作。制作担当 Codex Astra、実行モデル GPT-6（Codex）。リポジトリの CLAUDE.md と、添付された Autonomous_Game_Design_Prompt.md v1.5、Concept_004R_02.md（共通コンセプト 004-R・02、制作原案確定版 v1.0）を使用。
+- ONE PROMPT WORLDS 第59作。制作AIは GPT-6.3 Astra。リポジトリの CLAUDE.md と、添付された Autonomous_Game_Design_Prompt.md v1.5、Concept_004R_02.md（共通コンセプト 004-R・02、制作原案確定版 v1.0）を使用。
 - 指定企画のため3案の比較は省略。過去作の参照、画像生成AI、ギャラリーへの登録、コミット、公開は行っていない。制作物は game59 内に限定。
 - 確認環境は Windows、PowerShell、Node.js 24.13.1、Python 3.12.1 と Playwright、ヘッドレスの Chrome 159.0.8154.113 と Edge 159.0.4402.78。ブラウザの検証は新しいテスト用プロファイルで実施。
 

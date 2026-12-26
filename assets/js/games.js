@@ -795,7 +795,7 @@ window.OPW_GAMES = [
     thumbnailSmall: 'assets/thumbs/game57-640.webp',
     thumbnailAlt: '月夜の車窓を背に、赤いスカーフの狐の車掌が三枚の絵札を広げる『狐火夜行』のタイトル画面。',
     controls: 'マウス / キーボード',
-    ai: 'Codex Astra',
+    ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-26',
     accent: '#ffcf72'
   },
@@ -808,7 +808,7 @@ window.OPW_GAMES = [
     thumbnailSmall: 'assets/thumbs/game59-640.webp',
     thumbnailAlt: '青空と雲海に浮かぶ郵便局のそばを、赤い帽子のつばめと三色の風の子が飛ぶ『雲の上のことば便』のタイトル画面。',
     controls: 'マウス / キーボード',
-    ai: 'Codex Astra',
+    ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-26',
     accent: '#73d8ff'
   }

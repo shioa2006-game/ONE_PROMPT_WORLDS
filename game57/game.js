@@ -130,7 +130,7 @@
       '<div class="endticket">'+stamps()+'</div>'+
       '<div class="totals">'+[['対局',s.stats.rounds],['勝ち',s.stats.wins],['はったり成功',s.stats.bluffs],['本命で誘い勝ち',s.stats.catches]].map(([t,v])=>'<span>'+t+' <b>'+v+'</b></span>').join('')+'</div>'+
       '<div class="row">'+btn('title','タイトルへ','dark')+btn('new','もう一度乗車する','gold')+'</div>'+
-      '<small>狐火夜行　　終　　／　　制作　Codex Astra</small></section>';
+      '<small>狐火夜行　　終　　／　　制作　GPT-6.3 Astra</small></section>';
   }
   function readClass(value){return value>=62?'strong':value<=39?'weak':'unsure'}
   function readHint(value){

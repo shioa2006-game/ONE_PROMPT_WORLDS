@@ -2,7 +2,7 @@
 
 空に浮かぶ島を巡る、新人郵便屋のことば遊び。先輩つばめと風の子のやり取りを見て、聞いたことばを自分でも使ってみよう。
 
-ONE PROMPT WORLDS 第59作　／　制作　Codex Astra
+ONE PROMPT WORLDS 第59作　／　制作　GPT-6.3 Astra
 
 ## 遊び始める
 
