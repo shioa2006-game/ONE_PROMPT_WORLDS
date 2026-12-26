@@ -800,6 +800,20 @@ window.OPW_GAMES = [
     accent: '#ffcf72'
   },
   {
+    title: 'ねえ、ボータム',
+    subtitle: '― 山のひとに、ひとこと。 ―',
+    genre: '知らないことばで遊ぶパズル',
+    description: '丘の向こうの大きなひとに、角笛で、意味の分からない谷のことばを吹いてみる。返ってくるのは正解でも不正解でもなく、「言ったとおりのこと」。まねして、一語だけ入れかえて、次はどうなるか確かめよう。',
+    path: 'game58/index.html',
+    thumbnail: 'assets/thumbs/game58.webp',
+    thumbnailSmall: 'assets/thumbs/game58-640.webp',
+    thumbnailAlt: '草の丘の向こうから、森を髪のようにのせた山のように大きな顔がのぞき、赤いずきんの子が角笛で「ガト ラ ティオ」と吹いている『ねえ、ボータム』のプレイ画面。',
+    controls: 'マウス / キーボード',
+    ai: 'Claude Opus 5.6',
+    createdDate: '2026-12-26',
+    accent: '#a9cf7c'
+  },
+  {
     title: '雲の上のことば便',
     genre: 'ことばの推理パズル',
     description: '雲の上の島々に手紙を届ける、新人郵便屋の初仕事。先輩つばめの声に、風の子たちがふわりと応える。さっきのことばをひとつだけ替えたら、今度はどんなことが起きるだろう？',
