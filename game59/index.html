@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#3187b3">
+  <title>雲の上のことば便</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <canvas id="world" width="1600" height="900" aria-label="雲の上の島と風の子たち"></canvas>
+  <div id="title">
+    <div id="logo" aria-label="雲の上のことば便">
+      <div class="kumo"><i>雲</i><i>の</i><i>上</i><i>の</i></div>
+      <div class="koto"><i>こ</i><i>と</i><i>ば</i><i>便</i></div>
+    </div>
+    <div id="launch"></div>
+  </div>
+  <div id="play" hidden>
+    <div id="head">
+      <div id="route"><span id="number"></span><strong id="stop"></strong></div>
+      <p id="aim"></p>
+    </div>
+    <div id="goals"></div>
+    <div id="bubble"></div>
+    <div id="caption" aria-live="polite"></div>
+    <div id="desk" class="paper">
+      <div id="toolbar"></div>
+      <div id="words"></div>
+    </div>
+    <div id="cinema" hidden class="paper"></div>
+    <div id="reward" hidden class="paper"></div>
+  </div>
+  <div id="ending" hidden></div>
+  <nav id="nav"></nav>
+  <dialog id="modal" class="paper"></dialog>
+</main>
+<script src="language.js"></script>
+<script src="stops.js"></script>
+<script src="sky.js"></script>
+<script src="characters.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body></html>

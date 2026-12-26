@@ -798,5 +798,18 @@ window.OPW_GAMES = [
     ai: 'Codex Astra',
     createdDate: '2026-12-26',
     accent: '#ffcf72'
+  },
+  {
+    title: '雲の上のことば便',
+    genre: 'ことばの推理パズル',
+    description: '雲の上の島々に手紙を届ける、新人郵便屋の初仕事。先輩つばめの声に、風の子たちがふわりと応える。さっきのことばをひとつだけ替えたら、今度はどんなことが起きるだろう？',
+    path: 'game59/index.html',
+    thumbnail: 'assets/thumbs/game59.webp',
+    thumbnailSmall: 'assets/thumbs/game59-640.webp',
+    thumbnailAlt: '青空と雲海に浮かぶ郵便局のそばを、赤い帽子のつばめと三色の風の子が飛ぶ『雲の上のことば便』のタイトル画面。',
+    controls: 'マウス / キーボード',
+    ai: 'Codex Astra',
+    createdDate: '2026-12-26',
+    accent: '#73d8ff'
   }
 ];
