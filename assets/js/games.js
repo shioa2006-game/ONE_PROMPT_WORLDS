@@ -827,6 +827,20 @@ window.OPW_GAMES = [
     accent: '#73d8ff'
   },
   {
+    title: 'かりもの魔法と、星のない空',
+    subtitle: '― はじまりの巻 ―',
+    genre: '魔法学校アドベンチャー',
+    description: '魔法は「つくらない、うつすだけ」。ひかりやぬくもりを、あちらからこちらへ。言葉をならべて唱えれば、呪文はその場で日本語になる。教わった一つの決まりを思いつきで試しながら、新入生ノエと、雲に浮かぶ学校や町をめぐろう。',
+    path: 'game60/index.html',
+    thumbnail: 'assets/thumbs/game60.webp',
+    thumbnailSmall: 'assets/thumbs/game60-640.webp',
+    thumbnailAlt: '魔法学校の教室で、新入生ノエが教卓のランプのひかりをカエルへうつそうとし、ひげの先生と二人の同級生が見守る『かりもの魔法と、星のない空』のプレイ画面。',
+    controls: 'マウス / タッチ',
+    ai: 'Claude Opus 5.6',
+    createdDate: '2026-12-27',
+    accent: '#ffd98a'
+  },
+  {
     title: '空綴りの魔法学校',
     subtitle: '雲海郵便のはじまり',
     genre: '魔法学校アドベンチャー',
