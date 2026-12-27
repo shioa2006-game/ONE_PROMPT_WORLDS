@@ -54,6 +54,14 @@
 
   // 手しごと・世界の音
   const FX = {
+    bleat() {
+      // 羊の鼻にかかった声。最初の息と、語尾の小さな揺れ。
+      const t=T();
+      noise(t,.11,{f:1520,v:.027});
+      for(const [i,f] of [266,356,344,327,308].entries()){
+        tone(f,t+i*.078,.235,{to:i?f*.93:371,gl:.087,v:.093,type:'sawtooth',lp:980,a:.036,rev:.14});
+      }
+    },
     pick() { tone(hz(86), T(), 0.07, { v: 0.05, type: 'triangle', rev: 0.1 }); },
     unpick() { tone(hz(79), T(), 0.08, { v: 0.05, type: 'triangle', to: hz(74), rev: 0.1 }); },
     page() { noise(T(), 0.16, { f: 2600, to: 1200, v: 0.09 }); },
@@ -116,6 +124,21 @@
   function pad(ns, t, d, v) { ns.forEach((m, i) => { const o = ac.createOscillator(), g = ac.createGain(), l = ac.createBiquadFilter(); o.type = 'triangle'; o.frequency.value = hz(m) * (1 + (i % 2 ? 0.002 : -0.002)); l.type = 'lowpass'; l.frequency.value = 620; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + d * 0.35); g.gain.linearRampToValueAtTime(0.0001, t + d * 1.12); o.connect(l); l.connect(g); g.connect(bgm); const r = ac.createGain(); r.gain.value = 0.5; g.connect(r); r.connect(rev); o.start(t); o.stop(t + d * 1.2); }); }
   function singer(sp, i, s16, t, ch) { // 歌いだしたものは、音楽に加わる
     const h = (sp.length * 7 + sp.charCodeAt(0) * 3) % 5, bar = s16 % 16;
+    if(sp==='snail'){
+      if(bar===2||bar===8||bar===14){
+        const f=hz(ch[bar===2?2:3]);
+        tone(f*.96,t,.5,{to:f,v:.17,type:'triangle',lp:1050,a:.065,bus:bgm,rev:.5});
+        tone(f*2,t+.045,.29,{v:.047,bus:bgm});
+      }
+      return;
+    }
+    if(sp==='me'||sp==='kid'){
+      if(bar%4===0){
+        const f=hz(ch[2+bar/4%3]+(sp==='kid'?12:0));
+        tone(f,t,.48,{type:sp==='kid'?'triangle':'sawtooth',lp:880,v:sp==='kid'?.09:.097,a:.06,bus:bgm,rev:.5});
+      }
+      return;
+    }
     if (sp === 'bell') { if (bar === 0 || bar === 8) { const f = hz(ch[3] + 12); [1, 2.76, 5.4].forEach((k, j) => tone(f * k, t, 1.9 / (j + 1), { v: 0.075 / (j + 1), bus: bgm, rev: 0.7 })); } return; }
     if (sp === 'bird') { if (bar % 8 === 2 || bar % 8 === 3 || bar === 14) { const f = hz(ch[4] + 24 + (bar % 3) * 2); tone(f, t, 0.1, { v: 0.05, to: f * 1.3, bus: bgm }); } return; }
     if (sp === 'giant') { if (bar === 0) tone(hz(ch[0] - 12), t, 1.6, { v: 0.3, type: 'sawtooth', lp: 340, a: 0.12, bus: bgm }); return; }
@@ -126,6 +149,29 @@
     if (h === 3 && bar % 8 === 0) tone(hz(ch[4] + 12), t, 1.2, { v: 0.06, a: 0.05, bus: bgm });
     if (h === 4 && bar % 4 === 0) tone(hz(ch[2 + (bar / 4) % 3]), t, 0.34, { v: 0.1, type: 'sawtooth', lp: 1000, a: 0.03, bus: bgm });
   }
+  // 水のある場所と実際に雨が降っている状態を分け、拍の隙間に環境音を重ねる。
+  function valley(w) {
+    const live=w?w.ents.filter(e=>!e.ghost):[];
+    const rain=w&&root.World.raining(w);
+    const water=live.some(e=>e.sp==='river'&&e.a.water&&!e.a.sky);
+    if(st.rain!==rain&&w&&ac){
+      if(rain)noise(T(),1.05,{f:3120,a:.34,v:.13});
+      else if(st.rain)play('drop');
+    }
+    st.rain=rain; st.stream=water; st.mill=water&&w.stage===9;
+    st.singers=live.filter(root.Valley.singing).map(e=>e.sp);
+  }
+  function weather(t,q) {
+    if(st.rain){
+      noise(t,.54,{f:3200+q*42,a:.15,v:.08,q:.4});
+      if(q%3===1)tone(1690+q*69,t,.054,{to:1010,v:.021});
+    }
+    if(st.stream&&q%2===0)noise(t,1.1,{type:'lowpass',f:960+120*Math.sin(q),v:.105,a:.27});
+    if(st.mill&&q%4===0){
+      tone(q%8?172:141,t,.13,{type:'triangle',v:.18,to:105});
+      noise(t+.1,.25,{f:1600,v:.08});
+    }
+  }
   function tick() {
     if (!ac || !st.theme || ac.state !== 'running') return; if (st.next < ac.currentTime - 0.4) st.next = ac.currentTime + 0.05;
     while (st.next < ac.currentTime + 0.22) {
@@ -135,9 +181,10 @@
       if (s % 2 === 0) { const strong = q % 8 === 0; if (rnd() < th.den * (strong ? 1.6 : q % 4 === 0 ? 1.1 : 0.62) * (pass % 3 === 2 ? 0.7 : 1)) { prev = Math.max(2, Math.min(5, prev + ((rnd() * 3) | 0) - 1)); pluck(ch[prev] + (rnd() < 0.3 ? 12 : 0), t + rnd() * 0.012, (strong ? 0.1 : 0.066), th.br); } }
       if (th.mel) { const i = Math.floor(s / 2) % 64, on = th.mel >= 1 || pass % 4 >= Math.round(4 - th.mel * 4); if (s % 2 === 0 && on && SONG[i]) { let l = 1; while (l < 6 && !SONG[(i + l) % 64]) l++; flute(SONG[i], t, S16 * 2 * l * 0.96, 0.07 * (0.6 + th.mel * 0.4)); } }
       if (th.drum) { if (q === 0 || q === 6 || q === 8) tone(104, t, 0.24, { v: 0.32 * th.drum, to: 60, bus: bgm, rev: 0.15 }); if (q === 4 || q === 12 || q === 14) noise(t, 0.06, { f: 2600, v: 0.09 * th.drum, bus: bgm }); if (th.drum >= 1 && q % 2 === 1) noise(t, 0.03, { f: 6000, v: 0.03, bus: bgm }); }
+      weather(t,q);
       st.singers.slice(0, 9).forEach((sp, i) => singer(sp, i, s, t, ch));
       st.step++; st.next += S16;
     }
   }
-  root.Sound = { init, voice, play, st, vol, theme(n) { if (st.theme !== n) { st.theme = n; } }, setSingers(a) { st.singers = a; }, get ready() { return !!ac; } };
+  root.Sound = { init, voice, play, valley, st, vol, theme(n) { if (st.theme !== n) { st.theme = n; } }, setSingers(a) { st.singers = a; }, get ready() { return !!ac; } };
 })(window);

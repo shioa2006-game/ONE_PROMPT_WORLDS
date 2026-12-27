@@ -260,10 +260,15 @@
       dot(ctx,x+Math.sin(i)*r*0.59,y-0.55*r,9,4,css(c([184,199,78])),a+Math.cos(i)*1.2);
     }
     if (v.plant > 0.02) for (let i = 0; i < 24; i++) { const q = Math.PI * (1.04 - i / 23 * 1.08), r = 168 + hash(i) * 40, x = Math.cos(q) * r * 1.12, y = -34 - Math.sin(q) * r * 0.86, s = (6 + hash(i + 3) * 5) * v.plant; ctx.fillStyle = ['#f3a0ae', '#fff2c0', '#c9a7e0'][i % 3]; for (let j = 0; j < 5; j++) { E(ctx, x + Math.cos(j * 1.257 + i) * s, y + Math.sin(j * 1.257 + i) * s, s * 0.75, s * 0.75); ctx.fill(); } ctx.fillStyle = '#e8a33c'; E(ctx, x, y, s * 0.6, s * 0.6); ctx.fill(); }
-    if (v.house > 0.02) { root.Art.door(ctx, -4, -100, 1.35, v.house, {}); root.Art.win(ctx, 56, -132, 11, v.house, {}); smoke(ctx, 66, -214, t, v.house); solid(ctx, x => { x.beginPath(); x.rect(56, -226, 20, 40 * v.house); }, hex('#c0604c'), [56, -226, 20, 40]); }
+    if (v.house > 0.02) { root.Art.door(ctx, -4, -100, 1.35, v.house, {}); root.Art.win(ctx, 56, -132, 11, v.house, {v}); smoke(ctx, 66, -214, t, v.house); solid(ctx, x => { x.beginPath(); x.rect(56, -226, 20, 40 * v.house); }, hex('#c0604c'), [56, -226, 20, 40]); }
     if (v.mine > 0.02) { ctx.save(); ctx.translate(-66, -168); ctx.rotate(-0.16); ctx.scale(3 * v.mine, 3 * v.mine); ctx.fillStyle = '#d8574a'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-16, -14, -17, 0); ctx.quadraticCurveTo(-16, 12, 0, 0); ctx.quadraticCurveTo(16, -14, 17, 0); ctx.quadraticCurveTo(16, 12, 0, 0); ctx.fill(); ctx.fillStyle = '#fff1c8'; E(ctx, 0, 0, 3.4, 3.8); ctx.fill(); ctx.restore(); }
     if (g.strain > 0.05) { ctx.fillStyle = `rgba(170,222,240,${g.strain})`; for (let i = 0; i < 4; i++) { const q = (t * 1.1 + i / 4) % 1, s = i % 2 ? 1 : -1; E(ctx, s * (150 + q * 60), -110 - Math.sin(q * 3.1) * 46 + q * 60, 6, 9, s * 0.6); ctx.fill(); } }
-    if (v.sound > 0.05) for (let i = 0; i < 4; i++) { const q = (t * 0.34 + i / 4) % 1; note(ctx, (i - 1.5) * 90, 40 - q * 220, 2, Math.sin(q * Math.PI) * v.sound, '#fff3cf', i % 2); }
+    // 大きな音符は口から頬の外へ。歌っている目元にかぶせない。
+    if(v.sound>.05)for(let i=0;i<4;i++){
+      const q=(t*.34+i/4)%1,side=i%2?1:-1;
+      note(ctx,side*(78+Math.sin(q*1.75)*183)-12,92-q*204,
+        1.83,Math.sin(q*Math.PI)*v.sound,'#fff3cf',i%2);
+    }
     if (v.living < 0.5) for (let i = 0; i < 3; i++) { const q = (t * 0.25 + i / 3) % 1, s = 12 + q * 20, x = 150 + q * 60, y = -120 - q * 90; ctx.strokeStyle = `rgba(255,255,255,${Math.sin(q * Math.PI)})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - s / 2, y - s / 2); ctx.lineTo(x + s / 2, y - s / 2); ctx.lineTo(x - s / 2, y + s / 2); ctx.lineTo(x + s / 2, y + s / 2); ctx.stroke(); }
   }
 

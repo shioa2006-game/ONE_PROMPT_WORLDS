@@ -7,11 +7,17 @@
   const lerp=(a,b,t)=>a+(b-a)*t;
   let bg, name, g, w, actors={}, clock=0, t=0, last=0, dt=0, rate=1, reduce=false;
   let cue=null, halos=[], motes=[], talking='', focus='', idle=0, awakeAt=-10, walkOff=0;
+  let narrow=[], flight=0, rain=0, welcome=0, cheer=-10;
+  const tint={
+    dusk:['#e58058',.14],stars:['#243255',.28],night:['#243255',.44],
+    mist:['#536f94',.22],mill:['#547f83',.08],ford:['#445788',.22],flood:['#374881',.28],
+    cottages:['#ee6b66',.14],windows:['#39326e',.34],clifftop:['#e97858',.14],duet:['#352473',.31]
+  };
   let width=0, height=0, widthPx=0;
   const get=id=>W.get(w,id);
   const pos = id => {
     const a=actors[id];
-    return id==='giant'?[g.x,g.y]:[a.x,a.y-a.h*.51];
+    return id==='giant'?[g.x,g.y]:id==='river'?[a.x,a.y+27]:[a.x,a.y-a.h*.51];
   };
   function resize(){
     const r=el.getBoundingClientRect();
@@ -27,14 +33,23 @@
   function actor(e) {
     const v=A.visOf(W.snap(e));
     return {v,x:e.x,y:e.y,scale:A.scaleOf(e),h:W.SPECIES[e.sp].h,seed:A.hash(e.x)*10,
-      blink:0,next:clock+1+A.hash(e.x)*4,hop:-10,drop:0,mood:'',arms:0};
+      blink:0,next:clock+1+A.hash(e.x)*4,hop:-10,drop:0,mood:'',arms:0,owner:e.owner};
   }
   function sync(world) {
+    const prior=w;
     w=V.copy(world);
-    for(const e of w.ents) if(!actors[e.id]) actors[e.id]=actor(e);
+    for(const e of w.ents) {
+      if(!actors[e.id]||(!e.ghost&&prior&&W.get(prior,e.id)?.ghost)) actors[e.id]=actor(e);
+      const a=actors[e.id];
+      if(e.owner!==a.owner){
+        a.from=a.x; a.owner=e.owner; a.move=clock;
+        if(e.owner) a.thread=e.owner;
+      }
+    }
   }
   function place(world,asleep=false,entry=false) {
     actors={}; halos=[]; motes=[]; cue=null; focus=''; talking=''; idle=clock+3; walkOff=0;
+    narrow=[];flight=0;welcome=clock;cheer=-10;rain=W.raining(world)?1:0;
     sync(world);
     const next=w.stage?V.stages[w.stage].bg:'title';
     if(next!==name) {
@@ -44,10 +59,8 @@
     g=G.make(); g.vis=actors.giant.v; g.lid=g.awake=asleep?0:1;
     g.mouth=asleep?'rest':'smile';g.mw=0.78; g.look=[get('me').x,405];
     if(!w.stage) Object.assign(g,{x:883,y:283,scale:1.02,blush:.82});
-    if(w.stage>=4){
-      g.amb=A.hex(w.stage===4?'#e58058':'#243255');
-      g.ambK=[.14,.28,.44][w.stage-4];
-    }
+    const tone=tint[name];
+    if(tone){g.amb=A.hex(tone[0]);g.ambK=tone[1];}
     if(entry) actors.me.x=32;
     for(const e of w.ents) {
       const a=actors[e.id]; a.h=W.SPECIES[e.sp].h*a.scale;
@@ -96,18 +109,25 @@
   async function speak(event,world,display) {
     const {speaker,tokens,targets,kind}=event;
     const a=actors[speaker];
+    const phrase=Lang.parse(tokens);
+    // 作用前の世界だけを照合する。ヌ単独ではまだ前の輪を消さない。
+    const showFilter=phrase.np.length>1&&(!phrase.err||phrase.err==='noPred');
     talking=speaker; focus=speaker; a.mood=''; g.mouth='rest';
     g.tiltT=pos(speaker)[0]<640?-.47:.47; g.browT=.47;
     const duration=tokens.length>5?.26:.34;
     for(let i=0;i<tokens.length;i++){
       const id=tokens[i], [x,y]=pos(speaker);
+      if(showFilter){
+        const p=Lang.parse(tokens.slice(0,i+1));
+        if(!p.err&&!p.hasRa)narrow=W.match(w,p.np,speaker).map(e=>e.id);
+      }
       display(i);
       g.ear=1;
       cue={id,x:x+(speaker==='me'?30:0),y:y-13,born:clock,span:duration};
       Sound.voice(id,speaker,Math.max(.135,duration/rate),{x});
       await wait(duration);
     }
-    talking=''; cue=null; g.tiltT=0;
+    talking=''; cue=null; narrow=[]; g.tiltT=0;
     if(!g.awake) {
       g.awake=1; g.mouth='o';g.browT=1;awakeAt=clock;
       Sound.play('wake'); focus='me'; await wait(.92);
@@ -136,9 +156,12 @@
         sync(world);
         const first=targets.find(o=>o.changed);
         const p=first?.did[0];
-        Sound.play(p?(p.neg?({sky:'land',light:'dark',big:'small',living:'sleep',fluffy:'shear',stone:'soft'})[p.attr]:p.attr):'nod');
+        Sound.play(p?(p.neg?({sky:'land',light:'dark',big:'small',living:'sleep',fluffy:'shear',stone:'soft',water:'drop',mine:'unpick',sound:'nod',house:'thud'})[p.attr]:p.attr):'nod');
         for(const q of targets.filter(o=>o.changed)){
           const a=actors[q.id];a.hop=clock;a.mood='o';
+          if(q.before.a.water&&!q.after.a.water)spray(q.id,20,'#b5f3ff',1.3);
+          if(q.id==='sheep'&&q.after.a.living&&
+            (q.before.a.water&&!q.after.a.water||!q.before.a.light&&q.after.a.light))Sound.play('bleat');
           spray(q.id,17,q.after.a.light?'#fff387':q.after.a.fluffy?'#fff7e7':'#ffd363');
         }
         if(targets.some(o=>o.cant)) {
@@ -146,18 +169,25 @@
         }
         await wait(.34);
         if(first) {
-          const pal=actors.girl||actors.kid||actors.me;
+          const pal=actors.girl||actors.kid||actors.farmer||actors.me;
           pal.hop=clock; pal.mood=V.won(w)?'happy':'o';
         }
         g.mouth=first?'smile':'puzz';
-      }else{Sound.play('nod');g.blush=1;await wait(.37);}
+      }else{
+        Sound.play('nod');g.blush=1;
+        if(w.stage===12&&speaker==='kid'&&targets.some(q=>q.id==='snail')&&targets.some(q=>q.id==='giant')){
+          actors.snail.hop=clock;actors.snail.mood='happy';g.mouth='laugh';g.browT=.94;
+          await wait(.51);
+        }
+        await wait(.37);
+      }
       lower();
     } else {
       g.mouth='puzz';g.tiltT=1;g.browT=1;Sound.play('hm');await wait(.43);
       g.tiltT=-.48;await wait(.15);
     }
     g.browT=0;g.tiltT=0;focus='';idle=clock+1.6;g.look=pos(speaker);
-    await wait(.19);
+    await wait(targets.some(q=>q.before.owner!==q.after.owner)?.53:.19);
   }
   async function wake(world) {
     sync(world); actors.granny.hop=clock;actors.granny.mood='o';focus='granny';g.mouth='o';
@@ -166,37 +196,78 @@
   function settle(world,success=false){
     sync(world);
     if(success){
+      cheer=clock;
       g.mouth='laugh';g.blush=1;g.browT=.4;g.look=pos('me');idle=clock+1;
       actors.me.hop=clock;actors.me.mood='happy';spray('me',24,'#ffdd64');
       Sound.play('wish');
     }
   }
-  async function leave(){walkOff=clock;await wait(.9);}
+  async function leave(){walkOff=clock;focus='me';await wait(1.01);}
+  // 手を振る子をひもが引き上げる。旅立ちは実演後で、発言の作用には含めない。
+  async function depart(){
+    flight=clock;focus='kid';actors.kid.mood='happy';actors.kid.hop=clock;
+    await wait(1.47);
+    flight=0;focus='';g.look=pos('me');idle=clock+1.2;
+  }
+  // 大きな家や何人もの友をいっぺんに呼んだら、同じ高さの顔どうしが隠れないようにする。
+  // 所有者の座標や判定は動かさず、立ち絵の間隔だけを広げる。
+  function makeRoom(live){
+    const me=get('me');
+    const half=e=>W.SPECIES[e.sp].w*actors[e.id].scale*(W.SPECIES[e.sp].person?.70:.60)+5;
+    for(const e of live)actors[e.id].mark=e.x;
+    if(w.stage<13||!live.some(e=>e.owner==='me'))return;
+    for(const air of [false,true]){
+      let edge=me.x+(!!me.a.sky===air?half(me):0);
+      const group=live.filter(e=>e.owner==='me'&&!!e.a.sky===air&&e.x>me.x).sort((a,b)=>a.x-b.x);
+      for(const e of group){
+        const r=half(e);
+        const x=Math.min(1270-r,Math.max(e.x,edge+r));
+        actors[e.id].mark=x;edge=x+r;
+      }
+    }
+  }
   function updateActor(e){
     const a=actors[e.id], k=1-Math.exp(-dt*6.5);
     for(const key of W.ATTRS) a.v[key]=lerp(a.v[key],+e.a[key],k);
+    a.v.mine=lerp(a.v.mine,+!!e.owner,k);
     a.scale=lerp(a.scale,A.scaleOf(e),k);
     if(e.id==='giant')return;
-    const seat=w.stage===3&&V.won(w)&&e.id==='girl'&&!e.a.sky&&W.canWalk(e);
-    let x=seat?get('rock').x:e.x;
+    const seat=!e.a.sky&&((w.stage===3&&e.id==='girl'&&V.won(w))||
+      (w.stage===9&&e.id==='farmer'&&cheer>=0&&V.won(w)&&!get('rock').a.sky))&&W.canWalk(e);
+    let x=seat?get('rock').x:(a.mark??e.x);
     if(e.id==='me' && walkOff) x+=smooth(clamp((clock-walkOff)/.9))*(1320-x);
     const dx=x-a.x;
-    a.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*(walkOff?1560:265));
+    const moving=a.move?clamp((clock-a.move)/.78):1;
+    if(moving<1)a.x=lerp(a.from,x,smooth(moving));
+    else a.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*(walkOff?1980:265));
     a.seated=seat&&Math.abs(dx)<3;
+    if(e.id==='farmer')a.tip=lerp(a.tip||0,+(a.seated||!!walkOff&&W.canWalk(e)),k);
     a.walk=!seat&&Math.abs(dx)>2;
     let hop=Math.max(0,1-(clock-a.hop)/.65);
     if(!hop)a.mood='';
-    a.arms=lerp(a.arms,(a.mood==='happy'||talking===e.id&&e.id!=='me')?1:0,k);
+    a.arms=lerp(a.arms,(a.mood==='happy'||talking===e.id&&e.id!=='me'||flight&&e.id==='kid')?1:0,k);
     const jump=Math.sin(Math.PI*hop);
     a.z=(w.stage===0?1.53:1.18)*(W.SPECIES[e.sp].person?1.13:1)*a.scale;
     if(e.sp==='rock')a.z*=.91;
+    if(W.SPECIES[e.sp].fixed)a.z=1.13*Math.pow(a.scale,.57);
     a.h=W.SPECIES[e.sp].h*a.z;
-    const air=Math.max(a.h+18,e.sy||((e.x>400&&e.x<825)?175:222));
+    const air=e.sp==='river'?72:Math.max(a.h+(e.owner?29:18),e.sy||((e.x>400&&e.x<825)?175:222));
     const nest=seat?501-115*A.scaleOf(get('rock'))+a.z*9:e.y;
     a.y=lerp(seat?lerp(e.y,nest,clamp(1-Math.abs(dx)/171)):e.y,air,a.v.sky);
+    if(w.stage===11&&walkOff&&e.id==='me'&&!e.a.sky&&Math.abs(a.x-860)<208){
+      const cross=(a.x-652)/416;
+      a.y-=Math.sin(cross*Math.PI)*(8+Math.abs(Math.sin(cross*Math.PI*4))*25);
+    }
+    if(flight&&(e.id==='hut'||e.id==='kid')){
+      const sec=clock-flight,p=smooth(clamp((sec-.34)/1.1));
+      a.x=x+1150*p;
+      if(e.id==='kid')a.y=lerp(e.y,211,smooth(clamp(sec/.53)));
+      a.y-=104*p; a.walk=false;
+    }
     if(!reduce) {
       if(a.drop) a.y-=smooth(1-clamp((clock-a.drop)/.55))*425;
       a.y+=Math.sin(t*1.68+a.seed)*8*a.v.sky-jump*(seat?51:18);
+      a.y-=Math.sin(Math.PI*moving)*69;
       if(a.v.sky>.45)a.x+=Math.sin(t*1.25+a.seed)*1.9;
     }
     if(a.next<clock){a.blink=1;a.next=clock+2+Math.random()*4;}
@@ -264,7 +335,59 @@
       }
       const gr=get('granny');
       if(V.pillow(w))glow(gr.x,gr.y-20,93,.69);
+      // 自分が光ると、灯りを連れていける。今の敷石の明暗は書き換えない。
+      if(get('me').a.light&&V.won(w)) {
+        const step=actors.me.x;
+        glow(step,497,84,.66);
+        c.save();
+        for(let i=0;i<9;i++){
+          const x=step+28+i*55,y=487+(i%2)*6;
+          c.globalAlpha=.56+.41*Math.cos(i*.64-t*3);
+          ellipse(x,y,8,4,'#fffab8');ellipse(x-11,y+1,3,3,'#ffd471');
+        }
+        c.restore();
+      }
     }
+  }
+  function threads(live){
+    for(const e of live){
+      const a=actors[e.id],owner=e.owner||a.thread;
+      if(!owner||a.v.mine<.03||get(owner).ghost)continue;
+      const head=actors[owner],d=Math.sign(a.x-head.x);
+      const x=head.x+d*21*head.z,y=head.y-(27+head.arms*20)*head.z;
+      const [tx,ty]=A.P[e.sp].top;
+      const endX=a.x+tx*a.z,endY=a.y+(ty-(A.P[e.sp].person||e.sp==='bird'?14:3))*a.z;
+      const bend=Math.abs(x-endX)*.26+8*Math.sin(t*2);
+      const path=u=>[lerp(x,endX,u)-d*4*u*(1-u)*bend,lerp(y,endY,u)+u*(1-u)*bend*1.45];
+      const color=A.ownerColor(owner);
+      c.save();c.globalAlpha*=a.v.mine;c.lineCap='round';
+      c.beginPath();c.moveTo(x,y);c.quadraticCurveTo((x+endX)/2-d*2*bend,(y+endY)/2+bend*.725,endX,endY);
+      c.strokeStyle='#ffedb6';c.lineWidth=7;c.stroke();
+      c.strokeStyle=color;c.lineWidth=4;c.stroke();
+      star(...path((t*.52)%1),7,'#fff8b2');
+      c.restore();
+    }
+  }
+  function downpour(){
+    if(rain<.02)return;
+    c.save();c.globalAlpha=rain;
+    // 空の水源から落ちる長い雨脚は各対象側で描く。地上にも風に流される小雨を重ねる。
+    for(let p=0;p<2;p++){
+      c.lineWidth=1.7+p;c.strokeStyle=p?'#ccf2ff75':'#dbf3ff53';c.beginPath();
+      for(let i=p;i<97;i+=2){
+        const y=(t*(440+108*p)+A.hash(i)*658)%658-54;
+        const x=1320*A.hash(121+i)-y*.17;
+        c.moveTo(x,y);c.lineTo(x-2-p,y+11+p*5);
+      }
+      c.stroke();
+    }
+    for(let i=0;i<19;i++){
+      const u=(t*1.35+A.hash(i+26))%1;
+      const x=A.hash(i+11)*1280,y=466+A.hash(i+41)*71;
+      c.strokeStyle=A.css([191,239,255],(1-u)*.91); c.lineWidth=1.7;
+      c.beginPath(); c.ellipse(x,y,14*u,4*u,0,0,TAU);c.stroke();
+    }
+    c.restore();
   }
   function drawActor(e) {
     const a=actors[e.id], [x,y]=pos(e.id), {z,v}=a;
@@ -273,8 +396,11 @@
     c.translate(a.x,a.y);
     if(a.walk&&e.id==='me') c.rotate(.065);
     c.scale(z,z);
-    A.draw(c,e.sp,v,t,{seed:a.seed,blink:a.blink,walk:a.walk&&v.sky<.5,
-      arms:a.arms,seated:a.seated,talk:talking===e.id?1:0,look:dir,horn:talking==='me'?1:0,
+    const r=actors.river, flow=r?r.v.water*(1-r.v.sky):0;
+    A.draw(c,e.sp,v,t,{seed:a.seed,blink:a.blink,walk:a.walk&&v.sky<.5,owner:e.owner||a.thread,
+      arms:a.arms,seated:a.seated,tip:a.tip,talk:talking===e.id?1:0,look:dir,horn:talking==='me'?1:0,
+      flood:rain,flow:flow*(1-v.sky),sub:rain*flow*clamp(1-Math.max(0,a.scale-1)*2)*(1-v.sky),
+      tail:Math.max(0,(743-a.y)/z-84),baggage:w.stage===12?clamp((a.scale-1)*2):0,
       mood:a.mood,ground:Math.max(0,(e.y-a.y)/z),tilt:a.mood==='o'?.12:0});
     c.restore();
     if(a.mood==='o'&&e.a.living&&!reduce){
@@ -287,15 +413,24 @@
       c.fillText('z',x+49,y-25+Math.cos(t)*5);c.fillText('Z',x+68,y-44+Math.sin(t)*6);
     }
   }
+  function circle(id,age,filter=false){
+    const [x,y]=pos(id), e=get(id), a=actors[id], giant=id==='giant';
+    const ex=reduce?0:Math.sin(age*3)*13;
+    const rx=giant?214:Math.max(47,W.SPECIES[e.sp].w*.56*a.z)+ex;
+    const ry=giant?175:Math.max(35,(id==='river'?58:a.h*.65))+ex;
+    c.save();
+    c.globalAlpha=clamp((1-age)*3);
+    c.setLineDash(filter?[5,6]:[12,9]); c.lineDashOffset=-age*40;
+    c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);
+    c.strokeStyle='#5f403457';c.lineWidth=7;c.stroke();
+    c.strokeStyle=filter?'#99ffed':'#fff8af';c.lineWidth=4;c.stroke();
+    star(x,Math.max(12,y-ry-12),11,filter?'#b3ffee':'#ffcd53');
+    c.restore();
+  }
   function effects(){
     halos=halos.filter(h=>clock-h.born<h.span);
-    for(const h of halos){
-      const [x,y]=pos(h.id),age=(clock-h.born)/h.span;
-      const r=h.id==='giant'?194:Math.max(55,actors[h.id].h*.59,W.SPECIES[get(h.id).sp].w*.71*actors[h.id].scale);
-      c.save();c.globalAlpha=clamp((1-age)*3);c.strokeStyle='#fff8af';c.lineWidth=4;
-      c.setLineDash([10,9]); c.lineDashOffset=-age*40;c.beginPath();c.arc(x,y,r+Math.sin(age*3)*14,0,TAU);c.stroke();
-      star(x,y-r-18,12,'#ffcd53');c.restore();
-    }
+    for(const id of narrow)circle(id,0,true);
+    for(const h of halos)circle(h.id,(clock-h.born)/h.span);
     motes=motes.filter(m=>clock<m.born+m.span);
     for(const m of motes){
       const d=clock-m.born;
@@ -322,6 +457,58 @@
       }
     }
   }
+  // 峠で声が重なったら、二筋の旋律が星の道になる。合唱の人数は頭上の音符でも分かる。
+  function duet(){
+    if(w.stage!==16||!V.won(w))return;
+    const left=pos('me')[0], right=pos('snail')[0];
+    const start=Math.min(278,left),end=Math.max(974,right);
+    c.save();
+    const color=c.createLinearGradient(start,0,end,0);
+    color.addColorStop(0,'#ffc395');color.addColorStop(.48,'#fff6b3');color.addColorStop(1,'#b1ffeb');
+    const path=(p,d)=>{
+      const a=p*Math.PI;
+      const x=lerp(start,end,p)-Math.sin(2*a)*41;
+      const y=302-252*Math.pow(Math.sin(a),.82)+d*21*Math.sin(a*5+t*.83);
+      return [x,y];
+    };
+    for(const side of [-1,1]){
+      c.strokeStyle=color;
+      c.beginPath();for(let i=0;i<=50;i++)c.lineTo(...path(i/50,side));
+      c.globalAlpha=.12;c.lineWidth=12;c.stroke();
+      c.globalAlpha=.59;c.lineWidth=2;c.stroke();
+      for(let i=0;i<54;i++){
+        let p=(t*.075+A.hash(i+3))%1;
+        if(side===1)p=1-p;
+        const [x,y]=path(p,side);
+        c.globalAlpha=Math.sin(p*Math.PI)*(.56+.38*Math.sin(i*7+t*2));
+        star(x,y+23*Math.sin(i*6.4+t),2+4*A.hash(i+3),i%2?'#fff6a6':'#ffcea8');
+      }
+      for(let i=0;i<5;i++){
+        let p=(t*.109+i*.2)%1;
+        if(side===1)p=1-p;
+        const [x,y]=path(p,side);
+        c.globalAlpha=.58;
+        glow(x,y,33,.74);
+        A.note(c,x,y+7,1.24,.95,side===1?'#cefff5':'#fff5bb',i%2);
+      }
+    }
+    c.restore();
+  }
+  function friendship(){
+    const song=w.stage===16&&V.won(w), since=clock-welcome;
+    g.tap=song?.96:w.stage===16?.39:0;
+    if(g.vis.sound>.5&&!focus)g.mouth='sing';
+    g.bob=song&&!reduce?Math.sin(t*7.33)*4:0;
+    if(w.stage===15&&since<2.1&&!reduce){
+      // 見送りの前、一瞬だけ背中に重みがかかる。
+      g.bob=17*Math.pow(Math.sin(since*1.5),4);
+      g.browT=-g.bob*.027;
+    }
+    if(w.stage>=7&&!focus&&clock-cheer<1.5){
+      g.bob+=Math.pow(Math.sin((clock-cheer)*Math.PI/1.5),2)*10;
+      g.look=pos('me');
+    }
+  }
   const speakerColor=id=>id==='me'?'#ffb248':id==='granny'?'#edc8fa':'#fff3a9';
   function frame(now) {
     requestAnimationFrame(frame);
@@ -331,6 +518,8 @@
     last=now;dt=raw*rate;clock+=dt;t+=reduce?raw*.12:raw;
     for(let i=jobs.length-1;i>=0;i--)if(clock>=jobs[i].end)jobs.splice(i,1)[0].done();
     const live=w.ents.filter(e=>!e.ghost&&e.sp!=='giant');
+    rain=lerp(rain,+W.raining(w),1-Math.exp(-dt*5));
+    makeRoom(live);
     for(const e of w.ents)updateActor(e);
     if(focus) g.look=pos(focus);
     else if(idle<clock){
@@ -341,13 +530,14 @@
       const [x,y]=pos(h.track);h.tx=x;h.ty=Math.max(50,y-actors[h.track].h*.46-(h.pointT?94:54));
     }
     g.grow=get('giant').size-3;
+    friendship();
     G.update(g,dt);
     const h=el.height, target=Math.max(540,Math.min(720,h/widthPx*1280));
     c.setTransform(widthPx/1280,0,0,h/target,0,0);
-    c.drawImage(bg.back,0,0,1280,720); BG.wind(c,name,t,false);sky();
-    G.drawBack(c,g,t); c.drawImage(bg.front,0,0,1280,720); BG.wind(c,name,t,true);
+    c.drawImage(bg.back,0,0,1280,720); BG.wind(c,name,t,false,w);sky();
+    G.drawBack(c,g,t);duet(); c.drawImage(bg.front,0,0,1280,720); BG.wind(c,name,t,true,w);
     G.drawRest(c,g,t,bg.ridge);
-    if(w.stage>=5) {c.fillStyle=w.stage===6?'#131a4229':'#26174418';c.fillRect(0,0,1280,720);}
+    if(w.stage===5||w.stage===6) {c.fillStyle=w.stage===6?'#131a4229':'#26174418';c.fillRect(0,0,1280,720);}
     for(const e of live) {
       const a=actors[e.id], [x,y]=pos(e.id);
       if(a.v.light>.02) {
@@ -358,10 +548,11 @@
       ellipse(x,e.y-2,R*.63,Math.min(13,R*.13),'#39243332');
       ellipse(x,e.y-1,R*.45,Math.min(8,R*.08),'#45273030');
     }
-    road();
-    for(const e of live.sort((a,b)=>+!!actors[a.id].seated-+!!actors[b.id].seated||a.y-b.y))drawActor(e);
-    G.drawFront(c,g,t);effects();
+    road();threads(live);
+    const zIndex=e=>e.y+(e.id==='me'&&walkOff?150:actors[e.id].seated?120:e.id==='snail'&&e.owner==='me'?-5:0);
+    for(const e of live.sort((a,b)=>zIndex(a)-zIndex(b)))drawActor(e);
+    G.drawFront(c,g,t);downpour();effects();
   }
   requestAnimationFrame(frame);
-  root.Stage={cover,place,drop,sync,speak,wake,settle,leave,wait,speed,wordCurve,lightRing};
+  root.Stage={cover,place,drop,sync,speak,wake,settle,leave,depart,wait,speed,wordCurve,lightRing};
 })(window);

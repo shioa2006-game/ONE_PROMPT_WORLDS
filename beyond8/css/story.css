@@ -223,3 +223,83 @@ h1 small{display:block;margin:0 0 .06em .08em;transform:rotate(-6deg);font-size:
   .heading{width:70%;margin:auto}
   #game h1{font-size:14vw}
 }
+/* 長い文と、二枚の記録を開く見開き */
+#line{overflow-x:auto;scrollbar-width:none;justify-content:safe center}
+#game #line .word{flex:none}
+#game #line .gift:not(.active){background:#fae1c9}
+#game #line .word[data-id=nu]:not(.active){background:#ffd37e}
+#desk #phrase #probe{padding:0 .45em;line-height:1.24;color:var(--pine);flex:none}
+#editing{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);z-index:2;
+  display:flex;align-items:center;gap:.6em;padding:.45em .65em;background:#fff5da;box-shadow:0 3px 15px #38261655;
+  border-radius:15px 15px 0 0;font-size:var(--small);white-space:nowrap}
+#game #editing button{min-height:44px;border-radius:8px;padding:0 .72em;background:#f6dba7}
+#game #editing button.chosen{background:var(--jade);color:white}
+#game #line .insertBefore{border-left:5px solid #bc3025}
+#game #line .insertAfter{border-right:5px solid #bc3025}
+.summary{font-size:.85em;color:#665137;text-align:center}
+.linked{position:relative}
+.linked::before{content:"";position:absolute;bottom:10%;left:-.77em;width:1.18em;height:3px;background:#c3512f;border-radius:5px}
+#paper .fold{background:#ffda86;box-shadow:0 0 0 2px #efbb67;border-radius:9px;padding:0 .5em}
+#paper .references{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6em}
+.reference{background:#fffbef;border:1px solid #dfc8a0;padding:.7em .65em .55em;border-radius:12px;display:flex;flex-direction:column;gap:.45em}
+.reference>small{color:#7f5035}
+.reference .selected{font-size:.9em}
+#paper .reference .row{gap:.35em;margin-top:auto}
+#paper .reference .soft{padding:.3em .4em}
+.syntax{display:flex;gap:.26em;flex-wrap:wrap}
+.half{background:#e4f0df;border-radius:.5em;padding:.25em .38em .45em;color:#1a594b}
+.half+.half{background:#fbe6c7;color:#864422}
+.slips{display:flex;gap:.28em;margin-top:.2em;flex-wrap:wrap}
+.slips b{padding:.1em .24em;color:var(--ink);border-radius:6px;background:#fff9ef;box-shadow:0 2px #ceb78d}
+.slips [data-id=ra]{background:var(--jade);color:white}
+.slips [data-id=nu]{background:#ffd37e}
+.many .tile small{left:.34em;top:.1em;font-size:.67em}
+.many .tile em.lengthy{font-size:clamp(12px,.96vw,19px)}
+@media(max-height:620px),(max-width:1030px){
+  #desk #phrase #probe{font-size:13px;padding:0}
+  #game.many #desk{display:grid;grid-template-columns:133px minmax(0,1fr) 77px;grid-template-rows:44px minmax(0,1fr);gap:5px}
+  .many #work{display:contents}
+  .many #desk .tools{flex-direction:row;width:100%;gap:4px}
+  .many #desk .tools .ico{display:none}
+  .many #desk .tools button{white-space:nowrap}
+  .many #tiles{grid-column:1/-1;grid-row:2;gap:3px}
+  #game.many #blow{grid-column:3;grid-row:1;width:100%;flex-direction:row;border-radius:12px}
+  .many .trumpet{width:23px}
+  .many .tile .tone{height:15%;width:55%}
+  .many .tile em.lengthy{font-size:11px;letter-spacing:-.07em}
+  .summary{display:none}
+  #game #line .word{padding:0 .22em}
+  .reference{gap:.22em;padding:.45em}
+  .slips b{font-size:14px;padding:.1em .15em}
+  .half{padding:.1em .24em .32em}
+  #paper .reference .soft{font-size:14px}
+}
+@media(max-height:430px){
+  #modelWords{flex-wrap:nowrap;white-space:nowrap;justify-content:safe center;overflow-x:auto;scrollbar-width:none;min-height:26px}
+  #modelWords b{box-shadow:none;padding:.04em .15em}
+  #game #rail #examples{gap:0;max-height:46px;justify-content:flex-start}
+  #rail .panel-head{line-height:1.26}
+  #game #result{overflow:auto}
+}
+@media(max-width:730px){
+  .many .tile em.lengthy{transform:scaleX(.87)}
+  #modelWords{font-size:13px}
+  #game #line.long .word{padding:0 .15em}
+}
+/* 小さな横画面では帖とヒントを上の帯へ。九枚の文にも指一本分ずつ残す。 */
+@media(orientation:landscape) and (max-width:800px) and (max-height:520px){
+  #game.many #desk{grid-template-columns:minmax(0,1fr) 77px}
+  #game.many #blow{grid-column:2}
+  #game.many #desk .tools{
+    position:absolute;right:108px;height:44px;width:124px;
+    bottom:calc(100dvh - var(--bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom) + 1px);
+  }
+  #game.many #desk .tools button{background:none;box-shadow:none;color:#fff2d3;font-size:13px;border:none}
+  #game.many #desk .tools button:first-child{color:#ffe4a8}
+  #game.many #desk #notes.fresh::after{top:4px;right:0}
+  #game.many #chapter b{display:none}
+  #game.many #wish{margin-right:122px;font-size:14px;padding-left:.45em}
+  #game.many #line.long{gap:2px}
+  #game.many #line.long .word{font-size:14px;padding:0 .05em}
+  #game.many #line.long .linked::before{left:-.52em;width:.91em}
+}

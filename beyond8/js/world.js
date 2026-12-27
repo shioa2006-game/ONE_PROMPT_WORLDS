@@ -14,6 +14,7 @@
     gardener:{ a: 'living', w: 46, h: 78, person: true },
     ringer: { a: 'living', w: 46, h: 80, person: true },
     sheep:  { a: 'fluffy living', w: 116, h: 84 },
+    wool:   { a: 'fluffy', w: 86, h: 76 },
     cloud:  { a: 'fluffy sky', w: 176, h: 78 },
     rock:   { a: 'stone', w: 136, h: 104 },
     moon:   { a: 'sky light', w: 116, h: 116 },
@@ -59,7 +60,8 @@
   function freeX(w, self, x0, minD) {
     const half = SPECIES[self.sp].w / 2, taken = w.ents.filter(e => e !== self && !e.ghost && !SPECIES[e.sp].fixed && !e.a.sky && e.sp !== 'giant');
     let best = null, bs = Infinity;
-    for (let d = minD; d <= 1160; d += 24) for (const s of d ? [1, -1] : [1]) {
+    const sides = x0 > 640 ? [-1, 1] : [1, -1];
+    for (let d = minD; d <= 1160; d += 24) for (const s of d ? sides : [1]) {
       const x = x0 + s * d; if (x < 60 || x > 1220) continue;
       const over = taken.reduce((q, e) => q + Math.max(0, (SPECIES[e.sp].w / 2 + half) * 0.74 - Math.abs(e.x - x)), 0);
       const score = over * 30 + d; if (score < bs) { bs = score; best = x; }
@@ -68,7 +70,8 @@
     return best === null ? Math.max(70, Math.min(1210, x0)) : best;
   }
 
-  const snap = e => ({ sp: e.sp, a: Object.assign({}, e.a), size: e.size, base: e.base, mine: !!e.owner });
+  const snap = e => ({ sp: e.sp, a: Object.assign({}, e.a), size: e.size, base: e.base, mine: !!e.owner,
+    owner: e.owner, x: e.x, y: e.y, homeX: e.homeX, homeY: e.homeY });
 
   /* 一つのものに述部を適用。戻り値：{id, before, after, changed, cant} */
   function apply(w, e, pred, speaker) {
@@ -91,7 +94,12 @@
         if (want === mine && !(e.id === speaker)) continue;
         if (e.sp === 'giant' && w.giantOk) { e.owner = want ? speaker : null; changed = true; did.push(p); continue; }
         if (S.fixed || e.sp === 'giant' || e.id === speaker) { if (!(want && e.id === speaker)) cant = true; continue; }
-        if (want) { e.owner = speaker; e.x = freeX(w, e, sp.x, 84); e.off = e.x - sp.x; e.y = sp.y - 4; }
+        if (want) {
+          e.owner = speaker;
+          // 小屋や殻は話し手の顔を隠さないように、内側から場所を探す。
+          e.x = freeX(w, e, sp.x, S.w >= 110 ? 144 : 84);
+          e.off = e.x - sp.x; e.y = sp.y - 4;
+        }
         else {
           e.owner = null;
           let x = e.homeX;

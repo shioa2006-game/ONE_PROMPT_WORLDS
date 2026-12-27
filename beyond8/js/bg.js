@@ -52,6 +52,36 @@
     flowers: colors('74e5d3 8caeff b2e9ff c293ce'),
     sun: [258, 126], seed: 43, dark: true, wood: true,
   };
+  const fields = {
+    sky: colors('579ebd a9d4d3 fff0b7 ffd886'),
+    mist: '#ffdb8c', light: '#fff2b7',
+    far: colors('abbca5 7fa89d 48787c 345f58'),
+    field: colors('f6d874 c0b046 668652 455f40'),
+    path: colors('ffe1a3 ecc384 b7814e'),
+    leaves: colors('365043 48704d 83a150 b3bf54 e2c76b'),
+    flowers: colors('ffca56 ffefae f76a4f f7ce6c'),
+    sun: [93, 148], seed: 54, crops: true,
+  };
+  const waters = {
+    sky: colors('5278a5 85acbb e9ddb8 f5eee2'),
+    mist: '#b2cec4', light: '#fff4c4',
+    far: colors('84a7af 6188a4 486a86 325671'),
+    field: colors('90c481 61a584 3a7c75 2d4c62'),
+    path: colors('ebd8bc caac96 827978'),
+    leaves: colors('183c4c 26545f 3d7671 599b6d a4c974'),
+    flowers: colors('fab78a 92c0f2 d8e8fa b6ddf9'),
+    sun: [140, 142], seed: 77, gorge: true,
+  };
+  const alpine = {
+    sky: colors('429ac9 78d2de e0f4d0 fdf2e5'),
+    mist: '#e3f3de', light: '#fff7d6',
+    far: colors('78add3 5598b4 3e7899 295976'),
+    field: colors('f4de93 9dc675 497b63 2c4e51'),
+    path: colors('ffebbd e4c98b 99745f'),
+    leaves: colors('1e4853 326958 5fa062 9ec860 e2dc82'),
+    flowers: colors('fff7da 7e96dd ffbd47 e6f4ff'),
+    sun: [101, 74], seed: 110, peaks: true,
+  };
   const T = {
     title: { ...day, sky: colors('8ececb c3e7d6 fdefc3 fdf3bf'), sun: [296, 180], seed: 11, cover: true },
     morning: day,
@@ -59,6 +89,28 @@
     hill: { ...day, sky: colors('65b9cc bce4db fce1a9 ffb081'), sun: [912, 240], seed: 53, falls: true,
       field: colors('e3d865 a5b94f 698949 415f44'), flowers: colors('ffe568 fe9772 ee6654 fff5ca') },
     dusk, stars, night,
+    farm: fields,
+    mist: { ...fields, sky: colors('577595 93afbf bad0ce ebd9c6'), mist: '#d6eee9', light: '#ffedda',
+      field: colors('a3bd96 78a089 51757a 3b5764'), path: colors('cfcebd aaa699 747b80'),
+      far: colors('91adbc 6f93a5 477087 395673'), leaves: colors('253850 3c5965 638588 7ba891 bdc59b'),
+      flowers: colors('e4c2ff ece2ae b1e3ed 95d2ca'), fog: true },
+    mill: { ...waters, sky: colors('579fbd 99d4d8 f4f3c0 f8e5cb'), seed: 211, sun: [340, 148] },
+    ford: waters,
+    flood: { ...waters, sky: colors('485b89 728fb5 a8bdcd d5dfcf'), seed: 73,
+      sun: [206, 114], far: colors('829cb3 66809c 536e8a 32476a') },
+    highland: alpine,
+    cottages: { ...alpine, sky: colors('597eb9 e4b9bd fcd996 fff7d0'),
+      far: colors('a493b2 82779c 525987 3e436d'), mist: '#ffd5ad', sun: [1073, 138], seed: 71,
+      field: colors('f6ba63 cc8751 947055 52434c'), leaves: colors('383453 664754 86545b c67750 f5a140') },
+    windows: { ...stars, seed: 71, peaks: true, sun: [1073, 170], sky: colors('14284c 565397 cc8899 ffc484'),
+      mist: '#d292a6', field: colors('8b81a3 645781 414474 2e3455') },
+    clifftop: { ...dusk, peaks: true, sky: colors('3777aa a0b4cb ffbd82 fff0a8'), mist: '#ffca9c',
+      sun: [106, 188], seed: 152, far: colors('977cab 756d9c 51628c 343d62') },
+    duet: { ...stars, seed: 195, peaks: true, music: true,
+      sky: colors('0c1943 294a99 9e5cb0 fda684'), mist: '#e7789b', light: '#ffe8ad',
+      far: colors('624b93 4b427f 38316c 222353'), field: colors('9876b0 5b599b 323778 202554'),
+      path: colors('eca7a9 b37ca6 6c5481'), leaves: colors('141c48 252259 424181 5464ae 95b2d0'),
+      flowers: colors('ececff fdb86b ff829e be9cff'), sun: [188, 257] },
   };
 
   // 小さな筆と光のにじみ
@@ -501,6 +553,436 @@
     c.fillRect(0, 563, W, 160);
   }
 
+  // 二枚の畑は同じ畝を同じ場所に描く。霧が降りたあとにも道を探せる。
+  function farmland(c, th, R) {
+    const sun = th.sun;
+    glow(c, ...sun, 153, 150, th.light, .64);
+    dab(c, th.light, ...sun, 28, 28);
+    const hedge = x => 302 + 20 * sin(x / 167) - 8 * cos(x / 106);
+    under(c, hedge, wash(c, 288, 435, [th.field[0], th.field[2]]));
+    for (let i = 0; i < 110; i++) {
+      const x = R() * W;
+      const h = 4 + 27 * R() ** 2;
+      dab(c, tint(th.far[3], th.mist, .25), x, hedge(x), h * .66, h);
+    }
+    for (let j = 0; j < 5; j++) {
+      const top = x => 310 + 17 * j + 24 * sin(x / 178 + j * .76) + sin(x / 48) * 3;
+      const gold = j % 2 === 1;
+      const base = gold ? th.field[0] : th.field[2];
+      under(c, top, wash(c, 302 + j * 20, 390 + j * 15, [base, tint(base, th.far[1], .34)]));
+      for (let i = 0; i < 88; i++) {
+        const x = i * 15;
+        stroke(c, tone(gold ? th.path[2] : th.light, .26), 5, x, top(x) + 2, x + 15, top(x) + 56);
+      }
+      for (let i = 0; i < 400; i++) {
+        const x = R() * W, y = top(x) + R() * 19;
+        dab(c, tone(i % 2 ? th.field[1] : th.light, .59), x, y, 2 + R() * 5, .5 + R() * 2.5, R() - .5);
+      }
+    }
+    // 農具小屋と干し草。手元の「ホロ」に見えない遠景の色にそろえる。
+    for (const x of [191, 221, 1071, 1123, 1154]) {
+      const y = hedge(x) + 8;
+      const k = x === 1123 ? 1.38 : .9;
+      c.save(); c.translate(x, y); c.scale(k, k);
+      fill(c, th.path[1], -15, 0, -15, -16, -6, -23, 18, -16, 18, 0);
+      c.fillStyle = tint(th.path[2], th.far[3], .32); c.fillRect(-10, -10, 9, 10);
+      fill(c, tint('#bf5c4b', th.far[2], .23), -21, -11, -8, -29, 16, -28, 24, -12, 0, -12, -7, -22);
+      c.restore();
+    }
+    for (const x of [28, 62, 75, 240, 273, 995, 1215, 1256]) {
+      const y = 333 + 13 * sin(x / 67);
+      const h = R() * 67 + 42;
+      stroke(c, th.far[3], 4, x, y, x, y - h * .4);
+      dab(c, th.far[3], x, y - h * .62, h * .135, h * .5);
+      dab(c, th.field[2], x - 2, y - h * .72, h * .113, h * .41);
+    }
+    // 果樹の間から続く木柵
+    for (const s of [0, 1]) {
+      c.save();
+      if (s) { c.translate(W, 0); c.scale(-1, 1); }
+      for (const [x, y] of [[18, 340], [313, 373]]) {
+        stroke(c, th.path[2], 9, x, y + 58, x - 5, y);
+        spray(c, R, x + 3, y - 14, 51, th.leaves.slice(1), -.08);
+        for (let j = 0; j < 11; j++) dab(c, th.flowers[2], x - 41 + 85 * R(), y + R() * 34 - 23, 3, 3.5);
+      }
+      for (let i = 0; i < 9; i++) {
+        const x = i * 44, y = 374 - 11 * sin(i * .36);
+        for (let j = 0; j < 2; j++) stroke(c, th.path[2], 5, x, y + j * 13, x + 46, y + j * 13 - 4 * cos(i * .36));
+        stroke(c, th.far[3], 7, x, y - 11, x + 2, y + 49);
+        stroke(c, th.path[1], 3, x - 1, y - 11, x, y + 49);
+      }
+      c.restore();
+    }
+    if (th.fog) {
+      c.fillStyle = wash(c, 103, 411, ['#afc9da24', '#daebefd2', '#bad1dbb3', '#6e919f49']);
+      c.fillRect(0, 0, W, 444);
+      for (let i = 0; i < 57; i++) glow(c, W * R(), 224 + 155 * R(), 105 + 163 * R(), 5 + 19 * R(), '#edf6ea', .2);
+    } else {
+      glow(c, 144, 266, 355, 237, th.light, .35);
+      glow(c, 213, 10, 388, 136, '#307fa0', .58);
+    }
+    // 指せる雲の輪郭を、霧や逆光のなかでも見失わないように。
+    glow(c, 1020, 100, 470, 172, th.fog ? '#405d81' : '#2287be', .48);
+  }
+
+  // 川沿いの切り立つ岩と、木組みの粉ひき小屋。車輪は wind で動かす。
+  function riverbank(c, th, R) {
+    for (const s of [0, 1]) {
+      c.save();
+      if (s) { c.translate(W, 0); c.scale(-1, 1); }
+      const center = s ? 179 : th === T.flood ? 62 : 105;
+      const h = th === T.mill ? 242 : th === T.ford ? 180 : 106;
+      const ledge = x => h + 32 * s + 192 * (x / 372) ** 2 + 19 * sin(x / 54) + 10 * sin(x / 15);
+      for (let i = 0; i < 14; i++) {
+        const x = 395 - i * 33, y = ledge(x), b = 39 + R() * 46;
+        const rock = tint(th.far[1], th.far[3], .22 + R() * .42);
+        fill(c, wash(c, y, y + 151, [rock, th.far[3]]),
+          x - b, y + 15, x, y, x + b, y + 23, x + b * .78, y + 115,
+          x + b, y + 209, x + b * 1.08, 453, x - 22, 455);
+        fill(c, tone(th.far[0], .34), x + b * .23, y + 16, x + b - 2, y + 25, x + b * .64, y + 113, x + b * .57, y + 60);
+        for (let j = 0; j < 5; j++) {
+          const dx = R() * 54 - 15, y0 = y + 35 + R() * 64;
+          stroke(c, tone(th.far[3], .25), 1 + 4 * R(), x + dx, y0, x + dx + 3, y0 + R() * 70);
+        }
+        for (let j = 0; j < 3; j++) {
+          const dx = x + 47 * R();
+          pine(c, dx, y + 32, 18 + R() * 48, th.far[3], tone(th.mist, .14));
+          dab(c, th.leaves[2], dx, y + R() * 13 + 13, R() * 26 + 15, 8 + R() * 9, .1);
+        }
+      }
+      const glade = x => 331 + 21 * sin(x / 68) + 23 * (x / 200);
+      under(c, glade, wash(c, 310, 440, [th.field[2], th.field[3]]));
+      for (let j = 0; j < 36; j++) {
+        const x = 423 * R();
+        pine(c, x, glade(x) + 7, 19 + 62 * R(), th.leaves[1], tone(th.field[0], .3));
+      }
+      glow(c, center, 313, 319, 126, th.mist, .54);
+      c.restore();
+    }
+    if (th === T.mill) {
+      c.fillStyle = '#99654a'; c.fillRect(42, 215, 30, 63);
+      c.fillStyle = '#b77451'; c.fillRect(37, 207, 40, 13);
+      fill(c, '#ffda91', 0, 307, 113, 212, 181, 270, 175, 399, 0, 401);
+      fill(c, '#965247', -4, 216, 112, 205, 197, 279, 182, 284, 110, 227, 63, 298, -6, 301);
+      fill(c, '#c96944', -4, 225, 112, 215, 63, 289, -6, 294);
+      for (let j = 0; j < 7; j++) stroke(c, '#fa945a', 3, 17 * j - 6, 225 - j, 17 * j - 52, 289);
+      for (const x of [12, 60, 142, 173]) stroke(c, '#7e5242', 7, x, 288, x, 400);
+      for (const y of [300, 365]) stroke(c, '#885141', 9, 0, y, 166, y);
+      for (const [x, y] of [[110, 281], [95, 338], [37, 338]]) {
+        c.fillStyle = '#664745'; c.fillRect(x - 12, y - 16, 24, 32);
+        for (const i of [-1, 1]) for (const j of [-1, 1]) {
+          c.fillStyle = i === j ? '#ffde91' : '#f8b35d';
+          c.fillRect(x - 4 + 5 * i, y - 5 + 7 * j, 8, 11);
+        }
+      }
+      for (let i = 0; i < 6; i++) {
+        spray(c, R, i * 36, 385, 29, th.leaves.slice(1), -.05);
+        spray(c, R, i * 27 - 16, 295 - 61 * max(0, (i - 2) / 3), 13, th.leaves.slice(2), -.6);
+      }
+      fill(c, '#63413f', 221, 308, 397, 256, 397, 270, 222, 323);
+      stroke(c, '#cba680', 7, 223, 307, 397, 255);
+      stroke(c, '#83513f', 9, 320, 290, 320, 377);
+      glow(c, 95, 282, 171, 120, '#ffd180', .22);
+    }
+  }
+  function wheel(c, t, running) {
+    const x = 207, y = 327;
+    c.save(); c.translate(x, y);
+    for (const [d, col, w] of [[10, '#674745', 12], [0, '#76493b', 14], [0, '#d6894c', 6]]) {
+      c.strokeStyle = col; c.lineWidth = w;
+      c.beginPath(); c.arc(-d, 0, 63, 0, TAU); c.stroke();
+    }
+    if (running) c.rotate(-t * .39);
+    for (let j = 0; j < 16; j++) {
+      c.rotate(TAU / 16);
+      if (j % 2) {
+        stroke(c, '#6a4540', 10, 0, 0, 0, 62);
+        stroke(c, '#bb7849', 5, -1, 0, -1, 61);
+      }
+      fill(c, '#924c36', -8, 58, 7, 58, 14, 75, -4, 75);
+      stroke(c, '#efac5a', 3.2, -5, 74, 12, 74);
+    }
+    dab(c, '#623d36', 0, 0, 17, 17);
+    dab(c, '#e7a558', 0, 0, 12, 12);
+    dab(c, '#704438', 0, 0, 6, 6);
+    c.restore();
+    if (!running) return;
+    for (let j = 0; j < 12; j++) {
+      const u = (t * .87 + .83 * j) % 1;
+      const dx = 226 + 129 * (1 - u);
+      stroke(c, '#a9ede5c8', 3, dx, 306 - .295 * (dx - 220), dx + 10, 303 - .295 * (dx - 220));
+      const py = (2.1 * t + .74 * j) % 1;
+      dab(c, '#d2ffefcd', 262 + 29 * py, 338 + sin(j) * 20 + 68 * py * py, 1.8, 3 + 2 * py, -.48);
+    }
+  }
+
+  // 崖の向こうで一度だけ見えた天幕が、峠につくと夜の町に浮かび上がる。
+  function pavilion(c, x, y, size) {
+    c.save(); c.translate(x, y); c.scale(size, size);
+    stroke(c, '#573758', 2, 0, -36, 0, 0);
+    fill(c, '#ec8c77', 0, -36, 26, -31, 0, -24);
+    fill(c, '#ffbd71', 0, -19, 32, 10, -32, 10);
+    fill(c, '#d25e75', 0, -19, -22, 10, -10, 10);
+    fill(c, '#d25e75', 0, -19, 22, 10, 10, 10);
+    for (let j = 0; j < 7; j++) dab(c, '#ffeab2', j * 10 - 30, 10, 2.6, 2.2);
+    c.restore();
+  }
+  const lanternY = j => 338 + 17 * sin(j * 13 / 61) + 8 * sin(j / 3);
+
+  // 崖に近づくと淡い雲海の上に雪の峰が立つ。近景との明度差で高さを見せる。
+  function mountainPass(c, th, R) {
+    const snow = tint(th.light, th.far[0], th.dark ? .63 : .25);
+    const peaks = th === T.highland ? [[-6,155], [154,212], [294,92], [456,185], [864,123], [968,197], [1140,85], [1296,216]]
+      : th.music ? [[-40,132], [96,220], [295,132], [450,209], [878,214], [1068,196], [1253,138]]
+      : [[5,164], [103,238], [332,126], [478,203], [791,211], [928,122], [1152,198], [1280,188]];
+    for (const [x, y] of peaks) {
+      const k = .55 + (245 - y) / 144;
+      c.save(); c.translate(x, y); c.scale(k, k);
+      if (th.sun[0] < x) c.scale(-1, 1);
+      const lit = wash(c, 0, 168, [th.far[0], tint(th.far[1], th.mist, .24)]);
+      const shadow = wash(c, 0, 168, [th.far[1], th.far[2]]);
+      fill(c, lit, -171, 184, -107, 98, -88, 84, -64, 48, -51, 50, -23, 17, 0, 0,
+        17, 24, 29, 35, 45, 69, 57, 59, 91, 117, 143, 159, 207, 235, -177, 247);
+      fill(c, shadow, 0, 0, -4, 47, 15, 59, -10, 48, 1, 83, -66, 174, -80, 120,
+        -106, 126, -90, 87, -119, 112, -170, 183, -177, 247, -23, 212, 48, 183, 25, 128);
+      fill(c, snow, 0, 0, 17, 24, 29, 35, 45, 69, 36, 62, 43, 88, 20, 60,
+        18, 46, 5, 34, 9, 54, -8, 20, -24, 55, -23, 36, -57, 71, -43, 47, -51, 50, -23, 17);
+      fill(c, tone(th.far[1], .51), 0, 0, -8, 20, -24, 55, -23, 36, -57, 71, -43, 47, -51, 50, -23, 17);
+      for (let i = 0; i < 23; i++) {
+        const dx = R() * 84 - 42;
+        const y0 = 49 + abs(dx) + 42 * R();
+        stroke(c, tone(snow, .29), 1 + R() * 5, dx, y0, dx + Math.sign(dx) * (5 + R() * 15), y0 + R() * 33);
+      }
+      c.restore();
+    }
+    if (th === T.clifftop) {
+      dab(c, th.far[1], 1130, 280, 132, 51);
+      for (let j = 0; j < 34; j++) {
+        const x = 1041 + 178 * R();
+        const base = 232 + .0034 * (x - 1130) ** 2;
+        pine(c, x, base, 6 + 15 * R(), th.far[1], tone(th.light, .24));
+      }
+      pavilion(c, 1118, 223, .75);
+      pavilion(c, 1163, 228, .46);
+      glow(c, 1124, 204, 120, 73, th.light, .47);
+    }
+    const bank = x => 279 + 32 * sin(x / 148 + th.seed * .1) + 11 * sin(x / 39);
+    const color = tint(th.mist, th.light, th.dark ? .17 : .71);
+    under(c, bank, wash(c, 248, 390, [color, th.far[0], th.far[1]]));
+    for (let i = 0; i < 460; i++) {
+      const x = W * R(), d = R(), y = bank(x) + d * 91;
+      const col = tint(color, th.far[0], min(1, d * 1.43));
+      const h = (4 + 23 * R()) * (1 - d);
+      dab(c, col, x, y, h * 2.53 + 7, h);
+      dab(c, tone(th.light, .14), x + 17, y - .86 * h, h * 1.66, 1.6);
+    }
+    for (let i = 0; i < 63; i++) {
+      const x = W * R(), h = 4 + 14 * R();
+      glow(c, x, 272 + 55 * R(), h * 9.4, h, th.light, th.dark ? .12 : .46);
+    }
+    const flank = x => 340 + 18 * cos(x / 93 + th.seed) - 35 * ((x - 640) / 640) ** 2 + 8 * cos(x / 31);
+    under(c, flank, wash(c, 298, 419, [th.far[2], th.far[3]]));
+    for (let i = 0; i < 130; i++) {
+      const x = R() * W;
+      const h = 18 + R() * 40 * ((x - 640) / 640) ** 2;
+      pine(c, x, flank(x) + 8, h, th.far[2], tone(snow, .18));
+    }
+    // 遠い谷あいの町。いちばん高いところからだけ祭りの灯が帯になって見える。
+    if (th.music) {
+      for (const [x, y] of [[138, 303], [245, 329], [1058, 321], [1162, 339]]) {
+        glow(c, x, y, 132, 52, '#ff9756', .54);
+        for (let j = 0; j < 12; j++) {
+          const cx = x + R() * 155 - 76, cy = y + j * 3;
+          cottage(c, th, cx, cy, 14 + 14 * R());
+        }
+      }
+      for (let j = 0; j < 99; j++) {
+        const x = j * 13, y = lanternY(j);
+        dab(c, ['#f8e591', '#ffd683', '#ffa481'][j % 3], x, y, 1.3 + R(), 1.7 + R());
+        glow(c, x, y, 11, 12, '#ffbf61', .31);
+      }
+      for (const x of [114, 1118]) pavilion(c, x, 295 + 16 * (x / W), 1);
+    }
+    for (const side of [1, -1]) {
+      c.save();
+      if (side < 0) { c.translate(W, 0); c.scale(-1, 1); }
+      const pineBase = th.music ? 72 : 175;
+      for (let i = 0; i < 15; i++) {
+        const x = R() * pineBase;
+        pine(c, x, 377 + R() * 41, 26 + (1 - x / pineBase) * (86 + R() * 100), th.far[3], tone(snow, .21));
+      }
+      for (let i = 0; i < 10; i++) {
+        const x = i * 36;
+        pine(c, x, 422 + sin(i) * 14, 37 + 37 * R(), th.leaves[1], tone(th.light, .15));
+      }
+      c.restore();
+    }
+    glow(c, ...th.sun, 241, 178, th.light, th.dark ? .16 : .39);
+  }
+
+  function sparkle(c, x, y, r, col) {
+    fill(c, col, x, y - 1.6 * r, x + r * .22, y - .21 * r, x + r, y,
+      x + r * .22, y + r * .21, x, y + 1.6 * r, x - r * .22, y + .21 * r, x - r, y, x - r * .22, y - .21 * r);
+  }
+  function stardust(c, th, R) {
+    if (th.music) {
+      const bend = x => 12 + (x - 670) ** 2 * .00044;
+      // 天の川の内側に二色の紗をかけ、指さし対象や合唱の音符は手前に残す。
+      for (let j = 0; j < 4; j++) {
+        const color = ['#3dddbc', '#54c8ed', '#9c96fd', '#ff80bf'][j];
+        for (let i = 0; i < 42; i++) {
+          const x = R() * W;
+          glow(c, x, bend(x) + 21 * j + R() * 49 - 63, 64 * R() + 55, 28 + 33 * R(), color, .16);
+        }
+      }
+      for (let i = 0; i < 2800; i++) {
+        const x = R() * W, y = bend(x) + (R() + R() - 1) * 94;
+        dab(c, tone(R() < .65 ? '#fccee0' : '#bcdff9', R() * .6), x, y, .2 + R() * .9, .3 + R() * .9);
+      }
+    }
+    for (let i = 0; i < (th.music ? 210 : 69); i++) {
+      const x = R() * W, y = R() * 230, d = .8 + 1.5 * R() ** 2;
+      if (i % 7) dab(c, tone(th.light, .82), x, y, d, d);
+      else {
+        glow(c, x, y, d * 9, d * 9, '#ffb196', .39);
+        sparkle(c, x, y, 2.2 * d, '#fff2d2');
+      }
+    }
+  }
+
+  function upperWeather(c, name, t, w) {
+    const th = T[name];
+    if (th.fog || th.peaks) {
+      const cloud = th.peaks;
+      const shade = cloud ? th.dark ? '#ffbbce22' : '#fffbef70' : '#e9f6ed5c';
+      for (let j = 0; j < 12; j++) {
+        const x = (267 * j + t * (4.5 + 3 * (j % 3))) % 1840 - 275;
+        const y = (cloud ? 274 : 164) + sin(j * 51.4 + t * .2) * (cloud ? 24 : 107);
+        dab(c, shade, x, y, 119 + 68 * sin(j), 2.7 + 2 * cos(j), -.06);
+      }
+    }
+    if (th.music || name === 'windows') {
+      const singing = th.music && w && root.Valley.won(w);
+      for (let i = 0; i < 23; i++) {
+        const x = (i * 307 + 53) % W, y = (i * 53 + 19) % 193;
+        const r = (1.15 + 1.15 * sin(t * 1.35 + i * 47)) * (singing ? 2.9 : 1.75);
+        sparkle(c, x, y, r, '#fff2c4');
+      }
+      if (singing) {
+        // 声が重なると町の明かりが順に返事をする。
+        for (let j = 4; j < 96; j++) {
+          if (j > 30 && j < 70) continue;
+          const pulse = .5 + .5 * sin(t * 4 - j * .36);
+          const x = j * 13, y = lanternY(j);
+          glow(c, x, y, 21, 22, '#ffb053', .66 * pulse);
+          if (j % 3 === 0) sparkle(c, x, y, 5 * pulse, '#fff3ba');
+        }
+        const u = (t * .38) % 1;
+        const x = 360 - u * 346, y = -36 + u * 180;
+        const trail = c.createLinearGradient(x, y, x + 163, y - 85);
+        trail.addColorStop(0, '#fffedc'); trail.addColorStop(1, '#ffb95f00');
+        c.globalAlpha = sin(u * Math.PI);
+        stroke(c, trail, 2.5, x, y, x + 163, y - 85);
+        sparkle(c, x, y, 7, '#fffbd1');
+        c.globalAlpha = 1;
+      }
+    }
+    if (name === 'mill') {
+      const river = w && w.ents.find(e => e.sp === 'river');
+      wheel(c, t, !river || river.a.water);
+    }
+    if (name === 'ford' || name === 'flood') {
+      if (w && root.World.raining(w)) {
+        for (let j = 0; j < 8; j++) {
+          const x = (214 * j - (t * 9) % 1720 + 1760) % 1720 - 240;
+          fill(c, '#96b6db20', x, 0, x + 146, 0, x - 5, 426, x - 136, 426);
+        }
+      } else {
+        glow(c, ...th.sun, 387, 304, '#fff9af', .77);
+        if (name === 'flood') {
+          // 雨が上がると山肌に七色が戻る
+          for (const [i, col] of colors('ff7868 ffb259 fff598 70dd96 68daf5 7183ec d896ed').entries()) {
+            c.beginPath(); c.arc(380, 389, 363 - 6.4 * i, Math.PI, 1.74 * Math.PI);
+            const shine = c.createLinearGradient(25, 389, 553, 0);
+            shine.addColorStop(0, tone(col, 0));
+            shine.addColorStop(.38, tone(col, .43));
+            shine.addColorStop(.67, tone(col, .3));
+            shine.addColorStop(1, tone(col, 0));
+            c.strokeStyle = shine; c.lineWidth = 7; c.stroke();
+          }
+        }
+      }
+    }
+  }
+
+  // 畑の穂、川辺の蒲、岩場に咲く花。狭い画面でも左右の縁は視野に入る。
+  function ear(c, th, x, y, h, angle) {
+    c.save(); c.translate(x, y); c.rotate(angle);
+    const col = th.fog ? '#b3c990' : th.crops ? '#f4bb47' : '#925545';
+    stroke(c, th.leaves[3], 2.7, 0, 2, 0, -h);
+    if (th.crops) {
+      for (let j = 0; j < 6; j++) {
+        const y0 = -h + j * 4.4;
+        for (const s of [1, -1]) {
+          stroke(c, col, 1.2, s * 6, y0, s * 7, y0 - 12);
+          dab(c, col, s * 3, y0, 3.1, 6.5, -s * .45);
+          if (j < 5) dab(c, th.light, s * 3 - 1, y0 - 1, 1.5, 3.4, -s * .45);
+        }
+      }
+    } else {
+      dab(c, col, 0, -h, 6, 18);
+      dab(c, '#e4b87d', -1.8, -h + 2, 1.98, 12);
+    }
+    c.restore();
+  }
+  function borderGarden(c, th, R) {
+    for (const side of [0, 1]) {
+      c.save();
+      if (side) { c.translate(W, 0); c.scale(-1, 1); }
+      if (th.crops || th.gorge) {
+        for (let j = 0; j < (th.crops ? 40 : 7); j++) {
+          const x = 9 + R() ** 1.4 * (th.crops ? 398 : 167), y = 536 + R() * 56;
+          ear(c, th, x, y, max(14, (130 - x * .39) * (.37 + R() * .42)), R() * .68 - .28);
+        }
+      }
+      if (th.peaks) {
+        for (let j = 0; j < 6; j++) {
+          const x = R() * 150, y = 539 + 80 * R();
+          fill(c, th.far[3], x - 41, y + 8, x - 26, y - 11, x + 7, y - 22, x + 21, y - 12, x + 38, y + 8);
+          fill(c, th.far[1], x - 26, y - 11, x + 7, y - 22, x + 21, y - 12, x - 14, y - 7);
+        }
+        for (let j = 0; j < 35; j++) {
+          const x = 7 + R() * 251, y = 512 + 66 * R();
+          const h = max(9, 10 + R() * 60 - .23 * x);
+          flower(c, th, x, y, h, th.flowers[j % 4], R() * 16 - 11, true);
+          if (th.music) glow(c, x, y - h, 32, 29, th.flowers[j % 4], .31);
+        }
+      }
+      c.restore();
+    }
+  }
+  function lowerWeather(c, th, t) {
+    if (th.crops || th.gorge) {
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < (th.crops ? 7 : 2); i++) {
+          const x = s < 0 ? 34 + i * 52 : 1246 - i * 52;
+          const h = max(28, (th.crops ? 115 : 74) - i * 15);
+          ear(c, th, x, 568, h, .13 * sin(t * 1.5 - i * .65) - .19 * s);
+        }
+      }
+    }
+    if (th.fog) {
+      glow(c, 190 + 70 * sin(t * .25), 366, 398, 52, '#eef9fb', .52);
+      glow(c, 998 + 68 * sin(t * .3), 396, 357, 66, '#d1ecf4', .46);
+    } else if (th.music) {
+      for (let j = 0; j < 20; j++) {
+        const x = j * 65 + 19 * cos(t * .72 + j);
+        const r = 1.75 + 1.6 * sin(t * 1.4 + j);
+        sparkle(c, x, 537 + 13 * cos(t + j), r, '#ffe19b');
+      }
+    }
+  }
+
   function paper(s) {
     const cv = document.createElement('canvas');
     cv.width = Math.ceil(W * s); cv.height = Math.ceil(H * s);
@@ -513,9 +995,15 @@
     const bg = paper(s), fg = paper(s);
     sky(bg, th, r);
     if (th.wood) forest(bg, th, r);
+    else if (th.peaks) {
+      if (th.dark) stardust(bg, th, rng(th.seed + 19));
+      mountainPass(bg, th, rng(th.seed + 25));
+    }
     else {
       mountains(bg, th, rng(th.seed + 18));
-      village(bg, th, rng(th.seed + 35));
+      if (th.crops) farmland(bg, th, rng(th.seed + 35));
+      else if (th.gorge) riverbank(bg, th, rng(th.seed + 35));
+      else village(bg, th, rng(th.seed + 35));
       if (!th.dark && !th.cover) {
         // 林の間からの斜光は人物の奥に留める
         const beams = rng(th.seed + 52);
@@ -528,10 +1016,13 @@
         }
       }
     }
-    if (th.cover || th.wood || th.evening || name === 'morning') branches(bg, th, rng(th.seed + 13), 1);
-    if (!th.mill) branches(bg, th, rng(th.seed + 47), -1);
+    if (!th.peaks) {
+      if (th.cover || th.wood || th.evening || th.gorge || name === 'morning') branches(bg, th, rng(th.seed + 13), 1);
+      if (!th.mill) branches(bg, th, rng(th.seed + 47), -1);
+    }
     edge(fg, th, rng(th.seed + 81));
     foot(fg, th, rng(th.seed + 83));
+    if (th.crops || th.gorge || th.peaks) borderGarden(fg, th, rng(th.seed + 113));
     grain(bg, .18); grain(fg, .18);
     return { back: bg.canvas, front: fg.canvas, ridge: th.cover ? coverRidge : ridge, th };
   }
@@ -547,9 +1038,13 @@
     }
     dab(c, '#915d4f', 0, 0, 5, 5); c.restore();
   }
-  function wind(c, name, t, front) {
+  function wind(c, name, t, front, w) {
     const th = T[name] || day;
     c.save(); c.lineCap = 'round';
+    if (th.crops || th.gorge || th.peaks) {
+      if (front) lowerWeather(c, th, t);
+      else upperWeather(c, name, t, w);
+    }
     if (!front) {
       // 風の筋。薄い雲は道中の雲と混同しないよう、長くかすれさせる
       if (!th.dark) {
@@ -572,7 +1067,7 @@
         }
       }
       // 夕空を渡る小鳥、森に流れる淡い霧
-      if (!th.dark && !th.cover) {
+      if (!th.dark && !th.cover && !th.crops && !th.gorge) {
         const px = (t * 13 + 230) % 1750 - 160;
         for (let i = 0; i < 5; i++) {
           const x = px - i * 21, y = 140 + 18 * sin(x / 111) - i * 6;

@@ -1,5 +1,6 @@
 """Edge で谷を歩く。実行例は検証記録を参照。保存先を指定した時だけ画面を記録する。"""
 import argparse
+import json
 import sys
 sys.stdout.reconfigure(encoding='utf-8')
 from pathlib import Path
@@ -8,6 +9,7 @@ from playwright.sync_api import sync_playwright
 args = argparse.ArgumentParser()
 args.add_argument('--url', default=(Path(__file__).resolve().parents[1] / 'index.html').as_uri())
 args.add_argument('--screens', type=Path)
+args.add_argument('--legacy', type=Path, help='legacy.py で作った旧版セーブ')
 args.add_argument('--small', action='store_true')
 args.add_argument('--wide-touch', action='store_true')
 opt = args.parse_args()
@@ -70,7 +72,38 @@ with sync_playwright() as p:
         page.reload()
         click('#actions button')
         page.wait_for_selector('#desk:visible')
+    def migrate():
+        data=json.loads(opt.legacy.read_text(encoding='utf-8'))
+        for label,n in [('mid',6),('end',7)]:
+            old=data[label]
+            page.evaluate("v=>localStorage.setItem('beyond8.valley.1',JSON.stringify(v))",old)
+            resume()
+            ready(n)
+            if label=='mid':
+                assert page.inner_text('#line')=='ムル'
+                click('#audio')
+                click('#audio')
+            current=state()
+            assert current['format']==2 and not current['done']
+            for field in ['history','mute','gloss','fast','still']+(['previous','line','undo','world'] if n==6 else []):
+                assert old[field]==current[field],field
+            assert all(r in current['book']['records'] for r in old['book']['records'])
+            for word,past in old['book']['pages'].items():
+                present=current['book']['pages'][word]
+                for k in ['note','sure','hint']:assert past[k]==present[k]
+                for k in ['chosen','given','taken','signs']:assert set(past[k])<=set(present[k])
+            if n==6:
+                click('#undo')
+                assert state()['line']==['gat','ra','luk']
+            else:
+                assert 'S06' in current['cleared'] and current['latest']==7
+                resume()
+                assert state()==current
+            print('旧版からの移行',label,'OK',flush=True)
+        page.evaluate("localStorage.removeItem('beyond8.valley.1')")
+        page.reload()
     try:
+        if opt.legacy:migrate()
         snap('title')
         sizes('title')
         click('#actions button')
@@ -179,6 +212,126 @@ with sync_playwright() as p:
         snap('sheeplight')
         assert state()['book']['records'][0]['event']['helped']
         sizes('success')
+        click('#undo')
+        clear()
+        blow('tam nu bo nu mur ra luk')
+        assert 'きみ自身' in page.inner_text('#result') and page.is_visible('#next')
+        next_stage(7)
+        snap('farm')
+        blow('mur tio')
+        assert [t['id'] for t in state()['previous'][0]['targets']]==['cloud']
+        blow('mur tio ra luk')
+        next_stage(8)
+        blow('mur nu tio ra luk')
+        snap('mist')
+        next_stage(9)
+        snap('mill')
+        click('#copy')
+        click('#line [data-id=lil]')
+        click('#editing button:text("前に挿す")')
+        blow('nu')
+        assert state()['previous'][0]['tokens']==['gat','ra','nu','lil']
+        next_stage(10)
+        snap('river')
+        click('#examples')
+        assert '霧の帰り道' in page.inner_text('#paper') and '水車のひと休み' in page.inner_text('#paper')
+        snap('compare')
+        sizes('references')
+        click('.reference button:text("前だけ写す")')
+        for t in ['ra','nu','lil']:click('.tile[data-id="'+t+'"]')
+        sizes('six')
+        click('#probe')
+        ready(10)
+        assert state()['line']==['mur','nu','tio','ra','nu','lil']
+        assert [t['id'] for t in state()['previous'][0]['targets']]==['sheep']
+        snap('aim')
+        blow('')
+        snap('dry')
+        if opt.small:
+            click('#undo')
+            clear()
+            blow('nu tio ra nu lil')
+            assert '川まで' in page.inner_text('#result') and page.is_visible('#next')
+            snap('riverbed')
+        next_stage(11)
+        assert page.evaluate('Sound.st.rain && Sound.st.stream')
+        snap('flood')
+        blow('tio ra nu lil')
+        snap('clear')
+        assert not page.evaluate('Sound.st.rain')
+        click('#undo')
+        clear()
+        blow('gat ra bo')
+        snap('steps')
+        next_stage(12)
+        snap('highland')
+        blow('hol tam ra bo')
+        assert state()['previous'][1]['speaker']=='kid'
+        snap('big')
+        next_stage(13)
+        snap('child')
+        click('#copy')
+        blow('')
+        t=state()['previous'][0]['targets'][0]
+        assert (t['before']['owner'],t['after']['owner'])==('kid','me')
+        snap('home')
+        next_stage(14)
+        blow('io')
+        snap('string')
+        click('#examples')
+        assert '男の子のもの' in page.inner_text('#paper') and 'きみのもの' in page.inner_text('#paper')
+        snap('owners')
+        click('#closePaper')
+        blow('io ra luk')
+        snap('windows')
+        before=state()
+        resume()
+        assert before==state()
+        next_stage(15)
+        snap('cliff')
+        blow('gat bo ra nu bo' if opt.small else 'io ra tio')
+        snap('fly')
+        click('#next')
+        page.wait_for_selector('.fold')
+        snap('fold')
+        if opt.small:
+            assert state()['models']['15:echo']['speaker']=='kid'
+            assert not any(e['tokens']==['io','ra','tio'] and e['speaker']=='me' for e in state()['history'])
+        click('#paper .primary')
+        ready(16)
+        snap('duet')
+        assert page.locator('.tile').count()==12 and page.locator('.tile[data-id=yom]').count()==0
+        if not opt.small:
+            for k in ['9','0','-','=']:page.keyboard.press(k)
+            assert state()['line']==['lil','hol','io','pin']
+            clear()
+        for t in 'hol nu tio tam ra nu lil luk pin'.split():click('.tile[data-id="'+t+'"]')
+        snap('nine-new')
+        sizes('deck')
+        assert page.evaluate("() => { const line=document.querySelector('#line'); return line.scrollWidth<=line.clientWidth+2 }")
+        click('#line .word:last-child')
+        click('.tile[data-id="tio"]')
+        assert state()['line'][-1]=='tio'
+        clear()
+        blow('hol ra io')
+        blow('io ra pin')
+        assert page.is_visible('#next')
+        snap('two')
+        click('#undo')
+        clear()
+        blow('ra pin')
+        assert set(page.evaluate('Sound.st.singers'))=={'giant','bird','kid','snail','me'}
+        dt=page.evaluate("""async () => {
+          const t=[];
+          for(let i=0;i<=30;i++) t.push(await new Promise(requestAnimationFrame));
+          return (t[30]-t[0])/30;
+        }""")
+        print('合唱中の30フレーム平均間隔',round(dt,1),'ms',flush=True)
+        snap('choir')
+        sizes('chorus')
+        click('#notes')
+        snap('twelve')
+        page.keyboard.press('Escape')
         print('ブラウザ',browser.version,'音声の初期化',page.evaluate('Sound.ready'),'保存文字数',page.evaluate("localStorage.getItem('beyond8.valley.1').length"))
         click('#next')
         snap('end')
@@ -189,7 +342,7 @@ with sync_playwright() as p:
         click('#paper button:text("場面を選ぶ")')
         click('#paper button:text("大岩の向こう")')
         ready(1)
-        assert state()['latest']==6 and not state()['done']
+        assert state()['latest']==16 and not state()['done']
         print('完走',len(state()['book']['records']),'記録',len(errors),'例外')
     except Exception:
         print(page.url,page.locator('body').inner_text()[:500],errors[:3])
