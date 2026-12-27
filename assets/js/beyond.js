@@ -167,5 +167,23 @@ window.OPW_BEYOND = [
     controls: 'マウス・キーボード',
     ai: 'Claude Opus 5.5・Claude Opus 5.6',
     accent: '#9cc9e8'
+  },
+  {
+    title: 'ねえ、ボータム',
+    subtitle: '谷のことばと角笛',
+    genre: 'ことば解読パズル',
+    description: 'おばあちゃんが残したのは、小さな角笛と、ひとことも読めない手紙。谷の子のまねをして角笛を吹くと、丘の向こうで大きな目が開いた。今度は、札を一枚だけ替えてみよう。ことば帖に発見を集めながら、朝の谷から夜の森へ。第2章までの全6場面を収録。',
+    path: 'beyond8/index.html',
+    basedOn: ['game58'],
+    status: 'dev',
+    version: '0.1.0',
+    updatedDate: '2026-12-27',
+    changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond8/CHANGELOG.md',
+    thumbnail: 'assets/thumbs/beyond8.webp',
+    thumbnailSmall: 'assets/thumbs/beyond8-640.webp',
+    thumbnailAlt: '『ねえ、ボータム』のタイトル画面。花咲く谷で角笛を持つ赤い頭巾の子と羊を、髪に小さな森をのせたボータムが見つめている。',
+    controls: 'タッチ・マウス・キーボード',
+    ai: 'Codex Astra・Claude Opus 5.6（原作）',
+    accent: '#aada87'
   }
 ];
