@@ -56,7 +56,7 @@ window.OPW_BEYOND = [
     description: '永禄三年、奥羽から九州までの 八十五か国に 五十九の大名家が ひしめく。賽の目を 軍勢に配り、進軍させるか、城で 徴兵・開墾・築城を 命じるか。十年ごとの区切りを 延長しながら、天下統一を めざす。',
     path: 'beyond1/index.html',
     basedOn: ['game15'],
-    status: 'dev',
+    status: 'released',
     version: '0.5',
     updatedDate: '2026-11-22',
     changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond1/CHANGELOG.md',

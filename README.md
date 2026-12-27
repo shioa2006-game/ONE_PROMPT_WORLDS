@@ -86,7 +86,7 @@
 
 | # | タイトル | 原型 | 状態 | 主な操作 | 制作AI |
 | --- | --- | --- | --- | --- | --- |
-| 01 | [賽駆け 天下 ― 戦国すごろく全国版](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond1/index.html) | 15 賽駆け | 開発中 v0.5 | マウス | Claude Opus 5.5 |
+| 01 | [賽駆け 天下 ― 戦国すごろく全国版](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond1/index.html) | 15 賽駆け | 完成 v0.5 | マウス | Claude Opus 5.5 |
 | 02 | [GUILDWARD](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond2/index.html) | 21 だれと行く？ | 開発中 v0.8 | マウス | Claude Fable 5.2・Claude Opus 5.5・Codex |
 | 03 | [LUMEN REEL Beyond](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond3/index.html) | 04 LUMEN REEL | 開発中 v0.4.1 | タッチ・マウス・キーボード | Claude Opus 5.5 |
 | 04 | 万国布武 — 1582 —（まだ遊べません） | 30 天海の旗 | 制作中（設計段階） | マウス | Claude Fable 5.2・GPT-6.3 Astra・Claude Opus 5.5 |
