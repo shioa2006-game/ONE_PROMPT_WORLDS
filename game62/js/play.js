@@ -128,7 +128,7 @@
 
   // ---- 場所をかえる ----
   Y.enter = async (place, o) => {
-    o = o || {}; await HV.hold(async () => { U.closeCard(); if (!o.quick) await U.fade(1, 380); if (W.place && !o.fresh) W.stow(); U.hush(); HV.S.place = place; Y.undo = []; W.build(place); U.clearSpell(); Q.marks = []; Y.hud(); HV.sides.dress(); HV.story.dress(); Y.hud(); HV.audio.play(o.bgm || HV.story.bgm() || W.scene.bgm); await U.fade(0, 420); HV.S.seen = HV.S.seen || {}; if (!HV.S.seen[place]) { HV.S.seen[place] = 1; if (!o.noTitle) U.toast(`<b>${W.scene.name}</b>`); } }); HV.save(); if (!o.noStory) await HV.story.enter(place);
+    o = o || {}; await HV.hold(async () => { U.closeCard(); if (!o.quick) await U.fade(1, 380); if (W.place && !o.fresh) W.stow(); U.hush(); HV.S.place = place; Y.undo = []; W.build(place); U.clearSpell(); Q.marks = []; Y.hud(); HV.sides.dress(); HV.story.dress(); Y.hud(); HV.audio.play(o.bgm || HV.story.bgm() || W.scene.bgm); if (!o.dark) await U.fade(0, 420); HV.S.seen = HV.S.seen || {}; if (!HV.S.seen[place]) { HV.S.seen[place] = 1; if (!o.noTitle) U.toast(`<b>${W.scene.name}</b>`); } }); HV.save(); if (!o.noStory) await HV.story.enter(place);
   };
   Y.hud = () => { const w = HV.$('#where'); w.children[0].textContent = W.scene ? W.scene.name : ''; w.children[1].textContent = HV.story.goal(); const lg = HV.story.goal(); if (Y._g !== lg) { Y._g = lg; w.animate && w.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(1)' }], 400); } };
 })();

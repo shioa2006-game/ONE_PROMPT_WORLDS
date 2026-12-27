@@ -25,7 +25,7 @@
   const step = o => Z.push(o);
 
   // ---- ミルデ村 ----
-  step({ id: 'v1', ph: 'village', at: 'village', goal: '空に うかんでいるものを しらべる（さわる）',
+  step({ id: 'v1', ph: 'village', at: 'village', dark: 1, goal: '空に うかんでいるものを しらべる（さわる）',
     hints: ['空に うかんでいるものが、三つある。わたげ、凧、シャボン玉。', 'ひとつずつ さわると、札が ひらく。三つとも、おなじ字が 書いてあるようだ。', '三つ見つけたら、札の「この字を よみとく」を おす。こたえは「うかんでいる」。'],
     coach: () => '',
     intro: async () => {
@@ -857,6 +857,7 @@
 
   // ================= すすめる しくみ =================
   const cur = () => Z.find(q => q.id === HV.S.step) || Z[0], idx = () => Z.indexOf(cur());
+  ST.dark = p => { const st = cur(); return !!st.dark && st.at === p && !F('in_' + st.id); }; // 暗いまま はじまる語りか
   ST.cur = cur; const val = (v, ...a) => typeof v === 'function' ? v(...a) : v;
   let running = 0;
   const run = async c => {

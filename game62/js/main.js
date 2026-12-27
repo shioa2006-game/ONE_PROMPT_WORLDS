@@ -10,7 +10,7 @@
   };
   const begin = async sv => {
     const fresh = !sv; await U.fade(1, 500); ttl.remove(); ttl = null; HV.S = sv || HV.newState(); if (fresh) { HV.S.step = HV.story.steps[0].id; } $('#hud').hidden = false; $('#panel').hidden = false; HV.lock = 0; U.history = []; HV.play.undo.length = 0; HV.play._g = null;
-    const place = HV.places[HV.S.place] ? HV.S.place : 'court', solid = fresh; await HV.play.enter(place, { noTitle: 1, noStory: 1, fresh: 1, quick: solid }); G.resize(); if (fresh) await U.fade(1, 10); await HV.story.enter(place); HV.play.hud(); U.refresh(); HV.save();
+    const place = HV.places[HV.S.place] ? HV.S.place : 'court', solid = fresh; await HV.play.enter(place, { noTitle: 1, noStory: 1, fresh: 1, quick: solid, dark: HV.story.dark(place) }); G.resize(); await HV.story.enter(place); HV.play.hud(); U.refresh(); HV.save();
   };
   HV.begin = begin; U.init(); G.init(); HV.title();
   document.addEventListener('visibilitychange', () => { if (document.hidden && W.place && !HV.busy()) HV.save(); HV.audio.hide && HV.audio.hide(document.hidden); });
