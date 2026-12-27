@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>建物の原画一覧（開発用）</title>
+<body style="margin:0;background:#8cc152"><canvas id="c"></canvas>
+<script src="../js/kit.js"></script><script src="../js/buildings.js"></script>
+<script>
+const q=new URLSearchParams(location.search),ids=(q.get('k')||Object.keys(Buildings.list).join()).split(','),low=q.has('low'),night=q.has('night'),S=+(q.get('z')||2),st=+(q.get('s')||0);
+const cw=+(q.get('w')||150),ch=+(q.get('h')||150),c=document.getElementById('c');
+c.width=cw*4;c.height=ch*ids.length;c.style.cssText=`width:${c.width*S}px;image-rendering:pixelated`;
+const g=c.getContext('2d');if(night){g.fillStyle='#3a4a6a';g.fillRect(0,0,c.width,c.height)}
+const T0=performance.now();let n=0;
+ids.forEach((id,y)=>{for(let v=0;v<4;v++){const s=Kit.bake(Buildings.get(id).draw,{view:v,flatten:low,night,style:st,W:Buildings.get(id).W,D:Buildings.get(id).D});n++;
+ const i=new ImageData(new Uint8ClampedArray(s.px.buffer),s.w,s.h),t=document.createElement('canvas');t.width=s.w;t.height=s.h;t.getContext('2d').putImageData(i,0,0);
+ g.drawImage(t,cw*v+cw/2-s.ox,ch*(y+1)-+(q.get('b')||40)-s.oy)}});
+document.title=(performance.now()-T0).toFixed(0)+'ms / '+n;
+</script>
