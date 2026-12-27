@@ -1,0 +1,4 @@
+# Sound 制作原本と継続データは公開しない
+music-*.wav
+music-*.dat
+.request

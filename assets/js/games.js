@@ -853,5 +853,19 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-27',
     accent: '#79e1d0'
+  },
+  {
+    title: 'フィンと真夜中の海',
+    subtitle: '第一章　くじらの入学式',
+    genre: '魔法学校ファンタジーRPG',
+    description: '山の上の魔法学校に、海が降ってくる。靴屋の息子フィンと「潮語」を覚え、君だけの呪文を組み立てよう。教室で石を浮かせた魔法が、冒険の途中で仲間を救うかもしれない。',
+    path: 'game63/index.html',
+    thumbnail: 'assets/thumbs/game63.webp',
+    thumbnailSmall: 'assets/thumbs/game63-640.webp',
+    thumbnailAlt: '月夜の魔法学校を背にフィン、ミーナ、レヴが並び、頭上を白い仔鯨が泳ぐタイトル画面。',
+    controls: 'マウス / タッチ',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-27',
+    accent: '#77e6df'
   }
 ];
