@@ -825,5 +825,19 @@ window.OPW_GAMES = [
     ai: 'GPT-6.3 Astra',
     createdDate: '2026-12-26',
     accent: '#73d8ff'
+  },
+  {
+    title: '空綴りの魔法学校',
+    subtitle: '雲海郵便のはじまり',
+    genre: '魔法学校アドベンチャー',
+    description: '毎朝ポストに戻ってくる、宛名のない手紙。新入生リカと魔法の言葉を組み合わせ、絵の中の人や物に呪文を唱えよう。配達猫ピピと雲海の向こうへ。',
+    path: 'game61/index.html',
+    thumbnail: 'assets/thumbs/game61.webp',
+    thumbnailSmall: 'assets/thumbs/game61-640.webp',
+    thumbnailAlt: '雲海に浮かぶ魔法学校を背景に、新入生リカと配達猫ピピが並ぶタイトル画面。',
+    controls: 'マウス / タッチ',
+    ai: 'GPT-6.3 Astra',
+    createdDate: '2026-12-27',
+    accent: '#79e1d0'
   }
 ];
