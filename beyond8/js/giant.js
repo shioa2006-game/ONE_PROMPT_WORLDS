@@ -296,11 +296,13 @@
       ctx.restore();
     };
     // 親指を先に抱き込み、残りの三本は順に曲げていく。
-    finger(-37,-10,14,lerp(51,40,cu),lerp(0.93,0.27,Math.max(cu,pt)),cu,0.24);
+    const lift = i => clamp((h.peel||0)*4.8-i*.91,0,1);
+    finger(-37,-10,14,lerp(51,40,cu)-9*lift(0),lerp(0.93,0.27,Math.max(cu,pt))+.28*lift(0),cu,0.24);
     [[34,21,39,-0.21],[14,26,46,-0.11],[-8,27,47,0.01],[-29,25,44,0.18]].forEach(([x,y,L,a],i)=>{
       const index=i===3, tuck=index?cu*(1-pt):clamp(Math.max(cu*1.28,pt*1.3)-i*0.105,0,1);
-      const len=lerp(L,L*0.44,tuck)+(index?pt*17:0);
-      finger(x,y,i===0?11.5:13,len,a*(1-tuck)*(1-pt),tuck,0.03);
+      // 山の重さが抜けてから、親指、小指、薬指…と順に指先を浮かす。
+      const up=lift(i+1),len=lerp(L,L*0.44,tuck)+(index?pt*17:0);
+      finger(x,y-5*up,i===0?11.5:13,len*(1-.35*up),a*(1-tuck)*(1-pt+up),tuck+.6*up,0.03);
     });
     solid(ctx,q=>blob(q,[[-46,-24],[-28,-44],[28,-45],[45,-20],[45,18],[24,35],[-26,36],[-48,18]]),
       sk,[-48,-46,96,84],{hi:0.42,lo:0.28});
@@ -331,9 +333,9 @@
 
   function drawBack(ctx, g, t) {
     if (g.hidden) return;
-    g.hands.forEach(h => { if (h.reach < (g.noRest ? 0.3 : 0.03)) return; const S = shoulder(g, h), e = elbow(g, h), k = h.reach; limb(ctx, g, S, [lerp(S[0], e[0], k), lerp(S[1], e[1], k)], 104 * g.scale, 92 * g.scale, pal(g, SK)); });
+    g.hands.forEach(h => { if (h.busy || h.reach < (g.noRest ? 0.3 : 0.03)) return; const S = shoulder(g, h), e = elbow(g, h), k = h.reach; limb(ctx, g, S, [lerp(S[0], e[0], k), lerp(S[1], e[1], k)], 104 * g.scale, 92 * g.scale, pal(g, SK)); });
     const v = g.vis; ctx.save();
-    ctx.translate(g.x + (g.strain > 0.1 ? Math.sin(t * 37) * 2.4 * g.strain : 0), g.y - 10 + g.shift + Math.sin(t * 1.15) * (3 + 2 * (1-g.awake)) + g.bob - v.sky * 46);
+    ctx.translate(g.x + (g.strain > 0.1 && !g.reduce ? Math.sin(t * 37) * 2.4 * g.strain : 0), g.y - 10 + g.shift + Math.sin(t * 1.15) * (3 + 2 * (1-g.awake)) + g.bob - v.sky * 46);
     const gs = g.scale * (1 + (g.grow || 0) * 0.16); ctx.scale(gs, gs); ctx.rotate(g.tilt * 0.09);
     if (v.light > 0.02) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const q = ctx.createRadialGradient(0, -10, 60, 0, -10, 400); q.addColorStop(0, `rgba(255,214,130,${0.42 * v.light})`); q.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = q; E(ctx, 0, -10, 400, 400); ctx.fill(); ctx.restore(); }
     head(ctx, g, t); ctx.restore();
@@ -365,7 +367,7 @@
   function drawFront(ctx,g,t) {
     if (g.hidden) return;
     g.hands.forEach(h=>{
-      if(h.reach<0.03)return;
+      if(h.busy||h.reach<0.03)return;
       const S=shoulder(g,h), e=elbow(g,h), k=h.reach, el=[lerp(S[0],e[0],k),lerp(S[1],e[1],k)];
       const sc=1.16*g.scale/0.92;
       const rx=g.x+h.side*318*g.scale;
@@ -384,7 +386,7 @@
       hand(ctx,g,h);ctx.restore();
     });
   }
-  function drawRest(ctx, g, t, ridge) { if (!g.hidden && !g.noRest) g.hands.forEach(h => restFingers(ctx, g, h, t, ridge)); }
+  function drawRest(ctx, g, t, ridge) { if (!g.hidden && !g.noRest) g.hands.forEach(h => { if(!h.busy)restFingers(ctx, g, h, t, ridge); }); }
 
   // 小さくなった山のひと（全身）
   function small(ctx, g, x, y, s, t, o) {
@@ -392,7 +394,14 @@
     ctx.save(); ctx.translate(x, y - Math.abs(Math.sin(t * 3.66)) * 19 * dance); ctx.scale(s, s); ctx.rotate(Math.sin(t * 3.66) * 0.14 * dance + wk * 0.03);
     [-1, 1].forEach(q => solid(ctx, c => E(c, q * 26 + wk * 6 * q, -8 - Math.max(0, q * wk) * 6, 19, 12), mix(sk, pal(g, SKD), 0.3), [-50, -22, 100, 26]));
     const arm = (o.arms || 0) + dance * (0.5 + Math.sin(t * 4.6) * 0.4);
-    [-1, 1].forEach(q => limb(ctx, g, [q * 44, -78], [q * (72 + arm * 6), -46 - arm * 74], 30, 22, sk));
+    [-1, 1].forEach(q => {
+      const x=q*(o.flying?101:72+arm*6),y=-46-arm*(o.flying?45:74);
+      limb(ctx,g,[q*44,-78],[x,y],30,22,sk);
+      if(o.flying){
+        ctx.save();ctx.translate(x,y);ctx.rotate(-q*(1.32+arm*.32));ctx.scale(.28,.28);
+        hand(ctx,g,{side:q,curl:.15,point:0});ctx.restore();
+      }
+    });
     solid(ctx, c => blob(c, [[-50, -12], [-58, -50], [-42, -94], [0, -106], [42, -94], [58, -50], [50, -12], [0, -4]]), sk, [-58, -106, 116, 104]);
     ctx.fillStyle = css(pal(g, MOSS)); for (let i = 0; i < 9; i++) { E(ctx, -48 + i * 12, -30 + (i % 2) * 7 + Math.abs(i - 4) * -2, 12, 10); ctx.fill(); }
     ctx.save(); ctx.translate(0, -146); ctx.scale(0.36, 0.36); ctx.rotate(Math.sin(t * 2.3 + 0.6) * 0.06 * dance + g.tilt * 0.12); head(ctx, g, t); ctx.restore(); ctx.restore();

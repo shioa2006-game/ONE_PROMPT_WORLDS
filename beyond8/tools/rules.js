@@ -6,7 +6,7 @@ for(const file of ['lang','world','valley','journal'])require('../js/'+file+'.js
 const V=Valley, W=World, L=Lang;
 function start(n,carry){
   const w=V.setup(n,carry);
-  for(const [speaker,sentence] of V.stages[n].demo){
+  for(const [speaker,sentence] of V.scene(n).demo){
     const tokens=sentence.split(' ');
     assert(tokens.every(t=>V.words(n).includes(t)));
     V.execute(w,tokens,speaker);
@@ -19,11 +19,21 @@ function test(n,text){
   const ev=V.turn(w,text.split(' '));
   return {w,ev};
 }
+// 終盤では一つの印に複数の願いを含む。達成済みの一部分だけを壊す助言も弾く。
+function checks(w){
+  const a=id=>W.get(w,id).a;
+  if(w.stage===24)return [!a('hut').water,a('snail').water,a('flower').water,
+    a('snail').light,!a('hut').light,!a('flower').light,!a('bird').light];
+  if(w.stage===26)return [W.get(w,'flower').owner==='me',a('me').light,a('flower').light];
+  if(w.stage===27)return [a('me').living,a('giant').living,
+    W.get(w,'me').size>0||W.get(w,'giant').size===0];
+  return V.wishes(w).map(q=>q.ok);
+}
 function support(w){
   const snap=V.copy(w);
   let route='hint';
-  // 峠で仲間を起こす場合も、祭りで三つの願いを直す場合も最大三声。
-  for(let i=0;i<3;i++){
+  const limit=w.stage>=23?6:3;
+  for(let i=0;i<limit;i++){
     const before=V.copy(snap);
     let help=V.advice(snap);
     assert.deepEqual(snap,before);
@@ -32,39 +42,51 @@ function support(w){
       assert.equal(i,0);
       if(w.stage<17)return 'restore';
       assert.match(help.why,/標準/);
-      // 「標準に戻す」は住民の実演を含む同じ時刻の初期状態。
+      // 「標準に戻す」は住民の実演を含む同じ場面の初期状態。
       Object.assign(snap,start(w.stage));
       help=V.advice(snap);
       route='restore';
     }
     assert(help.tokens?.length && help.tokens.length<=9,JSON.stringify([w.stage,help]));
     assert(help.tokens.every(t=>V.words(w.stage).includes(t)));
+    const kept=w.stage>=23?checks(snap):[];
     const ev=V.turn(snap,help.tokens)[0];
     if(w.stage>=17){
       assert(help.clue && help.shape && help.why);
-      assert(ev.gained.length && !ev.lost.length);
+      if(w.stage>=23){
+        const next=checks(snap);
+        assert(kept.every((ok,i)=>!ok||next[i]),JSON.stringify([w.stage,kept,next,help]));
+        assert(ev.targets.some(t=>t.changed));
+        assert(V.status(snap));
+      } else assert(ev.gained.length && !ev.lost.length);
       assert.equal(help.more,!V.won(snap));
-      for(const t of ev.targets.filter(t=>t.changed))assert(help.why.includes(V.names[t.id]));
+      for(const t of ev.targets.filter(t=>t.changed))assert(V.names[t.id]&&help.why.includes(V.names[t.id]),t.id);
     }
     if(V.won(snap))return route;
     assert(help.more);
   }
-  assert.fail('三声で復帰できない '+JSON.stringify(w));
+  assert.fail(limit+'声で復帰できない '+JSON.stringify(w));
 }
 let count=0;
 const festival={done:0,hint:0,restore:0};
-assert.equal(new Set(V.stages.slice(1).map(s=>s.id)).size,22);
-assert.deepEqual(V.stages.slice(17).map(s=>s.id),['S14','S15','S15a','S16','S17','S18']);
-for(let n=1;n<=22;n++){
+const late=Array.from({length:5},()=>({done:0,hint:0,restore:0}));
+assert.equal(new Set(V.stages.slice(1).map(s=>s.id)).size,27);
+assert.deepEqual(V.stages.slice(17).map(s=>s.id),
+  ['S14','S15','S15a','S16','S17','S18','S18a','S18b','S19','S19a','S20']);
+assert.deepEqual(V.chapters.slice(1).map((_,i)=>V.stages.filter(s=>s?.chapter===i+1).length),
+  [3,3,5,5,6,3,2]);
+const followUp={20:'gat tio ra pin',21:'yom bo ra luk',24:'hol lil ra luk',26:'io ra luk'};
+for(let n=1;n<=27;n++){
   const w=start(n);
   assert(!V.won(w));
+  if(n>=23)assert(V.status(w));
   assert.equal(V.words(n).includes('yom'),n>=17);
   assert.equal(V.words(n).includes('pin'),n>=16);
   if(n>=17)assert.equal(new Set(V.words(n)).size,13);
   const main=test(n,V.stages[n].example).w;
-  if(n===20||n===21){
+  if(followUp[n]){
     assert(!V.won(main));
-    const second=n===20?'gat tio ra pin':'yom bo ra luk';
+    const second=followUp[n];
     assert.deepEqual(V.advice(main).tokens,second.split(' '));
     V.turn(main,second.split(' '));
   }
@@ -84,7 +106,8 @@ for(let n=1;n<=22;n++){
       const ev=V.turn(sandbox,tokens)[0];
       assert.deepEqual(ev.targets.map(t=>t.id),ids);
       const result=support(sandbox);
-      if(n>=17)festival[result]++;
+      if(n>=23)late[n-23][result]++;
+      else if(n>=17)festival[result]++;
       count++;
     }
   }
@@ -349,7 +372,167 @@ assert(!Journal.comment(partial,'pin').includes('こもる'));
 Journal.record(partial,spoiled.events[1]);
 assert.match(Journal.comment(partial,'pin'),/こもる/);
 assert.match(Journal.comment(partial,'gat'),/パンと鐘/);
+
+// 終盤の比較。行は場面、列は全体のみ・一条件のみ・二条件のみ。
+// ヌは条件として数えず、複合作用は一手として数える。最短手数の主張ではない。
+const routes=[
+  [23,['ra luk'],['gat ra luk'],['gat tio ra luk']],
+  [24,null,['nu tam ra nu lil','lil ra luk','yom ra lil'],['hol nu tam ra nu lil','hol lil ra luk']],
+  [25,['ra mur'],['gat ra tio'],['gat bo ra tio']],
+  [26,['ra io luk'],['yom ra io','io ra luk'],['yom nu tam ra io','io nu luk ra luk']],
+  [27,['ra nu bo'],['io ra bo'],['bo tam ra nu bo']]
+];
+for(const [n,...paths] of routes)paths.forEach((lines,conditions)=>{
+  if(!lines)return;
+  const {w,events}=sequence(n,lines);
+  assert(V.won(w),lines.join(' / '));
+  for(const e of events)assert.equal(L.parse(e.tokens).np.length,conditions);
+});
+// 全体だけでは小屋と殻のぬれ方を区別できない。最後の「水」への作用は一律に届く。
+for(const line of ['ra luk','ra nu lil','ra nu lil luk','ra lil nu luk']){
+  const {w}=test(24,line);
+  assert.equal(W.get(w,'hut').a.water,W.get(w,'snail').a.water);
+  assert(!V.won(w));
+}
+for(let n=23;n<=27;n++){
+  const w=start(n);
+  for(const [,say] of V.scene(n).demo){
+    V.turn(w,say.split(' '));
+    assert(!V.won(w),'見た声の反復だけで成立 '+n);
+  }
+}
+// 小屋と殻。光を先に渡してから、光を選別に使い直す。
+assert.deepEqual(selected(24,'hol'),['hut','snail']);
+assert.deepEqual(selected(24,'lil'),['flower','hut','snail']);
+assert.deepEqual(selected(24,'hol nu tam'),['hut']);
+const reverse=sequence(24,['hol tam ra luk','hol nu luk ra nu lil']);
+assert(V.won(reverse.w));
+assert.deepEqual(reverse.events.map(e=>e.gained),[['beacon'],['hut']]);
+const soaked=sequence(24,['hol nu tam ra nu lil','ra lil']);
+assert.deepEqual(soaked.events.at(-1).lost,['hut']);
+assert.equal(support(soaked.w),'hint');
+const glare=test(24,'ra luk').w;
+assert(!V.won(glare));
+assert.equal(support(glare),'hint');
+// 「すみか」を増やしても消しても、しずくや命の違いは残る。
+for(const line of ['ra hol','ra nu hol','yom ra hol','tam ra nu hol'])
+  assert.equal(support(test(24,line).w),'hint',line);
+
+// 実演を含む、声を出した当時の所有と位置。後から主人公が花を受け取っても変わらない。
+const voices=Journal.create();
+function hears(w,speaker,line){
+  const e=V.execute(w,line.split(' '),speaker);
+  Journal.record(voices,e);
+  return e.targets.map(t=>t.id);
+}
+const trail=start(23);
+assert.deepEqual(hears(trail,'giant','io'),['giant','lantern']);
+assert.deepEqual(hears(trail,'me','io'),['me']);
+assert.deepEqual(voices.records.map(r=>r.event.speaker),['me','giant']);
+assert(voices.records[1].keep);
+const gift=V.setup(26);
+assert.deepEqual(hears(gift,'giant','yom ra io'),['flower']);
+assert.deepEqual(hears(gift,'giant','io'),['giant','flower']);
+const beforeGift=V.copy(voices.records.slice(0,2));
+assert(!Journal.comment(voices,'io').includes('きみの手へ'));
+assert.deepEqual(hears(gift,'me','io'),['me']);
+assert.deepEqual(hears(gift,'me','yom ra io'),['flower']);
+const handOff=voices.records[0].event.targets[0];
+assert.deepEqual([handOff.before.owner,handOff.after.owner],['giant','me']);
+assert.notEqual(handOff.before.x,handOff.after.x);
+assert.deepEqual(hears(gift,'me','io'),['me','flower']);
+assert.deepEqual(hears(gift,'giant','io'),['giant']);
+assert.deepEqual(voices.records.filter(r=>r.event.stage===26&&r.event.speaker==='giant'&&
+  r.event.targets.some(t=>t.id==='flower')),beforeGift);
+assert.match(Journal.comment(voices,'io'),/ボータムの手から、きみの手へ/);
+hears(gift,'me','io ra luk');
+assert(V.won(gift));
+
+// せなかを支えている間の制約と、八つの解放条件。記憶として持ち越すのは岩山の姿。
+const blocked=test(25,'bo tam ra nu tam tio io nu bo');
+assert(blocked.ev[0].targets[0].cant);
+assert.deepEqual(blocked.w,start(25));
+const release=[
+  ['gat ra tio','風'],['gat ra nu bo','小さ'],['gat ra tam','足'],['gat ra mur','毛'],
+  ['gat ra nu gat','やわらか'],['gat ra yom','根'],['gat ra hol','窓'],['bo tam ra bo','追い越し']
+];
+for(const [line,why] of release){
+  const {w}=test(25,line);
+  assert(V.won(w)&&W.peakFree(w),line);
+  assert(V.after(w).includes(why),line);
+  const memory=W.snap(W.get(w,'peak'));
+  const next=start(26,{memory});
+  assert(next.giantOk);
+  assert.equal(W.get(next,'giant').size,3);
+  assert.equal(support(next),'hint');
+  const dance=start(27,next);
+  assert.deepEqual(dance.memory,memory);
+  assert.notEqual(dance.memory,memory);
+  assert(!V.ending(dance));
+  for(const [line,route] of [['bo tam ra nu bo','A'],['io ra bo','B']]){
+    const fork=V.copy(dance);
+    V.turn(fork,line.split(' '));
+    assert.equal(V.ending(fork),route);
+    assert(V.won(fork));
+  }
+  assert.deepEqual(dance,start(27,{memory}));
+}
+assert.equal(V.ending(test(27,'ra nu bo').w),'A');
+assert.equal(V.ending(test(27,'ra bo').w),'B');
+const tie=sequence(27,['io ra nu tam bo','bo tam ra nu bo']).w;
+assert.equal(V.ending(tie),null);
+assert(W.get(tie,'me').size>0&&W.get(tie,'giant').size===0);
+assert.equal(support(tie),'hint');
+V.turn(tie,['nu','tam','ra','tam']);
+assert.equal(V.ending(tie),'A'); // ふたりの条件が同時に整ったら広場を優先
+
+// あそび野。三つの場所の小さな願いを無視しても、どんな姿でも本編の成立にはならない。
+assert.equal(V.scene(28).chapter,0);
+assert.deepEqual(V.words(28),V.words(27));
+assert.equal(V.areas.length,3);
+const wild=Journal.create(), wildLines=[
+  'ra bo tio luk tam pin mur yom lil','ra bo bo hol gat io','ra nu bo nu bo nu bo nu bo',
+  'ra nu tio nu tam nu mur nu luk','ra nu lil nu gat nu hol nu pin','ra nu io nu yom'
+];
+for(let area=0;area<V.areas.length;area++){
+  const w=start(28,{area}), fresh=V.copy(w);
+  assert(!V.wishFulfilled(w));
+  assert(w.ents.every(e=>V.names[e.id]));
+  const request=['gat ra tam','lil ra tio','gat nu tio ra pin'][area];
+  V.turn(w,request.split(' '));
+  assert(V.wishFulfilled(w)&&!V.won(w));
+  for(let i=0;i<120;i++){
+    const tokens=wildLines[i%wildLines.length].split(' ');
+    const previous=V.copy(w);
+    const [ev]=V.turn(w,tokens);
+    assert(tokens.length<=9&&tokens.every(t=>V.words(28).includes(t)));
+    assert.equal(ev.kind,'act');
+    assert.equal(ev.targets.length,w.ents.length);
+    assert(!V.won(w)&&!V.ending(w)&&!V.wishes(w).length);
+    assert(w.ents.every(e=>Number.isFinite(e.x)&&Number.isFinite(e.y)&&e.size>=-1&&e.size<=4));
+    if(i===0){
+      const selected=V.execute(w,['mur','luk','tio','tam','pin','yom','lil']);
+      assert.equal(selected.targets.length,w.ents.length);
+      assert.equal(W.get(w,'giant').size,4);
+    }
+    if(i===1)assert.equal(W.get(w,'giant').owner,'me');
+    if(i===2)assert.equal(W.get(w,'giant').size,0);
+    if(i===3)assert(!W.get(w,'giant').a.living);
+    // 直前の保存状態から同じ発言を再適用しても一致する。
+    V.turn(previous,tokens);
+    assert.deepEqual(previous,w);
+    Journal.record(wild,ev);
+  }
+  assert.deepEqual(start(28,{area}),fresh);
+}
+assert(wild.records.every(r=>r.event.stage===28));
+assert(voices.records.every(r=>r.event.stage!==28));
+assert(wild.records.filter(r=>!r.keep).length<=80);
+console.log('終盤の条件数別 '+routes.reduce((n,[,...paths])=>n+paths.filter(Boolean).length,0)+
+  '経路、岩山 '+release.length+'通りから両結末へ。あそび野 3 地点 × 120 手、ことば帖 '+Buffer.byteLength(JSON.stringify(wild))+' bytes。');
 const festivalCount=festival.done+festival.hint+festival.restore;
-console.log(count+'通り、22場面、別解・反作用・引き継ぎ・記録の照合を完了');
+console.log(count+'通り、27場面、別解・反作用・引き継ぎ・記録の照合を完了');
 console.log('うち第5章 '+festivalCount+'通り　成立済み '+festival.done+'、助言で復帰 '+festival.hint+
   '、標準復元後に助言で復帰 '+festival.restore+'。別解・順序違い '+alternatives.length+'例、失敗からの直接修正 '+mishaps.length+'例。');
+late.forEach(({done,hint,restore},i)=>console.log(V.scene(23+i).id+' '+(done+hint+restore)+
+  '通り　成立済み '+done+'、助言で復帰 '+hint+'、標準復元後に助言で復帰 '+restore));

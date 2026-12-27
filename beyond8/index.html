@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#163e3c">
   <title>ねえ、ボータム ｜ Beyond8</title>
-  <link rel="stylesheet" href="css/story.css?v=0.3.0">
-  <link rel="stylesheet" href="css/journal.css?v=0.3.0">
+  <link rel="stylesheet" href="css/story.css?v=0.4.0">
+  <link rel="stylesheet" href="css/journal.css?v=0.4.0">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -77,10 +77,18 @@
       <div id="actions"></div>
     </div>
     <button id="titleSound" aria-label="音を切り替える"></button>
-    <span class="version">BEYOND 8　 /　v0.3.0</span>
+    <span class="version">BEYOND 8　 /　v0.4.0</span>
   </section>
   <div id="notice" role="status" hidden></div>
 </main>
+<section id="finale" hidden aria-label="ふたりの物語">
+  <canvas id="pictureBook" aria-label="ボータムときみ"></canvas>
+  <div id="lastTools">
+    <button id="lastMenu" data-icon="menu" aria-label="音と演出の設定" aria-expanded="false" aria-controls="lastOptions"></button>
+    <div id="lastOptions" hidden><button id="lastMute"></button><button id="lastFast">早送り</button><button id="lastStill">動きを減らす</button></div>
+  </div>
+  <div class="verse"><div id="caption" aria-live="polite"></div><button id="turnLeaf"></button></div>
+</section>
 <dialog id="paper">
   <div class="sheet">
     <div class="paperTop"><h2 id="paperTitle"></h2><button id="closePaper" aria-label="閉じる" data-icon="close"></button></div>
@@ -88,15 +96,17 @@
   </div>
 </dialog>
 <div id="rotate">横向きにすると、谷がひろがります。</div>
-<script src="js/lang.js?v=0.3.0"></script>
-<script src="js/world.js?v=0.3.0"></script>
-<script src="js/audio.js?v=0.3.0"></script>
-<script src="js/art.js?v=0.3.0"></script>
-<script src="js/giant.js?v=0.3.0"></script>
-<script src="js/bg.js?v=0.3.0"></script>
-<script src="js/valley.js?v=0.3.0"></script>
-<script src="js/stage.js?v=0.3.0"></script>
-<script src="js/journal.js?v=0.3.0"></script>
-<script src="js/story.js?v=0.3.0"></script>
+<script src="js/lang.js?v=0.4.0"></script>
+<script src="js/world.js?v=0.4.0"></script>
+<script src="js/audio.js?v=0.4.0"></script>
+<script src="js/art.js?v=0.4.0"></script>
+<script src="js/giant.js?v=0.4.0"></script>
+<script src="js/bg.js?v=0.4.0"></script>
+<script src="js/valley.js?v=0.4.0"></script>
+<script src="js/stage.js?v=0.4.0"></script>
+<script src="js/journal.js?v=0.4.0"></script>
+<script src="js/curtain.js?v=0.4.0"></script>
+<script src="js/afterglow.js?v=0.4.0"></script>
+<script src="js/story.js?v=0.4.0"></script>
 </body>
 </html>

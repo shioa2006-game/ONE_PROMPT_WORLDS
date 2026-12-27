@@ -3,6 +3,7 @@
   'use strict';
   const VOW = { a: [780, 1250], i: [300, 2300], u: [340, 950], e: [500, 1850], o: [440, 860] };
   const WHO = {
+    childSong:{m:69,f:1.14,g:.35,type:'triangle',vib:8},
     me: { m: 62, f: 1.06, g: 0.5, type: 'sawtooth', horn: 1 }, kid: { m: 74, f: 1.28, g: 0.34, type: 'triangle' }, girl: { m: 74, f: 1.2, g: 0.32, type: 'sawtooth' }, granny: { m: 62, f: 0.98, g: 0.36, type: 'sawtooth', vib: 9 },
     farmer: { m: 50, f: 0.92, g: 0.5, type: 'sawtooth' }, baker: { m: 62, f: 0.9, g: 0.36, type: 'square' }, gardener: { m: 62, f: 1.12, g: 0.36, type: 'triangle' }, ringer: { m: 50, f: 0.86, g: 0.46, type: 'sawtooth' }, giant: { m: 38, f: 0.66, g: 0.8, type: 'sawtooth' },
   };
@@ -72,6 +73,12 @@
     big() { const t = T(); tone(110, t, 0.5, { type: 'triangle', to: 220, v: 0.26 }); tone(165, t + 0.04, 0.5, { to: 330, v: 0.16 }); tone(73, t, 0.6, { v: 0.3 }); },
     small() { const t = T(); tone(880, t, 0.3, { type: 'triangle', to: 1760, v: 0.13 }); tone(660, t + 0.05, 0.22, { to: 1320, v: 0.08 }); },
     sky() { const t = T(); [62, 69, 74, 78, 81, 86].forEach((m, i) => tone(hz(m), t + i * 0.06, 0.55, { v: 0.09, type: 'triangle' })); noise(t, 0.6, { f: 500, to: 2600, v: 0.07 }); },
+    release() {
+      const t=T();
+      noise(t,1.26,{type:'lowpass',f:445,to:142,v:.29,a:.19});
+      tone(124,t,.92,{type:'triangle',to:71,v:.18,a:.12});
+      [50,57,64,66,78].forEach((n,i)=>tone(hz(n),t+.38+.119*i,2.2,{v:.063,a:.17,rev:.75}));
+    },
     moonfall() {
       const t=T();
       [93,90,85,81,76,74].forEach((m,i)=>tone(hz(m),t+i*.133,1.25,{v:.058,a:.04,rev:.75}));
@@ -115,6 +122,9 @@
   const CH = { D: [50, 57, 62, 66, 69, 74], Bm: [47, 54, 59, 62, 66, 71], G: [43, 50, 59, 62, 67, 71], A: [45, 52, 57, 61, 64, 69], Fm: [42, 54, 57, 61, 66, 69], Em: [40, 52, 55, 59, 64, 67] };
   const PROG = { day: ['D', 'D', 'G', 'D', 'Bm', 'G', 'A', 'A'], dark: ['Bm', 'Bm', 'G', 'D', 'Em', 'Bm', 'G', 'A'], rain: ['Bm', 'G', 'D', 'A', 'Bm', 'G', 'Em', 'A'], feast: ['D', 'G', 'D', 'A', 'Bm', 'G', 'A', 'D'], hush: ['Em', 'Em', 'Bm', 'Bm', 'G', 'G', 'A', 'A'] };
   const TH = {
+    ridge:{p:'hush',den:.16,pad:.82,br:.38,mel:0},
+    whisper:{p:'day',den:.12,pad:.68,br:.4,mel:0},
+    farewell:{p:'feast',den:.27,pad:.8,br:.86,mel:1},
     petals: { p:'day', den:.52, pad:.4, br:1, mel:.36, bass:1, drum:.26 },
     tuning: { p:'feast', den:.27, pad:.38, br:.65, mel:0 },
     moonlight: { p:'hush', den:.21, pad:.86, br:.62, mel:.18 },

@@ -11,6 +11,9 @@ args.add_argument('--url', default=(Path(__file__).resolve().parents[1] / 'index
 args.add_argument('--screens', type=Path)
 args.add_argument('--legacy', type=Path, help='legacy.py で作った旧版セーブ')
 args.add_argument('--festival', action='store_true', help='読了セーブから第5章だけを検査する')
+args.add_argument('--stress',action='store_true',help='あそび野でさらに48手を重ねる')
+args.add_argument('--finish',action='store_true',help='第5章読了からふたつの終幕とあそび野へ')
+args.add_argument('--migration-only',action='store_true')
 args.add_argument('--small', action='store_true')
 args.add_argument('--wide-touch', action='store_true')
 opt = args.parse_args()
@@ -82,10 +85,14 @@ with sync_playwright() as p:
     def migrate():
         data=json.loads(opt.legacy.read_text(encoding='utf-8'))
         last=data['end']['stage']
-        for label,n in [('mid2',2),('mid',6),('mid10',10),('mid14',14),('end',last+1)]:
+        for label,n in [('mid2',2),('mid',6),('mid10',10),('mid14',14),('mid20',20),('mid21',21),('end',last+1)]:
             if label not in data:continue
             old=data[label]
             page.evaluate("v=>localStorage.setItem('beyond8.valley.1',JSON.stringify(v))",old)
+            if last==22 and label=='end':
+                page.reload()
+                assert '第六章から' in page.inner_text('#actions')
+                snap('oldtitle')
             resume()
             ready(n)
             if label=='mid':
@@ -93,7 +100,7 @@ with sync_playwright() as p:
                 click('#audio')
                 click('#audio')
             current=state()
-            assert current['format']==3 and not current['done']
+            assert current['format']==4 and not current['done']
             for field in ['history','mute','gloss','fast','still']+(['previous','line','undo','world'] if label!='end' else []):
                 assert old[field]==current[field],field
             assert all(r in current['book']['records'] for r in old['book']['records'])
@@ -105,7 +112,7 @@ with sync_playwright() as p:
                 click('#undo')
                 assert state()['line']==['gat','ra','luk']
             elif label=='end':
-                assert ('S06' if last==6 else 'S13') in current['cleared'] and current['latest']==last+1
+                assert {6:'S06',16:'S13',22:'S18'}[last] in current['cleared'] and current['latest']==last+1
                 resume()
                 assert state()==current
             print('旧版からの移行',label,'OK',flush=True)
@@ -269,8 +276,220 @@ with sync_playwright() as p:
           return (t[30]-t[0])/30;
         }""")
         print('月の輪の30フレーム平均間隔',round(dt,1),'ms',flush=True)
+    def ending(route,replay=False):
+        def leaf(phase):
+            page.wait_for_selector('#finale[data-phase="'+phase+'"]')
+            page.wait_for_timeout(1300 if state()['fast'] else 2800)
+            snap(route+phase)
+            if phase in ('dance','reply'):sizes(route+phase)
+            click('#turnLeaf')
+        before=state()
+        assert page.is_hidden('#game')
+        leaf('meet')
+        if not replay:
+            click('#lastMenu')
+            click('#lastMute')
+            click('#lastMute')
+            click('#lastStill')
+            click('#lastStill')
+            click('#lastMenu')
+            if route=='A':
+                page.reload()
+                assert 'ふたりの続きへ' in page.inner_text('#actions')
+                click('#actions button')
+        for phase in ['dance','give','read']:leaf(phase)
+        assert page.locator('.letterline').count()==3 and '手紙の読み方' not in page.inner_text('#paper')
+        click('.letterline')
+        snap('threeLines')
+        click('#paper button:text("旅の声と重ねる")')
+        snap('remember')
+        assert page.locator('.remember section').count()==3
+        click('#paper .primary')
+        for phase in ['reply','ribbon','song']:leaf(phase)
+        assert state()['done'] and route in state()['ends'] and not state().get('inFinale')
+        for k in ['book','history','world','line','previous','undo']:
+            assert before[k]==state()[k],k
+        if replay:assert before['ends']==state()['ends']
+        snap('after'+route)
+        click('#paper button:text("手紙を読み返す")')
+        click('#paper button:text("手紙の読み方")')
+        snap('readAgain')
+        click('#paper .primary')
+    def meadow():
+        def field():
+            return page.evaluate("JSON.parse(localStorage.getItem('beyond8.meadow.1'))")
+        before=state()
+        click('#paper .primary')
+        assert field()['world']['stage']==28 and page.locator('.tile').count()==13
+        snap('wild')
+        click('#audio')
+        assert state()['mute']==field()['mute']!=before['mute']
+        click('#audio')
+        assert state()==before
+        click('#examples')
+        click('#paper button:text("この声を写す")')
+        assert field()['line']
+        blow('')
+        assert field()['previous'][0].get('borrowed')
+        click('#undo')
+        clear()
+        blow('gat ra tam')
+        assert field()['encore']['0'] and page.is_hidden('#next')
+        snap('wild-dance')
+        click('#undo')
+        clear()
+        click('#settings')
+        click('#paper button:text("水辺の家")')
+        click('#settings')
+        click('#paper button:text("お願いをしまう")')
+        assert field()['skipped']['1']
+        for t in 'ra bo tio tam luk mur pin lil pin'.split():click('.tile[data-id="'+t+'"]')
+        click('#line .word:last-child')
+        click('.tile[data-id=gat]')
+        assert field()['line']==['ra','bo','tio','tam','luk','mur','pin','lil','gat']
+        snap('edit9')
+        blow('')
+        snap('many')
+        sizes('wild9')
+        assert page.evaluate("""()=>{const el=document.querySelector('#modelWords');
+            return el.scrollWidth<=el.clientWidth+2 && el.scrollHeight<=el.clientHeight+2}""")
+        blow('pin luk ra nu bo nu tio')
+        click('#undo')
+        assert len(field()['line'])==7
+        prior=field()
+        click('#settings')
+        click('#paper button:text("表紙へ戻る")')
+        sizes('cleared')
+        page.reload()
+        click('#actions button:text("あそび野")')
+        assert field()==prior
+        click('#settings')
+        click('#paper button:text("ここを初めに戻す")')
+        assert not field()['undo'] and not field()['line']
+        click('#settings')
+        click('#paper button:text("小さな舞台")')
+        blow('ra pin')
+        snap('concert')
+        if opt.stress:
+            lines=['ra bo tio luk tam pin mur yom lil','ra bo bo hol gat io','ra nu bo nu bo nu bo nu bo',
+                   'ra nu tio nu tam nu mur nu luk','ra nu lil nu gat nu hol nu pin','ra nu io nu yom']
+            for i in range(48):
+                page.evaluate("""words=>{
+                    for(const id of words)document.querySelector('.tile[data-id='+id+']').click();
+                    document.querySelector('#blow').click();
+                }""",lines[i%6].split())
+                page.wait_for_function("!document.querySelector('#hint').disabled")
+                assert field()['previous'][0]['tokens']==lines[i%6].split()
+                if i in (0,24,47):
+                    length,dt=page.evaluate("""async()=>{
+                        let t=[];
+                        for(let n=0;n<=30;n++)t.push(await new Promise(requestAnimationFrame));
+                        return [localStorage.getItem('beyond8.meadow.1').length,(t[30]-t[0])/30];
+                    }""")
+                    print(i+1,'手目 文字数',length,'30フレーム平均間隔',round(dt,1),'ms',flush=True)
+                    snap('load'+str(i+1))
+            assert len(field()['history'])==48 and len(field()['undo'])==20
+            click('#undo')
+            assert len(field()['undo'])==19
+        click('#notes')
+        snap('wildbook')
+        page.keyboard.press('Escape')
+        click('#settings')
+        click('#paper button:text("本編に戻る")')
+        assert before==state()
+        assert len(state()['ends'])==2
+    def summit():
+        if not state()['fast']:
+            click('#settings')
+            click('#paper button:text("早送り")')
+            click('#closePaper')
+        ready(23)
+        snap('shoulder')
+        sizes('shoulder')
+        assert state()['models']['23:0']['speaker']=='giant'
+        click('#examples')
+        snap('deepvoice')
+        click('#closePaper')
+        blow('io')
+        assert state()['previous'][0]['speaker']=='me'
+        blow('gat tio ra luk')
+        next_stage(24)
+        snap('shelter')
+        sizes('shelter')
+        click('#wish .requestTag')
+        snap('listen')
+        click('#closePaper')
+        blow('hol ra nu lil')
+        assert not page.is_visible('#next')
+        snap('tooDry')
+        click('#hint')
+        snap('observe')
+        click('#closePaper')
+        click('#undo')
+        clear()
+        blow('hol nu tam ra nu lil')
+        prior=state()
+        resume()
+        assert prior==state()
+        click('#hint')
+        click('#paper button:text("組み立て方")')
+        assert 'しずく' in page.inner_text('#paper .hinttext')
+        click('#closePaper')
+        blow('hol lil ra luk')
+        click('#hint')
+        assert page.locator('#paper button:text("組み立て方")').count()==0
+        click('#closePaper')
+        next_stage(25)
+        snap('before')
+        sizes('weight')
+        blow('gat bo ra tio')
+        snap('free')
+        assert page.is_visible('#next')
+        if opt.small:
+            click('#undo')
+            clear()
+            blow('bo tam ra bo')
+        next_stage(26)
+        snap('hand')
+        assert state()['models']['26:1']['speaker']=='giant'
+        blow('yom ra io')
+        assert state()['previous'][0]['targets'][0]['before']['owner']=='giant'
+        blow('io ra luk')
+        snap('litHands')
+        next_stage(27)
+        snap('circle')
+        blow('bo tam ra nu bo')
+        assert page.is_visible('#next') and not state().get('inFinale')
+        snap('preview')
+        click('#undo')
+        assert not page.is_visible('#next')
+        blow('')
+        click('#next')
+        ending('A')
+        click('#paper button:text("もう一度誘う")')
+        ready(27)
+        blow('io ra bo')
+        snap('visit')
+        click('#next')
+        ending('B')
+        click('#paper button:text("もう一度見る")')
+        ending('A',True)
+        click('#paper button:text("場面を選ぶ")')
+        page.keyboard.press('Escape')
+        click('#paper button:text("思い出に戻る")')
+        meadow()
+        snap('end')
+        print('両方の終幕とあそび野',browser.version,'保存文字数',page.evaluate("localStorage.getItem('beyond8.valley.1').length"),'例外',errors,flush=True)
     try:
-        if opt.legacy:migrate()
+        if opt.finish:
+            old=json.loads(opt.legacy.read_text(encoding='utf-8'))['end']
+            page.evaluate("v=>localStorage.setItem('beyond8.valley.1',JSON.stringify(v))",old)
+            resume()
+            ready(23)
+            summit()
+            sys.exit(0)
+        if opt.legacy and not opt.finish:migrate()
+        if opt.migration_only:sys.exit(0)
         if opt.festival:
             old=json.loads(opt.legacy.read_text(encoding='utf-8'))['end']
             page.evaluate("v=>localStorage.setItem('beyond8.valley.1',JSON.stringify(v))",old)
@@ -278,7 +497,7 @@ with sync_playwright() as p:
             ready(17)
             festival()
             click('#next')
-            assert state()['done']
+            assert '第六章へ' in page.inner_text('#paper')
             snap('afterword')
             print('第5章完走',browser.version,errors)
             sys.exit(0)
@@ -514,7 +733,9 @@ with sync_playwright() as p:
         festival()
         print('ブラウザ',browser.version,'音声の初期化',page.evaluate('Sound.ready'),'保存文字数',page.evaluate("localStorage.getItem('beyond8.valley.1').length"))
         click('#next')
-        snap('end')
+        click('#paper .primary')
+        ready(23)
+        summit()
         assert state()['done']
         click('#paper button:text("ことば帖")')
         snap('lastbook')
@@ -522,7 +743,7 @@ with sync_playwright() as p:
         click('#paper button:text("場面を選ぶ")')
         click('#paper button:text("大岩の向こう")')
         ready(1)
-        assert state()['latest']==22 and not state()['done']
+        assert state()['latest']==27 and not state()['done']
         print('完走',len(state()['book']['records']),'記録',len(errors),'例外')
     except Exception:
         print(page.url,page.locator('body').inner_text()[:500],errors[:3])

@@ -2,24 +2,27 @@
 (function (root) {
   'use strict';
   const V=Valley, W=World, A=Art, G=Giant, TAU=Math.PI*2;
-  const el=document.getElementById('view'), c=el.getContext('2d',{alpha:false});
+  const el=document.getElementById('view'), c=el.getContext('2d',{alpha:false}), game=document.getElementById('game');
   const clamp=x=>Math.max(0,Math.min(x,1)), smooth=x=>x*x*(3-2*x);
   const lerp=(a,b,t)=>a+(b-a)*t;
   let bg, name, g, w, actors={}, clock=0, t=0, last=0, dt=0, rate=1, reduce=false;
   let cue=null, halos=[], motes=[], talking='', focus='', idle=0, awakeAt=-10, walkOff=0;
   let narrow=[], flight=0, rain=0, welcome=0, cheer=-10;
-  let party=null;
+  let party=null, releaseAt=null, offerAt=null, glowing=1, farPeak=null;
   const tint={
     dusk:['#e58058',.14],stars:['#243255',.28],night:['#243255',.44],
     mist:['#536f94',.22],mill:['#547f83',.08],ford:['#445788',.22],flood:['#374881',.28],
     cottages:['#ee6b66',.14],windows:['#39326e',.34],clifftop:['#e97858',.14],duet:['#352473',.31],
     straw:['#f3ca6b',.08],petal:['#ffbf91',.07],tuning:['#7cbabd',.06],fair:['#f4a24f',.09],
-    sunset:['#dd585b',.23],moonfest:['#31286f',.37]
+    sunset:['#dd585b',.23],moonfest:['#31286f',.37],
+    backtrail:['#213466',.35],nest:['#265872',.29],burden:['#322d61',.28],twinkling:['#433879',.23]
   };
   let width=0, height=0, widthPx=0;
   const get=id=>W.get(w,id);
   const pos = id => {
     const a=actors[id];
+    if(id==='peak')return [a.x-(a.lean||0)*a.h*.51,a.y-a.h*.51];
+    if(id==='giant'&&w.stage>=26)return g.hidden?[g.x,g.y]:[g.x,g.y-g.vis.sky*46];
     return id==='giant'?[g.x,g.y]:id==='river'?[a.x,a.y+27]:[a.x,a.y-a.h*.51];
   };
   function resize(){
@@ -45,7 +48,7 @@
       if(!actors[e.id]||(!e.ghost&&prior&&W.get(prior,e.id)?.ghost)) actors[e.id]=actor(e);
       const a=actors[e.id];
       if(e.owner!==a.owner){
-        a.from=a.x; a.owner=e.owner; a.move=clock;
+        a.from=a.x; a.fromY=a.y; a.owner=e.owner; a.move=clock;
         if(e.owner) a.thread=e.owner;
       }
     }
@@ -59,7 +62,8 @@
       coming:null,signals:[],hurt:-10,delight:-10,muffle:-10,
       reunion:w.stage===22&&V.won(w)?clock-5:null
     }:null;
-    const next=w.stage?V.stages[w.stage].bg:'title';
+    releaseAt=null;offerAt=null;glowing=1;farPeak=null;
+    const next=w.stage?V.scene(w.stage).bg:'title';
     if(next!==name) {
       name=next;
       bg=BG.paint(name,widthPx>1450?1.4:1);
@@ -69,6 +73,9 @@
     if(!w.stage) Object.assign(g,{x:883,y:283,scale:1.02,blush:.82});
     if(w.stage===17||w.stage===21)Object.assign(g,{scale:.875,y:268});
     if(w.stage===22)Object.assign(g,{scale:.84,y:256,look:pos('moon')});
+    if(w.stage>=23)Object.assign(g,{x:get('giant').x,scale:.76,y:240,reduce});
+    if(w.stage===25)Object.assign(g,{scale:.63,look:W.peakFree(w)?pos('me'):pos('peak')});
+    if(w.stage>=26){g.small=+(get('giant').size===0);g.grow=+(get('giant').size>3);g.lightClap=-10;}
     const tone=tint[name];
     if(tone){g.amb=A.hex(tone[0]);g.ambK=tone[1];}
     if(entry) actors.me.x=32;
@@ -79,6 +86,10 @@
         if(e.id==='moon'&&(!e.owner||party.reunion!==null))a.x=640;
         if(party.reunion!==null&&ring[e.id]&&e.a.living)[a.x,a.y]=ring[e.id];
       }
+    }
+    if(w.stage>=23){
+      makeRoom(w.ents.filter(e=>!e.ghost&&e.id!=='giant'));
+      for(const e of w.ents)if(e.id!=='giant'&&!(entry&&e.id==='me'))actors[e.id].x=actors[e.id].mark;
     }
     resize();
   }
@@ -126,10 +137,12 @@
     const before=w;
     const descend=w.stage===22&&get('moon').a.sky&&!W.get(world,'moon').a.sky;
     const reunion=w.stage===22&&!V.won(w)&&V.won(world);
+    const release=w.stage===25&&!W.peakFree(w)&&W.peakFree(world);
     const phrase=Lang.parse(tokens);
     // 作用前の世界だけを照合する。ヌ単独ではまだ前の輪を消さない。
     const showFilter=phrase.np.length>1&&(!phrase.err||phrase.err==='noPred');
-    talking=speaker; focus=speaker; a.mood=''; g.mouth='rest';
+    const reply=speaker==='giant';
+    talking=speaker; focus=reply?'me':speaker; a.mood=''; g.mouth=reply?'o':'rest';
     g.tiltT=pos(speaker)[0]<640?-.47:.47; g.browT=.47;
     const duration=tokens.length>5?.26:.34;
     for(let i=0;i<tokens.length;i++){
@@ -139,8 +152,9 @@
         if(!p.err&&!p.hasRa)narrow=W.match(w,p.np,speaker).map(e=>e.id);
       }
       display(i);
-      g.ear=1;
-      cue={id,x:x+(speaker==='me'?30:0),y:y-13,born:clock,span:duration};
+      if(reply)g.mouth=i%2?'sing':'o';
+      else g.ear=1;
+      cue={id,x:x+(speaker==='me'?30:0),y:reply?y+g.scale*85-10:y-13,born:clock,span:duration,reply};
       Sound.voice(id,speaker,Math.max(.135,duration/rate),{x});
       await wait(duration);
     }
@@ -154,6 +168,15 @@
     const look=kind==='look', act=kind==='act';
     if(look||act) {
       for(const q of targets)lightRing(q.id,look?1.65:1.28);
+      if(reply&&look&&targets.some(q=>q.id==='giant')){
+        // 同じ「イオ」。自分の胸を示してから、持ち物のほうへ目を移す。
+        const h=g.hands[1];
+        h.tx=g.x+67;h.ty=g.y+65;h.x=g.x+246;h.y=380;
+        h.reachT=1;h.pointT=1;h.curlT=.05;h.support=false;
+        g.mouth='smile';g.look=[h.tx,h.ty];focus='';
+        await wait(reduce?.06:.41);
+        h.reachT=0;focus=others[0]?.id||'me';
+      }
       if(w.stage===17&&look&&targets.some(q=>q.id==='scare'))actors.scare.rustle=clock;
       const attended=act&&others.some(q=>q.changed)?others.filter(q=>q.changed):others;
       if(descend){
@@ -161,9 +184,13 @@
         const i=+(actors.moon.x>640);
         hand('moon',false,i);
         g.hands[i].support=true;
+      }else if(w.stage===23||w.stage===24){
+        // 向こう側の手は離せない。岩山を見る前には、いつも同じ手が戻ってくる。
+        const q=attended.find(x=>x.id==='snail')||attended[0];
+        if(q)hand(q.id,look,1);
       }else if(attended.length<=2) {
         attended.sort((u,v)=>pos(u.id)[0]-pos(v.id)[0]).forEach((q,i)=>{
-          hand(q.id,look,attended.length===2?i:+(pos(q.id)[0]>640));
+          hand(q.id,look,attended.length===2?i:+(pos(q.id)[0]>g.x));
         });
       } else if(party&&attended.length===3){
         const row=attended.slice().sort((x,y)=>pos(x.id)[0]-pos(y.id)[0]);
@@ -181,6 +208,8 @@
       if(act){
         for(const h of g.hands) {h.press=1;h.curlT=.7;}
         sync(world);
+        if(release)releaseAt=clock;
+        if(w.stage===26&&(get('flower').owner==='giant')!==(W.get(before,'flower').owner==='giant'))offerAt=clock;
         if(party)festivalResponse(event,before,descend,reunion);
         const first=targets.find(o=>o.changed);
         const p=first?.did[0];
@@ -192,7 +221,7 @@
             (q.before.a.water&&!q.after.a.water||!q.before.a.light&&q.after.a.light))Sound.play('bleat');
           spray(q.id,17,q.after.a.light?'#fff387':q.after.a.fluffy?'#fff7e7':'#ffd363');
         }
-        if(targets.some(o=>o.cant)) {
+        if(targets.some(o=>o.cant)&&!release) {
           g.strainT=1;g.mouth='strain';Sound.play('rumble');await wait(.34);g.strainT=0;
         }
         await wait(.34);
@@ -201,6 +230,26 @@
           pal.hop=clock; pal.mood=V.won(w)?'happy':'o';
         }
         g.mouth=first?'smile':'puzz';
+        if(release){
+          lower();
+          await wait(reduce?.04:.40);
+          Sound.play('release');
+          spray('peak',39,'#fff4b5',1.8);
+          await wait(reduce?.13:1.72);
+          g.look=pos('me');g.blush=1;g.mouth='laugh';
+          actors.me.hop=clock;actors.me.mood='happy';
+          await wait(reduce?.19:1.18);
+        }
+        if(w.stage===26&&first&&targets.some(q=>q.id==='flower'&&q.before.owner==='giant'&&q.after.owner==='me')){
+          g.blush=1;g.look=pos('me');g.mouth='smile';
+          await wait(reduce?.07:.42);spray('flower',18,'#fff4c1');
+          actors.me.hop=clock; actors.me.mood='happy';
+        }
+        if(w.stage===26&&V.won(w)&&!V.won(before)){
+          lower();g.blush=1;g.mouth='laugh';g.look=pos('me');
+          g.lightClap=clock;
+          await wait(reduce?.09:1.03);
+        }
         if(descend){
           // 手のひらで支えた月が石畳へ。低い位置から最後のひと転がりは月に任せる。
           g.mouth='o';
@@ -229,7 +278,7 @@
       g.mouth='puzz';g.tiltT=1;g.browT=1;Sound.play('hm');await wait(.43);
       g.tiltT=-.48;await wait(.15);
     }
-    g.browT=0;g.tiltT=0;focus='';idle=clock+1.6;g.look=pos(speaker);
+    g.browT=0;g.tiltT=0;focus='';idle=clock+1.6;g.look=pos(reply?'me':speaker);
     await wait(targets.some(q=>q.before.owner!==q.after.owner)?.53:.19);
   }
   async function wake(world) {
@@ -350,6 +399,7 @@
     const me=get('me');
     const half=e=>W.SPECIES[e.sp].w*actors[e.id].scale*(W.SPECIES[e.sp].person?.70:.60)+5;
     for(const e of live)actors[e.id].mark=e.x;
+    if(w.stage>=23){arrange(live);return;}
     if(w.stage>=13&&live.some(e=>e.owner==='me')){
       for(const air of [false,true]){
         let edge=me.x+(!!me.a.sky===air?half(me):0);
@@ -378,6 +428,52 @@
       if(!get('bird').a.sky&&!get('baker').owner)actors.baker.mark=Math.max(285,actors.baker.mark);
     }
   }
+  // あそび野の実験は全員が同時に大きくなったり、同じ肩に集まったりする。
+  // 空にいる相手は顔の両脇に。混み合う列だけカメラを引き、判定の座標には触れない。
+  function arrange(live){
+    const small=get('giant').size===0;
+    const pack=(row,l,r)=>{
+      const need=row.reduce((n,a)=>n+a.space,0),fit=Math.min(1,(r-l)/Math.max(need,1));
+      let left=l,right=r;
+      for(const a of row){
+        a.fit=fit;
+        a.mark=Math.max(a.mark,left+a.space*fit*.5);left=a.mark+a.space*fit*.5;
+      }
+      for(let i=row.length-1;i>=0;i--){
+        const a=row[i];
+        a.mark=Math.min(a.mark,right-a.space*fit*.5);right=a.mark-a.space*fit*.5;
+      }
+    };
+    for(const air of [false,true]){
+      const row=[];
+      for(const e of live){
+        if(e.id==='peak'||!!e.a.sky!==air)continue;
+        const a=actors[e.id],s=W.SPECIES[e.sp],z=1.18*(s.person?1.13:e.sp==='rock'?.91:1)*a.scale;
+        a.zoom=Math.min(1,(air?187:259)/(s.h*z));
+        if(w.stage===24&&e.id==='snail'&&V.won(w)&&!air&&!e.owner)a.mark=764;
+        if(w.stage===26&&e.id==='flower'&&e.owner==='giant'&&!air){
+          a.mark=517;
+          if(!small)a.zoom=Math.min(a.zoom,116/(s.h*z));
+        }
+        a.space=(s.w+(s.person?16:0)+a.v.fluffy*23)*a.zoom*z+17;
+        row.push(a);
+      }
+      if(small&&!!get('giant').a.sky===air){
+        Object.assign(actors.giant,{mark:640,space:138});row.push(actors.giant);
+      }
+      row.sort((a,b)=>a.mark-b.mark);
+      if(!air||small)pack(row,5,w.stage===25?724:1275);
+      else if(w.stage===25)pack(row,5,358);
+      else{
+        // 左右の幅に対して片側だけ極端に混み合ったときは、中央の一つを反対へ。
+        let n=row.filter(a=>a.mark<640).length;
+        const size=(l,r)=>row.slice(l,r).reduce((sum,a)=>sum+a.space,0);
+        while(n>1&&size(0,n)>435&&size(n-1)<size(0,n))n--;
+        while(n<row.length-1&&size(n)>435&&size(0,n+1)<size(n))n++;
+        pack(row.slice(0,n),8,442);pack(row.slice(n),838,1272);
+      }
+    }
+  }
   function updateActor(e){
     const a=actors[e.id], k=1-Math.exp(-dt*6.5);
     for(const key of W.ATTRS) a.v[key]=lerp(a.v[key],+e.a[key],k);
@@ -391,7 +487,8 @@
     const dx=x-a.x;
     const moving=a.move?clamp((clock-a.move)/.78):1;
     if(moving<1)a.x=lerp(a.from,x,smooth(moving));
-    else a.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*(walkOff?1980:w.stage===22?(reduce?2200:605):265));
+    else a.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*(walkOff?1980:w.stage===22?(reduce?2200:605):
+      w.stage>=23&&e.id!=='snail'?(reduce?2600:910):265));
     a.seated=seat&&Math.abs(dx)<3;
     if(e.id==='farmer')a.tip=lerp(a.tip||0,+(a.seated||!!walkOff&&W.canWalk(e)),k);
     a.walk=!seat&&Math.abs(dx)>2;
@@ -402,10 +499,18 @@
     a.z=(w.stage===0?1.53:1.18)*(W.SPECIES[e.sp].person?1.13:1)*a.scale;
     if(e.sp==='rock')a.z*=.91;
     if(W.SPECIES[e.sp].fixed)a.z=1.13*Math.pow(a.scale,.57);
+    if(a.zoom)a.z*=a.zoom*a.fit;
     a.h=W.SPECIES[e.sp].h*a.z;
-    const air=e.sp==='river'?72:Math.max(a.h+(e.owner?29:18),e.sy||((e.x>400&&e.x<825)?175:222));
+    const air=e.sp==='river'?72:Math.max(a.h+(w.stage>=23?54:e.owner?29:18),e.sy||((e.x>400&&e.x<825)?175:222));
     const nest=seat?501-115*A.scaleOf(get('rock'))+a.z*9:e.y;
     a.y=lerp(seat?lerp(e.y,nest,clamp(1-Math.abs(dx)/171)):e.y,air,a.v.sky);
+    if(w.stage===26&&e.id==='flower'){
+      // 相手が空へ行ったり、小さくなれば、花は手を離れて石畳に。ひもは残す。
+      const hold=e.owner==='giant'&&get('giant').size>0&&!get('giant').a.sky;
+      a.floor=hold?402:e.homeY;
+      a.y=lerp(a.floor+(hold?Math.sin(t*1.8)*3:0),air,a.v.sky);
+      if(a.move)a.y=lerp(a.fromY,a.y,smooth(moving));
+    }
     if(w.stage===11&&walkOff&&e.id==='me'&&!e.a.sky&&Math.abs(a.x-860)<208){
       const cross=(a.x-652)/416;
       a.y-=Math.sin(cross*Math.PI)*(8+Math.abs(Math.sin(cross*Math.PI*4))*25);
@@ -609,13 +714,18 @@
       const a=actors[e.id],owner=e.owner||a.thread;
       if(!owner||a.v.mine<.03||get(owner).ghost)continue;
       const head=actors[owner],d=Math.sign(a.x-head.x);
-      const x=head.x+d*21*head.z,y=head.y-(27+head.arms*20)*head.z;
+      const gift=owner==='giant'&&w.stage===26&&g.offer>.5;
+      const x=gift?a.x+42:owner==='giant'?g.x+(g.hidden?83*head.z:134)*d:head.x+d*21*head.z,
+        y=gift?a.y+5:owner==='giant'?g.y+(g.hidden?(g.flying?56:77)*head.z:79):head.y-(27+head.arms*20)*head.z;
       const [tx,ty]=A.P[e.sp].top;
       const endX=a.x+tx*a.z,endY=a.y+(ty-(A.P[e.sp].person||e.sp==='bird'?14:3))*a.z;
       const bend=Math.abs(x-endX)*.26+8*Math.sin(t*2);
       const path=u=>[lerp(x,endX,u)-d*4*u*(1-u)*bend,lerp(y,endY,u)+u*(1-u)*bend*1.45];
       const color=A.ownerColor(owner);
-      c.save();c.globalAlpha*=a.v.mine;c.lineCap='round';
+      // 広い野で一度にたくさん呼んだとき、長い紐は引っ込めても結び目は残す。
+      const distance=Math.abs(endX-x);
+      if(w.stage>=23&&distance>425)continue;
+      c.save();c.globalAlpha*=a.v.mine*(w.stage>=23?clamp((425-distance)/155):1);c.lineCap='round';
       c.beginPath();c.moveTo(x,y);c.quadraticCurveTo((x+endX)/2-d*2*bend,(y+endY)/2+bend*.725,endX,endY);
       c.strokeStyle='#ffedb6';c.lineWidth=7;c.stroke();
       c.strokeStyle=color;c.lineWidth=4;c.stroke();
@@ -662,7 +772,7 @@
       flood:rain,flow:flow*(1-v.sky),sub:rain*flow*clamp(1-Math.max(0,a.scale-1)*2)*(1-v.sky),
       tail:Math.max(0,(743-a.y)/z-84),baggage:w.stage===12?clamp((a.scale-1)*2):0,
       stage:w.stage,still:reduce,dance:a.dance||0,hush:a.hush||0,shadow:a.shadow||0,fete:gathered(),
-      noGlow:party&&party.lightScale<.74&&e.id!=='moon'&&e.id!=='tree',
+      noGlow:glowing<.74||party&&party.lightScale<.74&&e.id!=='moon'&&e.id!=='tree',
       mood:a.mood,ground:Math.max(0,((a.floor??e.y)-a.y)/z),tilt:a.mood==='o'?.12:0});
     c.restore();
     if(a.mood==='o'&&e.a.living&&!reduce){
@@ -678,8 +788,9 @@
   function circle(id,age,filter=false){
     const [x,y]=pos(id), e=get(id), a=actors[id], giant=id==='giant';
     const ex=reduce?0:Math.sin(age*3)*13;
-    const rx=giant?214:Math.max(47,W.SPECIES[e.sp].w*.56*a.z)+ex;
-    const ry=giant?175:Math.max(35,(id==='river'?58:a.h*.65))+ex;
+    const radius=g.flying?121:g.hidden?64:232*g.scale;
+    const rx=giant?radius:id==='peak'?a.h*.5:Math.max(47,W.SPECIES[e.sp].w*.56*a.z)+ex;
+    const ry=giant?(g.flying?137:g.hidden?83:190*g.scale):Math.max(35,(id==='river'?58:a.h*(id==='peak'?.51:.65)))+ex;
     c.save();
     c.globalAlpha=clamp((1-age)*3);
     c.setLineDash(filter?[5,6]:[12,9]); c.lineDashOffset=-age*40;
@@ -700,8 +811,14 @@
       star(m.x+m.vx*d,m.y+m.vy*d+60*d*d,m.r*(1-d/m.span),m.color,d*3);
     }
     if(cue){
-      const {x,y,born,span,id}=cue,p=clamp((clock-born)/span), side=Math.sign(x-g.x);
-      const path=u=>[lerp(x,g.x+side*205,u),lerp(y,g.y,u)-Math.sin(u*3.14)*120];
+      const {x,y,born,span,id,reply}=cue,p=clamp((clock-born)/span), side=Math.sign(x-g.x);
+      const to=reply?pos('me'):[g.x+side*(g.hidden?45:g.scale*222),g.y];
+      const path=u=>[lerp(x,to[0],u),lerp(y,to[1],u)-Math.sin(u*3.14)*120];
+      if(reply){
+        c.save();c.lineWidth=4;c.strokeStyle='#9fffe6';c.globalAlpha=1-p;
+        for(let r=22;r<75;r+=24){c.beginPath();c.arc(x,y,r+p*53,2.35,3.48);c.stroke();}
+        c.restore();
+      }
       c.save();c.lineWidth=6;c.lineCap='round'; c.beginPath();
       const end=path(p);
       for(const [q,v] of wordCurve(id,1.4)){
@@ -795,10 +912,200 @@
       g.look=pos('me');
     }
   }
-  const speakerColor=id=>id==='me'?'#ffb248':id==='granny'?'#edc8fa':'#fff3a9';
+  // いつもは丘の下に隠れている肘から手のひらまで。手首の付け根までをつなぐ。
+  function openArm(side,shoulder,elbow,palm,angle,z,curl,peel=0,point=0){
+    const [x,y]=palm, wrist=[x+Math.sin(angle)*31*z,y-Math.cos(angle)*31*z];
+    const skin=G.pal(g,G.SK);
+    G.limb(c,g,shoulder,elbow,100*z,80*z,skin);
+    G.limb(c,g,elbow,wrist,81*z,66*z,skin);
+    c.save();c.translate(x,y);c.rotate(angle);c.scale(z,z);
+    G.hand(c,g,{side,curl,peel,point});c.restore();
+  }
+  // 第六章。力をかけていた手がほどけてから、目と手が初めて離れる。
+  function posture(){
+    const a=actors.peak,free=W.peakFree(w);
+    if(!free)releaseAt=null;
+    const age=free?(reduce||releaseAt===null?10:clock-releaseAt):0;
+    const ease=(delay,length)=>smooth(clamp((age-delay)/length));
+    const roll=ease(.22,1.57),letGo=ease(.84,1.09),stretch=ease(1.93,.81)-ease(2.86,.92);
+    const breath=ease(1.03,.55)-ease(1.6,.73);
+    const tremble=reduce?0:Math.sin(t*1.46)*(1-roll)*3.7;
+    // どの方法で離れたかは、岩山の姿そのものと、二人の間に開いた隙間に残す。
+    a.lean=.58*(1-roll);
+    a.x=950+101*roll+tremble;
+    a.z=Math.min(1.05,.965*a.scale)*(1-.29*a.v.sky);
+    a.y=493-151*a.v.sky+(reduce?0:a.v.sky*Math.sin(t*2)*8);
+    a.h=a.z*420;
+    g.x=545-41*letGo;
+    g.y=263-47*letGo-16*stretch+24*breath+tremble;
+    g.scale=.63+letGo*.065;
+    g.grow=clamp((actors.giant.scale-1)/.60);
+    g.y+=36*g.grow;
+    g.moonlight=.4+.42*letGo;
+    g.noRest=true;
+    g.hands[0].busy=g.hands[1].busy=true;
+    g.awake=1-breath;
+    if(!free&&!focus){
+      g.tiltT=.81;g.browT=-.52;g.mouth='flat';
+      if(clock-welcome<2.4)g.look=clock-welcome<1.5?[724,142]:pos('me');
+    }else if(free&&age<3.7){
+      g.tiltT=lerp(.81,-.39,letGo);
+      g.look=age<.87?pos('peak'):age<2.57?[833,336-stretch*207]:pos('me');
+      g.mouth=age<1.92?'o':age<2.48?'smile':'laugh';
+      g.browT=.83;g.blush=1;
+    }else if(!focus)g.tiltT=0;
+    g.relief={age,roll,letGo,stretch,breath,peel:ease(.12,1.05)*(1-ease(1.52,.58))};
+  }
+  function mountain(){
+    const a=actors.peak,{roll}=g.relief;
+    glow(741,234,310,.09+roll*.36,'162,220,255');
+    const x=a.x;
+    ellipse(x,490,183*a.z,16,'#231c475e');
+    c.save();c.transform(a.z,0,a.z*a.lean,a.z,x,a.y);
+    A.draw(c,'peak',a.v,t,{lean:a.lean,ground:(510-a.y)/a.z,blink:a.blink,look:-1,seed:a.seed,still:reduce});
+    c.restore();
+    if(!reduce&&roll>0){
+      for(let i=0;i<32;i++){
+        const q=(A.hash(i+40)+t*.23)%1,r=roll*4*Math.sin(q*Math.PI);
+        star(718+A.hash(i)*173+17*Math.sin(t+3*i),430-q*350,r,'#fff4be',i+t);
+      }
+    }
+  }
+  function shoulders(){
+    if(g.hidden||g.vis.sky>.96)return;
+    const burden=w.stage===25,back=burden?(1-g.relief.letGo):0;
+    c.save();c.translate(g.x,g.y+97);c.scale(g.scale*1.43*(1+.17*g.grow),1);
+    c.globalAlpha=1-g.vis.sky;
+    A.solid(c,q=>A.blob(q,[[-228,184],[-236,54],[-188,17],[-88,-18],[88,-18],[190,-3-78*back],[232,24],[234,202]]),
+      G.pal(g,G.SK),[-236,-78,470,289],{hi:.12,lo:.47});
+    for(let i=0;i<17;i++){
+      const x=-192+i*24,y=29+Math.cos(i*.7)*7-6*back*Math.max(0,i-8),r=20+A.hash(i+342)*10;
+      const green=G.pal(g,A.mix(G.MOSSD,G.MOSS,.2+.68*A.hash(i+867)));
+      A.solid(c,q=>A.E(q,x,y,r,17+A.hash(i+48)*6),green,[x-r,y-22,r*2,44]);
+      for(let n=0;n<5;n++)ellipse(x-11+18*A.hash(n*67+i),y-13+12*A.hash(341+i*n),3.8,2.5,'#e5e68866');
+    }
+    c.restore();
+  }
+  function unburden(){
+    const {age,letGo,stretch,peel,breath}=g.relief;
+    const leaf=reduce?0:Math.sin(t*1.74)*5;
+    const right=g.hands[1],left=g.hands[0];
+    // 確かめる間は掌を自分に向け、伸ばした後は小さな友達に向けて開く。
+    const inspect=Math.sin(Math.PI*clamp((age-1.08)/1.69));
+    const px=lerp(754,770,letGo)+stretch*54-inspect*26, py=lerp(249,352+leaf,letGo)-stretch*202-inspect*44;
+    const x=g.x,y=g.y;
+    const reach=right.reach*(age===0?1:0);
+    openArm(1,[x+125,y+116],[x+162+36*letGo,y+145-stretch*57],[px-7*reach,py-22*reach],
+      lerp(-2.22,-2.57,letGo)+inspect*.54-stretch*.5,.94,.12*letGo,peel,reach*right.point);
+    const k=left.reach,dx=clamp((160-left.tx)/90);
+    openArm(-1,[x-95,y+121],[x-184,y+129-stretch*61],
+      [lerp(x-264-50*stretch,left.tx+45+dx*31,k),lerp(322-leaf-stretch*155,Math.max(103,left.ty),k)],
+      lerp(.92+1.29*letGo+.71*stretch,.57,k),.85,.12*(1-stretch),0,left.point*k);
+    if(breath>.01){
+      c.save();c.globalAlpha=.39*breath;
+      for(let i=0;i<4;i++)ellipse(x-58-i*17,y+58-9*i,22-i*3,10-i,'#ebffff');
+      c.restore();
+    }
+  }
+  function freeGiant(){
+    if(w.stage<23)return;
+    g.reduce=reduce;
+    if(w.stage===25){posture();return;}
+    g.grow=clamp((actors.giant.scale-1)/.60);
+    g.moonlight=actors.moon?actors.moon.v.light*.61:0;
+    if(w.stage===23||w.stage===24){
+      g.hands[0].busy=true;
+      const weight=reduce?0:Math.pow(Math.max(0,Math.sin(t*1.15)),4);
+      g.bob+=weight*10;
+      if(!focus&&clock-cheer>1.5){g.browT=-weight*.42;g.tiltT=.36+weight*.46;}
+      if(w.stage===23)g.moonlight=actors.lantern.v.light;
+      return;
+    }
+    const a=actors.giant;
+    g.small=lerp(g.small,+(get('giant').size===0),1-Math.exp(-dt*7));
+    g.hidden=g.small>.68;
+    const f=1-smooth(clamp((g.small-.68)/.32));
+    // 風景の奥から広場へ。小さくなる途中でも選択の輪と声は顔に追従する。
+    g.scale=(.81-.06*g.grow-.15*g.vis.sky)*(1-g.small*.84);
+    g.x=lerp(640,a.mark||640,g.small);
+    g.y=lerp(248+12*g.grow,362-155*g.vis.sky,g.small);
+    g.noRest=g.vis.sky>.48;
+    a.z=(.65+.24*f)*(a.fit||1);
+    a.y=494-177*g.vis.sky;
+    g.flying=!g.hidden&&g.vis.sky>.45;
+    if(g.flying){
+      g.hidden=true;
+      a.z=(1.31+.13*g.grow)*(1-g.small*.70);
+      a.y=379+(reduce?0:Math.sin(t*1.8)*10);
+    }
+    if(g.hidden)g.y=a.y-142*a.z;
+    a.x=g.x;
+    const e=get('flower');
+    g.offer=w.stage===26&&!g.hidden&&e?
+      (e.owner==='giant'?1:0)+(offerAt===null?0:(e.owner==='giant'?-1:1)*(1-smooth(clamp((clock-offerAt)/.76)))):0;
+    g.offer*=1-(actors.flower?.v.sky||0);
+    for(const h of g.hands)h.busy=g.offer>.02||clock-g.lightClap<1.05;
+    if(g.offer>.3&&!focus){g.look=pos((clock-welcome)%4<2?'me':'flower');g.mouth='smile';}
+    if(g.vis.sky>.05&&!reduce)g.bob+=g.vis.sky*Math.sin(t*1.71)*11;
+    if(w.stage===27&&!reduce){
+      g.tap=g.vis.living;
+      g.bob+=g.vis.living*3.2*Math.sin(t*7.33);
+    }
+  }
+  function offering(){
+    const a=actors.flower,k=g.offer;
+    if(g.hidden)return;
+    const age=clock-g.lightClap;
+    if(age<1.05){
+      const show=reduce?.76:Math.sin(Math.PI*age/1.05);
+      const out=reduce?.5:Math.cos(age*TAU*2)*.5+.5;
+      for(const s of [-1,1]){
+        const x=g.x+lerp(248,38+80*out,show)*s,y=409-show*35;
+        openArm(s,[g.x+168*s,378],[g.x+253*s,398],[x,y],s*(1.67+.67*out),.82,.25);
+        glow(x,y,145,.65*show);
+      }
+      star(g.x,373,24*show,'#fff1ac',t);
+      return;
+    }
+    if(k<.02)return;
+    for(const s of [-1,1]){
+      const x=lerp(g.x+236*s,a.x+46*s,k),y=lerp(385,a.y+3,k);
+      openArm(s,[g.x+155*s,371],[g.x+238*s,394],[x,y],(2.08+.24*k)*s,.83,.36);
+    }
+    glow(a.x,a.y-50,106,k*.32,'255,213,103');
+  }
+  function littleFriend(){
+    const a=actors.giant;
+    ellipse(a.x,491,74*a.z,10,'#32264c4d');
+    if(g.vis.light>.02)glow(g.x,g.y,149,.65*g.vis.light);
+    G.small(c,g,a.x,a.y,a.z,t,{flying:g.flying,arms:g.vis.living*clamp(g.hands[0].reach+g.hands[1].reach+(g.flying?.54:.19)),
+      dance:reduce?0:g.vis.sound*g.vis.living*.74});
+  }
+  function distantPeak(){
+    const p=w.memory;
+    if(!p)return;
+    // 遠景は解放時のスケッチを一枚だけ使い、地面にいる場合は麓を夕霧に沈める。
+    if(!farPeak){
+      farPeak=document.createElement('canvas');farPeak.width=240;farPeak.height=280;
+      const pen=farPeak.getContext('2d');
+      pen.setTransform(.5,0,0,.5,120,254);
+      A.draw(pen,'peak',A.visOf(p),0,{seed:4,still:true,noFx:true,look:-1});
+      if(!p.a.sky){
+        pen.globalCompositeOperation='destination-in';
+        const fog=pen.createLinearGradient(0,-188,0,1);
+        fog.addColorStop(0,'#fff');fog.addColorStop(1,'#fff0');
+        pen.fillStyle=fog;pen.fillRect(-240,-508,480,560);
+      }
+    }
+    c.save();c.translate(924,p.a.sky?186+6*Math.sin(t):307);
+    const z=.30*Math.sqrt(A.scaleOf(p));c.scale(z,z);c.globalAlpha=.62;
+    c.drawImage(farPeak,-240,-508,480,560);
+    c.restore();
+  }
+  const speakerColor=id=>id==='me'?'#ffb248':id==='granny'?'#edc8fa':id==='giant'?'#acffdf':'#fff3a9';
   function frame(now) {
     requestAnimationFrame(frame);
-    if(!g||!width||document.hidden){last=now;return;}
+    if(!g||!width||document.hidden||game?.hidden){last=now;return;}
     const raw=Math.min(.09,(now-last)/1000);
     if(raw<.013)return;
     last=now;dt=raw*rate;clock+=dt;t+=reduce?raw*.12:raw;
@@ -818,12 +1125,22 @@
     }
     g.grow=get('giant').size-3;
     friendship();
+    freeGiant();
     G.update(g,dt);
     const h=el.height, target=Math.max(540,Math.min(720,h/widthPx*1280));
     c.setTransform(widthPx/1280,0,0,h/target,0,0);
     c.drawImage(bg.back,0,0,1280,720); BG.wind(c,name,t,false,w);sky();
+    if(w.stage===26||w.stage===27)distantPeak();
+    if(w.stage>=23)shoulders();
     G.drawBack(c,g,t);duet(); c.drawImage(bg.front,0,0,1280,720); BG.wind(c,name,t,true,w);
     G.drawRest(c,g,t,bg.ridge);
+    if(w.stage>=23){
+      glowing=2.6/Math.max(2.6,live.reduce((sum,e)=>sum+actors[e.id].v.light,0));
+      if(w.stage===25){mountain();unburden();}
+      if(w.stage===26)offering();
+      if(g.flying)littleFriend();
+      G.drawFront(c,g,t);
+    }
     if(party){
       // 大勢が立つ広場。鐘を握った手で変化が隠れたり、全員の光で画面が白く飛んだりしないように。
       G.drawFront(c,g,t);
@@ -831,9 +1148,10 @@
     }
     if(w.stage===5||w.stage===6) {c.fillStyle=w.stage===6?'#131a4229':'#26174418';c.fillRect(0,0,1280,720);}
     for(const e of live) {
+      if(e.id==='peak')continue;
       const a=actors[e.id], [x,y]=pos(e.id);
       if(a.v.light>.02) {
-        const power=a.v.light*(party?party.lightScale:1);
+        const power=a.v.light*(party?party.lightScale:glowing);
         glow(x,y,175*a.scale,.54*power);
         glow(x,487,250*a.scale,.37*power);
       }
@@ -844,8 +1162,9 @@
     }
     road();if(party)festivalSet();threads(live);
     const zIndex=e=>(actors[e.id].floor??e.y)+(e.id==='me'&&walkOff?150:actors[e.id].seated?120:e.id==='snail'&&e.owner==='me'?-5:0);
-    for(const e of live.sort((a,b)=>zIndex(a)-zIndex(b)))drawActor(e);
-    if(!party)G.drawFront(c,g,t);
+    for(const e of live.sort((a,b)=>zIndex(a)-zIndex(b)))if(e.id!=='peak')drawActor(e);
+    if(g.hidden&&!g.flying)littleFriend();
+    if(!party&&w.stage<23)G.drawFront(c,g,t);
     downpour();effects();
   }
   requestAnimationFrame(frame);

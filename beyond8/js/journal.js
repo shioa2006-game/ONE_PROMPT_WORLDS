@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  const { names, stages } = root.Valley;
+  const { names, scene } = root.Valley;
 
   // 左で選ぶ性質、右で贈る性質、取り去ったときの姿、札の短い説明。
   const words = {
@@ -85,7 +85,7 @@
     if (np.length === 2) {
       const pair = np.map(c => c.w).sort().join(' ');
       const shape = np.map(c => (c.neg ? '-' : '') + c.w).sort().join(' ');
-      if (['mur tio','bo tam','hol tam','bo yom','gat tio','luk tio'].includes(pair)) {
+      if (['mur tio','bo tam','hol tam','bo yom','gat tio','luk tio','hol lil','bo gat'].includes(pair)) {
         for (const c of np) add(c.w, 'signs', shape);
       }
       if (np.some(c=>c.neg)) add('nu', 'signs', 'left');
@@ -199,6 +199,9 @@
       if (pred.length !== 1 || pred[0].w !== 'io' || pred[0].neg) return [];
       return e.targets.filter(t => changedOwner(t) && t.after.owner === e.speaker);
     });
+    if(owners.some(e=>e.speaker==='giant'&&e.targets.some(t=>t.id==='flower'&&owns(e,t)))&&
+       moved.some(t=>t.id==='flower'&&t.before.owner==='giant'&&t.after.owner==='me'))
+      return ['自分と物','同じ花がボータムの手から、きみの手へ。イオは話す人と、その人のもの。'];
     if (speakers.size > 1 && owners.length) {
       return ['自分と物', '話す人と、その人のものを指す。' + (moved.length ? 'ラの後ろでは、自分のものにできる。' : '')];
     }
@@ -541,7 +544,7 @@
       const meta = make(sheet, 'div', 'meta');
       const author = make(meta, 'strong', 'speaker', source(event));
       if (event.speaker !== 'me') author.classList.add('jr-other');
-      make(meta, 'span', 'stage', stages[event.stage].name);
+      make(meta, 'span', 'stage', scene(event.stage).name);
       const phrase = make(sheet, 'div', 'phrase');
       let pair;
       for (const w of event.tokens) {
@@ -578,7 +581,7 @@
           save();
           sheet.focus({ preventScroll: true });
         });
-        make(row, 'span', 'origin', stages[e.stage].name + '　' + source(e));
+        make(row, 'span', 'origin', scene(e.stage).name + '　' + source(e));
         make(row, 'strong', 'left', Lang.kana(words));
         make(row, 'span', 'targets', targets);
       }

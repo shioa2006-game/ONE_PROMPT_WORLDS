@@ -823,14 +823,70 @@
     draw(ctx, k) {
       const st = k.v.stone, w = (1 - st), wob = Math.sin(k.t * 4) * 9 * w;
       const pts = peakPts.map(([x, y]) => [x * (1 + w * 0.08) - wob * (y / 420), y * (1 - w * 0.16)]);
-      solid(ctx, c => { blob(c, pts); }, k.col(mix(C.pudding, hex('#8a8090'), st)), [-176, -424, 352, 430], {
+      solid(ctx, c => { blob(c, pts); }, k.col(mix(C.pudding, hex('#796e85'), st)), [-176, -424, 352, 430], {
         lo: 0.4, inner(c) {
           c.globalAlpha = 0.8 * st + 0.12; c.fillStyle = css(k.col(mix(hex('#8a8090'), [255, 246, 232], 0.3))); c.beginPath(); c.moveTo(-150, -100); c.lineTo(-90, -290); c.lineTo(-10, -430); c.lineTo(-24, -300); c.lineTo(-70, -200); c.lineTo(-84, -80); c.closePath(); c.fill();
           c.fillStyle = css(k.col(mix(hex('#8a8090'), [50, 40, 80], 0.34))); c.beginPath(); c.moveTo(40, -420); c.lineTo(200, -100); c.lineTo(200, 10); c.lineTo(70, 10); c.lineTo(96, -140); c.lineTo(40, -260); c.closePath(); c.fill();
           c.globalAlpha = 1; c.strokeStyle = css(k.col(hex('#5b5266')), 0.5 * st); c.lineWidth = 4; [[-60, -260, -30, -200, -46, -150], [20, -330, 36, -270, 14, -220], [-20, -110, 10, -80, 0, -30]].forEach(q => { c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(q[2], q[3]); c.lineTo(q[4], q[5]); c.stroke(); });
           c.fillStyle = css(k.col(hex('#f2f0ee')), 0.9 * st); c.beginPath(); c.moveTo(-60, -350); c.lineTo(-30, -372); c.lineTo(-10, -350); c.lineTo(14, -378); c.lineTo(34, -352); c.lineTo(60, -366); c.lineTo(30, -440); c.lineTo(-20, -440); c.closePath(); c.fill();
+          // 月を向いた岩角にだけ、青白い縁が走る。地層と棚の上の木立で高さを見せる。
+          c.save(); c.globalAlpha*=st;
+          for(let j=0;j<9;j++){
+            const y=-343+j*41,x=hash(j+35)*52-33;
+            const band=[[-180,y+4],[x-76,y+13],[x-15,y+8],[x+24,y-5],[x+73,y+16],[181,y+21]];
+            c.fillStyle=j%2?'#332e513b':'#e9c4aa1b';
+            blob(c,band.concat([[195,y+39],[70,y+36],[x+10,y+21],[-55,y+43],[-195,y+41]]));c.fill();
+            line(c,'#39294459',2.7,band);
+            line(c,'#ffeac147',3,band.slice(0,4).map(([u,v])=>[u,v+3]));
+          }
+          for(let i=0;i<125;i++){
+            const x=hash(i*5.5)*330-165,y=-358+hash(i*13.8)*354;
+            dab(c,x,y,2+hash(i+117)*7,1+hash(i+1)*2,i%3?'#52485d4f':'#e8eaff50',-.2+i%3*.19);
+          }
+          for(const [x,y,s] of [[23,-295,.72],[-73,-126,.96],[72,-78,1.3],[18,-23,1.1]]){
+            c.save(); c.translate(x,y); c.scale(s,s);
+            line(c,'#433651',9,[[-37,0],[-4,4],[24,2],[38,-2]]);
+            line(c,'#86a288',6,[[-30,-1],[0,1],[33,-2]]);
+            for(let i=-1;i<2;i++){
+              c.save();c.translate(i*17,-1);c.transform(1,0,-(k.lean||0),1,0,0);
+              const h=i?27:41;
+              line(c,'#3c3041',3,[[0,1],[0,-h+5]]);
+              for(let j=0;j<3;j++){
+                const v=-h+7*j,r=6+j*2;
+                c.fillStyle=['#426468','#355064','#254757'][j];blob(c,[[0,v],[r,v+15],[-r,v+15]]);c.fill();
+                line(c,'#95bbab',2,[[-r,v+14],[-2,v+5]]);
+              }
+              c.restore();
+            } c.restore();
+          }
+          line(c,'#e2f7ff9b',11,peakPts.slice(0,7));
+          line(c,'#4e436b99',11,peakPts.slice(6));
+          c.restore();
+          if(w>.02){
+            c.save();c.globalAlpha*=w;
+            for(let i=0;i<6;i++){
+              const y=-322+i*50,dx=Math.sin(i+k.t*.8)*14;
+              line(c,'#d47b502e',13,[[-170,y+12],[-44+dx,y+6],[34,y-13],[114,y-7],[194,y+8]]);
+              line(c,'#fff0a642',6,[[-170,y+6],[-44+dx,y],[34,y-19],[114,y-13],[194,y+2]]);
+            }
+            c.restore();
+          }
         },
       });
+      if(k.v.plant>.02){
+        // 岩肌を割って伸びた根が、足元の地面を自分でつかむ。
+        ctx.save(); ctx.globalAlpha*=k.v.plant;
+        for(const d of [-1,1])for(let j=0;j<3;j++){
+          const x=(40+j*42)*d;
+          const pts=[[x-d*16,-72+j*13],[x,-27-j*4],[x+7*d,-8],[x+39*d,4],[x+65*d,8]];
+          line(ctx,'#473044',15,pts);
+          line(ctx,'#8c6749',9,pts.map(([u,v])=>[u-1,v-3]));
+          line(ctx,'#d5aa6d',3,pts.slice(0,4).map(([u,v])=>[u-3,v-4]));
+          dab(ctx,x-d*14,-66+j*13,15,8,'#78b172',d*.34);
+          dab(ctx,x-d*6,-58+j*13,9,5,'#9ab465',-d*.66);
+        }
+        ctx.restore();
+      }
     },
   };
 
@@ -935,12 +991,14 @@
       line(c,css(color('#794036')),4.5,[[-10,-43],[2,-26],[15,-16]]);
       c.save();c.translate(-17,-18);c.rotate(0.19*step+Math.sin(t*1.6)*0.1);
       shape([[-9,-7],[7,-9],[10,5],[-8,6]],css(color('#8c4c32')));
-      shape([[-8,-9],[7,-12],[8,-4],[-6,-2]],'#fff4d9');
-      line(c,'#a48989',1,[[-7,-9],[0,-5],[6,-11]]);
+      if(!k.noHands){
+        shape([[-8,-9],[7,-12],[8,-4],[-6,-2]],'#fff4d9');
+        line(c,'#a48989',1,[[-7,-9],[0,-5],[6,-11]]);
+      }
       shape([[-9,-6],[9,-6],[7,1],[-9,1]],css(color('#ba7437')));
       dab(c,0,0,2,2,'#f6c658');c.restore();
     }
-    [-1,1].forEach(s=>{
+    if(!k.noHands)[-1,1].forEach(s=>{
       const wave=lift>0.3?Math.sin(t*11+s)*3:0;
       if(red && s===1) {
         line(c,css(shade),9,[[13,-38],[17,-30-blow*12],[3+blow*7,-21-blow*27]]);
@@ -1075,7 +1133,7 @@
       for(let i=0;i<5;i++) dab(c,-9+i*12,-7-2*(i%2),1.8,2.2,'#dbc9ec',0.5);
       c.restore();
     }
-    if(red) horn(c,blow,k);
+    if(red&&!k.noHands) horn(c,blow,k);
     c.restore();
   }
   const PEOPLE = {
@@ -1164,7 +1222,7 @@
   /* ---- 一つのものを、いまの性質で描く ----
      v：性質の強さ（0〜1）、o：向き・瞬き・地面までの距離など */
   const NAT = {};
-  const ownerColor = owner => owner==='kid'?'#efaa25':'#df3937';
+  const ownerColor = owner => owner==='giant'?'#76ac4f':owner==='kid'?'#efaa25':'#df3937';
   function natOf(sp) { if (!NAT[sp]) { NAT[sp] = {}; root.World.ATTRS.forEach(k => (NAT[sp][k] = (' ' + root.World.SPECIES[sp].a + ' ').indexOf(' ' + k + ' ') >= 0)); } return NAT[sp]; }
 
   function draw(ctx, sp, v, t, o) {

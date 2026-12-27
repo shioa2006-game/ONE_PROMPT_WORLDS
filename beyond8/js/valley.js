@@ -6,7 +6,7 @@
   const names = { giant:'ボータム', me:'きみ', kid:'男の子', girl:'女の子', granny:'おばあさん',
     rockA:'奥の岩', rock:'岩', cloud:'雲', sheep:'羊', lantern:'石灯籠', moon:'月',
     farmer:'農夫', bird:'小鳥', wool:'羊毛玉', river:'川', steps:'とび石', hut:'小屋', snail:'かたつむり', cliff:'崖',
-    gardener:'庭師', ringer:'鐘つき', baker:'パン屋', bread:'パン', bell:'鐘', flower:'花', tree:'木', scare:'かかし' };
+    gardener:'庭師', ringer:'鐘つき', baker:'パン屋', bread:'パン', bell:'鐘', flower:'花', tree:'木', scare:'かかし', peak:'岩山', boat:'舟' };
   const stages = [null, {
     name:'大岩の向こう', bg:'morning', goal:'岩の向こうへ進もう', n:5,
     intro:'朝の谷で、男の子が山に向かって呼びかけた。', demo:[['kid','bo tam'],['kid','gat ra tio']],
@@ -185,16 +185,62 @@
     shape:'ラの前で空の灯りを選んで、後ろでは空にいることだけを取り消そう。',
     example:'tio luk ra nu tio', why:'ティオ ルカで空の光を選び、ヌ ティオで地上へ。ルカは取り去らないから明るいままだよ。',
     after:'ほら、みんなの顔が見える。ボータムの指先にそっと手を重ねると、同じ拍子が返ってきた。'
+  }, {
+    id:'S18a',name:'肩の忘れもの',bg:'backtrail',n:13,goal:'暗い肩の道に、目印を',
+    intro:'「きみのお願いも、聞かせてよ」\nボータムが少しだけ身をひねった。月の届かないところに、消えた灯りがひとつ。',
+    demo:[['giant','io']],prompt:'大きな声が、胸と肩を順に指した。同じ一枚を、きみもふいてみる？',
+    observe:'話したのは誰？　肩の暗い石に、緑のひもが結んである。',
+    clue:'ボータムのイオには、持ち物も入る。きみの声であの石を指すなら、どの高さにある？',
+    shape:'空にあるかたいものを選んでラ。夜道で使った灯りを贈ろう。',
+    example:'gat tio ra luk',why:'ガト ティオは高いところの石灯籠。ルカで灯せば、背中へ続く山道が見える。',
+    after:'灯りがぐらりと揺れた。肩に力が入るたび、向こうで岩と岩のこすれる音がする。'
+  }, {
+    id:'S18b',name:'ふたつの雨宿り',bg:'nest',n:13,goal:'しずくを残し、小屋を乾かして、殻の道案内を',
+    intro:'山道の小屋は雨漏りだ。ボータムが手をかざす。指の下には、しずくの中を進む小さな友だち。',
+    demo:[['giant','hol'],['giant','lil']],prompt:'小屋と殻。雨にぬれた三つ。小さな友だちが、暗い道で迷ってる。',
+    observe:'ふたつのすみか。一方は雨漏り、もう一方はしずくが大好き。小鳥と花には静かな夜を。',
+    clue:'小屋と殻はホロの仲間。自分で歩くのはどっち？　花もぬれたままが好きだよ。',
+    shape:'すみかの中から命のないほうを選び、ラの後ろで水を反対にしよう。',
+    example:'hol nu tam ra nu lil',why:'ホロのうち、ヌ タムは動かない小屋。リリを取り去ると、花と殻のしずくを残せる。',
+    after:'殻の灯りが小屋の前で止まった。ほっとした大きな息。けれど、もう片方の手はずっと山の向こう。'
+  }, {
+    id:'S19',name:'せなかの岩山',bg:'burden',n:13,goal:'支える手を、自由に',
+    intro:'灯りを追って、初めて丘の向こうへ。……こんなに大きな岩山を、ずっと、ひとりで。',
+    demo:[['giant','gat bo']],prompt:'初めて会った日、道をふさいでいたのも岩だった。今度は、きみの番だ。',
+    observe:'手のひらを見よう。どこから力がかかっている？　岩を押し返すほかにも道はある。',
+    clue:'大岩、座ぶとん、花の踊り子。岩山にどの力を分けたい？',
+    shape:'ボータムが指した二枚にラを続けよう。最初の谷で、岩を空へ誘った一枚は？',
+    example:'gat bo ra tio',why:'大きくてかたい岩山が、ティオで空へ浮かぶ。もう肩で支える必要がなくなるよ。',
+    after:'指が、一本ずつひらいた。ボータムは両手を見て、それから、きみを見た。'
+  }, {
+    id:'S19a',name:'てのひらの花',bg:'twinkling',n:13,goal:'花を受け取り、ふたつの灯りで返そう',
+    intro:'「おかえり！」初めて、両方の手がのびてきた。その間に、小さな花が一輪。',
+    demo:[['giant','yom ra io'],['giant','io']],prompt:'きみに、くれるのかな。両手の中の花を受け取って、いっしょに光ってみたい。',
+    observe:'花のひもは誰の手に続いている？　小屋を受け取ったときのことを思い出そう。',
+    clue:'花を呼ぶ言葉を、今度はきみの声で。イオが指すのは話し手と、その人のもの。',
+    shape:'花を選び、ラの後ろに、自分のものにする一枚。受け取ったらイオでふたりを確かめよう。',
+    example:'yom ra io',why:'ヨモで花を選ぶ。同じイオでも、今度の話し手はきみ。花のひもが、きみの手に渡る。',
+    after:'灯りをそっと包んで、ぱっ。空いた両手で、何度も、何度も。今度は、いっしょに踊りたいな。'
+  }, {
+    id:'S20',name:'踊りの輪',bg:'twinkling',n:13,goal:'ボータムと、いっしょに踊りたい',
+    intro:'あの朝と同じ声で、男の子が呼ぶ。ボータムが両手で拍子を取る。まだ、ふたりの目はこんなに遠い。',
+    demo:[['kid','bo tam']],prompt:'見上げるきみ。かがむボータム。目と目が合う高さで、手をつなげたら。',
+    observe:'名前を呼ぶ声の、最初の一枚。目の高さを離しているものは何だろう。',
+    clue:'男の子が選んだ、大きくて生きているひと。広場に入れる大きさを考えてみよう。',
+    shape:'呼びかけをラの前に。ラの後ろでは、大きさを表す札の前にヌを置こう。',
+    example:'bo tam ra nu bo',why:'ボー タムで大きなひとを選ぶ。ヌ ボーで小さくなれば、同じ石畳で踊れる。',
+    after:'ほら、届くよ。踊りだす前に、ふたりの姿を見ておこう。'
   }];
-  // 保存済み1〜6は固定。枝番を含む設計番号と、旅の順番は区別する。
-  const chapters=['','しずかな谷','ねむれないおばあさん','雨をよぶ人','がけの上の道','まつり'];
+  const field={name:'あそび野',bg:'wildflowers',n:13,chapter:0,demo:[],goal:'すきなことばを、もう一度',prompt:'願いは気が向いたときに。前の旅でふいた声も、ここで試せるよ。'};
+  const scene=n=>n===28?field:stages[n];
+  const chapters=['','しずかな谷','ねむれないおばあさん','雨をよぶ人','がけの上の道','まつり','山のひとのせなか','まつりのよる'];
   const deck='bo tam gat ra tio mur luk nu lil hol io pin yom'.split(' ');
   stages.forEach((s,i)=>{
     if(!s)return;
     s.id ||= 'S'+String(i).padStart(2,'0');
-    s.chapter=i<=3?1:i<=6?2:i<=11?3:i<=16?4:5;
+    s.chapter=i<=3?1:i<=6?2:i<=11?3:i<=16?4:i<=22?5:i<=25?6:7;
   });
-  const words = stage => deck.slice(0, stages[stage].n);
+  const words = stage => deck.slice(0, scene(stage).n);
   function setup(stage, carry) {
     if ((stage===5||stage===14)&&carry) return {...copy(carry),stage};
     const w = { stage, exitX:1215, ents:[] };
@@ -203,8 +249,10 @@
       w.ents.push(e);
       return e;
     };
-    add('giant',640,420);
-    add('me', stage===6?298:[145,180,160,110,125,100][stage-17]??190);
+    add('giant',stage===25?550:640,420);
+    add('me', stage===6?298:[145,180,160,110,125,100,138,112,112,180,162,110][stage-17]??190);
+    if(stage>=26)w.giantOk=true;
+    if(stage===26||stage===27)w.memory=copy(carry?.memory||W.snap(W.make('peak','peak',950,510)));
     switch (stage) {
       case 1:
         add('kid',494,482); add('rockA',1028,472,{sy:175});
@@ -261,6 +309,28 @@
         add('scare',832).a.living=true;add('tree',1000,486).a.light=true;
         add('bell',1135,490,{sy:165}).a.sound=true;add('bird',225,488,{sy:165});
         add('moon',350,490,{sy:140});break;
+      case 23:
+        add('rock',350);
+        add('moon',1080).a.sky=false;
+        Object.assign(add('lantern',895,488,{owner:'giant',off:255,sy:235}).a,{sky:true,light:false});
+        break;
+      case 24:
+        for(const q of [add('flower',320),add('snail',585),add('hut',995)])q.a.water=true;
+        add('bird',840,486,{sy:160}).a.sound=false;
+        break;
+      case 25:
+        add('kid',240);add('moon',345).a.sky=false;add('peak',950,510,{sy:370});break;
+      case 26:
+        add('kid',1070);add('moon',925).a.sky=false;add('flower',500);break;
+      case 27:
+        add('flower',300,490,{owner:'me',off:138}).a.light=true;
+        add('kid',400);add('girl',855);add('moon',1010).a.sky=false;
+        add('bell',1125,490,{sy:170}).a.sound=true;break;
+      case 28:{
+        w.area=carry?.area??0;
+        areas[w.area].cast.forEach((id,i)=>add(id,[280,460,670,883,1080,304][i],490,{sy:144}));
+        break;
+      }
     }
     return w;
   }
@@ -276,6 +346,29 @@
     if(w.stage===1)get(w,'rock').ghost=false;
     if(w.stage===6)get(w,'granny').a.living=false;
     if(w.stage===15)for(const id of ['kid','hut'])get(w,id).ghost=true;
+  }
+  const areas=[
+    {name:'花の丘',cast:['kid','sheep','rock','flower','tree','cloud'],who:'kid',object:'rock',attr:'living',ask:'岩と踊りたいな'},
+    {name:'水辺の家',cast:['girl','boat','snail','hut','lantern','bird'],who:'girl',object:'boat',attr:'sky',ask:'空を渡る舟、見たいな'},
+    {name:'小さな舞台',cast:['baker','bread','scare','wool','moon','bell'],who:'baker',object:'bread',attr:'sound',ask:'焼きたての歌を聞きたいな'}
+  ];
+  const wishFulfilled=w=>w.stage===28&&!!get(w,areas[w.area].object).a[areas[w.area].attr];
+  function ending(w){
+    if(w.stage!==27)return null;
+    const g=get(w,'giant'),me=get(w,'me');
+    if(!g.a.living||!me.a.living)return null;
+    return g.size===0?'A':me.size>0?'B':null;
+  }
+  function freedom(w){
+    const p=get(w,'peak');
+    if(p.a.sky)return 'ふわり。肩と山のあいだを、初めて風が抜けた。';
+    if(p.size<p.base)return '小さくなった山が、ころんと足もとに収まった。';
+    if(p.a.living)return '岩山は自分の足で、よろよろ、すっく。もう支えなくていい。';
+    if(p.a.fluffy)return '肩の重みが、羊の毛みたいにふかふか、ふわり。';
+    if(!p.a.stone)return 'こわばった岩がほどけ、やわらかい丘になった。';
+    if(p.a.plant)return '山が自分の根で、土をぎゅっとつかんだ。';
+    if(p.a.house)return '岩山に窓が開いた。自分の土台で立つ、大きな家だ。';
+    return '背が山を追い越した。傾いていた山が、両手の中ですっと起きる。';
   }
   // 願いの表示・取り消し・進行に同じ判定を使う。過去の時刻の条件は再判定しない。
   function wishes(w) {
@@ -303,6 +396,18 @@
           a('tree').sky?'木が浮いてる！':a('tree').living?'木まで歩きだした！':'木の根は地面。','tree')];
       case 22:return [item('down','kid','月を地上へ',!a('moon').sky,a('moon').sky?'月はまだ空にいるよ。':'月は地上にいるよ。','moon'),
         item('light','kid','月の光は残す',a('moon').light,a('moon').light?'月は明るいよ。':'月の灯りが消えたよ。','moon')];
+      case 23:return [item('lantern','giant','肩の目印',a('lantern').light,a('lantern').light?'石灯籠に灯りが戻った。':'高いところにあった石灯籠に、灯りがほしい。')];
+      case 24:{
+        const wet=['snail','flower'].filter(id=>!a(id).water);
+        const glare=['hut','flower','bird'].filter(id=>a(id).light);
+        return [item('hut','giant','雨漏り',!a('hut').water,a('hut').water?'小屋の雨漏りを乾かしたい。':'小屋は乾いた。'),
+          item('dew','giant','しずく',!wet.length,wet.length?wet.map(id=>names[id]).join('と')+'にしずくを戻したい。':'花と殻のしずくはそのまま。','flower'),
+          item('beacon','giant','殻の灯り',a('snail').light&&!glare.length,
+            (a('snail').light?'殻が光った。':'殻に灯りがほしい。')+(glare.length?glare.map(id=>names[id]).join('と')+'は暗くしよう。':''),'snail')];
+      }
+      case 25:return [item('free','giant','支える手',W.peakFree(w),W.peakFree(w)?freedom(w):'傾いた山を支える手を、離せるようにしたい。','peak')];
+      case 26:return [item('flower','giant','花を受け取る',get(w,'flower').owner==='me',get(w,'flower').owner==='me'?'花はきみの手もと。':'花をきみのものにしたい。'),
+        item('both','giant','二つの光',a('me').light&&a('flower').light,a('me').light&&a('flower').light?'きみと花の光が並んだ。':'きみと花の両方に灯りを。','me')];
       default:return [];
     }
   }
@@ -315,14 +420,19 @@
       19:{bell:{stone:true,fluffy:false,sound:true},rock:{sound:false},bird:{sound:false}},
       20:{bread:{fluffy:true},bell:{stone:true,fluffy:false,sound:true}},
       21:{scare:{living:true},tree:{light:true,living:false,sky:false}},
-      22:{moon:{light:true,sky:false}}
+      22:{moon:{light:true,sky:false}},
+      23:{lantern:{light:true}},24:{hut:{water:false,light:false},snail:{water:true,light:true},flower:{water:true,light:false},bird:{light:false}},
+      26:{flower:{light:true},me:{light:true}}
     };
     // 別解で既に満たしたものには、新たな変化を求める絵を出さない。
-    if(wishes(w).some(t=>t.target===id&&!t.ok))Object.assign(dream.a,ideals[w.stage][id]);
+    if(ideals[w.stage]?.[id]&&(w.stage>22||wishes(w).some(t=>t.target===id&&!t.ok)))Object.assign(dream.a,ideals[w.stage][id]);
+    if(w.stage===26&&id==='flower'){dream.mine=true;dream.owner='me';}
     return [snap,dream];
   }
   function won(w) {
-    if(w.stage>=17)return wishes(w).every(q=>q.ok);
+    if(w.stage===27)return !!ending(w);
+    if(w.stage===25)return W.peakFree(w);
+    if(w.stage>=17&&w.stage<=26){const list=wishes(w);return list.length>0&&list.every(q=>q.ok);}
     const e = id => get(w,id);
     switch(w.stage) {
       case 1: return !e('rock').ghost && W.reach(w)>=w.exitX;
@@ -340,6 +450,7 @@
       case 13: return e('hut').owner==='me';
       case 14: return e('me').a.light && e('hut').a.light && !e('kid').a.light;
       case 16: return singing(e('me')) && singing(e('snail'));
+      default:return false;
     }
   }
   function execute(w,tokens,speaker='me') {
@@ -347,7 +458,7 @@
     const targets=r.targets.map(e=>{
       if (r.kind!=='act') return {id:e.id,before:W.snap(e),after:W.snap(e),did:[],changed:false,cant:false};
       // 背中に荷のある間は、山のひとは離れたり眠ったりできない。
-      const valid=r.parse.pred.filter(p=>e.sp!=='giant'||!(p.neg?['big','living']:['sky','mine']).includes(p.attr));
+      const valid=r.parse.pred.filter(p=>w.giantOk||e.sp!=='giant'||!(p.neg?['big','living']:['sky','mine']).includes(p.attr));
       const c=W.apply(w,e,valid,speaker);
       c.cant ||= valid.length!==r.parse.pred.length;
       return c;
@@ -420,11 +531,20 @@
     if(w.stage===12)return '大きな殻に荷物が載った。「ボー タム」に誰が応えたか、もう一度聞いてみる？';
     if(w.stage===14&&e('hut').owner!=='me')return '離れていても、ふたつの灯が見える。男の子は星空に手を伸ばした。';
     if(w.stage===16&&singing(e('giant')))return '峠いっぱいの大合唱！　谷の向こうで、祭りの灯りが拍子を取る。';
-    return stages[w.stage].after;
+    if(w.stage===25)return freedom(w)+' ボータムが、からっぽの手を見た。';
+    if(w.stage===27)return ending(w)==='A'?'土の上に、小さな足あとが二つ。手が届きそう！':'地面がぐんと遠くなった。あの丘まで、ひとっ跳びだ！';
+    return scene(w.stage).after;
   }
   function status(w) {
+    const e=id=>get(w,id);
     if(won(w)) return after(w);
-    if(w.stage>=17){
+    if(w.stage===28)return field.prompt;
+    if(w.stage===27){
+      const asleep=['me','giant'].filter(id=>!e(id).a.living);
+      if(asleep.length)return asleep.map(id=>names[id]).join('と')+'が眠っている。ふたりとも起きて踊ろう。';
+      return e('giant').size>3?'ボータムの頭がさらに遠くなったよ。':'ふたりの目の高さが離れているよ。';
+    }
+    if(w.stage>=17&&w.stage<=26){
       const q=wishes(w);
       return q.filter(t=>!t.ok).map(t=>t.text).join('');
     }
@@ -434,7 +554,6 @@
     if(w.stage===3 && get(w,'rock').a.sky) return '岩が浮いているよ。座れるように、浮かべる前へ戻ろう。';
     if(w.stage===5) return ['lantern','cloud'].filter(id=>get(w,id).a.light).map(id=>names[id]).join('と')+'がまだ光っているよ。';
     if(w.stage===6) return pillow(w)?'枕まで光が届いているよ。':'暗い石が残っているよ。地面の光の端を見よう。';
-    const e=id=>get(w,id);
     switch(w.stage){
       case 7: {
         const extra=w.ents.filter(q=>q.a.light&&q.id!=='cloud');
@@ -595,9 +714,98 @@
     return {restore:true,why:status(w)+'　今の姿では願いを残したまま分けにくいよ。一手戻すか、この時刻だけ標準に戻そう。ことば帖は残るよ。',
       clue:'同じ姿になった仲間を分けたいときは「一手戻す」で違いを取り戻そう。',shape:'標準に戻しても、前の時刻の達成印と、試した文は消えないよ。'};
   }
+  // 印の中の小さな条件まで守る。例：花のしずくを守りながら殻のしずくを戻す。
+  function needs(w){
+    const a=id=>get(w,id).a;
+    if(w.stage===24)return [
+      a('hut').water&&'dry',!a('snail').water&&'shell',!a('flower').water&&'dew',
+      ...['hut','flower','bird'].filter(id=>a(id).light),!a('snail').light&&'lamp'
+    ].filter(Boolean);
+    if(w.stage===26)return [get(w,'flower').owner!=='me'&&'gift',!a('me').light&&'me',!a('flower').light&&'flower'].filter(Boolean);
+    if(w.stage===27)return [!a('me').living&&'me',!a('giant').living&&'giant',get(w,'giant').size>3&&'tall',
+      get(w,'giant').size!==0&&get(w,'me').size<=0&&'reach'].filter(Boolean);
+    return wishes(w).filter(t=>!t.ok).map(t=>t.id);
+  }
+  function ideas(w,missing){
+    const sc=scene(w.stage), out=[];
+    const add=(line,why,clue=sc.clue,shape=sc.shape)=>out.push({tokens:line.split(' '),why,clue,shape});
+    const basic=()=>add(sc.example,sc.why);
+    const has=id=>missing.includes(id);
+    if(w.stage===23){
+      basic();
+      add('gat ra luk','かたいものに光を贈る。岩も光っていいよ。','高さのほかに、石灯籠の材質にも注目。','かたいものを指す一枚にラ。最後に灯り。');
+      add('ra luk','みんなといっしょに石灯籠も照らそう。','ここではほかの仲間が光ってもいい。','ラから始めて、全員に光を贈れるよ。');
+    }
+    if(w.stage===24){
+      if(has('dry'))basic();
+      const light='光を贈る',dark='光を外す',wet='しずくを贈る',dry='しずくを外す';
+      const suggest=(pre,part,tail,gift,clue)=>add(pre+' ra '+tail,part+'を選んで'+gift+'。',clue,
+        'ラの前は「'+part+'」。ラの後ろで'+gift+'。');
+      if(has('dry')){
+        suggest('hol nu tio','地上のすみか','nu lil',dry,'高さが変わったね。小屋と殻、いまどちらが地上にいる？');
+        suggest('hol nu luk','暗いすみか','nu lil',dry,'灯りも選び分けに使えるよ。');
+        suggest('hol','すみか','nu lil',dry,sc.clue);
+        suggest('nu tam nu yom','起きていない、草木でもないもの','nu lil',dry,'すみかの札で分けにくいね。目を覚ました仲間と、草木の仲間を、両方とも外せるかな？');
+      }
+      if(has('shell')||has('dew')){
+        const clue='道を行く殻と花はしずくが好き。小屋をぬらさずに、水車の水を分けよう。';
+        suggest('tam hol','生きているすみか','lil',wet,clue);
+        suggest('yom','草木の仲間','lil',wet,clue);
+        suggest('tam','目覚めた仲間','lil',wet,clue);
+        suggest('luk','光る仲間','lil',wet,clue);
+      }
+      if(['hut','flower','bird'].some(has)){
+        const clue='灯りをもらった子を調べよう。殻と違う性質を探して、その子の光だけを外そう。';
+        for(const [p,name] of [['nu hol','すみか以外'],['hol nu tam','命のないすみか'],['nu lil','乾いた仲間'],['tio','空にいる仲間'],['yom','草木の仲間'],['luk','光る仲間']])
+          suggest(p,name,'nu luk',dark,clue);
+      }
+      if(has('lamp')){
+        const clue='すみかにしずくが残っているのは？　歩く小さな家に灯りを贈ろう。花・小鳥・小屋は暗いまま。';
+        suggest('hol lil','しずくのあるすみか','luk',light,clue);
+        suggest('hol tam','目覚めたすみか','luk',light,'殻と小屋はどちらもすみか。命の違いに注目しよう。');
+        suggest('tam lil','しずくのある生き物','luk',light,'すみかの札を使わずに、ぬれた仲間の中で目を覚ましている子を探そう。');
+      }
+    }
+    if(w.stage===25){
+      basic();
+      add('gat ra tio','かたい岩山に浮く力を贈ろう。','大きさが変わっても、まだかたいかな？','かたさを選び、ラの後ろに空の札。');
+      add('ra mur','ぜんぶを柔らかな毛で包むと、肩に食い込まなくなるよ。','大岩が座ぶとんになったときのことを思い出して。','みんなに届くように、ラの後ろに毛の札。');
+    }
+    if(w.stage===26){
+      if(has('gift')){
+        basic();
+        add('nu tam ra io','眠っているものごと、花を手元へ呼ぼう。','草木のしるしが変わったね。今の花に足はある？','命の反対を選んで、ラの後ろに自分の札。');
+        add('ra io','みんなに来てもらえば、花もきみのものになる。','花を選びにくいなら、広く届けていいよ。','ラから始めて、みんなを手元に。');
+      }else add('io ra luk','イオはきみときみのもの。受け取った花ときみが並んで光る。','小屋の窓といっしょに光った日の、ひもの両端を思い出そう。','ラの前に、きみと持ち物を指す一枚。後ろには灯り。');
+    }
+    if(w.stage===27){
+      if(has('me')||has('giant'))add('nu tam ra tam','眠った相手を起こせば、またいっしょに踊れる。','ふたりのまぶたに注目。踊る前に目を覚まそう。','命の札を反対にして眠った子を選び、ラの後ろで命を戻そう。');
+      else{
+        if(!has('tall'))basic();
+        add('io ra bo','イオできみを選び、ボーで大きくなる。目線を近づけよう。','広場から上を見ているきみの大きさも変えられるよ。','きみを呼ぶ一枚にラ。その後ろには大きさの札。');
+        add('bo tam ra nu bo','背が伸びたボータムをひとつ小さくする。','背が伸びたぶんを、まず元に戻そう。',sc.shape);
+      }
+    }
+    return out;
+  }
+  function mountainAdvice(w,depth=0){
+    const before=needs(w);
+    if(depth<6)for(const idea of ideas(w,before)){
+      const next=copy(w), e=execute(next,idea.tokens), left=needs(next), more=!won(next);
+      if(more&&(left.length>=before.length||left.some(id=>!before.includes(id))))continue;
+      if(more&&mountainAdvice(next,depth+1).restore)continue;
+      const changed=e.targets.filter(t=>t.changed).map(t=>names[t.id]);
+      if(!changed.length)continue;
+      return {...idea,more,why:idea.why+'\n変わる相手　'+changed.join('・')};
+    }
+    return {restore:true,why:status(w)+'\nいったん標準に戻せば、しるしの違いが戻るよ。ことば帖は残るよ。',
+      clue:'似た姿になったふたつを分けにくいときは、一手戻してみよう。',shape:'標準に戻すと、この場面の最初の声から聞き直せるよ。'};
+  }
   function advice(w) {
     if(won(w)) return {done:true,why:after(w)};
-    if(w.stage>=17)return festivalAdvice(w);
+    if(w.stage>=17&&w.stage<=22)return festivalAdvice(w);
+    if(w.stage===28)return {done:true,why:field.prompt};
+    if(w.stage>=23&&w.stage<=27)return mountainAdvice(w);
     if(w.stage>=7)return route(w)||{restore:true,why:status(w)+'　「標準に戻す」でこの場面を最初の姿に戻そう。記録は残るよ。'};
     const s=stages[w.stage];
     const list=[s.example];
@@ -614,5 +822,5 @@
     }
     return {restore:true,why:status(w)+'　今の姿では最初のお手本どおりにいかないよ。「標準に戻す」でこの場面の初めに戻れば、次の一手を試せるよ。ことば帖は残るよ。'};
   }
-  root.Valley={copy,stages,chapters,names,words,setup,enter,won,wishes,picture,singing,pillow,execute,turn,report,describe,status,advice,after};
+  root.Valley={scene,areas,ending,wishFulfilled,copy,stages,chapters,names,words,setup,enter,won,wishes,picture,singing,pillow,execute,turn,report,describe,status,advice,after};
 })(window);
