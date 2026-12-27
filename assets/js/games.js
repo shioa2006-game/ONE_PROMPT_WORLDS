@@ -855,6 +855,20 @@ window.OPW_GAMES = [
     accent: '#79e1d0'
   },
   {
+    title: '塔は六つ、影は七つ',
+    subtitle: '― 言葉の魔法使いフィン ―',
+    genre: '魔法学校RPG',
+    description: '人にも、石にも、カボチャにも、目に見えない字が書いてある。知らない言葉を読みといて、「どれを」「どうする」とならべれば、それが自分だけの魔法になる。少年フィンと二人の親友が、魔法学院と町で起きる小さな異変を追いかける、長い物語の第一章。',
+    path: 'game62/index.html',
+    thumbnail: 'assets/thumbs/game62.webp',
+    thumbnailSmall: 'assets/thumbs/game62-640.webp',
+    thumbnailAlt: '石畳の町の広場で、フィンと二人の親友が「おばけカボチャを、大きくして、うかべる」という呪文を組み立て、大きなカボチャがふわりと浮いている『塔は六つ、影は七つ』のプレイ画面。',
+    controls: 'マウス / タッチ',
+    ai: 'Claude Opus 5.6',
+    createdDate: '2026-12-28',
+    accent: '#b9a2ff'
+  },
+  {
     title: 'フィンと真夜中の海',
     subtitle: '第一章　くじらの入学式',
     genre: '魔法学校ファンタジーRPG',
