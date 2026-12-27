@@ -303,3 +303,53 @@ h1 small{display:block;margin:0 0 .06em .08em;transform:rotate(-6deg);font-size:
   #game.many #line.long .word{font-size:14px;padding:0 .05em}
   #game.many #line.long .linked::before{left:-.52em;width:.91em}
 }
+/* まつりの願いは絵の外に並べ、今の姿と見比べたいときだけ見開きにする。 */
+@media(min-height:680px) and (min-width:1000px){
+  #game.festival #rail.done .model{flex:1.04}
+  #game.festival #rail.done #examples{gap:.22em}
+  #game.festival #rail.done #result{line-height:1.4}
+}
+#game.festival #wish{gap:.55em;min-width:0;height:100%;border:0;padding:0}
+#game.festival .requestTag{
+  flex:0 1 auto;border:1px solid #ffdf9a80;border-radius:.7em;padding:0 .9em 0 .55em;
+  min-height:44px;height:85%;background:#092e2e77;gap:.5em;text-align:left;
+  font-size:clamp(14px,1.22vw,23px);line-height:1.18;white-space:nowrap;
+}
+.requestTag small{display:block;color:#ffe2a5;font-size:.8em}
+.requestTag i{font-style:normal;color:#ffdf9c;font-weight:800}
+.requestTag .short{display:none}
+#game.festival .requestTag.met{background:#ffecbd;color:#164b40;border-color:#ffd994}
+.requestTag.met i,.requestTag.met small{color:#176652}
+#paper .requests{display:flex;gap:.6em;flex-wrap:wrap}
+#paper .request{flex:1 1 26%;padding:.7em;border:1px solid #ceaa74;border-radius:.7em;background:#fffaeb}
+.request strong{color:#704024}
+.request .met{color:#186350}
+.request .open{color:var(--berry)}
+.request .figures{display:flex;gap:5px;margin:.6em 0;text-align:center;color:#805a36}
+.figures div{min-width:0;flex:1}
+.figures canvas{display:block;width:100%;background:#f8eed5;border-radius:8px}
+.request small{display:block;line-height:1.5}
+#game.festival .tile em{font-size:clamp(12px,1.02vw,20px);letter-spacing:-.04em}
+#game.festival .tile b{font-size:clamp(16px,1.59vw,33px)}
+@media(max-height:620px),(max-width:1130px){
+  #game.festival #wish{gap:4px}
+  #game.festival .requestTag{font-size:14px;padding:0 .5em;gap:4px;border-radius:7px}
+  #game.festival .tile b{font-size:16px}
+  #game.festival .tile em{font-size:12px}
+  #game.festival .tile em.lengthy{font-size:11px;letter-spacing:-.08em}
+  #paper .request{padding:.48em}
+}
+@media(max-width:800px) and (orientation:landscape){
+  #game.festival #top{gap:5px}
+  #game.festival #chapter{font-size:13px}
+  #game.festival .requestTag{font-size:13px;padding:0 .29em;gap:3px}
+  .requestTag .short{display:block}
+  .requestTag .full{display:none}
+  .requestTag small{font-size:11px}
+  #game.festival .tile em{letter-spacing:-.07em}
+  #game.festival .tile b{letter-spacing:-.055em}
+}
+@media(max-width:655px) and (orientation:landscape){
+  #game.festival #chapter{display:none}
+  #game.festival #wish{overflow-x:auto;scrollbar-width:none}
+}

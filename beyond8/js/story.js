@@ -6,18 +6,22 @@
   for(const b of document.querySelectorAll('[data-icon]')) b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon));
   const key='beyond8.valley.1';
   const finalStage=V.stages.length-1, keys='1234567890-^¥';
-  const chapter=n=>'第'+'〇一二三四'[V.stages[n].chapter]+'章';
-  const blank=()=>({format:2,stage:0,latest:0,done:false,book:J.create(),history:[],models:{},line:[],undo:[],previous:[],cleared:[],wins:{},
+  const chapter=n=>'第'+'〇一二三四五六七'[V.stages[n].chapter]+'章';
+  const blank=()=>({format:3,stage:0,latest:0,done:false,book:J.create(),history:[],models:{},line:[],undo:[],previous:[],cleared:[],wins:{},
     mute:false,gloss:true,fast:false,still:matchMedia('(prefers-reduced-motion: reduce)').matches});
   function migrate(data){
-    if(data.format===2)return data;
-    // v0.1 の done は第二章を読み終えた印。旧世界は第三章を開くまで保存しておく。
-    const oldEnd=data.done && data.stage===6;
-    const state={...blank(),...data,done:false,format:2,third:oldEnd};
-    state.cleared=V.stages.slice(1,oldEnd?7:data.latest).map(s=>s.id);
+    if(data.format===3)return data;
+    // 前版の巻末は、続きの章の入口にする。再生中の盤面は新章を開くまで残す。
+    const state={...blank(),...data,format:3,done:false};
+    if(data.format!==2)state.cleared=V.stages.slice(1,data.latest).map(s=>s.id);
     if(data.stage&&V.won(data.world)&&!state.cleared.includes(V.stages[data.stage].id))
       state.cleared.push(V.stages[data.stage].id);
-    if(oldEnd)state.latest=7;
+    const continuation=data.third?7:data.done?data.stage+1:0;
+    if(continuation&&V.stages[continuation]){
+      state.continuation=continuation;
+      state.latest=Math.max(data.latest,continuation);
+    }
+    delete state.third;
     return state;
   }
   function read(){
@@ -74,7 +78,8 @@
     close(); mode='title';$('game').className='cover';tempo();sound();
     music(); Stage.cover();
     const a=$('actions');a.replaceChildren();
-    if(s.stage)btn(a,s.third?'第三章から　›':s.done?'旅のしおりを開く':'つづきから　›',()=>s.third?begin(7):s.done?finish():resume(),'');
+    if(s.stage)btn(a,s.continuation?chapter(s.continuation)+'から　›':s.done?'旅のしおりを開く':'つづきから　›',
+      ()=>s.continuation?begin(s.continuation):s.done?finish():resume(),'');
     btn(a,s.stage?'はじめから':'はじめる　›',letter,s.stage?'secondary':'');
     if(s.stage)btn(a,'場面を選ぶ',choose,'secondary');
   }
@@ -106,7 +111,8 @@
   modal.addEventListener('close',()=>{reading++; music();});
   function music(){
     const n=s.stage;
-    Sound.theme(mode==='title'?'title':n<=3?'morning':n===4?'gold':n<=6?'night':n<=8?'morning':n<=11?'rain':n===14?'night':n===16?'feast':'gold');
+    Sound.theme(mode==='title'?'title':n>=17?['morning','petals','tuning','plaza','dusk','moonlight'][n-17]:
+      n<=3?'morning':n===4?'gold':n<=6?'night':n<=8?'morning':n<=11?'rain':n===14?'night':n===16?'feast':'gold');
     Sound.valley(mode==='title'?null:s.world);
   }
   function book(){
@@ -121,14 +127,14 @@
       if(sc.chapter!==V.stages[i-1]?.chapter)add(body,'h3',chapter(i)+'　'+V.chapters[sc.chapter]);
       const a=row();btn(a,(s.cleared.includes(sc.id)?'✓　':'')+sc.name+'　›',()=>begin(i));
     }
-    if(s.done)primary('第四章のあとがき',finish);
+    if(s.done)primary('第五章のあとがき',finish);
   }
   function finish(){
     s.done=true;save();
-    paper('第四章　おしまい',false);
-    para('角笛をおろしても、まだ、歌が聞こえる。\n小さな殻に耳をあてたら、わたしの声も混じっていた。\n「ねえ、ボータム。あの灯りのところでも、一緒に歌おうね」','lettertext');
-    para('旅は祭りの広場へ続きます。v0.2.0 の収録は、ここまでです。','hinttext');
-    if(mode==='play')btn(row(),'峠に戻って、もっと歌う',()=>{s.done=false;close();save();});
+    paper('第五章　まつりの夜',false);
+    para('お月さまを囲んで、もう一度、足踏み。\nとん、ととん。大きな指が、わたしの足音をまねる。\nいつも、わたしのお願いを聞いてくれた。\n「ねえ、ボータム。きみのお願いも、聞かせてよ」','lettertext');
+    para('v0.3.0 の収録は、ここまでです。続きのために、旅の記録を残しました。','hinttext');
+    btn(row(),'夜の広場に戻る',()=>{s.done=false;close();resume();save();});
     const a=row();btn(a,'ことば帖を開く',()=>J.open(s.book,V.words(s.latest),save));
     btn(a,'場面を選ぶ',choose);btn(a,'表紙へ',title);
     primary('もう一度、谷へ',()=>begin(1));
@@ -139,7 +145,7 @@
     const a=row();btn(a,'おばあちゃんの手紙',letter);btn(a,'ことば帖',book);btn(a,'発言の履歴',()=>log(false));
     const b=row();
     btn(b,'一手戻す',()=>{close();undo();}).disabled=!s.undo.length;
-    btn(b,'この場面をやり直す',()=>begin(s.stage,s.carry));
+    btn(b,s.stage>=20?'この時刻をやり直す':'この場面をやり直す',()=>begin(s.stage,s.carry));
     btn(b,'場面を選ぶ',choose);
     if(s.carry)btn(b,'標準に戻す',()=>begin(s.stage));
     const o=row();
@@ -147,7 +153,7 @@
       const show=()=>label+'　'+(s[prop]?'入':'切');
       const button=btn(o,show(),()=>{s[prop]=!s[prop];button.textContent=show();tempo();tiles();save();});
     }
-    para('1〜9、0、-、^ で札を追加。文の札を選んで交換、または前後に挿入。ラがあれば「前だけ指さし」で下書きを残して調べられるよ。Enter でふく、Backspace で消す。Z 戻す、O お手本、N ことば帖、H ヒント。');
+    para('1〜9、0、-、^、¥（または Y）で札を追加。文の札を選んで交換、または前後に挿入。ラがあれば「前だけ指さし」で下書きを残して調べられるよ。Enter でふく、Backspace で消す。Z 戻す、O お手本、N ことば帖、H ヒント。');
     btn(row(),'表紙へ戻る',title);
   }
   function hints(){
@@ -157,8 +163,8 @@
     const text=add(body,'p',V.status(s.world),'hinttext');
     const info=[
       ['願い',sc.goal+'。'+V.status(s.world)],
-      ['どの札？',sc.clue],
-      ['組み立て方',sc.shape],
+      ['どの札？',answer.clue||sc.clue],
+      ['組み立て方',answer.shape||sc.shape],
       ['いまの結果',prev.length?prev.map(e=>V.names[e.speaker]+'　'+V.report(e)).join('\n')+'\n'+V.status(s.world):'まだきみはふいていないよ。'+sc.prompt],
       ['こじれたら','一手戻すと、ほかの人の返事も含めて発言前の姿に戻るよ。場面を初めからやり直しても、ことば帖は残るよ。']
     ];
@@ -180,11 +186,52 @@
     const canvas=add(parent,'canvas');
     canvas.width=184;canvas.height=136;
     const c=canvas.getContext('2d');
-    Art.thumb(c,snap,0,0,184,136,0,{});
+    Art.thumb(c,snap,0,0,184,136,0,{stage:s.stage});
   }
   function pair(parent,c){
     pic(parent,c.before);
     if(c.changed){parent.insertAdjacentHTML('beforeend',icon('right'));pic(parent,c.after);}
+  }
+  // 広場の願い。各札を押すと現在と望む姿を並べられる。見本の絵には記録を作らない。
+  function requests(){
+    const list=V.wishes(s.world);
+    paper(story().name+'　｜　みんなの願い');
+    const cards=add(body,'div','','requests');
+    for(const id of new Set(list.map(t=>t.target))){
+      const group=list.filter(t=>t.target===id), first=group[0];
+      const panel=add(cards,'section','','request');
+      add(panel,'strong',V.names[first.by]+' のお願い');
+      const figures=add(panel,'div','','figures');
+      const [now,want]=V.picture(s.world,id);
+      for(const [label,snap] of [['いま',now],['こうなったら',want]]){
+        const f=add(figures,'div');pic(f,snap);add(f,'small',label);
+      }
+      for(const t of group){
+        add(panel,'div',(t.ok?'✓ ':'○ ')+t.label,t.ok?'met':'open');
+        add(panel,'small',t.text);
+      }
+      if(id==='bread')add(panel,'small','ふわふわにするか、かたさを取ればちぎれるよ。');
+      if(id==='tree'&&s.stage===21)add(panel,'small','根を土につけてくれたら、影絵ができるよ。');
+    }
+    const a=row();btn(a,'ヒント',hints);btn(a,'広場へ戻る',close);
+  }
+  function showWishes(world){
+    const host=$('wish'), items=V.wishes(world);
+    $('game').classList.toggle('festival',!!items.length);
+    if(!items.length){host.innerHTML=icon('flag')+story().goal;return;}
+    host.replaceChildren();
+    const compact={bell:'澄んだ鐘',rock:'岩は静か',bird:'鳥は静か',scare:'かかし踊る',roots:'木は歩かず',light:'木が光る'};
+    for(const q of items){
+      const button=btn(host,'',requests,'requestTag'+(q.ok?' met':''));
+      button.dataset.wish=q.id;button.disabled=locked;
+      button.setAttribute('aria-label',V.names[q.by]+'の願い '+q.label+(q.ok?' 達成':' これから')+'　絵で見る');
+      button.title='いまと願いの絵を見る';
+      add(button,'i',q.ok?'✓':'○');
+      const lines=add(button,'span');
+      add(lines,'small',V.names[q.by]+' ›');
+      add(lines,'b',q.label,'full');
+      add(lines,'b',[19,21].includes(world.stage)?compact[q.id]:q.label,'short');
+    }
   }
   // 見本は観察時の話者と姿のまま。二つの文のうち写す側は本人が決める。
   function comparisons(){
@@ -194,6 +241,8 @@
     const mist=wins[8], mill=wins[9];
     const left=mist?.tokens.slice(0,mist.tokens.indexOf('ra')).join()==='mur,nu,tio';
     const right=mill?.tokens.slice(mill.tokens.indexOf('ra')).join()==='ra,nu,lil';
+    const bell=s.bellCall;
+    const cue=bell||m['19:1'];
     const lists={
       7:[m['7:0'],m['7:1']],
       8:[wins[7],m['8:0']],
@@ -205,7 +254,13 @@
       13:[m['13:0'],m['13:1']],
       14:[m['13:1'],m['14:0'],wins[13],s.history.find(e=>e.stage===14&&e.tokens.join()==='io')],
       15:[m['15:0'],m['15:1'],m['15:again'],wins[14]],
-      16:[m['16:0'],m['16:1'],m['13:0'],wins[14]]
+      16:[m['16:0'],m['16:1'],m['13:0'],wins[14]],
+      17:[m['17:0'],m['9:1'],wins[9]],
+      18:[m['18:0'],m['17:0'],wins[17]],
+      19:[m['19:1'],m['19:2'],m['19:0'],wins[16],wins[7]],
+      20:[cue,m['20:1'],m['19:2'],m['20:0'],wins[3],wins[19]!==cue&&wins[19]],
+      21:[m['21:0'],wins[18],m['18:bow'],m['11:1'],wins[14]],
+      22:[m['22:0'],wins[21],wins[5],m['15:1']]
     };
     return (lists[s.stage]||[]).filter(Boolean);
   }
@@ -231,6 +286,10 @@
     paper(story().name+'　｜　見比べる');
     if(s.stage===10)para('霧の道では誰に？　水車では何を頼んだ？　朱の線は、ヌとその次の一枚を結ぶよ。','hinttext');
     else if(s.stage===14)para('同じ「イオ」。声の主と、そのときのひもの先は？','hinttext');
+    else if(s.stage===19)para('二度の指さしに、両方とも入ったのは？','hinttext');
+    else if(s.stage===20)para(s.bellCall?'緑の「どれに」を「前だけ写す」で写そう。今も鐘だけを指すか、ふいて確かめられるよ。':'音合わせの岩と、今のパン。同じ札が指したのは、どちらも地上のものと空の鐘だね。','hinttext');
+    else if(s.stage===21)para('踊り始めたとき、踊りを終えたとき。ラの右で変わったのは？','hinttext');
+    else if(s.stage===22)para('月の高さと明るさ。どちらを変えたい？','hinttext');
     const cards=add(body,'div','','references');
     for(const e of refs){
       const box=add(cards,'section','','reference');
@@ -288,7 +347,8 @@
     const m=s.models;
     return pinned||[null,m['1:1'],m['1:1'],m['2:0'],m['4:0'],m['5:0'],m['6:0'],m['7:0'],
       s.wins[7]||m['8:0'],m['9:1'],s.wins[8]||m['10:0'],m['11:1'],m['12:0'],m['13:0'],
-      m['14:0'],m['15:1'],m['16:1']][s.stage];
+      m['14:0'],m['15:1'],m['16:1'],m['17:0'],m['18:0'],m['19:1'],m['20:1'],
+      (s.stage===21&&W.get(s.world,'tree').a.living&&m['18:bow'])||m['21:0'],m['22:0']][s.stage];
   }
   function showModel(e) {
     const examples=$('examples');
@@ -331,7 +391,7 @@
     ids().forEach((id,i)=>{
       const k=L.WORDS[id];
       const tile=btn(tiles,'',()=>pick(id),'tile');tile.dataset.id=id;
-      add(tile,'small',keys[i]);add(tile,'b',k.kana);
+      add(tile,'small',i===12?'Y':keys[i]);add(tile,'b',k.kana);
       const points=Stage.wordCurve(id,.62).map(([x,y])=>[x*64+2,y+8].join(',')).join(' ');
       tile.insertAdjacentHTML('beforeend','<svg viewBox="0 0 68 16" class="tone" aria-hidden="true"><polyline points="'+points+'" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
       if(s.gloss){
@@ -393,12 +453,53 @@
   function loadLine(tokens){
     if(locked)return;
     close();s.line=[...tokens];sel=-1;phrase();save();Sound.play('page');
+    $('blow').focus({preventScroll:true});
     if(s.stage===2&&tokens.join()==='gat,ra,tio') result('一枚だけ替える','文の「ガト」を押して、下の札を選ぼう。浮かせる部分は残してね。');
+  }
+  function plazaResult(e){
+    const n=s.stage, a=id=>W.get(s.world,id).a, list=V.wishes(s.world);
+    const lost=list.find(t=>e.lost?.includes(t.id));
+    const got=list.filter(t=>e.gained?.includes(t.id));
+    const changed=id=>e.targets.some(t=>t.id===id&&t.changed);
+    if(e.kind!=='act')return result(e.kind==='look'?'指さし':'きみの声',V.report(e));
+    if(!e.targets.some(t=>t.changed))return result('きみの声',V.report(e));
+    let text='';
+    if(n===17&&changed('scare')&&a('scare').water&&!e.targets.find(t=>t.id==='scare').before.a.water)text='麦わらの袖からしずくが落ちた！';
+    if(n===18&&lost)text=lost.text+'もう一度、命を贈ろう。';
+    if(n===19){
+      if(a('rock').sound)text='岩から、ころころ音が！　岩の音だけ止められる？';
+      else if(V.singing(W.get(s.world,'bird')))text='小鳥にも音が届いたよ。空にいる、命のある子だね。';
+    }
+    if(n===19||n===20){
+      const b=a('bell');
+      if((changed('bell')||!text)&&(!b.stone||b.fluffy))
+        text=(!b.stone?'鐘のかたさがなくなった！':b.sound?'ぽふっ。鐘の毛で音がこもった。':'鐘までふわふわ！')+
+          (b.fluffy?(!b.stone?'鐘だけ毛を外して、かたさも戻そう。':'鐘だけ毛を外そう。'):'鐘にかたさを戻そう。');
+      if(n===20&&changed('bread')&&a('bread').sound&&!e.targets.find(t=>t.id==='bread').before.a.sound)text='「歌うパンだ！」パン屋さんが耳をすませた。'+text;
+    }
+    if(n===21){
+      const tree=a('tree');
+      if(tree.sky)text='根っこが宙ぶらりん！　木を土に戻そう。';
+      else if(tree.living)text=(tree.light?'灯りはそのまま。':(a('scare').living?'木まで踊った！　':'木が歩いた！　'))+'影絵のうさぎが逃げちゃう。木だけお休み。';
+      else if(!tree.light&&a('scare').living)text='踊りは始まった！　あとは根を張った木に灯りを。';
+      else if(!a('scare').living)text='庭師さんが袖を引いた。かかしも起きてくれるかな？';
+    }
+    if(n===22){
+      if(!a('moon').light)text=(a('moon').sky?'月が暗くなった。':'地上に来たけど、暗いね。')+'まずは月に灯りを戻そう。';
+      else if(a('moon').sky)text='月の光はそのままでいいよ。変えたいのは高さだね。';
+      else if(e.targets.filter(q=>q.before.a.sky&&!q.after.a.sky).length>1)text='小さな輪が大きく広がった！　みんな一緒においで。';
+    }
+    if(V.won(s.world)){
+      if(!text||n<20)text=V.after(s.world);
+      return result('願いがかなった！',text);
+    }
+    const head=lost?lost.label+'　もう一度':got.length?got.map(t=>t.label).join('・')+' ✓':'きみの声';
+    result(head,text||V.report(e)+' '+V.status(s.world));
   }
   function render(){
     const sc=story(), n=s.stage, win=!locked&&V.won(s.world);
     $('chapter').innerHTML='<b>'+chapter(n)+'</b>'+sc.name;
-    $('wish').innerHTML=icon('flag')+sc.goal;
+    showWishes(s.world);
     $('rail').classList.toggle('done',win);$('next').hidden=!win;
     $('next').textContent=n===finalStage?'あとがき　›':n===15?'手紙を開く　›':sc.chapter!==V.stages[n+1].chapter?chapter(n+1)+'へ　›':'次の場面へ　›';
     const e=model(); showModel(e);
@@ -410,6 +511,11 @@
     tiles();phrase();
     if(locked)return;
     const [last,reply]=s.previous;
+    if(n>=17&&last)return plazaResult(last);
+    if(n===20&&!s.comparisonShown){
+      result('「見比べる」を押すと',s.bellCall?'音合わせで鐘を選んだ「どれに」を写せるよ。パンは空にいるかな？':'音合わせの岩と、今のパンを比べよう。どちらも鐘と同じ仲間だよ。');
+      return;
+    }
     if(reply&&n===6){
       const lit=reply.targets.map(c=>V.names[c.id]);
       result('きみ → おばあさん',(lit.length>2?lit.length+'つ':lit.join('と'))+'が光った。\n枕まで届き、おばあさんが消したよ。');
@@ -440,6 +546,7 @@
   async function speak(event,world){
     result(V.names[event.speaker]+'の声',L.kana(event.tokens));
     await Stage.speak(event,world,i=>phrase(event.tokens,i));
+    if(world.stage>=17)showWishes(world);
     Sound.valley(world);
     const before=ids().map(id=>J.comment(s.book,id));
     J.record(s.book,event);
@@ -447,7 +554,7 @@
     result(V.names[event.speaker],V.report(event));
   }
   async function begin(n,carry=null){
-    close();s.third=false;s.stage=n;s.done=false;s.latest=Math.max(s.latest,n);
+    close();s.continuation=0;s.stage=n;s.done=false;s.latest=Math.max(s.latest,n);
     s.carry=carry?V.copy(carry):null;s.world=V.setup(n,carry);
     s.line=[];s.previous=[];s.undo=[];s.seenExample=null;
     showStage();lock();
@@ -480,9 +587,10 @@
       await Stage.wait(1.15);
     }
     unlock();
+    if(n===20&&!s.comparisonShown){s.comparisonShown=true;save();}
   }
   function resume(){
-    showStage();Stage.place(s.world);render();
+    showStage();Stage.place(s.world);render();save();
   }
   async function blow(prefix=false){
     prefix=prefix===true;
@@ -513,6 +621,8 @@
       s.models['12:reply']=events[1];
     }
     if(newlyPossible&&V.won(s.world))s.wins[s.stage]=events[0];
+    if(s.stage===19&&events[0].targets.length===1&&events[0].targets[0].id==='bell'&&
+      tokens.indexOf('ra')>0&&events[0].gained.includes('bell'))s.bellCall=events[0];
     s.previous=events;s.history.unshift(...events);s.history.length=Math.min(48,s.history.length);
     Stage.settle(s.world,V.won(s.world));Sound.valley(s.world);
     unlock();
@@ -538,8 +648,30 @@
       }
       letter(true);return;
     }
+    if(s.stage===18){
+      lock();
+      const guest=V.copy(s.world);
+      const bow=V.execute(guest,['yom','ra','nu','tam'],'gardener');
+      if(bow.targets.some(t=>t.id==='flower')&&!bow.targets.some(t=>W.SPECIES[t.before.sp].person)){
+        result('庭師の声','「楽しかったね。お花さん、根っこを土に戻そうか」');
+        await Stage.wait(1.6);
+        await speak(bow,guest);s.models['18:bow']=bow;
+        result('もう一度、土の中へ','ヌ タム。足がすっと消えた。灯りやほかの性質には触れないよ。');
+        await Stage.wait(1.85);
+      }
+    }
     if(s.stage<=2||[6,11].includes(s.stage)){
       lock();result('さあ、先へ',V.after(s.world));await Stage.leave();
+    }
+    // 同じ屋台の空が染まる。演出のための入力待ちや、前の時刻の判定は残さない。
+    if((s.stage===20||s.stage===21)&&!s.fast&&!s.still&&Element.prototype.animate){
+      const view=$('view'), old=view.cloneNode(false);
+      old.removeAttribute('id');old.setAttribute('aria-hidden','true');
+      old.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+      old.getContext('2d').drawImage(view,0,0);
+      $('land').appendChild(old);
+      const fade=old.animate([{opacity:1},{opacity:0}],{duration:780,easing:'ease-in-out'});
+      fade.onfinish=fade.oncancel=()=>old.remove();
     }
     begin(s.stage+1,[4,13].includes(s.stage)?s.world:null);
   }
@@ -561,8 +693,13 @@
     if(k==='enter'&&e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible')&&!e.target.matches('.tile,.word'))return;
     if(fn){e.preventDefault();fn();}
     else if(k.length===1){
-      const id=ids()[keys.indexOf(k==='='?'^':k)];
-      if(id){e.preventDefault();pick(id);}
+      const id=ids()[keys.indexOf(k==='='?'^':k==='y'||k==='\\'||k==='￥'?'¥':k)];
+      if(id){
+        e.preventDefault();
+        // 窓を閉じた直後も、札のキーを押したら Enter は角笛に戻す。
+        $('tiles').querySelector('[data-id="'+id+'"]').focus({preventScroll:true});
+        pick(id);
+      }
     }
   });
   title();

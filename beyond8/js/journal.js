@@ -16,11 +16,12 @@
     hol: ['家やすみか', 'すみかにする', 'すみかでなくなった', 'すみか'],
     io:  ['話す人と、その人のもの', '自分のものにする', '手を放した', '自分と物'],
     pin: ['歌っているものや音を出すもの', '音を出させる', '静かになった', '歌・音'],
+    yom: ['草木や、そこから取れるわら', '葉を芽吹かせる', '草木のしるしが消えた', '草木・わら'],
   };
   const gifts = { bo: '大きくなった', tam: '目を覚ました', gat: '石のようにかたくなった', tio: '空に浮かんだ', mur: 'ふわふわになった', luk: '光りだした',
-    lil: 'ぬれた', hol: 'すみかになった', pin: '音を出し始めた' };
+    lil: 'ぬれた', hol: 'すみかになった', pin: '音を出し始めた', yom:'芽吹いた' };
   const attributes = { big: 'bo', living: 'tam', stone: 'gat', sky: 'tio', fluffy: 'mur', light: 'luk',
-    water: 'lil', house: 'hol', sound: 'pin' };
+    water: 'lil', house: 'hol', sound: 'pin', plant:'yom' };
   const who = id => names[id] || 'だれか';
   const targetName = t => names[t.id] || names[t.before.sp] || '仲間';
   const targetsOf = e => e.targets.map(targetName).join('・') || '該当なし';
@@ -84,11 +85,21 @@
     if (np.length === 2) {
       const pair = np.map(c => c.w).sort().join(' ');
       const shape = np.map(c => (c.neg ? '-' : '') + c.w).sort().join(' ');
-      if (['mur tio','bo tam','hol tam'].includes(pair)) {
+      if (['mur tio','bo tam','hol tam','bo yom','gat tio','luk tio'].includes(pair)) {
         for (const c of np) add(c.w, 'signs', shape);
       }
       if (np.some(c=>c.neg)) add('nu', 'signs', 'left');
     }
+    if(solo(event,'yom')&&['flower','tree','scare'].every(id=>targets.some(t=>t.id===id&&t.before.a.plant))){
+      add('yom','signs','straw');
+      if(event.speaker==='me')add('yom','signs','tried');
+    }
+    if(solo(event,'yom')&&targets.length===1&&targets[0].id==='flower')add('yom','signs','flower');
+    if(solo(event,'gat')&&['bell','bread'].every(id=>targets.some(t=>t.id===id)))add('gat','signs','fair');
+    if(solo(event,'yom')&&pred.length===1&&verb.w==='tam'&&targets.some(t=>t.id==='flower'&&changedBy(t,verb)))
+      add('tam','signs',verb.neg?'rest':'dance');
+    if(event.stage>=19&&targets.some(t=>t.id==='bell'&&t.changed&&t.after.a.sound&&(t.after.a.fluffy||!t.after.a.stone)))
+      add('pin','signs','muffled');
     // イオは姿に表れない。所有者IDのある記録だけを証拠にする。
     if (solo(event,'io') && targets.some(t => t.id === event.speaker)) {
       const withObject = targets.some(t => owns(event,t));
@@ -239,6 +250,17 @@
       return signs.includes('left') ? ['選び方？', '相手を選ぶとき、別の札の前にあった。'] : blank;
     }
     if (id === 'io') return ioSummary(book,p) || together(book,id,blank);
+    if(id==='yom'&&signs.includes('straw')){
+      if(given.length)return ['草木・わら','花、木、麦わらの仲間。'+names[given[0]]+'にも芽が出た。'];
+      if(signs.includes('flower')||signs.includes('bo yom')||signs.includes('-bo yom'))
+        return ['草木・わら','花も木も、かかしの袖の麦わらも、土から育った仲間だ。'];
+      if(signs.includes('tried'))return ['葉とわら','花と木には葉っぱ。かかしの袖には、束ねた麦わら。'];
+      return ['花・木・？','花と木が揺れた。麦わらでできた、かかしまで！'];
+    }
+    if(id==='gat'&&signs.includes('fair'))return ['かたい','パンと鐘も一緒に選ばれた。石のようにかたいもの。'];
+    if(id==='tam'&&signs.includes('rest')&&signs.includes('dance'))
+      return ['いのち','花に命を贈ると踊りだした。ヌ タムで足を休められた。'];
+    if(id==='pin'&&signs.includes('muffled'))return ['歌・音','鐘は音が出ても、毛に包まれるか、かたさを失うと音がこもる。'];
     if (!words[id]) return blank;
     const [what, how, removed, gloss] = words[id];
     if (id === 'hol' && chosen.includes('hut') && chosen.includes('snail')) {
@@ -373,7 +395,8 @@
   // イオだけは、同じ文でも話し手や持ち主によって結果が違うので、文全体で比べる。
   function comparisons(book, id) {
     const ties = id === 'io';
-    const groups = ['mur','tio','nu'].includes(id) ? ['mur','tio','mur tio','mur nu tio','nu tio']
+    const groups = id==='yom'?['yom','yom bo','yom nu bo']:id==='gat'?['gat','tio','gat tio','gat nu tio']:
+      ['mur','tio','nu'].includes(id) ? ['mur','tio','mur tio','mur nu tio','nu tio']
       : ['hol','tam','bo'].includes(id) ? ['hol','tam','hol tam','bo','bo tam'] : [];
     const rows = new Map();
     const shown = new Set();

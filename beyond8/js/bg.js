@@ -111,6 +111,22 @@
       far: colors('624b93 4b427f 38316c 222353'), field: colors('9876b0 5b599b 323778 202554'),
       path: colors('eca7a9 b37ca6 6c5481'), leaves: colors('141c48 252259 424181 5464ae 95b2d0'),
       flowers: colors('ececff fdb86b ff829e be9cff'), sun: [188, 257] },
+    straw: { ...fields, seed: 87, festival: true, sun: [239, 130],
+      sky: colors('5e9eb8 f5d0ad ffe9a6 fffaad'), field: colors('ffe384 c89e52 90a550 58764a') },
+    petal: { ...day, seed: 207, festival: true, sun: [994, 135],
+      sky: colors('59b4be a8e3dc fce5bb fff1bb'), flowers: colors('fff2ee ff7b82 ffbe3a f25a6d') },
+    tuning: { ...day, seed: 402, festival: true, sun: [936, 143],
+      sky: colors('70bbce a9ddd0 ffe3ab fee5c3') },
+    fair: { ...day, seed: 402, festival: true, sun: [641, 25],
+      sky: colors('4697bd 81cfda ddf2cb fbe898'), path: colors('ffe3a7 f4c48b c18162') },
+    sunset: { ...dusk, seed: 402, festival: true, sun: [175, 168],
+      sky: colors('514976 c67391 f89969 ffee97'), path: colors('ffc78b dd876d 89576a'),
+      far: colors('ce7883 995f7a 7c5473 57435f'), leaves: colors('332641 473048 714460 ab5764 f9885b') },
+    moonfest: { ...stars, seed: 402, festival: true, sun: [435, 341],
+      sky: colors('101435 292768 69458a c16b98'), path: colors('bc91aa 776393 453862'),
+      far: colors('675893 463c78 372f65 30274f'), mist:'#d0779b', light:'#ffeac0',
+      field: colors('885483 4d4675 302f5e 181b40'), leaves: colors('141939 262450 363668 554a88 986599'),
+      flowers: colors('8c91ed e2789c ffbb71 e3b1e7') },
   };
 
   // 小さな筆と光のにじみ
@@ -983,6 +999,340 @@
     }
   }
 
+  // 峠から見えていた天幕。四場面で場所を固定し、時刻に合わせて幌の裏と店先の色を変える。
+  function stall(c, th, x, y, size, side, R) {
+    const warm = th.evening, lamps = th.dark;
+    const ink = lamps ? '#412541' : warm ? '#663645' : '#85513d';
+    const accent = side === 1 ? '#d54743' : '#268280';
+    const shadow = tint(accent, ink, .61), stripe = tint(accent, th.far[2], lamps ? .47 : .1);
+    const cream = lamps ? '#eea87f' : warm ? '#ffe1a3' : '#ffefbe';
+    c.save(); c.translate(x,y); c.scale(side * size, size);
+    // 柱と奥のカーテン。屋台の奥は暗くして並べた小物の縁を拾う。
+    c.fillStyle = wash(c, -123, -27, [ink, warm ? '#cb6748' : '#bc7652']);
+    c.fillRect(-94,-125,188,126);
+    for (const a of [-1,1]) {
+      fill(c, shadow, a*98,-117, a*51,-112, a*82,-68, a*83,-26, a*98,-17);
+      stroke(c, ink, 10, a*91,-134,a*91,1);
+      stroke(c, '#dda05a', 2, a*91-3,-132,a*91-3,-2);
+      stroke(c, ink, 7, a*91,-87, a*58,-122);
+    }
+    // 紅白の天幕は弧を描いて垂らし、房の先だけに金の糸を置く。
+    stroke(c, ink, 4, 0,-236,0,-163);
+    dab(c, '#f6bf53', 0,-236,5,5);
+    fill(c, stripe, 0,-232, 38,-225, 25,-217, 36,-211, 0,-216);
+    const tip = u => -116 - 12*u*u;
+    for (let i=0; i<9; i++) {
+      const a = i/4.5 - 1, b=(i+1)/4.5 - 1;
+      const col = i%2 ? cream : stripe;
+      c.fillStyle = wash(c,-194,-109,[tint(col,'#ffe590',.29),col,tint(col,shadow,.24)]);
+      c.beginPath(); c.moveTo(0,-202);
+      c.quadraticCurveTo(a*39,-147, a*112-1,tip(a));
+      c.lineTo(b*112+1,tip(b));
+      c.quadraticCurveTo(b*39,-147, 0,-202); c.fill();
+      const cx=(a+b)*56, cy=tip(cx/112);
+      c.fillStyle = tint(col,shadow,.32); c.fillRect(cx-12.6,cy-2,25.2,9);
+      dab(c,c.fillStyle,cx,cy+6,12.6,10);
+      dab(c,'#ffe2a0',cx,cy+9,2.2,2);
+    }
+    c.fillStyle=ink; c.fillRect(-104,-42,208,49);
+    c.fillStyle=stripe; c.fillRect(-97,-37,194,38);
+    for(let i=-4;i<=4;i++){
+      const px=21*i;
+      fill(c,cream,px-9,-32,px+9,-32,px,-19);
+    }
+    if(lamps) glow(c,0,-77,138,74,'#ff9139',.67);
+    if (th !== T.tuning) {
+      // 小さな丸パンとリンゴの山。注文の対象になる大きなパンとは形と大きさを変える。
+      for (const bx of [-59,0,59]) {
+        const loaf = side > 0;
+        for (let k=0;k<3;k++) for(let j=0;j<3-k;j++) {
+          const px = bx + 16*(j-1+.5*k), py=-53-11*k+R()*3;
+          if (!loaf) stroke(c, '#4c6139', 2, px,py-4,px+2,py-13);
+          dab(c,loaf?'#f6ae52':(bx===0?'#ebbc56':'#dc5144'),px,py,9,8,.3);
+          dab(c,loaf?'#ffe9a6':'#ffe0a3',px-2,py-4,loaf?5:2.1,1.6,.52);
+        }
+        fill(c,'#9b4f39',bx-27,-56,bx+27,-56,bx+22,-42,bx-22,-42);
+        stroke(c,'#f8b864',3,bx-27,-55,bx+27,-55);
+      }
+    } else {
+      for(let i=0;i<4;i++) {
+        const bx = 28*i - 53;
+        dab(c, i%2 ? cream : stripe, bx,-48,15,9,-.23);
+        stroke(c,'#a16644',2,bx-4,-56,bx,-42);
+      }
+    }
+    stroke(c,'#de9a61',5,-105,-41,105,-41);
+    if (warm) {
+      for(const a of [-1,1]) {
+        const lx=71*a;
+        glow(c,lx,-84,29,30,'#ffab39',.82);
+        dab(c,'#ffdb87',lx,-85,7,11);
+        dab(c,'#fff5bc',lx,-85,4,8);
+      }
+    }
+    c.restore();
+  }
+
+  function market(c, th, R) {
+    if (th===T.straw) {
+      // 畑の次の丘には、すでに飾り付けの始まった広場が見える。
+      pavilion(c, 119,300,1.2); pavilion(c, 168,302,.8);
+      for(const x of [28,72,106,1187,1230]) {
+        const h=66+R()*38, y=390;
+        fill(c,'#d69a39', x-26,y, x-11,y-h, x+9,y-h, x+27,y);
+        for(let j=0;j<37;j++){
+          const d=R()*2-1;
+          stroke(c, j%2?'#f7d864':'#eaaf4d',3,x+28*d,y, x+6*d,y-.58*h, x+22*d,y-h-R()*19);
+        }
+        stroke(c,'#995d37',6,x-13,y-h*.58,x+13,y-h*.58);
+      }
+      return;
+    }
+    if (th===T.petal) {
+      // 花のアーチ越しに、広場の屋台が顔を出す。
+      for (const side of [0,1]) {
+        c.save();
+        if (side) { c.translate(W,0); c.scale(-1,1); }
+        dab(c, '#4f6742a3',239,389,91,9);
+        stall(c,th,239,384,.63,side?-1:1,R);
+        for (let x=155; x<320; x+=22) spray(c,R,x,397,12,th.leaves.slice(1),0);
+        stroke(c,'#795247',19,37,408,24,219,169,186);
+        for(let j=0;j<24;j++){
+          const p=j/24, x=37+136*p*p, y=392-214*(2*p-p*p);
+          spray(c,R,x,y,22+R()*18,th.leaves.slice(1),-p*1.5);
+          for(let k=0;k<7;k++) {
+            const r=R()*6+3;
+            const u=x+60*R()-30, v=y+51*R()-25;
+            dab(c,th.flowers[(j+k)%4],u,v,r,r*.84,R());
+            dab(c,'#ffe8a4',u-1,v-1,r*.46,r*.41);
+          }
+        }
+        c.restore();
+      }
+      return;
+    }
+    // 遠い屋根から手前の店へ、三段の奥行き。中央は丘の向こうの顔に譲る。
+    for (let side=0;side<2;side++){
+      c.save(); if(side){c.translate(W,0);c.scale(-1,1);}
+      c.beginPath(); c.rect(0,0,640,448); c.clip();
+      for (let i=0;i<2;i++) {
+        const row = x=>280+45*i+19*sin(x/86+i)+10*cos(x/77);
+        under(c, row, th.far[i+2]);
+        for(let x=4;x<402;x+=22+R()*17) {
+          const h=26+13*i+R()*26;
+          if(R()<.22) pine(c,x,row(x),h*1.28,th.far[i+2],tone(th.light,.21));
+          else cottage(c,th,x,row(x)+8,h);
+        }
+        if(i===0)glow(c,189,254,347,137,th.mist,th.dark?.27:.54);
+      }
+      // 石垣の上には、広場を見下ろす小さな見物客。店の開く前は誰もいない。
+      const wall = tint(th.far[3],th.light,.13);
+      const roof = th.dark ? '#412649' : '#784651';
+      const y = side ? 307 : 300;
+      fill(c,roof,290,y+4,340,y+4,340,y+57,290,y+57);
+      for(let j=0;j<3;j++) {
+        const x=297+18*j;
+        stroke(c,th.evening?'#ffc463':wall,6,x,y+10,x,y+33);
+      }
+      pavilion(c,315,y,.83);
+      if (th!==T.tuning) {
+        const crowd = rng(19+side);
+        for (let j=0;j<(th.evening?13:7);j++) {
+          const x=270+j*(th.evening?12:20), y=337+15*crowd();
+          const col=tint(ribbon[j%5],th.far[2],.44);
+          dab(c,col,x,y+11,8,12);
+          dab(c,roof,x,y,6,7);
+          dab(c,th.dark?'#d89a87':'#f9c797',x+.5,y+1.5,5,5);
+          dab(c,col,x,y-3.5,7,3);
+        }
+      }
+      stroke(c,wall,23,262,367,408,367);
+      stroke(c,tint(th.light,wall,.55),4,262,356,408,356);
+      stall(c,th,211,379,.6,1,R);
+      for(let j=0;j<12;j++){
+        const x=194+j*16, h=R()*23;
+        spray(c,R,x,393-h,19+R()*10,th.leaves.slice(1),0);
+        for(let k=0;k<5;k++)dab(c,th.flowers[(k+j)%4],x-7+17*R(),373-h+12*R(),3,3);
+      }
+      // 店の奥のガラス玉は小さく、夜の合図にだけ光る。
+      stroke(c,th.far[3],1.8,84,230,200,296,365,232);
+      for(let j=0;j<20;j++){
+        const f=j/19, x=84+232*f+49*f*f, ly=230+132*f-130*f*f+3;
+        dab(c,th.evening?'#ffe287':'#ee9f63',x,ly,3,4.1);
+        if(th.evening)glow(c,x,ly,14,14,'#ffab45',.56);
+      }
+      if(!th.dark)glow(c,173,310,292,159,th.mist,.41);
+      c.restore();
+    }
+    stall(c,th,62,405,.98,1,R);
+    stall(c,th,W-49,399,.91,-1,R);
+    c.fillStyle=wash(c,320,411,['#3d203400','#3d203444']);
+    c.fillRect(0,320,W,92);
+  }
+
+  // 同じ円形の石畳に昼・夕・夜の光を落とす。中心は月を囲めるようにあけておく。
+  function square(c, th, R) {
+    const stage=th===T.petal, [sand, tile, grout]=th.path;
+    const rx=715, ry=stage ? 59 : 80, y0=stage ? 490 : 496;
+    const ellipse=(a,b,col)=>{
+      c.strokeStyle=col;c.lineWidth=b; E(c,640,y0,rx*a,ry*a);c.stroke();
+    };
+    dab(c,tint(grout,th.leaves[0],.36),640,y0+10,rx+5,ry+6);
+    c.save(); E(c,640,y0,rx,ry); c.clip();
+    c.fillStyle=wash(c,413,586,[grout,tile,sand,tile,grout]);c.fillRect(-80,405,1440,190);
+    if(stage){
+      // 花の稽古は木の床。板目と小さな鋲。
+      for(let j=0;j<6;j++){
+        const y=431+j*20;
+        stroke(c,'#92504370',2,-3,y,W+4,y);
+        stroke(c,'#fff3ba',1,-3,y+2,W+4,y+2);
+        for(let x=128*(j%2);x<W;x+=256) {
+          stroke(c,'#9250439c',2,x,y,x,y+20);
+          dab(c,grout,x-9,y+10,2,2);
+          dab(c,grout,x+9,y+10,2,2);
+        }
+      }
+      for(let i=0;i<130;i++)dab(c,'#90473223',W*R(),440+99*R(),R()*47,1.4);
+    } else {
+      for(let i=1;i<6;i++){
+        const a=1-.153*i, count=10*(7-i);
+        ellipse(a,2,tone(grout,.43));
+        for(let j=0;j<count;j++){
+          const p=(j+.5*(i%2))*TAU/count;
+          const x=cos(p)*rx, y=sin(p)*ry;
+          stroke(c,tone(grout,.34),2,640+x*a,y0+y*a,640+x*(a+.145),y0+y*(a+.145));
+          const q=p+Math.PI/count;
+          dab(c,tone(j%3?grout:sand,.18),640+rx*(a+.08)*cos(q),
+            y0+ry*(a+.08)*sin(q),26,4);
+        }
+      }
+      for(let i=0;i<400;i++)dab(c,tone(i%2?grout:sand,.20),W*R(),418+151*R(),2+7*R(),.9+R());
+      if(th.evening) {
+        const glowX=th.dark?640:178;
+        glow(c,glowX,486,420,62,th.dark?'#e6a9cf':'#ffdd86',.51);
+        for(const side of [0,1])glow(c,side?1239:41,475,154,84,'#ffb256',.34);
+      }
+    }
+    const rim=th.dark?'#efbd83':'#ffefb4';
+    ellipse(.913,2,rim);
+    ellipse(.985,2,rim);
+    for (let j=0;j<95;j++) {
+      const a=TAU*j/95, x=640+rx*.95*cos(a), y=y0+ry*.95*sin(a);
+      if(x<0||x>W)continue;
+      const col=j%2?rim:th.dark?'#e37985':'#d45a48';
+      fill(c,col,x-11,y,x,y-2.6,x+11,y,x,y+2.6);
+    }
+    for(let j=0;j<89;j++){
+      const x=R()*W, y=437+132*R();
+      if(abs(y-487)<23&&j%7)continue;
+      dab(c,th.flowers[j%4],x,y,1.8+R()*3,1.5,R()-.5);
+    }
+    c.restore();
+    // 花輪を真上からみたような額縁。手前だけを色鮮やかにする。
+    for(const side of [0,1]) {
+      c.save();if(side){c.translate(W,0);c.scale(-1,1);}
+      for(let j=0;j<15;j++){
+        const x=j*23, y=548+.21*x;
+        spray(c,R,x,y,24+12*R(),th.leaves,-.18);
+        for(let i=0;i<2;i++){
+          const col=th.flowers[(j+i)%4], cx=x+R()*26-13, cy=y-13+R()*9;
+          const r=3+R()*5;
+          for(let k=0;k<6;k++) {
+            const p=k*TAU/6;
+            dab(c,col,cx+cos(p)*r,cy+sin(p)*r,r*.83,r*.65,p);
+          }
+          dab(c,'#ffdc7f',cx,cy,r*.58,r*.55);
+          if(th.dark&&i)glow(c,cx,cy,29,25,'#ffaa61',.34);
+        }
+      }
+      c.restore();
+    }
+  }
+
+  // 幌の上に張る二本の糸。夜は月が通る左上を広く空ける。
+  const ribbon = colors('e75650 f5bd4d 299887 fff4c8 8c5d95');
+  function decorations(c,th,t,w) {
+    const wishes=w ? root.Valley.wishes(w) : [];
+    const won=wishes.length>0 && wishes.every(q=>q.ok);
+    const evening=th.evening;
+    const daytime=th===T.fair || th===T.tuning;
+    for (let side=0;side<2;side++) {
+      c.save();if(side){ c.translate(W,0); c.scale(-1,1); }
+      const n = th.dark ? side ? 7 : 5 : 9;
+      const len = n*50+22;
+      const drop = daytime ? 31 : 48;
+      const top = d => -9+4*d*(1-d)*drop;
+      stroke(c,'#643c40',3,0,-9,len*.5,2*drop-9,len,-9);
+      stroke(c,'#ffce88',1,0,-10,len*.5,2*drop-10,len,-10);
+      for(let i=0;i<n;i++) {
+        const u=(i+.63)/n, x=u*len, y=top(u);
+        // 鳥と鐘の音符を飾りと重ねない。
+        if (th.dark && abs(x-(side?145:225))<56) continue;
+        if (daytime && abs(x-(side?225:275))<50) continue;
+        const lean=.12*sin(t*1.7 + i*.82 + side) + .06*sin(t*3.85-i);
+        c.save(); c.translate(x,y); c.rotate(lean+(u-.5)*.36);
+        const lit=th.dark || (evening && i%2===1);
+        if(lit) {
+          glow(c,0,23,55,56,'#ff8a30',won?.68:.45);
+          stroke(c,'#a96648',2,0,0,0,41);
+          dab(c,'#dd5141',0,21,13,16);
+          dab(c,'#ffae4e',0,21,11.2,15);
+          dab(c,'#fff396',0,21,7,13);
+          stroke(c,'#9a4343',3,-6,6,6,6);
+          stroke(c,'#9a4343',3,-6,36,6,36);
+          fill(c,'#ff8162',0,40,-3,50,3,50);
+        } else {
+          const col=ribbon[(i+side*2)%5];
+          fill(c,col,-17,0,17,0,lean*29,31+i%3*3);
+          fill(c,'#fff9c348',-17,0,-3,0,lean*29,31+i%3*3);
+          if (i%2===side) sparkle(c,0,10,4,'#fff7ca');
+        }
+        c.restore();
+      }
+      c.restore();
+    }
+    // 昼は左のパン屋、右の鐘。夕方は左のかかし、右の木。願いがかなった側の店に光が走る。
+    if(daytime||evening) {
+      for(const side of [0,1]){
+        const lightFor=th===T.fair ? (side?'bell':'bread') : th===T.sunset ? (side?'light':'scare') : '';
+        const open=won || wishes.some(q=>q.id===lightFor && q.ok);
+        if (!evening && !open) continue;
+        c.save(); if(side){c.translate(W,0); c.scale(-1,1);}
+        c.translate(side ? 49 : 62,side ? 399 : 405);
+        c.scale(side?.91:.98,side?.91:.98);
+        for(let j=-2;j<=4;j++){
+          const x=j*24.9, y=-100-12*(j/4.5)**2;
+          const pulse=.55+.45*sin(t*3.6-j*1.1);
+          if(!open&&j%2)continue;
+          glow(c,x,y,17,18,'#ffbc4e',.33+.37*pulse);
+          dab(c,'#fff99b',x,y,2.6+1.3*pulse,3.2+1.2*pulse);
+        }
+        c.restore();
+      }
+    }
+    if(th.dark) {
+      for(let j=0;j<30;j++){
+        const x=(91*j+23)%W, y=13+(131*j+19)%217;
+        sparkle(c,x,y,(1+sin(j*29+t*1.8))*2.1,'#fff8bd');
+      }
+    }
+    const petals = th===T.petal;
+    for(let j=0;j<(won?58:petals?26:8);j++){
+      const u=(j*.573+t*(j%2?.09:.13))%1;
+      const x=(231*j + 76*u + 22*sin(t*1.4+j))%W;
+      if(x>425&&x<855)continue;
+      const y=(th.dark?1-u:u)*395-6;
+      const a=sin(j*1.6+t*2);
+      if(th.dark) {
+        dab(c,'#ffeac9',x,y,1.6,1.6);
+        if(j%3===1)glow(c,x,y,14,14,'#ffae42',.48);
+      } else {
+        const col = petals ? ['#ffa4a9','#fff1d8'][j%2] : ribbon[j%5];
+        dab(c,col,x,y,4.9,abs(a)*2+.5,t*2+j*3);
+      }
+    }
+  }
+
   function paper(s) {
     const cv = document.createElement('canvas');
     cv.width = Math.ceil(W * s); cv.height = Math.ceil(H * s);
@@ -994,6 +1344,7 @@
     const th = T[name] || day, r = rng(th.seed);
     const bg = paper(s), fg = paper(s);
     sky(bg, th, r);
+    if (th===T.moonfest) stardust(bg,th,rng(th.seed+21));
     if (th.wood) forest(bg, th, r);
     else if (th.peaks) {
       if (th.dark) stardust(bg, th, rng(th.seed + 19));
@@ -1003,7 +1354,7 @@
       mountains(bg, th, rng(th.seed + 18));
       if (th.crops) farmland(bg, th, rng(th.seed + 35));
       else if (th.gorge) riverbank(bg, th, rng(th.seed + 35));
-      else village(bg, th, rng(th.seed + 35));
+      else if (!th.festival || th===T.petal) village(bg, th, rng(th.seed + 35));
       if (!th.dark && !th.cover) {
         // 林の間からの斜光は人物の奥に留める
         const beams = rng(th.seed + 52);
@@ -1016,13 +1367,15 @@
         }
       }
     }
-    if (!th.peaks) {
+    if (th.festival) market(bg,th,rng(th.seed+38));
+    else if (!th.peaks) {
       if (th.cover || th.wood || th.evening || th.gorge || name === 'morning') branches(bg, th, rng(th.seed + 13), 1);
       if (!th.mill) branches(bg, th, rng(th.seed + 47), -1);
     }
     edge(fg, th, rng(th.seed + 81));
     foot(fg, th, rng(th.seed + 83));
     if (th.crops || th.gorge || th.peaks) borderGarden(fg, th, rng(th.seed + 113));
+    if (th.festival && th!==T.straw) square(fg,th,rng(th.seed+124));
     grain(bg, .18); grain(fg, .18);
     return { back: bg.canvas, front: fg.canvas, ridge: th.cover ? coverRidge : ridge, th };
   }
@@ -1041,6 +1394,7 @@
   function wind(c, name, t, front, w) {
     const th = T[name] || day;
     c.save(); c.lineCap = 'round';
+    if (th.festival&&!front&&th!==T.straw) decorations(c,th,t,w);
     if (th.crops || th.gorge || th.peaks) {
       if (front) lowerWeather(c, th, t);
       else upperWeather(c, name, t, w);
@@ -1067,7 +1421,7 @@
         }
       }
       // 夕空を渡る小鳥、森に流れる淡い霧
-      if (!th.dark && !th.cover && !th.crops && !th.gorge) {
+      if (!th.dark && !th.cover && !th.crops && !th.gorge && !th.festival) {
         const px = (t * 13 + 230) % 1750 - 160;
         for (let i = 0; i < 5; i++) {
           const x = px - i * 21, y = 140 + 18 * sin(x / 111) - i * 6;
@@ -1081,7 +1435,7 @@
         glow(c, 1070 - 80 * sin(t * .14), 355, 218, 35, th.light, .17);
       }
     } else {
-      for (let j = 0; j < 26; j++) {
+      if(!th.festival||th.crops)for (let j = 0; j < 26; j++) {
         const x = j * 51 + 12 * cos(j * 32), h = 18 + 12 * cos(j * 3.1) ** 4;
         const lean = 5 + 6 * sin(t * 1.6 - x / 83) + 2 * sin(t * 3.1 + j * 2);
         if (j % 3) grass(c, x, 563, h, lean, th.leaves[3]);

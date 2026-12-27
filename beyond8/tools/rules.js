@@ -21,29 +21,54 @@ function test(n,text){
 }
 function support(w){
   const snap=V.copy(w);
-  const help=V.advice(w);
-  assert.deepEqual(snap,w);
-  if(help.done){assert(V.won(w));return;}
-  if(help.restore)return;
-  assert(help.tokens.every(t=>V.words(w.stage).includes(t)));
-  V.turn(snap,help.tokens);
-  // 峠で仲間を起こす場合、起床・呼び寄せ・合唱まで三声。
-  for(let i=0;i<2&&help.more&&!V.won(snap);i++){
-    const next=V.advice(snap);
-    assert(next.tokens,JSON.stringify([w.stage,help,next]));
-    assert(next.tokens.every(t=>V.words(w.stage).includes(t)));
-    V.turn(snap,next.tokens);
+  let route='hint';
+  // 峠で仲間を起こす場合も、祭りで三つの願いを直す場合も最大三声。
+  for(let i=0;i<3;i++){
+    const before=V.copy(snap);
+    let help=V.advice(snap);
+    assert.deepEqual(snap,before);
+    if(help.done){assert(V.won(snap));return 'done';}
+    if(help.restore){
+      assert.equal(i,0);
+      if(w.stage<17)return 'restore';
+      assert.match(help.why,/標準/);
+      // 「標準に戻す」は住民の実演を含む同じ時刻の初期状態。
+      Object.assign(snap,start(w.stage));
+      help=V.advice(snap);
+      route='restore';
+    }
+    assert(help.tokens?.length && help.tokens.length<=9,JSON.stringify([w.stage,help]));
+    assert(help.tokens.every(t=>V.words(w.stage).includes(t)));
+    const ev=V.turn(snap,help.tokens)[0];
+    if(w.stage>=17){
+      assert(help.clue && help.shape && help.why);
+      assert(ev.gained.length && !ev.lost.length);
+      assert.equal(help.more,!V.won(snap));
+      for(const t of ev.targets.filter(t=>t.changed))assert(help.why.includes(V.names[t.id]));
+    }
+    if(V.won(snap))return route;
+    assert(help.more);
   }
-  assert(V.won(snap));
+  assert.fail('三声で復帰できない '+JSON.stringify(w));
 }
 let count=0;
-assert.equal(new Set(V.stages.slice(1).map(s=>s.id)).size,16);
-for(let n=1;n<=16;n++){
+const festival={done:0,hint:0,restore:0};
+assert.equal(new Set(V.stages.slice(1).map(s=>s.id)).size,22);
+assert.deepEqual(V.stages.slice(17).map(s=>s.id),['S14','S15','S15a','S16','S17','S18']);
+for(let n=1;n<=22;n++){
   const w=start(n);
   assert(!V.won(w));
-  assert(!V.words(n).includes('yom'));
-  assert.equal(V.words(n).includes('pin'),n===16);
-  assert(V.won(test(n,V.stages[n].example).w));
+  assert.equal(V.words(n).includes('yom'),n>=17);
+  assert.equal(V.words(n).includes('pin'),n>=16);
+  if(n>=17)assert.equal(new Set(V.words(n)).size,13);
+  const main=test(n,V.stages[n].example).w;
+  if(n===20||n===21){
+    assert(!V.won(main));
+    const second=n===20?'gat tio ra pin':'yom bo ra luk';
+    assert.deepEqual(V.advice(main).tokens,second.split(' '));
+    V.turn(main,second.split(' '));
+  }
+  assert(V.won(main));
   assert.deepEqual(V.advice(w).tokens,(n===16?'hol ra io':V.stages[n].example).split(' '));
   support(w);
   const traits=V.words(n).filter(t=>L.WORDS[t].attr);
@@ -58,7 +83,8 @@ for(let n=1;n<=16;n++){
       assert.deepEqual(sandbox,w);
       const ev=V.turn(sandbox,tokens)[0];
       assert.deepEqual(ev.targets.map(t=>t.id),ids);
-      support(sandbox);
+      const result=support(sandbox);
+      if(n>=17)festival[result]++;
       count++;
     }
   }
@@ -182,4 +208,148 @@ const offCourse=start(14,test(13,'ra io').w);
 assert(W.get(offCourse,'kid').owner==='me');
 assert(!V.advice(offCourse).restore);
 support(offCourse);
-console.log(count+'通り、16場面、別解・反作用・引き継ぎ・記録の照合を完了');
+
+// 祭りは文面ではなく、今の姿で成功を判定。逆の順や一度の巻き込みも通す。
+const alternatives=[
+  [17,'ra lil'],[17,'nu tam ra lil'],
+  [18,'ra tam'],[18,'nu tam ra tam'],
+  [19,'tio nu tam ra pin'],[19,'tio ra pin','tio tam ra nu tam'],[19,'gat ra pin','gat nu tio ra nu pin'],[19,'tio ra pin','tam ra nu pin'],
+  [20,'gat tio ra pin','gat nu tio ra mur'],[20,'gat ra mur','tio ra nu mur pin'],
+  [20,'gat nu tio ra nu gat','gat tio ra pin'],[20,'gat ra pin','nu tio ra mur'],
+  [21,'yom bo ra luk','yom nu bo ra tam'],[21,'yom bo ra luk','yom nu luk ra tam'],
+  [21,'yom ra tam','bo ra nu tam luk'],[21,'yom nu bo ra tam','yom ra luk'],
+  [22,'tio ra nu tio'],[22,'luk ra nu tio'],[22,'ra nu tio']
+];
+function sequence(n,lines){
+  const w=start(n), events=[];
+  for(const line of lines){
+    assert(!V.won(w),line);
+    const tokens=line.split(' ');
+    assert(tokens.length<=9 && tokens.every(t=>V.words(n).includes(t)));
+    const ev=V.turn(w,tokens)[0];
+    assert.equal(ev.kind,'act',line);
+    events.push(ev);
+  }
+  return {w,events};
+}
+for(const [n,...lines] of alternatives){
+  const {w}=sequence(n,lines);
+  assert(V.won(w),lines.join(' / '));
+  assert(V.wishes(w).every(q=>q.ok));
+}
+assert.deepEqual(selected(17,'yom'),['flower','scare','tree']);
+assert.deepEqual(selected(19,'gat'),['bell','rock']);
+assert.deepEqual(selected(19,'tio'),['bell','bird']);
+assert.deepEqual(selected(19,'tio gat'),['bell']);
+assert.deepEqual(selected(20,'gat nu tio'),['bread']);
+assert.deepEqual(selected(21,'yom nu bo'),['flower','scare']);
+assert.deepEqual(selected(21,'yom bo'),['tree']);
+assert.deepEqual(selected(22,'luk'),['moon','tree']);
+assert.deepEqual(selected(22,'tio luk'),['moon']);
+
+// 実際に失敗した状態のまま、願いのチェック、直前の増減と次の一手を照合。
+// 4列目は最終手で外れた印。直接直せる例で、初期化に逃げていないことも確かめる。
+const mishaps=[
+  [17,['yom ra nu yom'],[],[]],
+  [18,['gat ra nu tam'],[],['rock']],
+  [19,['gat ra pin'],['bell','bird'],['rock']],
+  [19,['ra pin'],['bell'],['rock','bird']],
+  [20,['gat ra mur'],['bread'],[]],
+  [20,['gat ra pin'],['bell'],[]],
+  [20,['gat tio ra pin','gat ra mur'],['bread'],['bell']],
+  [20,['gat ra nu gat'],['bread'],[]],
+  [20,['gat nu tio ra mur','mur ra nu mur'],[],['bread']],
+  [21,['yom ra tam'],['scare'],['roots']],
+  [21,['yom bo ra luk','yom ra tam'],['scare','light'],['roots']],
+  [21,['yom ra tam','yom ra nu tam'],['roots'],['scare']],
+  [21,['yom bo ra tio'],[],['roots']],
+  [22,['tio luk ra nu luk'],[],['light']],
+  [22,['luk ra nu luk','tio ra nu tio'],['down'],[]],
+  [22,['tio luk ra nu luk nu tio'],['down'],['light']]
+];
+for(const [n,lines,ok,lost] of mishaps){
+  const {w,events}=sequence(n,lines), ev=events.at(-1);
+  const wishes=V.wishes(w);
+  assert.deepEqual(wishes.filter(q=>q.ok).map(q=>q.id),ok);
+  assert.deepEqual(ev.lost,lost);
+  assert(ev.gained.every(id=>ok.includes(id)));
+  assert(wishes.filter(q=>!q.ok).every(q=>V.status(w).includes(q.text)));
+  assert.equal(support(w),'hint',lines.join(' / '));
+}
+// 現在の姿で条件が一致したときは再選択できない。標準復元の後にも必ず手がある。
+const merged=test(20,'ra nu tio').w;
+assert.equal(support(merged),'restore');
+const retry=start(20,merged);
+assert.deepEqual(retry,start(20));
+assert.deepEqual(V.execute(retry,['gat','tio']).targets.map(t=>t.id),['bell']);
+const spoiled=sequence(20,['gat tio ra pin','gat ra mur']);
+assert.deepEqual(spoiled.events.map(e=>e.gained),[['bell'],['bread']]);
+assert(W.get(spoiled.w,'bell').a.fluffy && W.get(spoiled.w,'bread').a.fluffy);
+assert.match(V.status(spoiled.w),/毛/);
+V.turn(spoiled.w,V.advice(spoiled.w).tokens);
+assert(!W.get(spoiled.w,'bell').a.fluffy && W.get(spoiled.w,'bread').a.fluffy);
+assert(V.won(spoiled.w));
+assert.deepEqual(start(21,spoiled.w),start(21));
+const walkers=sequence(21,['yom bo ra luk','yom ra tam']).w;
+assert(W.get(walkers,'tree').a.light && W.get(walkers,'tree').a.living);
+V.turn(walkers,V.advice(walkers).tokens);
+assert(V.won(walkers));
+assert(W.get(walkers,'tree').a.light && !W.get(walkers,'tree').a.living);
+assert.deepEqual(start(22,walkers),start(22));
+const lowered=test(22,'tio ra nu tio');
+assert.deepEqual(lowered.ev[0].targets.map(t=>t.id).sort(),['bell','bird','moon']);
+assert(lowered.ev[0].targets.every(t=>t.before.a.sky&&!t.after.a.sky));
+assert(W.get(lowered.w,'moon').a.light && V.won(lowered.w));
+const dark=test(22,'tio luk ra nu luk').w;
+assert.equal(V.execute(dark,['tio','luk']).kind,'none');
+V.turn(dark,V.advice(dark).tokens);
+assert(W.get(dark,'moon').a.light && W.get(dark,'moon').a.sky);
+
+// 一枚の指さし、本人の観察、別の場所での使い直し。手本と予想を混同しない。
+const garden=Journal.create();
+Journal.hint(garden,'yom');
+assert(!Journal.short(garden,'yom') && !garden.records.length);
+const morning=start(17);
+Journal.record(garden,V.execute(morning,['yom'],'gardener'));
+assert.equal(Journal.short(garden,'yom'),'花・木・？');
+assert.deepEqual(garden.pages.yom.chosen,['flower','scare','tree']);
+assert(!garden.pages.yom.signs.includes('tried'));
+const demonstration=V.copy(garden.records[0]);
+Journal.record(garden,V.turn(morning,['yom','ra','lil'])[0]);
+assert.equal(Journal.short(garden,'yom'),'葉とわら');
+assert.deepEqual(garden.records[1],demonstration);
+assert.equal(garden.records[0].event.speaker,'me');
+assert.deepEqual(garden.pages.lil.given,['flower','scare','tree']);
+const dancing=start(18);
+Journal.record(garden,V.turn(dancing,['yom','ra','tam'])[0]);
+assert.equal(Journal.short(garden,'yom'),'草木・わら');
+assert(!garden.pages.tam.signs.includes('rest'));
+Journal.record(garden,V.execute(V.copy(dancing),['yom','ra','nu','tam'],'gardener'));
+assert.match(Journal.comment(garden,'tam'),/ヌ タム/);
+assert(W.get(dancing,'flower').a.living);
+assert(!garden.pages.yom.given.length);
+const sprout=V.execute(dancing,['gat','ra','yom']);
+Journal.record(garden,sprout);
+assert.deepEqual(garden.pages.yom.given,['rock']);
+assert.match(Journal.comment(garden,'yom'),/岩/);
+assert.deepEqual(V.execute(dancing,['yom']).targets.map(t=>t.id),['rock','flower']);
+const partial=Journal.create();
+for(const [n,line,target] of [[21,'yom nu bo ra tam','かかし'],[20,'tio gat ra pin','鐘'],[22,'luk tio','月']]){
+  const ev=test(n,line).ev[0];
+  Journal.record(partial,ev);
+  for(const term of L.parse(ev.tokens).np){
+    assert(!partial.pages[term.w].chosen.length);
+    assert(!Journal.short(partial,term.w));
+    assert(Journal.comment(partial,term.w).includes(target));
+  }
+}
+assert(!partial.pages.yom.signs.includes('straw'));
+assert(!partial.pages.tam.given.length && !partial.pages.pin.given.length);
+assert(!Journal.comment(partial,'pin').includes('こもる'));
+Journal.record(partial,spoiled.events[1]);
+assert.match(Journal.comment(partial,'pin'),/こもる/);
+assert.match(Journal.comment(partial,'gat'),/パンと鐘/);
+const festivalCount=festival.done+festival.hint+festival.restore;
+console.log(count+'通り、22場面、別解・反作用・引き継ぎ・記録の照合を完了');
+console.log('うち第5章 '+festivalCount+'通り　成立済み '+festival.done+'、助言で復帰 '+festival.hint+
+  '、標準復元後に助言で復帰 '+festival.restore+'。別解・順序違い '+alternatives.length+'例、失敗からの直接修正 '+mishaps.length+'例。');

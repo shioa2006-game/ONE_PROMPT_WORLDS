@@ -7,17 +7,19 @@ from subprocess import check_output
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
-REV = 'ead07b6197d62f44c0a19f933086682457089787'
+VERSIONS = {'0.1.0': 'ead07b6197d62f44c0a19f933086682457089787',
+            '0.2.0': '36ac556f732027a7d143ab7d6b356e987821f27c'}
 ROOT = Path(__file__).resolve().parents[2]
 KEY = 'beyond8.valley.1'
 
 
-def collect(destination):
+def collect(destination, version):
     source = {}
-    files = check_output(['git', 'ls-tree', '-r', '--name-only', REV, 'beyond8/'], cwd=ROOT)
+    rev = VERSIONS[version]
+    files = check_output(['git', 'ls-tree', '-r', '--name-only', rev, 'beyond8/'], cwd=ROOT)
     for name in files.decode().splitlines():
         if name.endswith(('.html', '.js', '.css')) and '/tools/' not in name:
-            source['/'+name] = check_output(['git', 'show', REV+':'+name], cwd=ROOT)
+            source['/'+name] = check_output(['git', 'show', rev+':'+name], cwd=ROOT)
 
     def serve(route):
         path = urlsplit(route.request.url).path
@@ -33,7 +35,7 @@ def collect(destination):
         page.route('**/*', serve)
         page.goto('https://valley.test/beyond8/index.html')
         click = page.click
-        assert 'v0.1.0' in page.inner_text('.version')
+        assert 'v'+version in page.inner_text('.version')
         click('#actions button')
         click('#paper .primary')
         click('#copy')
@@ -43,8 +45,12 @@ def collect(destination):
             saves[label] = page.evaluate('key=>JSON.parse(localStorage.getItem(key))', KEY)
             print(label, saves[label]['stage'], saves[label]['done'], flush=True)
 
-        for n, text in enumerate(['gat ra tio', 'mur ra tio', 'gat ra mur',
-                                  'tio ra luk', 'tio ra nu luk', 'mur ra luk'], 1):
+        lines=['gat ra tio', 'mur ra tio', 'gat ra mur',
+               'tio ra luk', 'tio ra nu luk', 'mur ra luk']
+        if version=='0.2.0':
+            lines+=['mur tio ra luk','mur nu tio ra luk','gat ra nu lil','tam ra nu lil',
+                    'gat ra bo','hol tam ra bo','hol ra io','io ra luk','io ra tio','ra pin']
+        for n, text in enumerate(lines, 1):
             page.wait_for_selector('#hint:enabled')
             if n == 1:
                 click('#settings')
@@ -57,6 +63,10 @@ def collect(destination):
                 page.fill('#jr-thought', '朝の谷で覚えたこと')
                 click('.jr-stamp')
                 page.keyboard.press('Escape')
+            if n in [2,10,14]:
+                click('.tile[data-id="tam"]')
+                save('mid'+str(n))
+                click('#erase')
             if n == 6:
                 for word in ['gat', 'ra', 'luk']:
                     click('.tile[data-id="'+word+'"]')
@@ -70,9 +80,11 @@ def collect(destination):
             click('#blow')
             page.wait_for_selector('#next:visible')
             click('#next')
+            if n == 15:
+                click('#paper .primary')
         page.wait_for_selector('#paper[open]')
         save('end')
-        assert saves['end']['done'] and saves['end']['latest'] == 6
+        assert saves['end']['done'] and saves['end']['latest'] == len(lines)
         assert any(p['sure'] and p['note'] for p in saves['end']['book']['pages'].values())
         browser.close()
     destination.write_text(json.dumps(saves, ensure_ascii=False), encoding='utf-8')
@@ -81,4 +93,6 @@ def collect(destination):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('output', type=Path)
-    collect(parser.parse_args().output)
+    parser.add_argument('--version',choices=VERSIONS,default='0.2.0')
+    options=parser.parse_args()
+    collect(options.output,options.version)

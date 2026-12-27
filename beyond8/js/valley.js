@@ -5,7 +5,8 @@
   const copy = value => JSON.parse(JSON.stringify(value));
   const names = { giant:'ボータム', me:'きみ', kid:'男の子', girl:'女の子', granny:'おばあさん',
     rockA:'奥の岩', rock:'岩', cloud:'雲', sheep:'羊', lantern:'石灯籠', moon:'月',
-    farmer:'農夫', bird:'小鳥', wool:'羊毛玉', river:'川', steps:'とび石', hut:'小屋', snail:'かたつむり', cliff:'崖' };
+    farmer:'農夫', bird:'小鳥', wool:'羊毛玉', river:'川', steps:'とび石', hut:'小屋', snail:'かたつむり', cliff:'崖',
+    gardener:'庭師', ringer:'鐘つき', baker:'パン屋', bread:'パン', bell:'鐘', flower:'花', tree:'木', scare:'かかし' };
   const stages = [null, {
     name:'大岩の向こう', bg:'morning', goal:'岩の向こうへ進もう', n:5,
     intro:'朝の谷で、男の子が山に向かって呼びかけた。', demo:[['kid','bo tam'],['kid','gat ra tio']],
@@ -134,14 +135,64 @@
     shape:'ホロで殻の友を呼び寄せたら、イオで一緒に。もっと大勢に頼むなら、命のある仲間を呼ぼう。',
     example:'tam ra pin', why:'タムで目を覚ましている仲間を選び、ピノで歌を贈る。きみもかたつむりもその仲間だよ。',
     after:'ふたつの声が重なると、遠い祭りの灯りが、返事をするようにまたたいた。'
+  }, {
+    id:'S14', name:'わらの畑', bg:'straw', n:13, goal:'花とかかしと木に、水をあげよう',
+    intro:'「ようこそ！　おまつりの朝だよ」庭師さんが、刈った麦をきゅっと束ねて、かかしの袖にさした。',
+    demo:[['gardener','yom']], prompt:'庭師さんの一枚で選んで、川の水を分けよう。上の願いを押すと絵が見られるよ。',
+    clue:'三つとも、土から育ったもの。水車のそばで石をぬらした声を思い出そう。',
+    shape:'庭師さんの一枚にラを足して、しずくの札を続けよう。',
+    example:'yom ra lil', why:'ヨモで花と木と麦わらを選ぶ。リリで水をあげると、三つにしずくがつくよ。',
+    after:'麦わらの帽子から、ぽつん。ボータムの鼻にも、ぽつん。庭師さんが花を一輪、舞台に運んだ。'
+  }, {
+    id:'S15', name:'花の踊り子', bg:'petal', n:13, goal:'岩と花で、なかよく足踏み',
+    intro:'「踊り子さんが、ひとり足りないなあ」庭師さんが岩におじぎをした。最初の一歩は、どっちの足？',
+    demo:[['gardener','gat ra tam']], prompt:'岩に足が生えた！　さっき水をあげた花にも、同じお願いをしよう。',
+    clue:'歩く家を選んだときの、命の札だよ。岩を起こすときはラの後ろにあったね。',
+    shape:'お手本の頭を入れ替えよう。先ほどの庭師さんの一枚は、ここでは誰を指すかな？',
+    example:'yom ra tam', why:'ヨモで花を選ぶ。タムで目を覚まして、岩と一緒に踊れるよ。',
+    after:'とん、ととん。花と岩に合わせて、大きな指も踊ってる！'
+  }, {
+    id:'S15a', name:'開店前の音合わせ', bg:'tuning', n:13, goal:'鐘を澄んだ音で鳴らそう。岩と小鳥は静かに',
+    intro:'「鐘の音を聞かせておくれ。まずは、しーっ」鐘つきさんが小鳥と鐘を静めて、二度たずねた。',
+    demo:[['ringer','pin ra nu pin'],['ringer','gat'],['ringer','tio']],
+    prompt:'岩と鐘。小鳥と鐘。畑の合図のように、二度とも指された相手を選ぼう。',
+    clue:'石のようにかたくて、いま空にあるもの。峠でみんなに歌を頼んだ声を使おう。',
+    shape:'二度の指さしをラの前にならべよう。音を贈るときは、ラの後ろにピノ。',
+    example:'gat tio ra pin', why:'ガトでかたいもの、ティオで空のもの。両方に当てはまる鐘にピノで音を贈るよ。',
+    after:'りぃん。「その音だ！」鐘つきさんの合図で、パン屋の白い日よけが広がった。'
+  }, {
+    id:'S16', name:'昼・パンと鐘', bg:'fair', n:13, goal:'ちぎれるパンと、澄んだ音の鐘',
+    intro:'「パンが石みたいにかたい！　ちょっと静かにしてね」パン屋さんが小鳥を静めると、開店の鐘まで黙った。',
+    demo:[['baker','pin ra nu pin'],['ringer','gat']],
+    prompt:'パンと鐘はどちらもかたい。地上と空で分けよう。どちらのお願いからでもいいよ。',
+    clue:'坂の下で岩を座ぶとんにしたね。パンにもあのふわふわを。',
+    shape:'かたいものの中から空にいないものを選ぶ。ラの後ろには羊の毛の札。',
+    example:'gat nu tio ra mur', why:'ガトの中で、ヌ ティオは地上の仲間。空の鐘をそのままにして、パンをムルでふわふわにするよ。',
+    after:'ちぎったパンを半分こ。澄んだ音に合わせて、ボータムも指で拍子を取った。'
+  }, {
+    id:'S17', name:'夕・案山子と木', bg:'sunset', n:13, goal:'かかしは踊る。木は歩かずに光る',
+    intro:'庭師さんが、かかしの袖を取る。「一緒に踊ろう！」男の子は木の根元で、両手でうさぎの影を作った。',
+    demo:[['gardener','yom']], prompt:'踊り相手はかかし。木は歩かずに光ってね。影絵のうさぎが逃げちゃうから！',
+    clue:'朝に水をあげた三つを、大きさで分けよう。花も一緒に踊っていいよ。',
+    shape:'ヨモの中で、大きくない仲間をラの前で選ぼう。後ろは花を起こした一枚。',
+    example:'yom nu bo ra tam', why:'ヨモのうちヌ ボーで大きくないものを選び、タムで踊り出す。大きな木の根はそのままだよ。',
+    after:'「影のうさぎも踊ってるよ！」男の子が指で丸を作る。輪の向こうに、丸い月。'
+  }, {
+    id:'S18', name:'夜・月を囲む', bg:'moonfest', n:13, goal:'明るいままの月を地上に迎えよう',
+    intro:'「もうひとり、誘ってもいい？」みんなが輪の中をひとつ空けた。ボータムの目が、空と広場を行ったり来たり。',
+    demo:[['kid','luk']], prompt:'お月さまも地面で一緒に。光は残して、高さだけ変えたいな。',
+    clue:'光るものを聞くと木も入る。空にある光を探してみよう。',
+    shape:'ラの前で空の灯りを選んで、後ろでは空にいることだけを取り消そう。',
+    example:'tio luk ra nu tio', why:'ティオ ルカで空の光を選び、ヌ ティオで地上へ。ルカは取り去らないから明るいままだよ。',
+    after:'ほら、みんなの顔が見える。ボータムの指先にそっと手を重ねると、同じ拍子が返ってきた。'
   }];
   // 保存済み1〜6は固定。枝番を含む設計番号と、旅の順番は区別する。
-  const chapters=['','しずかな谷','ねむれないおばあさん','雨をよぶ人','がけの上の道'];
+  const chapters=['','しずかな谷','ねむれないおばあさん','雨をよぶ人','がけの上の道','まつり'];
   const deck='bo tam gat ra tio mur luk nu lil hol io pin yom'.split(' ');
   stages.forEach((s,i)=>{
     if(!s)return;
     s.id ||= 'S'+String(i).padStart(2,'0');
-    s.chapter=i<=3?1:i<=6?2:i<=11?3:4;
+    s.chapter=i<=3?1:i<=6?2:i<=11?3:i<=16?4:5;
   });
   const words = stage => deck.slice(0, stages[stage].n);
   function setup(stage, carry) {
@@ -153,7 +204,7 @@
       return e;
     };
     add('giant',640,420);
-    add('me', stage===6?298:190);
+    add('me', stage===6?298:[145,180,160,110,125,100][stage-17]??190);
     switch (stage) {
       case 1:
         add('kid',494,482); add('rockA',1028,472,{sy:175});
@@ -193,6 +244,23 @@
         add('cliff',1075,490,{road:true});add('rock',759,475);add('cloud',210,472,{sy:146});break;
       case 16:
         add('bird',1030,479,{sy:146});add('kid',1080,491);add('snail',795,491);break;
+      case 17:
+        add('gardener',305);add('flower',485);add('scare',710);add('tree',1000,489);break;
+      case 18:
+        add('gardener',405);add('rock',665);add('flower',920);break;
+      case 19:
+        add('ringer',865);add('rock',450);add('bird',280,489,{sy:138});
+        add('bell',1055,492,{sy:212}).a.sound=true;break;
+      case 20:
+        add('baker',265);add('bread',465);add('bird',270,489,{sy:140});
+        add('bell',1055,492,{sy:212}).a.sound=true;add('ringer',850);break;
+      case 21:
+        add('gardener',290);add('scare',483);add('flower',660);add('kid',800);add('tree',1010,486);break;
+      case 22:
+        add('baker',215);add('gardener',460);add('kid',575);add('girl',705);add('ringer',1180);
+        add('scare',832).a.living=true;add('tree',1000,486).a.light=true;
+        add('bell',1135,490,{sy:165}).a.sound=true;add('bird',225,488,{sy:165});
+        add('moon',350,490,{sy:140});break;
     }
     return w;
   }
@@ -209,7 +277,52 @@
     if(w.stage===6)get(w,'granny').a.living=false;
     if(w.stage===15)for(const id of ['kid','hut'])get(w,id).ghost=true;
   }
+  // 願いの表示・取り消し・進行に同じ判定を使う。過去の時刻の条件は再判定しない。
+  function wishes(w) {
+    const a=id=>get(w,id).a;
+    const item=(id,by,label,ok,text,target=id)=>({id,by,label,ok,text,target});
+    const bell=()=>{
+      const b=a('bell');
+      return item('bell','ringer','鐘を澄んだ音で',b.sound&&b.stone&&!b.fluffy,
+        !b.stone?'鐘のかたさがなくなったよ。':b.fluffy?'鐘の毛に音が吸われちゃう。':!b.sound?'鐘はまだ静かだよ。':'鐘が澄んだ音で鳴った！');
+    };
+    switch(w.stage){
+      case 17:return ['flower','scare','tree'].map(id=>item(id,'gardener',names[id]+'に水',a(id).water,
+        names[id]+(a(id).water?'にしずくがついた。':'が乾いている。')));
+      case 18:return ['rock','flower'].map(id=>item(id,'gardener',names[id]+'と踊る',a(id).living,
+        names[id]+(a(id).living?'が踊ってる！':'に足がないよ。')));
+      case 19:return [bell(),item('rock','ringer','岩は静かに',!a('rock').sound,
+        a('rock').sound?'岩まで歌ってる！':'岩は静か。'),item('bird','ringer','小鳥も静かに',!singing(get(w,'bird')),
+        singing(get(w,'bird'))?'小鳥まで歌ってる。':a('bird').living?'小鳥は静か。':'小鳥はお昼寝中。')];
+      case 20:return [item('bread','baker','ちぎれるパン',a('bread').fluffy||!a('bread').stone,
+        a('bread').fluffy||!a('bread').stone?'パンはもうちぎれるよ。':'パンはまだかちかち。'),bell()];
+      case 21:return [item('scare','gardener','かかしと踊る',a('scare').living,
+        a('scare').living?'かかしは踊ってる！':'かかしはまだ一本足。'),
+        item('light','kid','木を光らせる',a('tree').light,a('tree').light?'木の灯りがついた。':'木はまだ暗いよ。','tree'),
+        item('roots','kid','木は根を張る',!a('tree').living&&!a('tree').sky,
+          a('tree').sky?'木が浮いてる！':a('tree').living?'木まで歩きだした！':'木の根は地面。','tree')];
+      case 22:return [item('down','kid','月を地上へ',!a('moon').sky,a('moon').sky?'月はまだ空にいるよ。':'月は地上にいるよ。','moon'),
+        item('light','kid','月の光は残す',a('moon').light,a('moon').light?'月は明るいよ。':'月の灯りが消えたよ。','moon')];
+      default:return [];
+    }
+  }
+  // いまの絵と、住民が見たい姿を並べるための想像図。観察記録には渡さない。
+  function picture(w,id) {
+    const snap=W.snap(get(w,id)), dream=copy(snap);
+    const ideals={
+      17:{flower:{water:true},tree:{water:true},scare:{water:true}},
+      18:{rock:{living:true},flower:{living:true}},
+      19:{bell:{stone:true,fluffy:false,sound:true},rock:{sound:false},bird:{sound:false}},
+      20:{bread:{fluffy:true},bell:{stone:true,fluffy:false,sound:true}},
+      21:{scare:{living:true},tree:{light:true,living:false,sky:false}},
+      22:{moon:{light:true,sky:false}}
+    };
+    // 別解で既に満たしたものには、新たな変化を求める絵を出さない。
+    if(wishes(w).some(t=>t.target===id&&!t.ok))Object.assign(dream.a,ideals[w.stage][id]);
+    return [snap,dream];
+  }
   function won(w) {
+    if(w.stage>=17)return wishes(w).every(q=>q.ok);
     const e = id => get(w,id);
     switch(w.stage) {
       case 1: return !e('rock').ghost && W.reach(w)>=w.exitX;
@@ -243,7 +356,13 @@
   }
   function turn(w,tokens) {
     const call=w.stage===12&&!won(w);
+    const before=wishes(w);
     const first=execute(w,tokens), events=[first];
+    if(before.length){
+      const now=wishes(w);
+      first.gained=now.filter((q,i)=>q.ok&&!before[i].ok).map(q=>q.id);
+      first.lost=now.filter((q,i)=>!q.ok&&before[i].ok).map(q=>q.id);
+    }
     if(call&&won(w))events.push(execute(w,['bo','tam'],'kid'));
     if (w.stage===6 && pillow(w) && !get(w,'granny').a.stone) {
       const granny=get(w,'granny');
@@ -258,6 +377,9 @@
     water:['ぬれた','乾いた'],house:['住みかになった','家ではなくなった'],sound:['歌い出した','静かになった'],
     plant:['芽吹いた','葉が落ちた'],mine:['そばへ移った','離れた']};
   const describe = c => c.did.map(p=>{
+    if(p.attr==='living'&&['tree','flower','scare','rock'].includes(c.id))
+      return p.neg?(c.id==='tree'?'足をしまった':'足踏みをやめた'):c.id==='tree'?'歩きだした':'踊りだした';
+    if(p.attr==='sound'&&c.id==='bell')return p.neg?'鳴りやんだ':c.after.a.fluffy||!c.after.a.stone?'音がこもった':'澄んだ音で鳴った';
     if(p.attr==='mine'&&!p.neg&&c.after.owner)return names[c.after.owner]+'のものになった';
     if(p.attr==='sound'&&!p.neg&&W.nat(c.after,'living')&&!c.after.a.living)return '歌の支度をしたまま眠っている';
     if(p.attr==='water'&&c.id==='river')return p.neg?'干上がった':'流れ出した';
@@ -302,6 +424,10 @@
   }
   function status(w) {
     if(won(w)) return after(w);
+    if(w.stage>=17){
+      const q=wishes(w);
+      return q.filter(t=>!t.ok).map(t=>t.text).join('');
+    }
     const me=get(w,'me');
     if([1,2,6,11,15].includes(w.stage) && ((!W.canWalk(me)&&!me.a.sky)||!me.a.living))
       return 'きみの足も動かないみたい。一手戻すか、場面をやり直せるよ。';
@@ -367,8 +493,111 @@
     }
     return null;
   }
+  // 祭りは一手ごとに、かなった願いを残しながら次に進める候補だけを採る。
+  // 選び方が変わった場合は実際の対象を照合し、昔の配置に頼った理由を出さない。
+  function suggestions(w){
+    const sc=stages[w.stage], a=id=>get(w,id).a;
+    const candidates=[];
+    const offer=(line,why,clue=sc.clue,shape=sc.shape)=>candidates.push({tokens:line.split(' '),why,clue,shape});
+    const basic=()=>offer(sc.example,sc.why);
+    if(w.stage===17||w.stage===18){
+      if(w.stage===18&&!a('rock').living)
+        offer('gat ra tam','庭師さんの最初の声。かたい仲間に命を贈るよ。','花のお相手もお休み中。岩に足が出た場面を見よう。','庭師さんが岩を起こした三枚をもう一度。');
+      basic();
+      offer(w.stage===17?'ra lil':'ra tam',w.stage===17?'みんなに水しぶき。三つとも水が届くよ。':'みんなを起こして、二人の踊り子も一緒に踊ろう。',
+        '仲間の性質が変わったね。ここではみんなに届いてもいいよ。','ラの左側を空にすれば、全部にお願いが届くよ。');
+    }
+    if(w.stage===19||w.stage===20){
+      const tune=w.stage===19,b=a('bell');
+      if(tune){
+        if(a('rock').sound||singing(get(w,'bird'))){
+          const hush=(line,part)=>offer(line,part+'にヌ ピノで、音だけを止めるよ。',
+            '鐘と一緒に歌う子がいたね。余分な音だけを外そう。',part+'を選んだら、ラの後ろで音を反対に。');
+          if(a('rock').sound)hush('gat nu tio ra nu pin','空にいない、かたい仲間');
+          if(singing(get(w,'bird')))hush('tio tam ra nu pin','空で目を覚ましている仲間');
+          hush('pin nu gat ra nu pin','音のある、かたくない仲間');
+          hush('pin ra nu pin','音のある仲間');
+        }
+      }else if(a('bread').stone&&!a('bread').fluffy){
+        basic();
+        offer('gat nu tio ra nu gat','地上のかたさを取るとパンがちぎれる。','下のかたいものに注目。','かたさを指す札をラの後ろで反対に。');
+        offer('nu tio ra mur','地上の仲間をふわふわにするよ。','空にいない相手に毛を分けてあげよう。','ティオの反対で地上を選んで、ラの後ろはムル。');
+      }
+      if(!b.stone||b.fluffy||!b.sound){
+        const repair=[...(!b.stone?['gat']:[]),...(b.fluffy?['nu mur']:[]),...(!b.sound?['pin']:[])];
+        const why=[...(!b.stone?['かたさを戻す']:[]),...(b.fluffy?['毛を取る']:[]),...(!b.sound?['音を贈る']:[])].join('、');
+        const clue=!b.stone?'鐘はかたさを失った。ガトでは選べないから、別の特徴を探そう。':
+          b.fluffy?'音がこもるのは鐘の毛のせい。'+(tune?'かたいものと空のものが重なるのは？':'パンの毛は残そう。'):
+            tune?'二度とも指された相手に、峠の歌を贈ろう。':'開店前の音合わせで、岩と小鳥を外した選び方を思い出そう。';
+        const strike=(pre,how)=>offer(pre+' ra '+repair.join(' '),how+'を選び、'+why+'。鐘の澄んだ音が戻るよ。',
+          clue,how+'をラの前で選ぼう。後ろのお願いは「'+why+'」。');
+        strike('gat tio','かたくて空にあるもの');
+        strike('tio nu tam','空にあって、目を覚ましていないもの');
+        strike('gat','かたいもの');
+        strike('tio','空にあるもの');
+        strike('pin','音のあるもの');
+        strike('nu tam','命が目覚めていないもの');
+      }
+    }
+    if(w.stage===21){
+      const tree=a('tree');
+      if(!a('scare').living){
+        basic();
+        offer('yom nu luk ra tam','暗い草木の仲間に命を贈る。灯っている木には届かないよ。','灯りの違いにも注目。','光っていない草木を選んで、目を覚まそう。');
+        offer('nu bo ra tam','大きくない仲間を起こすよ。','大きさを比べよう。','ボーの反対を選んで、踊ってもらおう。');
+      }
+      if(tree.living||!tree.light||tree.sky){
+        // まず、踊りを止めるだけでも進む。光を贈る依頼とは切り分ける。
+        if(tree.living&&!tree.light&&!tree.sky)
+          offer('yom bo ra nu tam','大きな草木の足だけを休める。かかしの踊りは続くよ。','動いた木だけを休ませたい。花のおじぎを思い出そう。','大きな草木を選び、命の札の前にヌを置いてみよう。');
+        const parts=[...(tree.living?['nu tam']:[]),...(tree.sky?['nu tio']:[]),...(!tree.light?['luk']:[])];
+        const jobs=[...(tree.living?['足を休める']:[]),...(tree.sky?['地上に戻す']:[]),...(!tree.light?['光らせる']:[])].join('、');
+        const clue=tree.living?'木の足を休ませよう。花の踊りのあと、庭師さんが命の札の前に何を置いた？':
+          tree.sky?'根が空に浮いているよ。地上まで降ろしてあげよう。':'木は根を張っているよ。夜の森で使った灯りの札を思い出そう。';
+        const root=(pre,how)=>offer(pre+' ra '+parts.join(' '),how+'を選んで「'+jobs+'」。'+(tree.light?'今の光は消えないよ。':'影絵の灯りがつくよ。'),
+          clue,how+'を選び、ラの後ろに「'+jobs+'」の順で置こう。');
+        root('yom bo','大きな草木');
+        root('bo','大きな仲間');
+        if(tree.light)root('yom luk','明るい草木');
+        if(tree.sky)root('tio','空にいる仲間');
+        if(!tree.living&&!tree.sky)root('yom','草木の仲間');
+      }
+    }
+    if(w.stage===22){
+      const m=a('moon');
+      if(!m.light){
+        const light=(pre,how)=>offer(pre+'ra luk',how+'に光を戻す。月の高さは変わらないよ。',
+          '暗くなった月はルカで探せない。'+(m.sky?'まだ空にいるね。':'もう地上にいるね。'),
+          how+'を選んで、ラの後ろで光を贈ろう。');
+        if(m.sky)light('tio ','空の仲間');
+        light('nu luk ','いま暗い仲間');
+      }
+      basic();
+      offer('tio ra nu tio','空にいる仲間と一緒に月も地上へ。光はそのままだよ。');
+    }
+    return candidates;
+  }
+  function festivalAdvice(w){
+    const before=wishes(w);
+    for(const idea of suggestions(w)){
+      const next=copy(w);
+      const ev=execute(next,idea.tokens);
+      if(!ev.targets.some(t=>t.changed))continue;
+      const q=wishes(next);
+      if(q.some((v,i)=>before[i].ok&&!v.ok)||!q.some((v,i)=>!before[i].ok&&v.ok))continue;
+      const more=q.some(v=>!v.ok);
+      if(more&&festivalAdvice(next).restore)continue;
+      const changed=ev.targets.filter(t=>t.changed);
+      // 寄り道で対象が増減したときにも、いま聞こえる相手を明記する。
+      const report=changed.map(t=>names[t.id]).join('・');
+      return {...idea,more,why:idea.why+'\n変わる相手　'+report};
+    }
+    return {restore:true,why:status(w)+'　今の姿では願いを残したまま分けにくいよ。一手戻すか、この時刻だけ標準に戻そう。ことば帖は残るよ。',
+      clue:'同じ姿になった仲間を分けたいときは「一手戻す」で違いを取り戻そう。',shape:'標準に戻しても、前の時刻の達成印と、試した文は消えないよ。'};
+  }
   function advice(w) {
     if(won(w)) return {done:true,why:after(w)};
+    if(w.stage>=17)return festivalAdvice(w);
     if(w.stage>=7)return route(w)||{restore:true,why:status(w)+'　「標準に戻す」でこの場面を最初の姿に戻そう。記録は残るよ。'};
     const s=stages[w.stage];
     const list=[s.example];
@@ -385,5 +614,5 @@
     }
     return {restore:true,why:status(w)+'　今の姿では最初のお手本どおりにいかないよ。「標準に戻す」でこの場面の初めに戻れば、次の一手を試せるよ。ことば帖は残るよ。'};
   }
-  root.Valley={copy,stages,chapters,names,words,setup,enter,won,singing,pillow,execute,turn,report,describe,status,advice,after};
+  root.Valley={copy,stages,chapters,names,words,setup,enter,won,wishes,picture,singing,pillow,execute,turn,report,describe,status,advice,after};
 })(window);

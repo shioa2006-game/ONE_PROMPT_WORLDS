@@ -8,10 +8,13 @@
   let bg, name, g, w, actors={}, clock=0, t=0, last=0, dt=0, rate=1, reduce=false;
   let cue=null, halos=[], motes=[], talking='', focus='', idle=0, awakeAt=-10, walkOff=0;
   let narrow=[], flight=0, rain=0, welcome=0, cheer=-10;
+  let party=null;
   const tint={
     dusk:['#e58058',.14],stars:['#243255',.28],night:['#243255',.44],
     mist:['#536f94',.22],mill:['#547f83',.08],ford:['#445788',.22],flood:['#374881',.28],
-    cottages:['#ee6b66',.14],windows:['#39326e',.34],clifftop:['#e97858',.14],duet:['#352473',.31]
+    cottages:['#ee6b66',.14],windows:['#39326e',.34],clifftop:['#e97858',.14],duet:['#352473',.31],
+    straw:['#f3ca6b',.08],petal:['#ffbf91',.07],tuning:['#7cbabd',.06],fair:['#f4a24f',.09],
+    sunset:['#dd585b',.23],moonfest:['#31286f',.37]
   };
   let width=0, height=0, widthPx=0;
   const get=id=>W.get(w,id);
@@ -51,6 +54,11 @@
     actors={}; halos=[]; motes=[]; cue=null; focus=''; talking=''; idle=clock+3; walkOff=0;
     narrow=[];flight=0;welcome=clock;cheer=-10;rain=W.raining(world)?1:0;
     sync(world);
+    // 呼びかけ中の瞬間は保存せず、再開時には今の広場にふさわしい立ち位置に戻す。
+    party=w.stage>=17&&w.stage<=22?{
+      coming:null,signals:[],hurt:-10,delight:-10,muffle:-10,
+      reunion:w.stage===22&&V.won(w)?clock-5:null
+    }:null;
     const next=w.stage?V.stages[w.stage].bg:'title';
     if(next!==name) {
       name=next;
@@ -59,12 +67,18 @@
     g=G.make(); g.vis=actors.giant.v; g.lid=g.awake=asleep?0:1;
     g.mouth=asleep?'rest':'smile';g.mw=0.78; g.look=[get('me').x,405];
     if(!w.stage) Object.assign(g,{x:883,y:283,scale:1.02,blush:.82});
+    if(w.stage===17||w.stage===21)Object.assign(g,{scale:.875,y:268});
+    if(w.stage===22)Object.assign(g,{scale:.84,y:256,look:pos('moon')});
     const tone=tint[name];
     if(tone){g.amb=A.hex(tone[0]);g.ambK=tone[1];}
     if(entry) actors.me.x=32;
     for(const e of w.ents) {
       const a=actors[e.id]; a.h=W.SPECIES[e.sp].h*a.scale;
       if(e.a.sky) a.y=e.sy||204;
+      if(w.stage===22&&!e.a.sky){
+        if(e.id==='moon'&&(!e.owner||party.reunion!==null))a.x=640;
+        if(party.reunion!==null&&ring[e.id]&&e.a.living)[a.x,a.y]=ring[e.id];
+      }
     }
     resize();
   }
@@ -100,7 +114,7 @@
     const [x,y]=pos(id), h=g.hands[i];
     if(h.reach<.05){ h.x=g.x+h.side*310; h.y=380; }
     h.reachT=1; h.curlT=point?.05:.34; h.pointT=point?1:0;
-    h.track=id; h.tx=x; h.ty=y-85;
+    h.track=id; h.tx=x; h.ty=y-85;h.support=false;
   }
   function lower(){
     for(const h of g.hands){h.reachT=0;h.track='';}
@@ -109,6 +123,9 @@
   async function speak(event,world,display) {
     const {speaker,tokens,targets,kind}=event;
     const a=actors[speaker];
+    const before=w;
+    const descend=w.stage===22&&get('moon').a.sky&&!W.get(world,'moon').a.sky;
+    const reunion=w.stage===22&&!V.won(w)&&V.won(world);
     const phrase=Lang.parse(tokens);
     // 作用前の世界だけを照合する。ヌ単独ではまだ前の輪を消さない。
     const showFilter=phrase.np.length>1&&(!phrase.err||phrase.err==='noPred');
@@ -137,23 +154,34 @@
     const look=kind==='look', act=kind==='act';
     if(look||act) {
       for(const q of targets)lightRing(q.id,look?1.65:1.28);
+      if(w.stage===17&&look&&targets.some(q=>q.id==='scare'))actors.scare.rustle=clock;
       const attended=act&&others.some(q=>q.changed)?others.filter(q=>q.changed):others;
-      if(attended.length<=2) {
+      if(descend){
+        focus='moon';g.browT=.72;
+        const i=+(actors.moon.x>640);
+        hand('moon',false,i);
+        g.hands[i].support=true;
+      }else if(attended.length<=2) {
         attended.sort((u,v)=>pos(u.id)[0]-pos(v.id)[0]).forEach((q,i)=>{
           hand(q.id,look,attended.length===2?i:+(pos(q.id)[0]>640));
         });
+      } else if(party&&attended.length===3){
+        const row=attended.slice().sort((x,y)=>pos(x.id)[0]-pos(y.id)[0]);
+        hand(row[0].id,look,0);hand(row[2].id,look,1);
+        focus=row[1].id;
       } else {
         g.hands.forEach(h=>{
           h.tx=640+h.side*94;h.ty=372;h.pointT=0;h.curlT=.36;h.reachT=1;
-          h.x=640+h.side*292;h.y=374;
+          h.x=640+h.side*292;h.y=374;h.support=false;
         });
         Sound.play('clap');
       }
       g.mouth=look?'smile':'o';
-      await wait(.34);
+      await wait(descend&&!reduce?.55:.34);
       if(act){
         for(const h of g.hands) {h.press=1;h.curlT=.7;}
         sync(world);
+        if(party)festivalResponse(event,before,descend,reunion);
         const first=targets.find(o=>o.changed);
         const p=first?.did[0];
         Sound.play(p?(p.neg?({sky:'land',light:'dark',big:'small',living:'sleep',fluffy:'shear',stone:'soft',water:'drop',mine:'unpick',sound:'nod',house:'thud'})[p.attr]:p.attr):'nod');
@@ -168,11 +196,26 @@
           g.strainT=1;g.mouth='strain';Sound.play('rumble');await wait(.34);g.strainT=0;
         }
         await wait(.34);
-        if(first) {
+        if(first&&!party) {
           const pal=actors.girl||actors.kid||actors.farmer||actors.me;
           pal.hop=clock; pal.mood=V.won(w)?'happy':'o';
         }
         g.mouth=first?'smile':'puzz';
+        if(descend){
+          // 手のひらで支えた月が石畳へ。低い位置から最後のひと転がりは月に任せる。
+          g.mouth='o';
+          await wait(reduce?.08:.88);
+          lower();
+          await wait(reduce?.05:.52);
+        }
+        if(reunion){
+          party.reunion=clock;
+          focus='moon';g.mouth='laugh';g.blush=1;
+          spray('moon',37,'#fff5bc',1.54);
+          Sound.play('moonfall');
+          await wait(reduce?.36:1.34);
+          focus='me';
+        }
       }else{
         Sound.play('nod');g.blush=1;
         if(w.stage===12&&speaker==='kid'&&targets.some(q=>q.id==='snail')&&targets.some(q=>q.id==='giant')){
@@ -209,21 +252,130 @@
     await wait(1.47);
     flight=0;focus='';g.look=pos('me');idle=clock+1.2;
   }
+  // 願いごとに責任を持つ住民が返事をする。成功と、その後の取り消しを区別する。
+  function festivalResponse(event,previous,descend,reunion) {
+    const changed=event.targets.filter(q=>q.changed);
+    if(descend)party.coming={from:actors.moon.x,y:actors.moon.y,since:clock,span:reduce?.32:1.72};
+    if(w.stage===22&&!V.won(w))party.reunion=null;
+    if(!changed.length)return;
+    const respond=(id,mood)=>{
+      const a=actors[id];
+      if(!a||!get(id).a.living)return;
+      a.mood=mood;a.hop=clock;
+    };
+    if(changed.some(q=>q.id==='tree'&&!q.before.a.living&&q.after.a.living)){
+      respond('kid','o');party.hurt=clock;
+    }
+    if(changed.some(q=>q.id==='bread'&&q.after.a.sound&&!q.before.a.sound)){
+      respond('baker','o');party.hurt=party.muffle=clock;
+    }
+    if(w.stage===17)for(const q of changed){
+      if(q.after.a.water&&!q.before.a.water)spray(q.id,16,'#72dbf8',1.27);
+    }
+    const bell=get('bell');
+    if(bell&&changed.some(q=>q.id==='bell')&&(bell.a.fluffy||!bell.a.stone)){
+      party.muffle=clock;party.hurt=clock;
+      if(bell.a.sound)Sound.play('felt');
+      respond('ringer','sad');
+    }
+    if(event.speaker!=='me'||reunion)return;
+    const was=V.wishes(previous), now=V.wishes(w);
+    const replies=new Map();
+    for(const q of now){
+      const lost=was.find(p=>p.id===q.id)?.ok;
+      if(lost===q.ok||!actors[q.by])continue;
+      if(q.ok){
+        if(!replies.has(q.by))replies.set(q.by,true);
+        party.delight=clock;
+      }else{
+        replies.set(q.by,false);party.hurt=clock;
+      }
+    }
+    for(const [id,ok] of replies){
+      if(!get(id).a.living)continue;
+      respond(id,ok?'happy':'o');
+      if(ok)party.signals.push({id,born:clock});
+    }
+    if(party.hurt===clock)g.browT=.79;
+    if(party.delight===clock)g.blush=1;
+  }
+  // 月のまわりで前列と奥の列を互い違いにする。位置は踊りの演出で、言葉の対象や持ち主は変更しない。
+  const ring={baker:[287,451],gardener:[378,498],me:[523,514],kid:[448,431],
+    girl:[735,422],scare:[872,498],ringer:[785,518]};
+  const gathered=()=>!party||party.reunion===null?0:smooth(clamp((clock-party.reunion)/(reduce?.29:1.26)));
+  function dance(e,a){
+    const id=e.id, m=actors.moon, living=a.v.living, onGround=1-a.v.sky;
+    const duet=w.stage===18&&['rock','flower','gardener'].includes(id);
+    const evening=w.stage===21&&['scare','gardener','flower'].includes(id);
+    const joins=w.stage===22&&ring[id];
+    const beat=Math.sin(t*7.33+a.seed*.3);
+    const level=joins?gathered():duet?(id==='gardener'?actors.flower.v.living:1):evening?(id==='gardener'?actors.scare.v.living:1):0;
+    a.dance=level*living*onGround*(reduce?0:1);
+    a.shadow=id==='kid'&&w.stage===21?actors.tree.v.light*(1-actors.tree.v.living)*(1-actors.tree.v.sky)*living*onGround:0;
+    a.hush=id==='baker'&&w.stage===20?Math.max(talking==='baker'?1:0,clamp(1-(clock-party.muffle)/1.3)):0;
+    a.floor=e.y;
+    if(joins&&e.a.living&&onGround>.5){
+      const [x,y]=ring[id],f=level*onGround;
+      // 隣り合わせの仲間と足元が重ならないよう、横に歩いてから前後へ。
+      a.floor=lerp(e.y,y,f);
+      a.y+=a.floor-e.y;
+      if(level>.99&&Math.abs(a.x-x)<8)a.walk=false;
+    }
+    if(id==='moon'){
+      const q=party.coming;
+      if(q){
+        const u=clamp((clock-q.since)/q.span);
+        const land=e.owner&&!e.a.light?e.x:640;
+        a.x=lerp(q.from,land,smooth(clamp((u-.34)/.66)));
+        a.y=lerp(q.y,e.y,smooth(clamp(u*1.21)));
+        if(!reduce)a.y-=Math.sin(clamp((u-.81)/.19)*Math.PI)*8;
+        if(u===1)party.coming=null;
+      }
+    }
+    if(!reduce){
+      if(id==='tree'&&living>.01){
+        a.x+=Math.sin(t*3.66)*1.32*living;
+        a.y-=Math.max(0,beat)*11*living*onGround;
+      }
+      if(a.dance){
+        a.y-=Math.max(0,beat)*a.dance*(id==='rock'?8:13);
+        if(W.SPECIES[e.sp].person)a.arms=Math.max(a.arms,(.63+.25*beat)*a.dance);
+      }
+    }
+    if(m&&a.dance>.2&&W.SPECIES[e.sp].person&&!a.mood)a.mood='happy';
+  }
   // 大きな家や何人もの友をいっぺんに呼んだら、同じ高さの顔どうしが隠れないようにする。
   // 所有者の座標や判定は動かさず、立ち絵の間隔だけを広げる。
   function makeRoom(live){
     const me=get('me');
     const half=e=>W.SPECIES[e.sp].w*actors[e.id].scale*(W.SPECIES[e.sp].person?.70:.60)+5;
     for(const e of live)actors[e.id].mark=e.x;
-    if(w.stage<13||!live.some(e=>e.owner==='me'))return;
-    for(const air of [false,true]){
-      let edge=me.x+(!!me.a.sky===air?half(me):0);
-      const group=live.filter(e=>e.owner==='me'&&!!e.a.sky===air&&e.x>me.x).sort((a,b)=>a.x-b.x);
-      for(const e of group){
-        const r=half(e);
-        const x=Math.min(1270-r,Math.max(e.x,edge+r));
-        actors[e.id].mark=x;edge=x+r;
+    if(w.stage>=13&&live.some(e=>e.owner==='me')){
+      for(const air of [false,true]){
+        let edge=me.x+(!!me.a.sky===air?half(me):0);
+        const group=live.filter(e=>e.owner==='me'&&!!e.a.sky===air&&e.x>me.x).sort((a,b)=>a.x-b.x);
+        for(const e of group){
+          const r=half(e);
+          const x=Math.min(1270-r,Math.max(e.x,edge+r));
+          actors[e.id].mark=x;edge=x+r;
+        }
       }
+    }
+    if(w.stage===20&&!get('bird').a.sky&&!get('bird').owner)actors.bird.mark=360;
+    if(w.stage===22){
+      const f=gathered(),moon=get('moon');
+      for(const e of live)if(!e.a.sky){
+        const home=actors[e.id].mark;
+        if(e.id==='moon'&&(!e.owner||party.reunion!==null))actors.moon.mark=640;
+        else if(e.id==='bird'&&(!e.owner||f))actors.bird.mark=169;
+        else if(e.id==='bell'&&(!e.owner||f))actors.bell.mark=1100;
+        else if(ring[e.id]){
+          // 月を暗いまま降ろした場合も、子どもたちは着地点を空ける。
+          const room=(moon.a.sky||moon.owner||e.owner)?home:({kid:534,girl:735}[e.id]||home);
+          actors[e.id].mark=lerp(room,ring[e.id][0],e.a.living?f:0);
+        }
+      }
+      if(!get('bird').a.sky&&!get('baker').owner)actors.baker.mark=Math.max(285,actors.baker.mark);
     }
   }
   function updateActor(e){
@@ -239,7 +391,7 @@
     const dx=x-a.x;
     const moving=a.move?clamp((clock-a.move)/.78):1;
     if(moving<1)a.x=lerp(a.from,x,smooth(moving));
-    else a.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*(walkOff?1980:265));
+    else a.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*(walkOff?1980:w.stage===22?(reduce?2200:605):265));
     a.seated=seat&&Math.abs(dx)<3;
     if(e.id==='farmer')a.tip=lerp(a.tip||0,+(a.seated||!!walkOff&&W.canWalk(e)),k);
     a.walk=!seat&&Math.abs(dx)>2;
@@ -270,6 +422,7 @@
       a.y-=Math.sin(Math.PI*moving)*69;
       if(a.v.sky>.45)a.x+=Math.sin(t*1.25+a.seed)*1.9;
     }
+    if(party)dance(e,a);
     if(a.next<clock){a.blink=1;a.next=clock+2+Math.random()*4;}
     a.blink=Math.max(0,a.blink-6*dt);
   }
@@ -289,6 +442,7 @@
     }c.fill();c.restore();
   }
   function sky(){
+    if(party&&party.reunion!==null)fireworks();
     if(w.stage===5||w.stage===6) {
       const s=w.stage===5;
       c.save();c.globalAlpha=s?.92-.7*Math.max(actors.cloud.v.light,actors.lantern.v.light):.55;
@@ -310,6 +464,107 @@
       c.beginPath();c.moveTo(x-10,y-7*Math.sin(t*17+j));c.quadraticCurveTo(x-5,y-5,x,y+2);
       c.quadraticCurveTo(x+4,y-6,x+9,y-7*Math.sin(t*17+j));c.strokeStyle='#274952';c.lineWidth=3;c.stroke();
     }
+  }
+  // 夜空の左右に、一輪ずつ開く花。破裂時の白いフラッシュは使わない。
+  function fireworks(){
+    c.save();
+    for(let j=0;j<2;j++){
+      const age=reduce?.58:((clock-party.reunion)*.29+(j?.64:.93))%1;
+      if(age>.84||(!reduce&&clock-party.reunion<(j?1.24:.24)))continue;
+      const x=j?985:194,y=j?169:217;
+      const hue=j?'#ffc684':'#ffbba4', edge=j?'#fff1bc':'#d7fff9';
+      const u=clamp(age/.84), k=1-(1-u)**3;
+      const alpha=Math.min(1,k*4)*clamp((1-u)*2.24);
+      c.save();c.translate(x,y+u*u*76);c.globalAlpha=.68*alpha;
+      glow(0,0,91,.3);
+      for(let i=0;i<32;i++){
+        c.rotate(TAU/32);
+        const r=(i%2===0?119:69)*(.88+.12*Math.cos(i*1.17))*k;
+        const d=(1-u)*.5;
+        c.strokeStyle=i%2===0?edge:hue;c.lineWidth=1.8+d;
+        c.beginPath();c.moveTo(0,r*(1-d));c.lineTo(0,r);c.stroke();
+        star(0,r,(3.6+2*Math.sin(i+t*4))*alpha,i%4===0?hue:edge,t+i);
+        ellipse(0,r*.62,1.5,1.5,edge);
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+  function festivalSet(){
+    const b=actors.bell,k=actors.kid;
+    if(b&&b.v.sky>.02){
+      // 飾り紐も鐘に追従。地上へ降ろすとほどける。
+      c.save();c.globalAlpha=b.v.sky;c.translate(b.x,b.y-80*b.z);
+      c.lineCap='round';
+      c.lineWidth=7;c.strokeStyle='#854639';c.beginPath();c.moveTo(0,0);c.lineTo(0,-280);c.stroke();
+      c.lineWidth=3;c.strokeStyle='#ffda8d';c.beginPath();
+      for(let i=0;i<29;i++){c.moveTo(-2,-10*i);c.lineTo(2,-10*i-3);}
+      c.stroke();
+      for(const d of [-1,1]){
+        c.save();c.scale(d,1);c.rotate(.045*Math.sin(t*2.1+d));
+        c.beginPath();c.moveTo(0,-19);c.quadraticCurveTo(30,-19,41,5);
+        c.lineTo(29,-1);c.lineTo(27,6);c.quadraticCurveTo(23,-10,0,-14);
+        c.fillStyle='#b93c40';c.fill();
+        c.beginPath();c.moveTo(0,-16);c.bezierCurveTo(29,-51,46,-12,0,-16);
+        c.fillStyle='#ed5556';c.fill();c.strokeStyle='#ffb05f';c.lineWidth=2;c.stroke();
+        c.restore();
+      }
+      ellipse(0,-17,7,7,'#ffcb60');c.restore();
+    }
+    if(k?.shadow>.03){
+      // 木が根を張って光れば、揺れない灯りの下に小さな影絵が生まれる。
+      c.save();c.translate(k.x-72,k.y+17);c.globalAlpha=k.shadow;
+      glow(0,0,66,.53,'255,222,119');
+      c.globalAlpha*=.76;c.fillStyle='#4a3047';
+      c.beginPath();c.moveTo(63,-20);c.lineTo(17,2);c.lineTo(4,-10);c.closePath();c.fill();
+      c.rotate(Math.sin(t*3)*.08);c.beginPath();
+      for(const [x,y,r,s,a] of [[0,-3,17,10,0],[-13,-7,11,10,0],[-9,-23,4,13,.31],[1,-24,4,15,.72],[17,-5,5,5,0]]){
+        c.moveTo(x,y);c.ellipse(x,y,r,s,a,0,TAU);
+      }
+      c.fill();ellipse(-17,-9,1.7,1.7,'#ffcc72');c.restore();
+    }
+    if(w.stage===22){
+      const f=gathered();
+      c.save(); c.translate(640,492);
+      if(f>.01){
+        c.globalAlpha=.54*f;c.lineWidth=2;c.strokeStyle='#ffe2ad';
+        c.beginPath();c.ellipse(-26,-17,318,60,0,0,TAU);c.stroke();
+        for(let i=0;i<45;i++){
+          const ang=TAU*i/45;
+          ellipse(-26+Math.cos(ang)*324,Math.sin(ang)*64-17,3.6,1.8,'#ffefa6');
+        }
+      }
+      c.globalAlpha=.46+.44*f;
+      for(let i=0;i<24;i++){
+        const ang=i*TAU/24;
+        const x=Math.sin(ang)*(104+28*f), y=Math.cos(ang)*(22+9*f);
+        star(x,y,3.7+1.7*f*Math.sin(t*3+i),i%2?'#ffd384':'#ffedab',ang);
+      }
+      c.restore();
+    }
+  }
+  function festivalGlow(){
+    party.signals=party.signals.filter(q=>clock-q.born<1.38);
+    for(const {id,born} of party.signals){
+      const a=actors[id],u=(clock-born)/1.38;
+      c.save();c.globalAlpha=Math.sin(Math.PI*u);
+      const x=a.x-38,y=a.y-a.h-10-(reduce?10:31*u);
+      c.translate(x,y);c.rotate(-.2);
+      c.beginPath();c.moveTo(0,14);c.bezierCurveTo(-35,-8,-8,-21,0,-7);c.bezierCurveTo(9,-21,33,-8,0,14);
+      c.fillStyle='#ee5659';c.fill();c.lineWidth=2.5;c.strokeStyle='#fff5d1';c.stroke();
+      ellipse(-7,-6,3,2,'#ffdcb3');c.restore();
+    }
+    if(w.stage!==22||party.reunion===null)return;
+    const f=gathered();
+    c.save();
+    for(let i=0;i<39;i++){
+      const u=(i/39+t*.043)%1;
+      const x=640+Math.cos(u*TAU)*365,y=474+Math.sin(u*TAU)*45-19*Math.sin(i+t*1.5);
+      c.globalAlpha=f*(.41+.34*Math.sin(i*9+t*2.1));
+      if(i%6===0)glow(x,y,21,.48);
+      star(x,y,2.1+A.hash(i)*4,i%2?'#fff5ab':'#ffccb2',t+u);
+    }
+    c.restore();
   }
   function road() {
     if(w.stage===4||w.stage===5){
@@ -395,13 +650,20 @@
     c.save();
     c.translate(a.x,a.y);
     if(a.walk&&e.id==='me') c.rotate(.065);
+    if(!reduce&&a.rustle){
+      const pulse=clamp((clock-a.rustle)/1.3);
+      c.rotate(Math.sin(pulse*TAU*2)*.092*(1-pulse));
+    }
+    if(a.dance)c.rotate(.058*Math.sin(t*3.66+a.seed*.3)*a.dance);
     c.scale(z,z);
     const r=actors.river, flow=r?r.v.water*(1-r.v.sky):0;
     A.draw(c,e.sp,v,t,{seed:a.seed,blink:a.blink,walk:a.walk&&v.sky<.5,owner:e.owner||a.thread,
       arms:a.arms,seated:a.seated,tip:a.tip,talk:talking===e.id?1:0,look:dir,horn:talking==='me'?1:0,
       flood:rain,flow:flow*(1-v.sky),sub:rain*flow*clamp(1-Math.max(0,a.scale-1)*2)*(1-v.sky),
       tail:Math.max(0,(743-a.y)/z-84),baggage:w.stage===12?clamp((a.scale-1)*2):0,
-      mood:a.mood,ground:Math.max(0,(e.y-a.y)/z),tilt:a.mood==='o'?.12:0});
+      stage:w.stage,still:reduce,dance:a.dance||0,hush:a.hush||0,shadow:a.shadow||0,fete:gathered(),
+      noGlow:party&&party.lightScale<.74&&e.id!=='moon'&&e.id!=='tree',
+      mood:a.mood,ground:Math.max(0,((a.floor??e.y)-a.y)/z),tilt:a.mood==='o'?.12:0});
     c.restore();
     if(a.mood==='o'&&e.a.living&&!reduce){
       c.save();c.font='bold 34px Georgia';c.lineWidth=5;c.strokeStyle='#80392e';
@@ -428,6 +690,7 @@
     c.restore();
   }
   function effects(){
+    if(party)festivalGlow();
     halos=halos.filter(h=>clock-h.born<h.span);
     for(const id of narrow)circle(id,0,true);
     for(const h of halos)circle(h.id,(clock-h.born)/h.span);
@@ -499,6 +762,29 @@
     g.tap=song?.96:w.stage===16?.39:0;
     if(g.vis.sound>.5&&!focus)g.mouth='sing';
     g.bob=song&&!reduce?Math.sin(t*7.33)*4:0;
+    if(party){
+      const dance=w.stage===18?actors.flower.v.living:w.stage===21?actors.scare.v.living:gathered();
+      const hurt=clock-party.hurt, joy=clock-party.delight;
+      g.tap=reduce?0:dance;
+      if(!reduce)g.bob+=Math.sin(t*7.33)*3.8*dance;
+      g.moonlight=actors.moon?actors.moon.v.light*(.1+.9*(1-actors.moon.v.sky)):0;
+      g.wink=0;
+      // 不意の出来事には左右で違う眉、願いが通じたときは主人公にだけ目配せ。
+      if(!focus){
+        if(hurt<1.16&&hurt<=joy){
+          g.mouth='puzz';g.tiltT=Math.sin(Math.PI*hurt/1.16)*.7;
+        }else if(joy<1.53){
+          g.mouth='smile';g.tiltT=0;
+          if(!reduce)g.wink=Math.sin(Math.PI*clamp((joy-.64)/.39))**2;
+        }else g.tiltT=0;
+        if(party.reunion!==null){
+          g.look=pos((clock-party.reunion)%6<2.5?'me':'moon');
+          if(!reduce&&clock-party.reunion<2.08)g.wink=Math.sin(Math.PI*clamp((clock-party.reunion-1.43)/.42))**2;
+        }else if(w.stage===22&&since<1.86&&!reduce){
+          g.look=since<.63||since>1.29?pos('moon'):[640,490];
+        }
+      }
+    }
     if(w.stage===15&&since<2.1&&!reduce){
       // 見送りの前、一瞬だけ背中に重みがかかる。
       g.bob=17*Math.pow(Math.sin(since*1.5),4);
@@ -527,7 +813,8 @@
       idle=clock+2+Math.random()*2;g.mouth='smile';g.browT=.08;
     }
     for(const h of g.hands) if(h.track){
-      const [x,y]=pos(h.track);h.tx=x;h.ty=Math.max(50,y-actors[h.track].h*.46-(h.pointT?94:54));
+      const [x,y]=pos(h.track);h.tx=x;
+      h.ty=h.support?actors.moon.y-54*g.scale/.92:Math.max(50,y-actors[h.track].h*.46-(h.pointT?94:54));
     }
     g.grow=get('giant').size-3;
     friendship();
@@ -537,21 +824,29 @@
     c.drawImage(bg.back,0,0,1280,720); BG.wind(c,name,t,false,w);sky();
     G.drawBack(c,g,t);duet(); c.drawImage(bg.front,0,0,1280,720); BG.wind(c,name,t,true,w);
     G.drawRest(c,g,t,bg.ridge);
+    if(party){
+      // 大勢が立つ広場。鐘を握った手で変化が隠れたり、全員の光で画面が白く飛んだりしないように。
+      G.drawFront(c,g,t);
+      party.lightScale=2.6/Math.max(2.6,live.reduce((sum,e)=>sum+actors[e.id].v.light,0));
+    }
     if(w.stage===5||w.stage===6) {c.fillStyle=w.stage===6?'#131a4229':'#26174418';c.fillRect(0,0,1280,720);}
     for(const e of live) {
       const a=actors[e.id], [x,y]=pos(e.id);
       if(a.v.light>.02) {
-        glow(x,y,175*a.scale,.54*a.v.light);
-        glow(x,487,250*a.scale,.37*a.v.light);
+        const power=a.v.light*(party?party.lightScale:1);
+        glow(x,y,175*a.scale,.54*power);
+        glow(x,487,250*a.scale,.37*power);
       }
       const R=W.SPECIES[e.sp].w*a.z*(1-a.v.sky*.6);
-      ellipse(x,e.y-2,R*.63,Math.min(13,R*.13),'#39243332');
-      ellipse(x,e.y-1,R*.45,Math.min(8,R*.08),'#45273030');
+      const floor=a.floor??e.y;
+      ellipse(x,floor-2,R*.63,Math.min(13,R*.13),'#39243332');
+      ellipse(x,floor-1,R*.45,Math.min(8,R*.08),'#45273030');
     }
-    road();threads(live);
-    const zIndex=e=>e.y+(e.id==='me'&&walkOff?150:actors[e.id].seated?120:e.id==='snail'&&e.owner==='me'?-5:0);
+    road();if(party)festivalSet();threads(live);
+    const zIndex=e=>(actors[e.id].floor??e.y)+(e.id==='me'&&walkOff?150:actors[e.id].seated?120:e.id==='snail'&&e.owner==='me'?-5:0);
     for(const e of live.sort((a,b)=>zIndex(a)-zIndex(b)))drawActor(e);
-    G.drawFront(c,g,t);downpour();effects();
+    if(!party)G.drawFront(c,g,t);
+    downpour();effects();
   }
   requestAnimationFrame(frame);
   root.Stage={cover,place,drop,sync,speak,wake,settle,leave,depart,wait,speed,wordCurve,lightRing};

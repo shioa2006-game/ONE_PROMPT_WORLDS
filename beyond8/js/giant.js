@@ -9,7 +9,7 @@
       x: 640, y: 284, scale: 0.92, awake: 0, lid: 0, look: [640, 480], lx: 0, ly: 0, brow: 0, browT: 0, tilt: 0, tiltT: 0, bob: 0, blink: 0, nextBlink: 2,
       mouth: 'rest', mw: 0, mo: 0, ear: 0, blush: 0.4, happy: 0, strain: 0, strainT: 0, shift: 0, hidden: false,
       hands: [0, 1].map(i => ({ side: i ? 1 : -1, reach: 0, reachT: 0, x: 0, y: 0, tx: 0, ty: 0, curl: 0, curlT: 0, point: 0, pointT: 0, press: 0 })),
-      vis: null, tap: 0,
+      vis: null, tap: 0, wink: 0, moonlight: 0,
     };
   }
   function pal(g, base) { return root.Art.tint(g.vis, { living: true }, g.amb ? mix(base, g.amb, g.ambK || 0) : base); }
@@ -165,7 +165,7 @@
     const ex=86*s, ey=-31, sk=pal(g,SK), dark=pal(g,MOSSD);
     // 睡眠から覚めるときだけ左右をずらす。
     const opening = s<0?g.lid*1.26:(g.lid-0.17)/0.83;
-    const lid = clamp(clamp(opening,0,1)*(1-g.blink)-g.strain*0.5,0,1);
+    const lid = clamp(clamp(opening,0,1)*(1-g.blink)*(1-(s<0?g.wink:0))-g.strain*0.5,0,1);
     const joy = g.happy, puzz=g.mouth==='puzz', a=g.awake, lift=joy*5;
     ctx.save();ctx.translate(ex,ey);
     wash(ctx,1,0,54,pal(g,[97,46,49]),0.42);
@@ -185,6 +185,10 @@
       dot(ctx,x-7,y-9,6.7,7.8,'#fffdf4',0.3);
       dot(ctx,x+8,y+6,2.7,2.7,'#fffdf4');
       dot(ctx,x-2,y+13,3.6,1.7,'#ff83689c');
+      if(g.moonlight>.01){
+        wash(ctx,x-7*s,y+13,17,[255,189,77],.45*g.moonlight);
+        dot(ctx,x-7*s,y+10,4.2,4.2,css([255,247,195],.93*g.moonlight));
+      }
       ctx.restore();
       ctx.beginPath();ctx.ellipse(0,center,38,(bottom-top)*0.5,0,Math.PI+0.25,TAU-0.24);
       ctx.lineWidth=4.5;ctx.lineCap='round';ctx.strokeStyle=css(mix(INK,sk,0.23));ctx.stroke();
@@ -212,6 +216,11 @@
       ctx.restore();
     });
     paintLayer(ctx,'face',g,q=>bark(q,g));
+    if(g.moonlight>.01) {
+      ctx.save();ctx.globalCompositeOperation='lighter';
+      wash(ctx,0,154,185,[255,162,69],.21*g.moonlight);
+      ctx.restore();
+    }
     // 薄い陰影は頬を上げても鼻の下に残す。
     ctx.save();ctx.translate(g.lx*7,g.ly*4+Math.sin(t*1.35)*1.3);
     [-1,1].forEach(s=>{
@@ -362,7 +371,8 @@
       const rx=g.x+h.side*318*g.scale;
       const air=clamp((176-h.y)/74,0,1);
       const near=clamp((370-(h.x-g.x)*h.side)/230,0,1);
-      const a=h.side*lerp(0.52*near,2.32,air)*k;
+      // 月を迎えるときは下からすくい、手のひらを上向きに保ってそっと降ろす。
+      const a=h.side*(h.support?2.39:lerp(0.52*near,2.32,air))*k;
       const length=lerp(54,86,h.point)*sc;
       const across=h.side*29*sc*h.point;
       const hx=lerp(rx,h.x+across*Math.cos(a)+length*Math.sin(a),k);

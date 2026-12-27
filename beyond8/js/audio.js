@@ -72,6 +72,12 @@
     big() { const t = T(); tone(110, t, 0.5, { type: 'triangle', to: 220, v: 0.26 }); tone(165, t + 0.04, 0.5, { to: 330, v: 0.16 }); tone(73, t, 0.6, { v: 0.3 }); },
     small() { const t = T(); tone(880, t, 0.3, { type: 'triangle', to: 1760, v: 0.13 }); tone(660, t + 0.05, 0.22, { to: 1320, v: 0.08 }); },
     sky() { const t = T(); [62, 69, 74, 78, 81, 86].forEach((m, i) => tone(hz(m), t + i * 0.06, 0.55, { v: 0.09, type: 'triangle' })); noise(t, 0.6, { f: 500, to: 2600, v: 0.07 }); },
+    moonfall() {
+      const t=T();
+      [93,90,85,81,76,74].forEach((m,i)=>tone(hz(m),t+i*.133,1.25,{v:.058,a:.04,rev:.75}));
+      [38,57,66].forEach(m=>tone(hz(m),t+.82,1.6,{type:'triangle',v:.096,a:.12,rev:.6}));
+    },
+    felt() { const t=T(); tone(252,t,.15,{v:.21,to:124,rev:.08}); noise(t,.135,{type:'lowpass',f:640,v:.16}); },
     land() { const t = T(); [81, 78, 74, 69, 62].forEach((m, i) => tone(hz(m), t + i * 0.055, 0.35, { v: 0.09, type: 'triangle' })); tone(92, t + 0.42, 0.24, { v: 0.36, to: 55 }); },
     light() { const t = T(); [86, 90, 93, 98].forEach((m, i) => tone(hz(m), t + i * 0.045, 1.1, { v: 0.05 })); tone(hz(74), t, 1.2, { v: 0.09 }); },
     dark() { const t = T(); tone(hz(81), t, 0.5, { v: 0.1, to: hz(62) }); noise(t, 0.3, { f: 1600, to: 220, v: 0.1 }); },
@@ -109,6 +115,9 @@
   const CH = { D: [50, 57, 62, 66, 69, 74], Bm: [47, 54, 59, 62, 66, 71], G: [43, 50, 59, 62, 67, 71], A: [45, 52, 57, 61, 64, 69], Fm: [42, 54, 57, 61, 66, 69], Em: [40, 52, 55, 59, 64, 67] };
   const PROG = { day: ['D', 'D', 'G', 'D', 'Bm', 'G', 'A', 'A'], dark: ['Bm', 'Bm', 'G', 'D', 'Em', 'Bm', 'G', 'A'], rain: ['Bm', 'G', 'D', 'A', 'Bm', 'G', 'Em', 'A'], feast: ['D', 'G', 'D', 'A', 'Bm', 'G', 'A', 'D'], hush: ['Em', 'Em', 'Bm', 'Bm', 'G', 'G', 'A', 'A'] };
   const TH = {
+    petals: { p:'day', den:.52, pad:.4, br:1, mel:.36, bass:1, drum:.26 },
+    tuning: { p:'feast', den:.27, pad:.38, br:.65, mel:0 },
+    moonlight: { p:'hush', den:.21, pad:.86, br:.62, mel:.18 },
     title: { p: 'day', den: 0.42, pad: 0.7, br: 1, mel: 0.6 }, morning: { p: 'day', den: 0.5, pad: 0.45, br: 1, mel: 0 }, night: { p: 'dark', den: 0.26, pad: 0.9, br: 0.55, mel: 0 }, rain: { p: 'rain', den: 0.4, pad: 0.6, br: 0.7, mel: 0 }, gold: { p: 'day', den: 0.52, pad: 0.5, br: 0.9, mel: 0.25 },
     plaza: { p: 'feast', den: 0.55, pad: 0.35, br: 1, mel: 0.2, bass: 1 }, dusk: { p: 'feast', den: 0.55, pad: 0.45, br: 0.85, mel: 0.35, bass: 1 }, feast: { p: 'feast', den: 0.6, pad: 0.4, br: 1, mel: 0.75, bass: 1, drum: 0.6 }, wide: { p: 'hush', den: 0.2, pad: 1, br: 0.5, mel: 0 }, dance: { p: 'feast', den: 0.7, pad: 0.4, br: 1, mel: 1, bass: 1, drum: 1 }, letter: { p: 'day', den: 0.2, pad: 0.8, br: 0.7, mel: 1 },
   };
@@ -139,10 +148,18 @@
       }
       return;
     }
+    if (sp==='bell' && st.muffled) {
+      if(bar%8===0)tone(217,t,.14,{v:.16,type:'triangle',to:132,bus:bgm,rev:.06});
+      return;
+    }
+    if(sp==='bread'){
+      if(bar===3||bar===7||bar===9)tone(hz(ch[3]),t,.16,{v:.11,to:hz(ch[4]),bus:bgm,rev:.12});
+      return;
+    }
     if (sp === 'bell') { if (bar === 0 || bar === 8) { const f = hz(ch[3] + 12); [1, 2.76, 5.4].forEach((k, j) => tone(f * k, t, 1.9 / (j + 1), { v: 0.075 / (j + 1), bus: bgm, rev: 0.7 })); } return; }
     if (sp === 'bird') { if (bar % 8 === 2 || bar % 8 === 3 || bar === 14) { const f = hz(ch[4] + 24 + (bar % 3) * 2); tone(f, t, 0.1, { v: 0.05, to: f * 1.3, bus: bgm }); } return; }
     if (sp === 'giant') { if (bar === 0) tone(hz(ch[0] - 12), t, 1.6, { v: 0.3, type: 'sawtooth', lp: 340, a: 0.12, bus: bgm }); return; }
-    if (sp === 'rock' || sp === 'bread' || sp === 'peak' || sp === 'steps' || sp === 'cliff') { if (bar === 0 || bar === 6 || bar === 10) tone(hz(ch[1]), t, 0.3, { v: 0.17, to: hz(ch[1]) * 0.94, type: 'square', lp: 520, bus: bgm }); return; }
+    if (sp === 'rock' || sp === 'peak' || sp === 'steps' || sp === 'cliff') { if (bar === 0 || bar === 6 || bar === 10) tone(hz(ch[1]), t, 0.3, { v: 0.17, to: hz(ch[1]) * 0.94, type: 'square', lp: 520, bus: bgm }); return; }
     if (h === 0 && bar % 4 === 2) tone(hz(ch[2 + ((s16 / 4) | 0) % 3] + 12), t, 0.2, { v: 0.09, type: 'square', lp: 1300, bus: bgm });
     if (h === 1 && bar % 8 === 4) tone(hz(ch[3]), t, 0.7, { v: 0.12, type: 'sawtooth', lp: 900, a: 0.07, bus: bgm });
     if (h === 2 && (bar === 4 || bar === 12 || bar === 14)) tone(hz(ch[4]), t, 0.28, { v: 0.1, type: 'triangle', bus: bgm });
@@ -159,6 +176,10 @@
       else if(st.rain)play('drop');
     }
     st.rain=rain; st.stream=water; st.mill=water&&w.stage===9;
+    const bell=live.find(e=>e.sp==='bell');
+    st.muffled=!!(bell&&(bell.a.fluffy||!bell.a.stone));
+    st.dancing=w?.stage===22&&root.Valley.won(w);
+    st.feet=live.some(e=>w.stage>=17&&['scare','tree','rock','flower'].includes(e.sp)&&e.a.living);
     st.singers=live.filter(root.Valley.singing).map(e=>e.sp);
   }
   function weather(t,q) {
@@ -175,13 +196,17 @@
   function tick() {
     if (!ac || !st.theme || ac.state !== 'running') return; if (st.next < ac.currentTime - 0.4) st.next = ac.currentTime + 0.05;
     while (st.next < ac.currentTime + 0.22) {
-      const th = TH[st.theme] || TH.morning, s = st.step, t = st.next, bar = Math.floor(s / 16) % 8, ch = CH[PROG[th.p][bar]], q = s % 16, pass = Math.floor(s / 128);
+      const th = st.dancing&&st.theme==='moonlight'?TH.dance:TH[st.theme] || TH.morning, s = st.step, t = st.next, bar = Math.floor(s / 16) % 8, ch = CH[PROG[th.p][bar]], q = s % 16, pass = Math.floor(s / 128);
       if (q === 0) pad([ch[1], ch[2], ch[3]], t, S16 * 16, 0.05 * th.pad);
       if (th.bass && (q === 0 || q === 10)) tone(hz(ch[0]), t, 0.5, { v: 0.2, type: 'triangle', lp: 420, bus: bgm, rev: 0.1 });
       if (s % 2 === 0) { const strong = q % 8 === 0; if (rnd() < th.den * (strong ? 1.6 : q % 4 === 0 ? 1.1 : 0.62) * (pass % 3 === 2 ? 0.7 : 1)) { prev = Math.max(2, Math.min(5, prev + ((rnd() * 3) | 0) - 1)); pluck(ch[prev] + (rnd() < 0.3 ? 12 : 0), t + rnd() * 0.012, (strong ? 0.1 : 0.066), th.br); } }
       if (th.mel) { const i = Math.floor(s / 2) % 64, on = th.mel >= 1 || pass % 4 >= Math.round(4 - th.mel * 4); if (s % 2 === 0 && on && SONG[i]) { let l = 1; while (l < 6 && !SONG[(i + l) % 64]) l++; flute(SONG[i], t, S16 * 2 * l * 0.96, 0.07 * (0.6 + th.mel * 0.4)); } }
       if (th.drum) { if (q === 0 || q === 6 || q === 8) tone(104, t, 0.24, { v: 0.32 * th.drum, to: 60, bus: bgm, rev: 0.15 }); if (q === 4 || q === 12 || q === 14) noise(t, 0.06, { f: 2600, v: 0.09 * th.drum, bus: bgm }); if (th.drum >= 1 && q % 2 === 1) noise(t, 0.03, { f: 6000, v: 0.03, bus: bgm }); }
       weather(t,q);
+      if(st.feet && (q===0||q===5||q===8||q===13)) {
+        noise(t,.078,{type:'lowpass',f:q%2?1500:920,v:.084,bus:bgm});
+        tone(q%2?215:168,t,.1,{v:.062,to:108,bus:bgm,rev:.13});
+      }
       st.singers.slice(0, 9).forEach((sp, i) => singer(sp, i, s, t, ch));
       st.step++; st.next += S16;
     }
