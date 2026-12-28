@@ -36,7 +36,7 @@ const Art=(()=>{
    Ink.set(82);
    if(Props.has(k))Props.draw(g,k,s,flip,lit,phase/6,r>=2);
    else if(k==='hitch')Caravan.hitch(g,flip);
-   else if(c.seat)Seats.draw(g,k,s,r,null,0);
+   else if(c.seat)Seats.draw(g,c.art||k,s,r,null,0);
    else if(k==='rock')Meadow.rock(0,0,1);
    else if(k==='pine')Meadow.pine(0,0,s?1.02:.84);
    else if(k==='tree')Meadow.tree(0,0,1,s);
@@ -158,17 +158,31 @@ const Art=(()=>{
   return e
  }
 
- // ---- 座っている人。椅子と人を一枚に合わせ、12コマで一巡する。
- const seated=new Map();
- function sit(k,s,q,who,frame,bowl){
-  const r=q^1,code=[k,s,r,who,frame,+bowl].join('/');let c=seated.get(code);
+ // ---- 座っている人。椅子とは別の絵にして、椅子 → 奥の人 → 手前の人 → 背もたれ の順に重ねる。
+ // 人の絵は椅子の種類や隣の人によらないので、並んだ席でも絵の数は増えない。12コマで一巡する。
+ // face は隣を向くときの上体の向き、nod はうなずき、low は腰を下ろす途中（0 立つ〜4 座る）。
+ const seated=new Map(),SW=48,SH=52;
+ // 何も持たずに座っている人は、息づかいとまばたきしか動かない（cast.js の 'seated' と同じ式）。12コマのうち同じ形のコマは、一枚を使い回す。
+ const calm=[];
+ const same=(who,frame)=>(calm[who]??=Array.from({length:12},(_,f)=>{const n=t=>(t+=who*.7,F(t*1.8)%2+(t%3.9>3.76?2:0));let k=0;while(n(k/5)!==n(f/5))k++;return k}))[frame];
+ function sit(q,who,frame,bowl,face='',nod=0,low=4){
+  if(!bowl)frame=same(who,frame);
+  const r=q^1,code=[r,who,frame,+bowl,face,nod,low].join('/');let c=seated.get(code);
   if(!c){
-   if(seated.size>900){for(const [k,e] of seated){drop(e,()=>true);bytes-=72*60*4;tinted.delete(e);seated.delete(k);if(seated.size<450)break}}
+   if(seated.size>900){for(const [k,e] of seated){drop(e,()=>true);bytes-=SW*SH*4;tinted.delete(e);seated.delete(k);if(seated.size<450)break}}
    // 夜の色へ変えるとき画素を読むので、読み取り向きの Canvas に描く。
-   c=small(72,60);const g=c.getContext('2d',{willReadFrequently:true});g.translate(36,44);
-   Ink.sheet(1,1,0,0,()=>{Ink.use(g);Seats.draw(g,k,s,r,who,frame/5,1,bowl,0,0)});seated.set(code,c);bytes+=72*60*4
+   c=small(SW,SH);const g=c.getContext('2d',{willReadFrequently:true});g.translate(24,42);
+   Ink.sheet(1,1,0,0,()=>{Ink.use(g);Seats.person(g,r,who,frame/5,bowl,face,nod,low/4)});seated.set(code,c);bytes+=SW*SH*4
   }
   return c
+ }
+ // 後ろから見た椅子の背もたれ。座った人の上に重ねる。
+ const backs=new Map();
+ function back(k,s,q){
+  const c=Specs.of[k],r=q^1;if(r<2||k==='log'||k==='logbench')return null;
+  const code=[k,s,q].join('/');let e=backs.get(code);
+  if(!e){e=crop(sheet(64,64,32,44,g=>Furnish.draw(g,c.art||k,s,!!(r&1),0,true,true)),32,44);e.toned=new Map();backs.set(code,e)}
+  return e
  }
  // ---- 橋の欄干。1マスぶん。axis 0 は画面右下がり、1 は左下がり。
  const rails=new Map();
@@ -204,13 +218,13 @@ const Art=(()=>{
   const keep=time==='night'?/^(n|rim\d)/:new RegExp('^(rim)?'+time+'$');
   const sweep=e=>drop(e,n=>!keep.test(n));
   for(const e of tinted){sweep(e);if(!e.toned.size)tinted.delete(e)}
-  for(const e of raw.values())sweep(e);for(const e of blades.values())sweep(e);for(const e of flags.values())sweep(e);for(const e of rails.values())sweep(e)
+  for(const e of raw.values())sweep(e);for(const e of blades.values())sweep(e);for(const e of flags.values())sweep(e);for(const e of rails.values())sweep(e);for(const e of backs.values())sweep(e)
  }
  // 作った絵をすべて捨て、起動直後と同じ状態にする。計測を、それまでの操作に左右されずに始めるため。
  function reset(){
-  forget('');for(const c of seated.keys())bytes-=72*60*4;
-  for(const m of [raw,seated,blades,flags,rails])m.clear();rawBytes=0
+  forget('');for(const c of seated.keys())bytes-=SW*SH*4;
+  for(const m of [raw,seated,backs,blades,flags,rails])m.clear();rawBytes=0
  }
- return {canLow,maskOf,reset,base,tint,tone,rim,shadeOf,solidAt,sail,flag,sit,rail,forget,small,
+ return {canLow,maskOf,reset,base,tint,tone,rim,shadeOf,solidAt,sail,flag,sit,back,rail,forget,small,
   get bytes(){return bytes+rawBytes},get seats(){return seated.size},get count(){return count},get kinds(){return raw.size},get bakeMs(){return bakeMs}}
 })();

@@ -18,11 +18,13 @@ const Census=(()=>{
  function place(t,o){
   const P=Places.of(t.board),r=Specs.of[o.k].role||{},l=[];
   const at=(u,name,cap)=>{const s=P.spots.get(o.id+u);if(s)l.push({u,name,cap:cap??s.cap,here:t.people.filter(p=>p.book===s.key&&p.pos!=='out').length,due:t.people.filter(p=>p.book===s.key&&p.pos==='out').length})};
-  if(r.eat?.n)at('e','食事の席');if(r.shop&&o.k!=='stall')at('s','店の中');if(r.take&&o.k!=='stall')at('t','持ち帰りの客');if(r.visit)at('v','訪れる人');if(r.work)at('w','建物の中で働く人',r.work.n);at('b','座席');
+  if(r.eat?.n)at('e','食事の席');if(r.shop&&o.k!=='stall')at('s','店の中');if(r.take&&o.k!=='stall')at('t','持ち帰りの客');if(r.visit)at('v','訪れる人');if(r.work)at('w','建物の中で働く人',r.work.n);
+  // 並んだ席は、一つの物の座席としてまとめる。
+  if(Specs.of[o.k].seat){const s=P.seat.filter(e=>e.o===o.id);if(s.length)l.push({u:'b',name:'座席',cap:s.length,here:t.people.filter(p=>p.on===o.id&&p.pos==='sit').length,due:s.filter(e=>t.taken(e.key)).length-t.people.filter(p=>p.on===o.id&&p.pos==='sit'&&s.some(e=>e.key===p.book)).length})}
   if(r.beds||r.live)l.push({u:'h',name:'住む人',cap:r.beds||r.live,here:t.people.filter(p=>p.home===o.id&&p.pos==='in'&&p.on===o.id).length,due:0,own:t.people.filter(p=>p.home===o.id).map(p=>p.id)});
   if(r.rooms)l.push({u:'r',name:'客室',cap:r.rooms,here:t.people.filter(p=>p.room===o.id).length,due:0});
   // 屋外の席は、店に属する数として数える。
-  const out=P.eat.filter(s=>s.by===o.id);if(out.length){const here=t.people.filter(p=>p.pos==='sit'&&out.some(s=>s.o===p.on)).length;l.push({u:'o',name:'屋外の席',cap:out.length,here,due:Math.max(0,out.filter(s=>t.taken(s.key)).length-here)})}
+  const out=P.eat.filter(s=>s.by===o.id);if(out.length){const here=t.people.filter(p=>p.pos==='sit'&&out.some(s=>s.key===Places.seatKey(p.on,p.seat))).length;l.push({u:'o',name:'屋外の席',cap:out.length,here,due:Math.max(0,out.filter(s=>t.taken(s.key)).length-here)})}
   const u=t.uses[o.id],fans=[];
   for(const p of t.people)if(p.kind==='home')for(const f of [o.id+'b',o.id+'e',o.id+'v','o'+o.id]){const e=p.fond[f];if(e&&e[0]>=3)fans.push({id:p.id,n:e[0],w:Folk.warmth(t,e),day:e[1],k:e[2]})}
   fans.sort((a,b)=>b.w-a.w);

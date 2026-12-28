@@ -215,13 +215,16 @@ const Scene=(()=>{
   }
   perf.objects++;
   const phase=o.k==='hearth'||o.k==='fire'||o.k==='flag'?F(S.t*6)%12:0;
-  const sitter=o.sitter;
-  if(sitter){
-   // 座った人の絵は1枚2msほどかかる。大勢が同時に座り始めたコマでは、前のしぐさのまま少し待たせる。
-   const at=performance.now(),code=[o.k,o.s,q,sitter.who,+sitter.eating,S.time].join('/'),old=sitter.shape;
-   const img=sitCost>3&&old?.code===code?old.img:Art.sit(o.k,o.s,q,sitter.who,F(S.t*5+sitter.id*3)%12,sitter.eating);
-   shown.add(img);g.drawImage(Art.tone(img,S.time,max(lv,lit?glow(sitter,x,y+4):0)),x-36,y-44);sitCost+=performance.now()-at;
-   sitter.px={x,y};sitter.shape={img,ox:36,oy:44,code};return
+  if(o.sitters){
+   // 椅子、奥に座る人、手前に座る人、背もたれの順に重ねる。
+   blit(Art.base(o.k,o.s,q,lit,false),x,y,lv);
+   for(const f of o.sitters){const e=View.project(f.i,f.j,S.view);f.y=e.y;f.x=e.x}
+   for(const f of o.sitters)f.turn=f.mate?f.mate.y>f.y?1:-1:0;
+   if(o.sitters.length>1)o.sitters.sort((a,b)=>a.y-b.y);
+   for(const f of o.sitters)drawSitter(f,q,lv,lit);
+   const e=Art.back(o.k,o.s,q);if(e)blit(e,x,y,lv);
+   for(const f of o.sitters)if(f.say)bubble(f.px.x,f.px.y-33);
+   return
   }
   const e=Art.base(o.k,o.s,q,lit,low,phase);
   if(c.sails&&!low&&q>1)sails(o,q,x,y,lv,a);
@@ -235,6 +238,26 @@ const Scene=(()=>{
    else if(m.kind==='spray')spray(x+m.x,y+m.y,lit)
   }
   g.globalAlpha=1
+ }
+ // 座っている人、腰を下ろす途中の人。f.i・f.j は席の位置（途中なら、足元からそこへ寄る位置）。
+ function drawSitter(f,q,lv,lit){
+  const x=R(f.x),y=R(f.y),at=performance.now(),face=f.turn?FACES[q][f.turn>0?0:1]:'',nod=f.nod?1:0,code=[q,f.who,+f.eating,S.time,face,f.low].join('/'),old=f.shape;
+  // 座った人の絵は1枚2msほどかかる。大勢が同時に座り始めたコマでは、前のしぐさのまま少し待たせる。
+  const img=sitCost>3&&old?.code===code?old.img:Art.sit(q,f.who,F(S.t*5+f.id*3)%12,f.eating,face,nod,f.low);
+  shown.add(img);g.drawImage(Art.tone(img,S.time,max(lv,lit?glow(f,x,y+4):0)),x-24,y-42);sitCost+=performance.now()-at;
+  perf.people++;f.px={x,y};f.shape={img,ox:24,oy:42,code}
+ }
+ // 隣を向くときの上体の向き。[画面で手前の隣を見る, 奥の隣を見る]。正面を向いた椅子で奥を見るときは、もとの横顔がそのまま相手を見る形になる。
+ const FACES=[['down',''],['down',''],['left','up'],['right','up']];
+ // 話している人の頭の上に出す、小さな吹き出し。
+ let puff=null;
+ function bubble(x,y){
+  if(!puff){
+   puff=Art.small(13,11);const c=puff.getContext('2d'),box=(k,a,b,w,h)=>{c.fillStyle=k;c.fillRect(a,b,w,h)};
+   box('#422b3c',2,0,9,9);box('#422b3c',1,1,11,7);box('#422b3c',0,2,13,5);box('#422b3c',5,9,3,1);box('#422b3c',6,10,1,1);
+   box('#fffaf0',2,1,9,7);box('#fffaf0',1,2,11,5);box('#fffaf0',6,8,1,1);box('#d9cbb8',2,7,9,1)
+  }
+  const n=F(S.t*3)%4;g.drawImage(puff,R(x)-6,R(y)-11);g.fillStyle='#8c4832';for(let k=0;k<3;k++)if(k<n)g.fillRect(R(x)-3+k*3,R(y)-7,1,2)
  }
  function sails(o,q,x,y,lv,a){const e=Art.sail(q,F(S.t*3.4+o.id)%8);if(a<1)g.globalAlpha=a;blit(e,x,y-70,lv);g.globalAlpha=1}
  function smoke(x,y,p,thin){
@@ -265,7 +288,8 @@ const Scene=(()=>{
   f.shape={img,mirror,ox:16,oy:30};
   const back=f.prop&&((f.dir+S.view)&3)>1;if(back)held(f,x,y,lv);
   if(mirror){g.save();g.translate(x,y);g.scale(-1,1);g.drawImage(c,-17,-30);g.restore()}else g.drawImage(c,x-16,y-30);
-  if(f.prop&&!back)held(f,x,y,lv)
+  if(f.prop&&!back)held(f,x,y,lv);
+  if(f.say)bubble(x,y-31)
  }
  // 色を、いまの時間帯と明るさに合わせる。
  const hues=new Map();
@@ -363,7 +387,7 @@ const Scene=(()=>{
   if(S.grid||S.ghost)gridLines(l,r,t,b);
   if(S.paint)for(const [i,j] of S.paint.cells)diamond(i,j,S.paint.ok?'#7ff0a866':'#ff6a5a77',S.paint.ok?'#e8ffd0':'#ffd0c0');
   const s=S.selected?.object;
-  if(s&&S.chrome&&!S.ghost){for(const [i,j] of S.board.cells(s))diamond(i,j,'#ffe27a30','#ffe27acc');arrow(s)}
+  if(s&&S.chrome&&!S.ghost){for(const [i,j] of S.board.cells(s))diamond(i,j,'#ffe27a30','#ffe27acc');if(!Specs.of[s.k].seat)arrow(s)}
  }
  function ghost(){
   const G=S.ghost;if(!G)return;
@@ -451,11 +475,11 @@ const Scene=(()=>{
  // 二つの値は、4つの街の多数の場面で「中央を押す」「見えている端を押す」の両方が95%を超えるものを選んだ。
  const CENTER=14,TALL=.7,FRONT=3;
  // 絵の形で、その点に人がいるか。指しやすいよう、絵の外側 slack px までは当たりとする。
- // 戻り値は 0 外れ、1 絵のすぐ外、2 絵の上。座っている人は、椅子を除いた体の幅だけを見る。
+ // 戻り値は 0 外れ、1 絵のすぐ外、2 絵の上。座っている人は、器や湯気を除いた体の幅だけを見る。
  function touches(f,X,Y,slack){
   const q=f.px,s=f.shape;if(!q||!s)return 0;
   const {img}=s,W=img.width,m=Art.maskOf(img),x=(s.mirror?q.x+W-s.ox-X:X-q.x+s.ox),y=Y-q.y+s.oy;
-  if(f.seat&&(abs(X-q.x)>8||Y>q.y+2||Y<q.y-31))return 0;
+  if(f.seat&&(abs(X-q.x)>9||Y>q.y+3||Y<q.y-33))return 0;
   const at=(a,b)=>a>=0&&b>=0&&a<W&&b<img.height&&m[b*W+a];
   if(at(x,y))return 2;
   for(let b=-slack;b<=slack;b++)for(let a=-slack;a<=slack;a++)if(at(x+a,y+b))return 1;
@@ -479,7 +503,7 @@ const Scene=(()=>{
    if(!o)continue;
    const q=View.project(o.ci,o.cj,S.view),c=Specs.of[o.k];
    if(abs(X-q.x)>(o.w+o.h)*8+14||Y<q.y-c.h-50||Y>q.y+(o.w+o.h)*4+14)continue;
-   if(o.sitter)add(o.sitter);
+   if(o.sitters)for(let n=o.sitters.length-1;n>=0;n--)if(o.sitters[n].px)add(o.sitters[n]);
    if(!Art.solidAt(Art.base(o.k,o.s,facing(o,S.view),false,lowNow(o)),X-q.x,Y-q.y))continue;
    hits.push({object:o,thin:thin(o.id)});if(!thin(o.id))thing=o
   }
@@ -529,7 +553,10 @@ const Scene=(()=>{
    if(n>=list.length*2)fresh.push(Art.tone(edge[n-list.length*2].p.img,time,0));
    else{
     const e=Art.base(o.k,o.s,facing(o,S.view),night,low&&Art.canLow(Specs.of[o.k]));
-    if(n>=list.length){const p=View.project(o.ci,o.cj,S.view);fresh.push(Art.tint(e,time,objLevel(o,p.x,p.y,S.view,time)))}
+    if(n>=list.length){
+     const p=View.project(o.ci,o.cj,S.view),l=objLevel(o,p.x,p.y,S.view,time),back=Specs.of[o.k].seat&&Art.back(o.k,o.s,facing(o,S.view));
+     fresh.push(Art.tint(e,time,l));if(back)fresh.push(Art.tint(back,time,l))
+    }
    }
    if(performance.now()-t0>budget)return false
   }

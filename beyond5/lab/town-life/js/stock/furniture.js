@@ -225,8 +225,9 @@
       if(night)for(const [x,y] of [[2,-13],[8,-12],[5,-16]])dot(x,y,'#fff7b3');
     }
     // 空席の原画。人物を含む座り姿の合成は Seats.draw に集約する。
-    function seat(bench){
-      const half=bench?11:4, rear=back?4:-4;
+    // bench2 は、本編のベンチと同じ描き方で、二人が並べる長さにしたもの（このデモだけの追加）。
+    function seat(bench,half=bench?11:4){
+      const rear=back?4:-4;
       if(railOnly){backrest();return}
       for(const i of [-half,half])for(const j of [-3,3])post(i-j,(i+j)/2,7);
       board(0,-6,half+1,4,2);
@@ -251,7 +252,7 @@
         }
       }
       backrest();
-      if(bench)blossom(-13,-6,petals[s]);
+      if(bench)blossom(-half-2,half>11?-7:-6,petals[s]);
     }
     function stall(){
       // 前下がりの縞の天幕、果物の箱、留め具と吊り灯。
@@ -372,6 +373,7 @@
     switch(kind){
       case 'chair': seat(false);break;
       case 'bench': seat(true);break;
+      case 'bench2': seat(true,14);break;
       case 'table': table();break;
       case 'plank': plank();break;
       case 'folding': folding();break;

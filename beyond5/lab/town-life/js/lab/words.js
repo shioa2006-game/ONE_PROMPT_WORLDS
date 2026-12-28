@@ -19,7 +19,7 @@ const Words=(()=>{
   const c=Specs.of[o.k];if(!c.seat)return nameOf(o);
   const s=Places.of(town.board).spots.get(o.id+'b');if(!s)return nameOf(o);
   const by=s.by&&obj(s.by);if(by)return nameOf(by)+'の屋外席';
-  return area(...s.a[0])+'の'+(o.k==='bench'?'ベンチ':nameOf(o))
+  return area(...s.a[0])+'の'+(o.k==='bench'||o.k==='bench1'?'ベンチ':nameOf(o))
  }
  const cellName=k=>{const a=+k.slice(1);return area(Board.I(a),Board.J(a))};
  const target=q=>q.o&&obj(q.o)?place(obj(q.o)):q.key?.[0]==='c'?cellName(q.key):'';
@@ -37,7 +37,7 @@ const Words=(()=>{
    case 'camp':return '寝る家がなく、'+to+'で夜を明かしています';
    case 'prepare':return '家で身支度をしています';
    case 'home':return '家でくつろいでいます';
-   case 'eat':return (home?'家':to)+'で食事をしています';
+   case 'eat':return (home?'家':to)+'で'+beside(p)+'食事をしています';
    case 'buy':return to+'で食べ物を買っています';
    case 'work':return q.use==='in'?t+'の中で仕事をしています':({gather:p.job==='farmer'||p.job==='miller'?'畑の手入れをしています':'花や木の手入れをしています',chop:'薪を割っています',serve:t+'の客の相手をしています',carry:'荷を運んでいます',net:'網と船の手入れをしています'})[q.g]||(q.o&&['desk','royal'].includes(obj(q.o)?.k)?'帳簿の仕事をしています':t+'の外で作業をしています');
    case 'round':return q.o?to+'へ届け物をしています':'街の手伝いをしています';
@@ -46,7 +46,7 @@ const Words=(()=>{
    case 'tour':return who(q.v)+'に声をかけています';
    case 'look':return to+'の様子を見ています';
    case 'shop':return to+'で買い物をしています';
-   case 'rest':return to+'で休んでいます';
+   case 'rest':return to+'で'+(beside(p)||'')+(Folk.chatting(town,p)?'話しています':'休んでいます');
    case 'view':return q.o?to+'を眺めています':to+'で景色を眺めています';
    case 'talk':return who(q.v)+'とおしゃべりしています';
    case 'wait':return to+'でだれかを待っています';
@@ -62,14 +62,16 @@ const Words=(()=>{
   }
   return ''
  }
+ // 隣に人が座っていれば「だれと」。
+ const beside=p=>{const e=Folk.beside(town,p);return e?(e.name||'旅人')+'と'+(Folk.chatting(town,p)?'':'並んで'):''};
  const LIKE=k=>Roster.LIKES[k].name;
- const WHY={fond:'なじみの場所だから',new:'新しくできて気になったから',full:'一番行きたい所がいっぱいだったから',near:'近いから',soft:'座り心地がよいから',home:'自分の家だから',nohome:'寝る家がないから',inn:'部屋をとったから',duty:'仕事や役目だから','m:water':'水辺だから','m:flower':'花がきれいだから','m:tree':'木があるから','m:lamp':'灯りがあるから','m:sight':'眺めがよいから'};
+ const WHY={fond:'なじみの場所だから',new:'新しくできて気になったから',full:'一番行きたい所がいっぱいだったから',mate:'隣に人がいて、話ができそうだから',near:'近いから',soft:'座り心地がよいから',home:'自分の家だから',nohome:'寝る家がないから',inn:'部屋をとったから',duty:'仕事や役目だから','m:water':'水辺だから','m:flower':'花がきれいだから','m:tree':'木があるから','m:lamp':'灯りがあるから','m:sight':'眺めがよいから'};
  const LWHY={flower:'花が好きだから',quiet:'静かな場所が好きだから',water:'水辺が好きだから',nature:'自然が好きだから',food:'食べることが好きだから',talk:'おしゃべりが好きだから',lively:'にぎやかな場所が好きだから',book:'落ち着いて本を読みたいから',fish:'釣りが好きだから',drink:'お酒が好きだから',novel:'新しいものが好きだから'};
  const why=q=>(q?.why||[]).map(k=>k.startsWith('l:')?LWHY[k.slice(2)]:WHY[k]).filter(Boolean).join('、');
  // これまでの行動の一行。
  const DID={sleep:'眠った',camp:'外で夜を明かした',prepare:'身支度をした',home:'家でくつろいだ',eat:'食事をした',buy:'食べ物を買った',work:'仕事をした',round:'届け物をした',tour:'住民を訪ねた',look:'様子を見て回った',shop:'買い物をした',rest:'休んだ',view:'景色を眺めた',talk:'おしゃべりをした',wait:'人を待った',fish:'釣りをした',tea:'お茶を飲んだ',drink:'お酒を飲んだ',visit:'訪れた',council:'開拓会議に出た',lord:'領主の時間を過ごした',art:'題材を探した',leave:'街を出た',stroll:'散歩をした'};
  const ODD={lost:'使っていた場所がなくなった',gone:'行くつもりの場所がなくなった',moved:'場所が変わったので考え直した',noway:'行く道がなくなった',stranded:'街へ渡る道がなくなった',nohome:'住む家がなくなった',nowork:'仕事場がなくなった',newhome:'新しい家が決まった',newwork:'新しい仕事場が決まった'};
- const line=l=>{const [t,k,o,act,v]=l,s=o?Specs.of[o].name:'';return {time:Clock.text(t),day:Clock.day(t),odd:k!=='do',text:k==='do'?(act==='talk'&&v?who(v)+'と':s?s+'で':'')+(DID[act]||''):(ODD[k]||k)+(s?`（${s}）`:'')}};
+ const line=l=>{const [t,k,o,act,v]=l,s=o?Specs.of[o].name:'';return {time:Clock.text(t),day:Clock.day(t),odd:k!=='do'&&k!=='chat',text:k==='chat'?who(v)+'と言葉を交わした'+(s?`（${s}）`:''):k==='do'?(act==='talk'&&v?who(v)+'と':s?s+'で':'')+(DID[act]||''):(ODD[k]||k)+(s?`（${s}）`:'')}};
  // お気に入りの場所。
  function fond(p){
   const l=[];

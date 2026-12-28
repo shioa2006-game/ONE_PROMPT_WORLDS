@@ -50,7 +50,7 @@
 
  // ---- 選択。隠れず見えている画素を指したとき、描いた物と同じ物が選ばれるか。
  {
-  Lab.open('C',56);for(const o of b().list())o.sitter=null;let n=0,bad=[];
+  Lab.open('C',56);for(const o of b().list())o.sitters=null;let n=0,bad=[];
   for(let v=0;v<4;v++){
    S.view=v;Lab.jump(28,24);Scene.setScale(2/devicePixelRatio);Scene.render([],0);const L=Scene.rank(v).list;
    for(let k=0;k<700;k++){
@@ -117,13 +117,44 @@
     // 建物の出入りと着席の動きの間は、戸口や椅子へ向けて少し速く動く。
     if(p&&!f.hidden&&!p[2]&&Math.hypot(p[0]-f.i,p[1]-f.j)>.45)seen.jump++;was.set(f.id,[f.i,f.j,f.hidden]);
     if(f.p.mode==='walk'){seen.walk++;const o=b().obj(Math.round(f.i),Math.round(f.j));if(o&&Math.abs(f.i-Math.round(f.i))<.4&&Math.abs(f.j-Math.round(f.j))<.4)seen.wall++}
-    if(f.seat){seen.sat++;if(f.eating)seen.ate++;if(f.seat.sitter!==f)seen.seat++}
+    if(f.seat){seen.sat++;if(f.eating)seen.ate++;if(!f.seat.sitters?.includes(f))seen.seat++;const q=Places.seatAt(f.seat,f.p.seat);if(f.low===4&&(q[0]!==f.i||q[1]!==f.j))seen.seat++}
     if(f.prop)seen.held++;
     if(f.p.mode==='use'&&f.p.pos==='in'&&!f.hidden)seen.hide++;if(f.p.mode==='use'&&f.p.pos==='out'&&f.hidden)seen.back++
    }
-   if(n%30===0)for(const o of b().list())if(o.sitter&&o.sitter.seat!==o)seen.seat++
+   if(n%30===0)for(const o of b().list())if(o.sitters&&(o.sitters.length>(Specs.of[o.k].seat||0)||o.sitters.some(f=>f.seat!==o)||new Set(o.sitters.map(f=>f.p.seat)).size!==o.sitters.length))seen.seat++
   }
   S.view=0;const e=seen;say(`橋渡し（${Scenes.of[key].name}・${t.people.length}人・${sec}秒）：描いた人の位置・席・屋内が、計算と食い違わない`,!(e.wall+e.jump+e.seat+e.hide+e.back+e.nan),`壁 ${e.wall} 飛び ${e.jump} 席 ${e.seat} 隠れ残り ${e.hide}/${e.back} ／歩行 ${e.walk} 着席 ${e.sat} 食事 ${e.ate} 持ち物 ${e.held}`)
+ }
+ // ---- 二人掛けの絵。見本の20台を4つの視点で描き、席の位置・重なり順・選びやすさを調べる。
+ {
+  Lab.sample();Scene.setScale(2/devicePixelRatio);const t=Lab.town,bad=[];let n=0,faces=0,alone=0;
+  for(let v=0;v<4;v++){
+   S.view=v;Crowd.sync(1,.016);
+   for(const o of b().list()){
+    Lab.jump(o.ci,o.cj);Scene.setScale(2/devicePixelRatio);Scene.render(Crowd.list,0);const c=View.project(o.ci,o.cj,v),l=o.sitters||[],back=((o.f+v)&3)>1;
+    for(const f of l){
+     n++;const dx=f.px.x-c.x,dy=f.px.y-c.y;if(Math.abs(dx)!==8||Math.abs(dy)!==4)bad.push(`席のずれ v${v} f${o.f} ${dx},${dy}`);
+     // 頭のまん中を押すと、その人が選ばれる。
+     const s=Scene.toScreen(f.i,f.j,20),h=Scene.pick(s.x,s.y,Crowd.list);if(h.person!==f)bad.push(`選べない v${v} f${o.f} 席${f.p.seat} ${h.person?.name||h.object?.k}`)
+    }
+    if(l.length>1&&!(l[0].px.y<l[1].px.y))bad.push('手前の人が先に描かれた');
+    if(back!==!!Art.back(o.k,o.s,(o.f+v)&3))bad.push('背もたれの重ね方が違う');
+   }
+   // 会話中の二人は、どちらかの向きが変わる。黙っている二人は変わらない。
+   for(const f of Crowd.list){if(f.p.chat&&f.turn)faces++;if(!f.p.chat&&(f.turn||f.say||f.nod))alone++}
+  }
+  S.view=0;say('二人掛け：4方向×4視点で、席の位置・重なり順・背もたれ・選択が正しい',!bad.length&&n===96,`${n} 人 ${[...new Set(bad)].slice(0,4).join('、')}`);
+  say('二人掛け：会話のしぐさは、話している二人だけに出る',!alone&&faces>0,`向きを変えた数 ${faces}、話していない人の動き ${alone}`)
+ }
+ // ---- 止まった街の見せ方。帰り道の再生が途切れず、着いた先が計算と一致し、街の状態には触れないか。
+ for(const key of ['camp','life']){
+  Lab.open(key,64,true,'check',{hour:20,auto:{council:false,sleep:false}});const t=Lab.town;let n=0,jump=0,ends=0,moved=0,through=0;while(!t.still){Crowd.before();t.step();Crowd.sync(1,.1)}
+  const play=()=>{const was=new Map();for(n=0;n<9000&&(Crowd.playing||n<2);n++){Crowd.sync(1,1/60);S.view=n>>6&3;for(const f of Crowd.list){const p=was.get(f.id);if(p&&!f.hidden&&!p[2]){const d=Math.hypot(p[0]-f.i,p[1]-f.j);if(d>.45)jump++;if(d>.01)moved++}was.set(f.id,[f.i,f.j,f.hidden]);
+    if(f.p.mode==='walk'&&b().obj(Math.round(f.i),Math.round(f.j))&&Math.abs(f.i-Math.round(f.i))<.4&&Math.abs(f.j-Math.round(f.j))<.4)through++}}
+   // 着いた先。夜警だけは、画面の上で近くを歩いている。
+   for(const f of Crowd.list){const p=t.ids.get(f.id);if(p&&f.p===p&&p.pos==='out'&&p.plan.k!=='patrol'&&Math.hypot(Board.I(p.a)-f.i,Board.J(p.a)-f.j)>.6)ends++}return n};
+  const m0=t.mark(),a=play(),m1=t.mark();t.do({k:'adjourn'});const m2=t.mark(),c=play(),m3=t.mark();S.view=0;
+  say(`止まった街（${Scenes.of[key].name}）：足取りの再生が飛ばず、着いた先が計算と一致し、街の状態を変えない`,!jump&&!ends&&!through&&moved>0&&m0===m1&&m2===m3,`会議の始まり ${(a/60).toFixed(0)}秒・帰り道 ${(c/60).toFixed(0)}秒、飛び ${jump}・ずれ ${ends}・物を抜けた ${through}`)
  }
  // ---- カメラ・表示方式・描画の有無・札を開くことが、街の結果を変えないか。
  for(const key of ['camp','port']){

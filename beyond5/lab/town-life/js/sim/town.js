@@ -2,54 +2,82 @@
    外から触ってよいのは make / step / do / save / load と、読み取りだけ。
    街の状態は「盤面」と「人物の素のデータ」だけで決まる。経路や施設の一覧は、いつでも作り直せる写しにすぎない。 */
 class Town{
- static V=1;
+ static V=2;
  // 一歩のあいだに次の行動を考えてよい人数。超えた分は次の一歩へ回す。
  static THINK=4;
+ // 時計を止めたまま、歩いている人を行き先へ着かせるときの、歩数の上限。街の端から端まで歩いても足りる長さ。
+ static SETTLE=2400;
  constructor(board,{seed=1,len=10}={}){
   this.board=board;this.seed=seed>>>0;this.r=Town.mix(seed>>>0,77);
   this.t=Clock.at(1,4);this.tick=0;this.len=len;this.stride=Clock.strideOf(len);
   this.people=[];this.ids=new Map();this.nextId=1;this.books=new Map();
   this.guests=0;this.nextGuest=0;
   this.auto={council:true,sleep:true};
-  // 夜の開拓会議。day → gather（集合）→ meeting（会議中・時計は止まる）→ lord（領主の時間・止まる）→ night（就寝後）
-  this.council={phase:'day',since:0,place:0,came:0,on:true};
+  // 夜の開拓会議。day → gather（集合）→ meeting（会議中）→ lord（領主の時間）→ night（就寝後）
+  // meeting と lord のあいだは、街の状態を一歩も進めない。
+  this.council={phase:'day',place:0,came:0,on:true};
   this.uses={};this.tally=Town.blank();this.past=[];
   this.fresh=board.seq;this.fresher=board.seq;
-  this.seen=0
+  this.seen=0;
+  // 時計を止めて歩かせた人の足取り。画面があとから歩いて見せるための控えで、街の状態ではない（保存しない）。
+  this.film=null
  }
- static blank(){return {noMeal:0,noWork:0,noHome:0,full:0,nudge:0,stranded:0,came:0,left:0,trips:0,tiles:0,council:''}}
+ static blank(){return {noMeal:0,noWork:0,noHome:0,full:0,nudge:0,stranded:0,came:0,left:0,trips:0,tiles:0,pairs:0,chats:0,talks:0,council:''}}
  // 種つきの乱数。人ごとに別の列を持つので、一人の行動が変わっても、ほかの人の乱数はずれない。
  static mix(a,b){let h=Math.imul(a^Math.imul(b,0x9E3779B1),0x85EBCA6B);h^=h>>>13;h=Math.imul(h,0xC2B2AE35);return (h^h>>>16)>>>0}
  static rnd(o){o.r=(Math.imul(1664525,o.r)+1013904223)>>>0;return Town.mix(o.r,1)/4294967296}
 
  get day(){return Clock.day(this.t)}
  get hour(){return Clock.hour(this.t)}
- // 会議と領主の時間は、時計だけが止まる。歩いている人は目的地まで歩き、夜警は見回りを続ける。
+ // 会議と領主の時間。遊ぶ人が何分考えても街が変わらないように、時計も、人の行動も、判断も、すべて止める。
  get still(){return this.council.phase==='meeting'||this.council.phase==='lord'}
+ // 隣の人と話しているなら、その相手。画面が読む。
+ talking(p){return Folk.chatting(this,p)}
  // 1マス歩くのにかかる、ゲーム内の時間（時）。一日を短くするほど、歩く時間が重くなる。
  hoursPerTile(p){return 24/(this.len*60*p.pace)}
 
  // ---- 一歩
+ // 止まっている間は、何度呼んでも何も変わらない。自動で進める設定のときだけ、次の段へ移る。
  step(){
-  this.tick++;
+  if(this.still){if(this.council.phase==='meeting'?this.auto.council:this.auto.sleep)Council.next(this);return}
   const d=this.day;
-  if(!this.still){this.t+=this.stride;if(this.day!==d)this.turnDay()}
+  this.tick++;this.t+=this.stride;if(this.day!==d)this.turnDay();
   if(this.seen!==this.board.version)this.adapt();
-  if(!this.still)Guests.arrive(this);
+  Guests.arrive(this);
   Council.step(this);
+  this.pass();
+  if(this.still)this.settle()
+ }
+ // 全員を一歩ぶん進める。frozen は、時計を止めたまま歩かせるとき。見回りの足を止める長さ（歩数）は数えない。
+ pass(frozen=false){
   let quota=Town.THINK,gone=0;
   for(const p of this.people){
    switch(p.mode){
     case 'walk':this.walk(p);break;
     case 'enter':if(--p.hold<=0)Folk.begin(this,p);break;
     case 'leave':if(--p.hold<=0){p.pos='out';p.on=0;p.mode=p.plan?'walk':'think';if(!this.board.openAt(p.a))this.nudge(p)}break;
-    case 'use':if(p.hold>0?--p.hold===0:p.until>=0&&this.t>=p.until)Folk.finish(this,p);break
+    case 'use':if(p.hold>0?!frozen&&--p.hold===0:p.until>=0&&this.t>=p.until)Folk.finish(this,p);break
    }
    if(p.mode==='think'&&quota>0){quota--;Folk.think(this,p)}
    if(p.gone)gone++
   }
   if(gone){for(const p of this.people)if(p.gone){this.free(p);this.ids.delete(p.id)}this.people=this.people.filter(p=>!p.gone)}
  }
+ /* 時計を止めたまま、歩いている人を全員、行き先へ着かせる。会議の始まりと終わりに一度ずつ、その場で終わらせる。
+    こうしておくと、止まっている間の街は一つの決まった状態になり、画面をどれだけ眺めても、いつ手を入れても、翌日が変わらない。
+    歩いた足取りは film に控え、画面の側が実際の速さで歩いて見せる。 */
+ settle(){
+  const snap=p=>({a:p.a,b:p.b,u:p.u,dir:p.dir,pos:p.pos,on:p.on,seat:p.seat,mode:p.mode,hold:p.hold,plan:p.plan}),first=new Map(this.people.map(p=>[p.id,snap(p)])),of=new Map();
+  const busy=p=>p.mode!=='use'||p.until>=0&&this.t>=p.until;let n=0;
+  for(;n<Town.SETTLE;n++){
+   const l=this.people.filter(busy);if(!l.length)break;
+   this.tick++;this.pass(true);
+   for(const p of l){let e=of.get(p.id);if(!e)of.set(p.id,e={p,from:n,list:[first.get(p.id)]});e.list.push(snap(p))}
+  }
+  this.film={n,of};this.halt()
+ }
+ // 止まっている間に、まだ「使っている」状態でない人をその場に立たせる。時計が動き出したら、すぐ次を考える。
+ halt(){for(const p of this.people)if(p.mode!=='use')Folk.stay(this,p,'idle',0)}
  run(n){for(let k=0;k<n;k++)this.step()}
  turnDay(){
   this.past.push({day:this.day-1,...this.tally});if(this.past.length>30)this.past.shift();
@@ -94,12 +122,14 @@ class Town{
   Homes.settle(this);
   for(const p of this.people){
    if(p.pos!=='out'){
-    const o=b.objects.get(p.on),s=o&&P.spots.get(p.on+(p.pos==='sit'?'b':''));
-    if(!o||p.pos==='sit'&&!s?.a.some(c=>Board.key(...c)===p.a)){
-     // 使っていたものが無くなった、または動いた。
-     p.pos='out';p.on=0;this.free(p);Folk.note(this,p,'lost',p.plan);p.plan=null;p.mode='think';p.hold=0;
+    const o=b.objects.get(p.on),s=o&&p.pos==='sit'?P.spots.get(Places.seatKey(p.on,p.seat)):null;
+    if(!o||p.pos==='sit'&&(!s?.a.length||Places.stand(o)!==p.stood)){
+     // 使っていたものが無くなった、または動いた。隣に座っている人は、その人の席が残っていれば座ったまま。
+     Folk.part(this,p);p.pos='out';p.on=0;this.free(p);Folk.note(this,p,'lost',p.plan);p.plan=null;p.mode='think';p.hold=0;
      if(!b.openAt(p.a))this.nudge(p);continue
     }
+    // 座ったまま、足元のマスだけがふさがった。立つときは、残っている側へ立つ。
+    if(s&&!s.a.some(c=>Board.key(...c)===p.a))p.a=Board.key(...s.a[0]);
     if(p.pos==='in'){
      // 中にいる建物ごと動いたら、新しい戸口から出る。
      const d=b.doors(o).filter(c=>P.ok(...c));if(d.length&&!d.some(c=>Board.key(...c)===p.a))p.a=Board.key(...d[0])
@@ -132,7 +162,13 @@ class Town{
  }
 
  // ---- 街への操作。遊ぶ人にできることは、すべてここを通る。同じ操作を同じ一歩で行えば、同じ街になる。
+ // 止まっている間の操作は、その場で街に行きわたらせる。だから、いつ操作したかではなく、何をどの順に行ったかだけで結果が決まる。
  do(op){
+  const no=this.apply(op);
+  if(this.still&&op.k!=='adjourn'){if(this.seen!==this.board.version)this.adapt();this.halt()}
+  return no
+ }
+ apply(op){
   const b=this.board;
   switch(op.k){
    case 'put':{const o=b.shape(op.what,op.i,op.j,op.f||0,op.s||0),no=b.refuse(o);if(no)return no;b.edit('put',o);this.last=o.id;return ''}
@@ -183,8 +219,6 @@ class Town{
 /* 夜の開拓会議と、領主の時間。会議の中身は持たない（枠だけ）。 */
 const Council={
  CALL:20.2,OPEN:20.7,LIMIT:22,
- // 自動で進めるときの長さ（歩数。実時間で 6 秒と 8 秒）
- TALK:60,LORD:80,
  members:t=>t.people.filter(p=>p.hero>=0),
  // 会議の場所。発展すれば役場や領主館、それまでは火のそば。
  place(t){
@@ -198,25 +232,25 @@ const Council={
   const c=t.council,h=t.hour;
   if(c.phase==='day'){
    if(h>=Council.CALL&&h<Council.LIMIT&&c.on&&c.day!==t.day){
-    c.phase='gather';c.since=t.tick;c.place=Council.place(t);c.came=0;c.day=t.day;
+    c.phase='gather';c.place=Council.place(t);c.came=0;c.day=t.day;
     // 用事の途中なら、切りのよいところで立つ。
     for(const p of Council.members(t))if(p.mode==='use'&&p.plan.k!=='eat')p.until=p.until<0?t.t:Math.min(p.until,t.t+Clock.MIN*8)
    }
   }else if(c.phase==='gather'){
    const m=Council.members(t);c.came=m.filter(p=>p.mode==='use'&&p.plan?.k==='council').length;
    if(h>=Council.OPEN&&c.came===m.length||h>=Council.LIMIT||h<12){
-    c.phase='meeting';c.since=t.tick;c.late=Math.round((h<12?h+24:h)*100)/100;t.tally.council=Clock.text(t.t)+' '+c.came+'/'+m.length
+    c.phase='meeting';c.late=Math.round((h<12?h+24:h)*100)/100;t.tally.council=Clock.text(t.t)+' '+c.came+'/'+m.length
    }
-  }else if(c.phase==='meeting'){if(t.auto.council&&t.tick-c.since>=Council.TALK)Council.adjourn(t)}
-  else if(c.phase==='lord'){if(t.auto.sleep&&t.tick-c.since>=Council.LORD)Council.sleep(t)}
-  else if(c.phase==='night'&&h>=4.9&&h<12){c.phase='day';c.since=t.tick}
+  }else if(c.phase==='night'&&h>=4.9&&h<12)c.phase='day'
  },
+ next:t=>t.council.phase==='meeting'?Council.adjourn(t):Council.sleep(t),
+ // 会議を終える。三人の帰り道とシオンの散歩は、時計を止めたまま、ここで最後まで歩かせる。
  adjourn(t){
   const c=t.council;if(c.phase!=='meeting')return '会議は開かれていません';
-  c.phase='lord';c.since=t.tick;for(const p of Council.members(t))Folk.cut(t,p);return ''
+  c.phase='lord';for(const p of Council.members(t))Folk.cut(t,p);t.settle();return ''
  },
  sleep(t){
   const c=t.council;if(c.phase!=='lord')return 'まだ眠る時間ではありません';
-  c.phase='night';c.since=t.tick;for(const p of Council.members(t))if(p.hero===0)Folk.cut(t,p);return ''
+  c.phase='night';for(const p of Council.members(t))if(p.hero===0)Folk.cut(t,p);return ''
  }
 };

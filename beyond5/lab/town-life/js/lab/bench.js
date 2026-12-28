@@ -99,7 +99,7 @@ const Bench=(()=>{
  const nameOf=k=>{const s=Scenes.of[k];return `${s.name}（住民${s.folk}・来訪者${s.guests}・建物${s.houses}・足した飾り${s.deco}）`};
  function text(r){
   const e=r.env,bad=r.marks.filter(m=>!m.ok),d=r.at,two=n=>String(n).padStart(2,'0'),o=[];
-  o.push('LITTLE LIEVE 性能の測定（Phase 0-C 第2段階・測り方 2）',`日時：${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`,
+  o.push('LITTLE LIEVE 性能の測定（Phase 0-C 第2.5段階・測り方 2）',`日時：${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`,
    'PCの型番・CPU：（書き足してください）',`ブラウザ：${e.browser}　論理コア：${e.cores||'不明'}　メモリ：${e.memory?e.memory+'GB以上':'不明'}　電源：${e.power}`,
    `GPU：${e.gpu}${e.soft?'　※GPUを使わない描画です':''}`,`画面：${e.screen.join('×')}　表示の拡大率：${R(e.dpr*100)}%　街の表示：${e.view.join('×')}　更新：約${e.hz}回/秒`,
    '街：'+nameOf('port')+'、'+nameOf('heavy')+'、64×64','',

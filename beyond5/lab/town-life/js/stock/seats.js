@@ -90,7 +90,8 @@ const Seats=(()=>{
     const d=back?-1:1;
     for(const i of [-6,4])box(i-d*2,R(i/2)-10,3,1,cream);
   }
-  function seated(g,brush,who,t,flip,back,posture,hasBowl){
+  // face は上体の向き（省けば座った向きのまま）。nod を 1 にすると、頭だけを 1 px 下げてうなずく。
+  function seated(g,brush,who,t,flip,back,posture,hasBowl,face='',nod=0){
     const {box,dot,line}=brush,front=back?1:-1;
     const c=who<8?null:People.tint(who),cloth=c?c.hem:hems[who],fold=c?c.fold:folds[who],skin=c?c.hand:hands[who];
     // 座面に腰を下ろす直前に少し身を浮かせ、膝を前に出す。足先は地面に残す。
@@ -127,8 +128,13 @@ const Seats=(()=>{
     // 背を向けたときは器、頭と上着、手前の袖と指の順に重ねる。
     if(back&&hasBowl)bowl();
     g.save();g.beginPath();g.rect(-16,-32,32,27);g.clip();g.translate(0,-2);
-    const dir=back?(flip?'up-left':'up-right'):(flip?'right':'left');
+    const dir=face||(back?(flip?'up-left':'up-right'):(flip?'right':'left'));
+    if(nod){
+      g.save();g.beginPath();g.rect(-16,-13,32,16);g.clip();People.draw(g,who,time,dir,'seated');g.restore();
+      g.save();g.beginPath();g.rect(-16,-31,32,19);g.clip();g.translate(0,nod);
+    }
     People.draw(g,who,time,dir,'seated');
+    if(nod)g.restore();
     g.restore();
     const wrist=hasBowl?x-front*2:front*R(1+posture*3),cuff=hasBowl?y+2:-7;
     line(front,-11,wrist,cuff-1,ink,4,2);
@@ -166,5 +172,7 @@ const Seats=(()=>{
     g.restore();
     if(rail)g.drawImage(rail,-24,-28);
   }
-  return {draw}
+  // 椅子を描かず、座った人だけを描く。並んだ席で、椅子・奥の人・手前の人・背もたれを順に重ねるために使う。
+  function person(g,r,who,t,hasBowl,face,nod,posture=1){const flip=!!(r%2);seated(g,brush(g,flip),who,t,flip,r>=2,posture,hasBowl,face,nod)}
+  return {draw,person}
 })();

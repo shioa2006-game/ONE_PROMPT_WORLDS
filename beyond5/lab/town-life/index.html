@@ -13,7 +13,7 @@
 
 <div id="ui">
  <header class="bar" id="top">
-  <div class="brand"><b>街のくらし検証</b><small>第2段階：街の計算</small></div>
+  <div class="brand"><b>街のくらし検証</b><small>第2.5段階：交流と一日の区切り</small></div>
   <div class="seg" id="steps" role="group" aria-label="試験用の街">
    <button data-v="life">見本町</button><button data-v="camp">開拓初期</button><button data-v="village">村</button><button data-v="town">町</button><button data-v="port">港町</button><button data-v="heavy">高負荷</button><button data-v="limit">限界</button>
   </div>
@@ -43,7 +43,7 @@
  </section>
 
  <nav class="bar" id="acts">
-  <button id="build" class="main">建築する</button><button id="folk" title="住民の一覧（L）">住民</button><button id="state">街のようす</button><button id="spots">名所へ</button>
+  <button id="build" class="main">建築する</button><button id="folk" title="住民の一覧（L）">住民</button><button id="state">街のようす</button><button id="spots">場面と名所</button>
  </nav>
 
  <section class="bar drawer" id="palette" hidden aria-label="建築">
@@ -86,9 +86,14 @@
   <div id="pulseBody" class="scroll"></div>
  </section>
 
- <section class="bar panel" id="places" hidden aria-label="名所">
-  <header><b>名所へ</b><button class="x" data-close="places" aria-label="閉じる">×</button></header>
-  <div id="placeList"></div>
+ <section class="bar panel" id="places" hidden aria-label="場面と名所">
+  <header><b>場面と名所</b><button class="x" data-close="places" aria-label="閉じる">×</button></header>
+  <label>場面を見る（ふつうに暮らしている街から、その瞬間をさがします）</label>
+  <div id="momentList" class="list"></div>
+  <label>この街の名所へ</label>
+  <div id="placeList" class="list"></div>
+  <label>絵を見比べる</label>
+  <button id="sample">ベンチの見本（人を並べた描画確認用）</button>
  </section>
 
  <section class="bar panel" id="settings" hidden aria-label="設定">
@@ -110,6 +115,7 @@
  </section>
 
  <section class="bar" id="stats" hidden aria-label="性能"><canvas id="graph" width="240" height="44"></canvas><dl id="numbers"></dl></section>
+ <div id="scenes" class="bar" hidden role="status"><b id="sceneName"></b><p id="sceneNote"></p><button class="x" id="sceneClose" aria-label="説明を閉じる">×</button></div>
  <div id="tip" hidden></div>
 </div>
 <button id="show" hidden>表示を戻す</button>
@@ -153,6 +159,7 @@ window.Houses={has:()=>false};
 <script src="js/stand/towns.js"></script>
 <script src="js/lab/words.js"></script>
 <script src="js/lab/scenes.js"></script>
+<script src="js/lab/moments.js"></script>
 <script src="js/lab/probe.js"></script>
 <script src="js/lab/ui.js"></script>
 <script src="js/lab/panels.js"></script>

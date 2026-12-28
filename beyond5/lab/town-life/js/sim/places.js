@@ -5,10 +5,17 @@
     key   予約の名前。施設は「物の番号＋用途」、立つ場所は「c＋マス番号」。同じ名前の枠は、街全体で一つだけ
     use   in＝中に入る　sit＝座る　stand＝立つ
     a     そこへ入る・座るために立つマス（いくつかあれば近いほうを使う）
-    cap   同時に使える人数 */
+    cap   同時に使える人数
+    seat  並んだ席の何番目か（正面を見て左から 0、1…）。mates は、同じ物のほかの席の予約名
+   並んだ席は、一席を一つの場所として扱う。予約も着席も一人ずつなので、片方が立っても、もう片方は変わらない。 */
 const Places=(()=>{
  'use strict';
  const {min,max,abs,hypot,exp,floor:F}=Math,DI=[1,0,-1,0],DJ=[0,1,0,-1],key=Board.key;
+ const seatKey=(o,n)=>o+'b'+(n||'');
+ // 座った物が、座ったときと同じ場所・同じ向きにあるかを確かめる印。
+ const stand=o=>key(o.i,o.j)*4+o.f;
+ // 席 n の中心。物の中心から、横並びの向きへずらす。正面を見て左から数える。
+ function seatAt(o,n){const c=Specs.of[o.k].seat||1,u=(n-(c-1)/2)*(Specs.of[o.k].W/c);return o.f===0?[o.ci,o.cj-u]:o.f===1?[o.ci+u,o.cj]:o.f===2?[o.ci,o.cj+u]:[o.ci-u,o.cj]}
 
  // ---- 景観。物がまわりへ与える印象を、マスごとに足し合わせる。[種類, 強さ, 届く距離]
  const AURA={
@@ -57,7 +64,7 @@ const Places=(()=>{
   const main=b.field(24,23).dist,ok=(i,j)=>b.inside(i,j)&&main[key(i,j)]<65535;
   const P={version:b.version,spots:new Map(),seat:[],eat:[],take:[],shop:[],visit:[],room:[],view:[],talk:[],fish:[],road:[],posts:new Map(),mood:moods(b),ok};
   if(!b.shoreAt||b.shoreAt.floor!==b.floor.join()){b.shoreAt={floor:b.floor.join(),map:shores(b)}}P.water=b.shoreAt.map;
-  const add=(list,s)=>{const old=P.spots.get(s.key);if(old)s=old;else{s.m=mood(P,s.a.length?key(...s.a[0]):0);s.n=hash(s.key);s.f=s.use!=='stand'?s.key:s.o?'o'+s.o:'r'+(key(...s.a[0])>>8)*16+','+((key(...s.a[0])&63)>>2);P.spots.set(s.key,s)}list?.push(s);return s};
+  const add=(list,s)=>{const old=P.spots.get(s.key);if(old)s=old;else{s.m=mood(P,s.a.length?key(...s.a[0]):0);s.n??=hash(s.key);s.f??=s.use!=='stand'?s.key:s.o?'o'+s.o:'r'+(key(...s.a[0])>>8)*16+','+((key(...s.a[0])&63)>>2);P.spots.set(s.key,s)}list?.push(s);return s};
   const cell=(i,j,o,more)=>({key:'c'+key(i,j),o,use:'stand',a:[[i,j]],cap:1,...more});
   P.add=add;P.cell=cell;
   const all=b.list(),food=[];
@@ -87,11 +94,18 @@ const Places=(()=>{
    const c=Specs.of[o.k];if(!c.seat)continue;
    const a=b.approach(o).filter(e=>ok(...e));if(!a.length)continue;
    const t=b.obj(...b.front(o,0))||b.obj(...b.front(o,c.W-1)),table=!!(t&&Specs.of[t.k].table);
-   const s={key:o.id+'b',o:o.id,use:'sit',a,cap:1,soft:c.soft||0,table};
    let best=null,far=table?10:5.5;
    for(const f of food){if(!table&&f.style!=='fire')continue;const d=hypot(max(0,abs(f.o.ci-o.ci)-f.o.w/2),max(0,abs(f.o.cj-o.cj)-f.o.h/2));if(d<far){far=d;best=f}}
-   if(best){s.by=best.o.id;s.open=best.open;s.style=best.style}
-   add(P.seat,s);if(best)P.eat.push(s)
+   // 並んだ席は、近いほうの足場から座る。そこがふさがっていれば、反対の端から入って横へずれる。
+   // 親しみ（f）と好みのゆらぎ（n）は物ごとに一つ。席が二つあるだけで、二倍選ばれやすくなることを防ぐ。
+   const keys=Array.from({length:c.seat},(_,n)=>seatKey(o.id,n));
+   for(let n=0;n<c.seat;n++){
+    const at=seatAt(o,n),side=c.seat>1?a.filter(e=>hypot(e[0]-at[0],e[1]-at[1])<1.2):a;
+    const s={key:keys[n],o:o.id,use:'sit',a:side.length?side:a,cap:1,soft:c.soft||0,table,f:keys[0],n:hash(keys[0])};
+    if(c.seat>1){s.seat=n;s.mates=keys.filter(k=>k!==keys[n])}
+    if(best){s.by=best.o.id;s.open=best.open;s.style=best.style}
+    add(P.seat,s);if(best)P.eat.push(s)
+   }
   }
   // 立って過ごす場所。水辺・見どころ・広場・道。
   for(let j=b.j0;j<b.j1;j++)for(let i=b.i0;i<b.i1;i++){
@@ -144,5 +158,5 @@ const Places=(()=>{
   }
   l.sort((p,q)=>p.d-q.d);P.posts.set(id,l);return l
  }
- return {of,posts,facing,mood,AURA}
+ return {of,posts,facing,mood,AURA,seatKey,seatAt,stand}
 })();

@@ -73,7 +73,9 @@ const Specs=(()=>{
  // ---- 家具・景観・自然。絵は本編のものを使う。
  const add=(k,name,cat,W,D,h,o={})=>{S[k]={k,name,cat,W,D,h,styles:1,turns:1,doors:[],solid:true,...o}};
  add('chair','木の椅子','家具',1,1,22,{turns:4,across:true,seat:1,styles:3});
- add('bench','木のベンチ','家具',2,1,22,{turns:4,across:true,seat:1,styles:3});
+ // seat は座れる人数。二人掛けは、同じ2マスの幅に左右の席がある。bench1 は見比べるための、中央に一人だけ座るベンチ。
+ add('bench','木のベンチ','家具',2,1,22,{turns:4,across:true,seat:2,styles:3,art:'bench2'});
+ add('bench1','一人掛けのベンチ','家具',2,1,22,{turns:4,across:true,seat:1,styles:3,art:'bench'});
  add('logbench','丸太の長椅子','家具',2,1,14,{turns:4,across:true,seat:1});
  add('log','丸太の腰掛け','家具',2,1,14,{turns:4,across:true,seat:1});
  add('table','長卓','家具',2,1,18,{turns:2,across:true,styles:3,table:true});
@@ -132,6 +134,6 @@ const Specs=(()=>{
  };
  for(const [k,r] of Object.entries(roles))S[k].role=r;
  // 座り心地。本編の cushion と同じ考え方。
- for(const [k,n] of Object.entries({log:0,logbench:4,chair:6,bench:8}))S[k].soft=n;
+ for(const [k,n] of Object.entries({log:0,logbench:4,chair:6,bench:8,bench1:8}))S[k].soft=n;
  return {of:S,floors}
 })();

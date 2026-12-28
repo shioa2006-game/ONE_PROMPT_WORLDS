@@ -1,11 +1,11 @@
 """画面操作の検査。本物のマウスとキーの入力だけで動かす。 python tools/play.py
-建築とカメラ（build）、住民・時計・夜の会議・性能測定（life）の二組を、別々のブラウザで同時に動かす。
+建築とカメラ（build）、住民・時計・夜の会議・性能測定（life）、場面の一覧と領主の時間（scene）の三組を、別々のブラウザで同時に動かす。
 リポジトリ直下を配信し、公開時と同じ深さの URL で開く。フォルダ外のファイルを読んでいないことも調べる。"""
 import functools, http.server, pathlib, subprocess, sys, threading
 from playwright.sync_api import sync_playwright
 sys.stdout.reconfigure(encoding='utf-8')
 if len(sys.argv) < 2:
-    jobs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for n in ('build', 'life')]
+    jobs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for n in ('build', 'life', 'scene')]
     lines = [l for j in jobs for l in j.communicate()[0].decode('utf-8', 'replace').splitlines()]
     print('\n'.join(lines)); good = sum(l.startswith('OK ') for l in lines); total = good + sum(not l.startswith('OK ') for l in lines)
     print(f'{good} / {total} 件が合格'); sys.exit(good != total or any(j.returncode for j in jobs))
@@ -61,7 +61,7 @@ with sync_playwright() as p:
 
         # ---- 選んで動かす・回す・撤去する
         # 手前に何も重なっていないベンチを一つ選ぶ。
-        bench, bi, bj, x, y = js("""(()=>{for(const o of Scene.S.board.list())if(o.k==='bench'&&!o.sitter){Lab.jump(o.ci,o.cj);const p=Scene.toScreen(o.ci,o.cj,6);if(Scene.pick(p.x,p.y,Crowd.list).object===o)return [o.id,o.i,o.j,p.x,p.y]}})()""")
+        bench, bi, bj, x, y = js("""(()=>{for(const o of Scene.S.board.list())if(o.k==='bench'&&!o.sitters){Lab.jump(o.ci,o.cj);const p=Scene.toScreen(o.ci,o.cj,6);if(Scene.pick(p.x,p.y,Crowd.list).object===o)return [o.id,o.i,o.j,p.x,p.y]}})()""")
         pg.mouse.click(x, y); name = pg.inner_text('#cardName'); chosen = js('Scene.S.selected?.object?.id') == bench
         pg.click('#cardActs button:text-is("移動")'); spot = js(f'({free})("bench",Scene.S.ghost.o.f)'); pg.mouse.move(*at(spot[2], spot[3])); pg.mouse.click(*at(spot[2], spot[3]))
         o = js(f'(()=>{{const o=Scene.S.board.objects.get({bench});return [o.i,o.j,o.f]}})()')
@@ -101,6 +101,49 @@ with sync_playwright() as p:
         pg.click('#more'); pg.click('#stage button[data-v=A]'); pg.click('#stage button[data-v=B]'); kept = count() == n + 1; pg.click('#reset'); say('段階を行き来しても編集が残り、リセットで最初に戻る', kept and count() == n); pg.click('#more')
         pg.click('#hide'); h = js('[document.getElementById("ui").hidden,!document.getElementById("show").hidden]'); pg.keyboard.press('e'); v = js('Scene.S.view'); pg.mouse.move(300, 300); pg.click('#show'); say('表示を隠しても回せて、元に戻せる', h == [True, True] and v == 1 and not js('document.getElementById("ui").hidden'))
         pg.close()
+
+    elif sys.argv[1] == 'scene':
+        # ---- 場面の一覧。ボタンを押すだけで、書いてあるとおりの場面が開く
+        pg = new('town=life&hour=8'); js = pg.evaluate; pg.click('#spots'); names = js("[...document.querySelectorAll('#momentList button')].map(e=>e.textContent)")
+        sat = "(()=>{const o=Scene.S.selected?.object;return o?Lab.town.people.filter(p=>p.on===o.id&&p.pos==='sit').length:-1})()"
+        def go(name):
+            if not pg.is_visible('#places'): pg.click('#spots')
+            pg.click(f'#momentList button:text-is("{name}")'); pg.wait_for_function(f'document.getElementById("sceneName").textContent==="{name}"', timeout=20000); pg.wait_for_timeout(250)
+        got = {}
+        for n in ['二人掛けを一人で使う', '二人が並んで座る', '二人が話している', '並んだ二人の後ろ姿']: go(n); got[n] = js(sat)
+        say('場面の一覧から、一人・二人・会話・後ろ姿の場面へ移れる', len(names) == 11 and list(got.values()) == [1, 2, 2, 2], str(got))
+        go('二人が話している'); pg.click('#speed [data-v="1"]'); seen = False
+        for _ in range(40):
+            if js("Crowd.list.some(f=>f.seat&&f.say)"): seen = True; break
+            pg.wait_for_timeout(200)
+        say('会話の場面で、吹き出しが出る', seen)
+        text = pg.inner_text('#card') if js("!!document.querySelector('#cardActs .more')") and pg.click('#cardActs .more') is None else ''
+        say('ベンチの札に、座席の数と、並んで過ごした二人が出る', '座席' in text and '/ 2' in text, text.replace('\n', ' ')[:70])
+        pg.click('#spots'); pg.click('#sample'); note = pg.inner_text('#scenes'); say('描画確認用の見本には、自然に起きた場面ではないと書いてある', '自然に起きたものではありません' in note); pg.close()
+
+        pg = new('scene=pair'); js = pg.evaluate; bad = []
+        for k in ['spots', 'folk', 'state', 'more', 'build']:
+            pg.click('#' + k); pg.wait_for_timeout(80); over = js('''(()=>{const l=[...document.querySelectorAll('#ui .bar')].map(e=>[e.id,e.getBoundingClientRect()]).filter(([,r])=>r.width),bad=[];for(const [a,p] of l)for(const [b,q] of l)if(a<b&&p.left<q.right-1&&q.left<p.right-1&&p.top<q.bottom-1&&q.top<p.bottom-1)bad.push(a+'×'+b);return bad})()'''); bad += [f'{k}：{o}' for o in over]
+            pg.click('#done' if k == 'build' else '#' + k)
+        say('場面の説明の枠が、どの欄を開いても重ならない', not bad, str(bad)); pg.close()
+
+        # ---- 領主の時間。眺めても、カメラを動かしても、街は進まない。それでも画面は止まって見えない
+        pg = new('scene=lord'); js = pg.evaluate; pg.wait_for_function("Lab.town.council.phase==='lord'&&!Crowd.playing", timeout=30000); mark = js('Lab.town.mark()'); a = pg.screenshot()
+        pg.keyboard.press('e'); pg.mouse.move(640, 400); pg.mouse.wheel(0, -120); pg.mouse.down(); pg.mouse.move(560, 430, steps=4); pg.mouse.up(); pg.keyboard.press('.'); pg.wait_for_timeout(2500); pg.keyboard.press(','); same = js('Lab.town.mark()') == mark
+        grab = '''(()=>{const c=document.getElementById('land'),g=document.createElement('canvas');g.width=c.width;g.height=c.height;const x=g.getContext('2d');x.drawImage(c,0,0);return [...x.getImageData(0,0,c.width,c.height).data]})()'''
+        one = js(grab); pg.wait_for_timeout(700); two = js(grab); moved = sum(1 for k in range(0, len(one), 4) if one[k:k + 3] != two[k:k + 3])
+        say('領主の時間に、待っても、視点や速さを変えても、街の状態は変わらない', same); say('領主の時間も、水面や明かりが動き続ける', moved > 50, f'0.7秒で変わった画素 {moved}')
+        # 本物の操作でベンチを置き、撤去して取り消し、眠る
+        n = js('Scene.S.board.objects.size'); pg.keyboard.press('0'); pg.click('#build'); pg.click('#cats button:text-is("家具")'); pg.click('#items button:has-text("木のベンチ")')
+        free = '''(()=>{const b=Scene.S.board,f=Scene.S.ghost.o.f;for(let r=1;r<30;r++)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){const o=b.shape('bench',Math.round(Scene.S.cam.i)+i,Math.round(Scene.S.cam.j)+j,f,0),p=Scene.toScreen(o.ci,o.cj);if(p.x<330||p.x>1000||p.y<150||p.y>560||b.refuse(o))continue;return [p.x,p.y]}})()'''
+        x, y = js(free); pg.mouse.move(x, y); pg.mouse.click(x, y); pg.keyboard.press('Escape'); pg.click('#done'); put = js('Scene.S.board.objects.size') == n + 1 and js('Lab.town.still'); day = js('Lab.town.day'); pg.click('#councilGo'); pg.wait_for_function('!Lab.rush&&Lab.town.hour>4.5&&Lab.town.hour<6', timeout=25000)
+        say('領主の時間にベンチを置いて眠ると、翌朝になる', put and js('Lab.town.day') == day + 1 and js('Scene.S.board.objects.size') == n + 1); pg.close()
+        # 画面の上で、会議をすぐ終えて眠った街と、ゆっくりした街（帰り道の再生を最後まで見て、さらに待つ）が、翌朝同じになる
+        ends = []
+        for wait in (0, 6000):
+            pg = new('scene=council'); js = pg.evaluate; pg.wait_for_function("Lab.town.council.phase==='meeting'"); pg.wait_for_timeout(wait); pg.click('#councilGo'); pg.wait_for_function("Lab.town.council.phase==='lord'"); pg.wait_for_timeout(wait); pg.click('#councilGo'); pg.wait_for_function('!Lab.rush&&Lab.town.hour>4.5&&Lab.town.hour<6', timeout=25000)
+            ends.append(js("(()=>{const t=Lab.town;t.until(Clock.at(t.day,12));return t.mark()})()")); pg.close()
+        say('実際の画面で、すぐ眠った街と、ゆっくり過ごした街が、翌日の昼に一致する', ends[0] == ends[1], f'{len(ends[0])}文字')
 
     else:
         pg = new('town=port&hour=11.6&i=26&j=24')

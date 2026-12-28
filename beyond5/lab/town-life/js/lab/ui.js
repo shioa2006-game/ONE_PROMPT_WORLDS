@@ -21,8 +21,28 @@ const Lab=(()=>{
   const first=!S.board;town=t;stage=st;size=sz;pacer=new Clock.Pacer();rush=null;Words.town=t;cancel();select(null);
   Scene.use(t.board);Crowd.use(t);sky();
   if(!first&&S.cam.fit)Scene.setScale('fit');
-  Probe.clear(12);ready=0;sync();fillPlaces();Panels.reset()
+  explain('');Probe.clear(12);ready=0;sync();fillPlaces();Panels.reset()
  }
+
+ // ---- 場面へ移る。ふつうに計算を進めた街から、その様子になった瞬間をさがす。
+ function moment(k,seed){
+  const e=Moments.of(k),r=e&&Moments.seek(e,seed);if(!r){toast('この場面は見つかりませんでした');return false}
+  const st=e.town||'life';towns.set(st+64,r.t);show(r.t,st,64);phase=r.t.council.phase;wait=0;Panels.council();
+  const o=r.o,at=e.at||o&&[o.ci??Board.I(o.a),o.cj??Board.J(o.a)];S.view=e.front?openView(o,e.front):e.view||0;
+  Scene.setScale(e.zoom/dpr());if(at){S.cam.i=at[0];S.cam.j=at[1];Scene.clamp()}
+  closePanels();select(o&&o.ci!==undefined&&!e.at&&k!=='council'?{object:o}:null);quiet=performance.now();explain(e.name,`${e.note}（${r.t.day}日目 ${Clock.text(r.t.t)}）`);sync();return true
+ }
+ // 物が手前の建物に隠れない向きを選ぶ。faces は、見せたい正面の向き（画面で）を望ましい順に。
+ function openView(o,faces){
+  let best=0,v=1e9;for(const [n,q] of [...faces,...[0,1,2,3].filter(q=>!faces.includes(q))].entries()){
+   S.view=(q-o.f+4)&3;const p=View.project(o.ci,o.cj,S.view),hid=new Set();Scene.cover([[-12,-20],[0,-24],[12,-20],[-8,-8],[8,-8]].map(([x,y])=>[p.x+x,p.y+y]),Scene.rank().obj.get(o.id),new Set([o.id]),hid);
+   const s=hid.size*3+n;if(s<v){v=s;best=S.view}
+  }
+  return best
+ }
+ // 描画を見比べるための見本。自然に起きた場面ではないことを、画面にも書く。
+ function sample(){const t=Moments.sample();towns.set('sample64',t);show(t,'life',64);phase='lord';S.view=0;Scene.setScale(2/dpr());S.cam.i=28.5;S.cam.j=10.5;Scene.clamp();closePanels();S.selected=null;explain('ベンチの見本','絵を確かめるために人を並べた場面です。自然に起きたものではありません。左から、空席・一人・一人・二人・会話中。Q・E で向きを変えて見比べられます。');sync()}
+ function explain(a,b){$('scenes').hidden=!a;$('sceneName').textContent=a;$('sceneNote').textContent=b||''}
 
  // ---- 選択
  function select(s){S.selected=s;if(!s?.person)follow=false;Panels.card()}
@@ -130,6 +150,7 @@ const Lab=(()=>{
   if(same)box.scrollLeft=keep
  }
  function fillPlaces(){
+  const l=$('momentList');if(!l.children.length)for(const e of Moments.LIST){const b=document.createElement('button');b.textContent=e.name;b.onclick=()=>{toast('場面をさがしています…');setTimeout(()=>moment(e.k),30)};l.append(b)}
   const box=$('placeList');box.innerHTML='';
   for(const [name,i,j,dense] of Towns.SPOTS[Scenes.of[stage].base]){const e=document.createElement('button');e.textContent=name;if(dense){const s=document.createElement('small');s.textContent='密集';e.append(s)}e.onclick=()=>{follow=false;jump(i,j)};box.append(e)}
  }
@@ -145,7 +166,9 @@ const Lab=(()=>{
   if(town.still){toast(town.council.phase==='meeting'?'会議を終えると、時計が進みます':'眠ると、朝になります');return}
   const h=town.hour,b=Clock.BANDS.map(e=>e[0]).find(x=>x>h+.02);rushTo(b?Clock.at(town.day,b):Clock.at(town.day+1,Clock.BANDS[0][0]),2.5)
  }
- let phase='day';
+ let phase='day',wait=0;
+ // 会議と領主の時間を自動で進めるときに、見せておく長さ（実時間のミリ秒）。計算には影響しない。
+ const SHOW={meeting:6000,lord:8000};
  function advance(gap){
   if(rush){
    // 早送りの間も、1コマの計算時間に上限を置いて、画面を止めない。
@@ -154,6 +177,13 @@ const Lab=(()=>{
    pacer.left=0;return 1
   }
   if(paused)return -1;
+  if(town.still){
+   // 止まっている間は、街の計算を呼ばない。自動の設定なら、帰り道を見せ終えてから次へ進める。
+   pacer.left=0;const c=town.council.phase;
+   if(c==='meeting'?town.auto.council:town.auto.sleep){wait+=min(200,gap)*speed;if(wait>=SHOW[c]&&!(c==='lord'&&Crowd.playing)){wait=0;town.step()}}
+   return 1
+  }
+  wait=0;
   // 1コマで進めるのは4歩（2倍速は8歩）まで。遅いPCでは計算を飛ばさず、街の時計のほうを遅らせる。
   // 別のタブから戻ったときの長い空白は、数えない。
   const n=pacer.take(gap>2000?0:gap,speed);for(let k=0;k<n;k++){if(k===n-1)Crowd.before();town.step()}
@@ -285,6 +315,7 @@ const Lab=(()=>{
   ['len',v=>{opts.len=+v;town.do({k:'len',n:+v});toast(`一日を${v}分にしました（1倍速での実際の時間）`);sync()}],
   ['lands',v=>{if(v==='core')return;const l=S.board.lands;town.do({k:'lands',list:l.includes(v)?l.filter(k=>k!==v):[...l,v]});sync()}]])pickOf(id,fn);
  on('left',()=>turn(-1));on('right',()=>turn(1));on('home',home);on('in',()=>{Scene.zoom(1);sync()});on('out',()=>{Scene.zoom(-1);sync()});on('whole',whole);
+ on('sample',sample);on('sceneClose',()=>explain(''));
  on('hide',()=>hide(true));on('show',()=>hide(false));on('more',()=>toggle('settings'));on('folk',()=>toggle('people'));on('spots',()=>toggle('places'));on('state',()=>toggle('pulse'));
  on('shade',()=>{S.shadowPeople=!S.shadowPeople;sync()});on('build',()=>edit(true));on('done',()=>edit(false));on('undo',undo);on('grid',()=>{S.grid=!S.grid;sync()});
  on('spin',spinGhost);on('hue',hueGhost);on('place',commit);on('cancel',()=>{cancel();if(editing)fillItems()});on('cardClose',()=>select(null));
@@ -296,7 +327,7 @@ const Lab=(()=>{
  on('reset',()=>{open(stage,size,true);toast('この街を最初の状態に戻しました')});
  // 街を控える・戻す。本編のセーブデータとは別の名前で、このブラウザの中だけに置く。
  on('store',()=>{try{localStorage.setItem(KEEP,JSON.stringify({stage,size,at:Date.now(),town:town.save()}));toast(`${town.day}日目 ${Clock.text(town.t)} の街を控えました`)}catch(e){toast('このブラウザでは控えられません')}});
- on('load',()=>{try{const d=JSON.parse(localStorage.getItem(KEEP));if(!d){toast('控えた街はありません');return}const t=Town.load(d.town),st=Scenes.of[d.stage]?d.stage:'life';towns.set(st+d.size,t);show(t,st,d.size);phase=town.council.phase;Panels.council();toast(`控えた街に戻しました（${t.day}日目 ${Clock.text(t.t)}）`)}catch(e){toast('控えた街を読めませんでした')}});
+ on('load',()=>{try{const d=JSON.parse(localStorage.getItem(KEEP));if(!d){toast('控えた街はありません');return}const t=Town.load(d.town),st=Scenes.of[d.stage]?d.stage:'life';towns.set(st+d.size,t);show(t,st,d.size);phase=town.council.phase;Panels.council();toast(`控えた街に戻しました（${t.day}日目 ${Clock.text(t.t)}）`)}catch(e){toast('控えた街を読めませんでした。前の版で控えたものは使えません',3600)}});
  addEventListener('pointermove',()=>{if(bare){$('show').classList.add('seen');clearTimeout(hide.t);hide.t=setTimeout(()=>$('show').classList.remove('seen'),1500)}});
  addEventListener('resize',()=>{Scene.resize(innerWidth,innerHeight);sync()});
 
@@ -308,7 +339,7 @@ const Lab=(()=>{
   Probe.open(now,paused||rush?null:gap);
   if(!paused||rush)S.t+=dt;
   const a=advance(gap||0);if(a>=0)alpha=a;Probe.late((pacer.late-late)*100/speed);
-  sky();Crowd.sync(alpha,dt);
+  sky();Crowd.sync(alpha,paused&&!rush?0:dt*(town.still?speed:1));
   Probe.lap(0);
   if(glide){Scene.pan(-glide[0]*dt,-glide[1]*dt);quiet=now}
   if(held.size){
@@ -365,6 +396,8 @@ const Lab=(()=>{
   const w=q.get('who'),p=w&&town.people.find(e=>e.name===w);if(p){Crowd.sync(1,0);meet(p.id)}
   const o=q.get('at')?.split(',').map(Number),t=o&&S.board.obj(o[0],o[1]);if(t){select({object:t});jump(t.ci,t.cj)}
   if(PANELS.includes(q.get('open')))toggle(q.get('open'),true);
+  if(q.get('scene')==='sample')sample();else if(q.get('scene'))moment(q.get('scene'),opts.seed);
+  if(q.has('scene')){if(q.has('view'))S.view=n('view',0,3,0)&3;if(q.has('zoom')){Scene.setScale(q.get('zoom')==='fit'?'fit':+q.get('zoom')/dpr())}if(q.has('pause'))paused=true}
   sync();Panels.council();if(q.get('ui')==='0')hide(true);requestAnimationFrame(tick)
  }
  // 測定の前に今の状態を控え、終わったら戻す。
@@ -375,6 +408,6 @@ const Lab=(()=>{
   S.view=k.view;setMode(k.mode);S.shadowPeople=k.shadow;S.grid=k.grid;paused=k.paused;speed=k.speed;phase=town.council.phase;Panels.council();
   Scene.setScale(k.cam.fit?'fit':k.cam.scale);if(!k.cam.fit){S.cam.i=k.cam.i;S.cam.j=k.cam.j;Scene.clamp()}sync()
  }
- return {start,open,show,choose,state,prepareState,restore,select,meet,turn,edit,startPlace,startMove,startPave,startTake,commit,cancel,undo,remove,recolor,jump,brush,layPaint,home,whole,setTime,setMode,setSpeed,hide,sync,toast,thumb,toggle,moveGhost,spinGhost,spinPlaced,nextBand,rushTo,
+ return {start,open,show,moment,sample,choose,state,prepareState,restore,select,meet,turn,edit,startPlace,startMove,startPave,startTake,commit,cancel,undo,remove,recolor,jump,brush,layPaint,home,whole,setTime,setMode,setSpeed,hide,sync,toast,thumb,toggle,moveGhost,spinGhost,spinPlaced,nextBand,rushTo,
   get town(){return town},get board(){return S.board},get ready(){return ready},get editing(){return editing},set glide(v){glide=v},set cold(v){cold=v},get stage(){return stage},get size(){return size},get paused(){return paused},set paused(v){paused=v;sync()},get speed(){return paused?0:speed},get rush(){return rush},get dash(){return dash},set dash(v){dash=v},get late(){return pacer.late},get follow(){return follow},set follow(v){follow=v;Panels.card()}}
 })();

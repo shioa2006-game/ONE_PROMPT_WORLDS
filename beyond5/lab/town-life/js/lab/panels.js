@@ -21,11 +21,11 @@ const Panels=(()=>{
 
  // ---- 夜の開拓会議と、領主の時間
  function council(){
-  const t=Lab.town,p=t.council.phase,box=$('council'),show=p==='meeting'&&!t.auto.council||p==='lord'&&!t.auto.sleep;
+  const t=Lab.town,p=t.council.phase,box=$('council'),show=!t.sample&&(p==='meeting'&&!t.auto.council||p==='lord'&&!t.auto.sleep);
   box.hidden=!show;if(!show)return;
   const o=t.board.objects.get(t.council.place),at=o?Specs.of[o.k].name:'広場';
   put($('councilName'),p==='meeting'?'夜の開拓会議':'領主の時間');
-  put($('councilNote'),p==='meeting'?`${at}に${t.council.came}人が集まりました。時計は止まっています。`:'仲間は家へ帰りました。時計は止まっています。街を眺めたり、手を入れたりできます。');
+  put($('councilNote'),p==='meeting'?`${at}に${t.council.came}人が集まりました。時計は止まっています。`:Crowd.playing?'仲間が家へ帰っていきます。時計は止まっています。街を眺めたり、手を入れたりできます。':'仲間は家へ帰りました。時計は止まっています。どれだけゆっくり考えても、明日の街は変わりません。');
   put($('councilGo'),p==='meeting'?'会議を終える':'眠って朝を迎える');
   $('councilGo').onclick=()=>{t.do({k:p==='meeting'?'adjourn':'sleep'});council()};
   $('councilSee').onclick=()=>{if(p==='lord'){const s=t.people.find(e=>e.hero===0);if(s)Lab.meet(s.id)}else if(o){Lab.follow=false;Lab.jump(o.ci,o.cj)}};
@@ -62,7 +62,10 @@ const Panels=(()=>{
   const t=Lab.town,c=Specs.of[o.k],i=Census.place(t,o),r=i.rows.find(e=>e.u==='e')||i.rows.find(e=>e.u==='s')||i.rows.find(e=>e.u==='v')||i.rows.find(e=>e.u==='h')||i.rows.find(e=>e.u==='w'),out=i.rows.find(e=>e.u==='o');
   const name=bare?'':(c.seat?Words.place(o):c.name)+'　';
   if(c.seat&&!i.rows.length)return name+'正面も両脇もふさがっていて、だれも座れません';
-  if(c.seat){const u=t.people.find(p=>p.on===o.id&&p.pos==='sit');return name+(u?Words.name(u)+'が使っています':i.rows.find(e=>e.u==='b')?.due?'これから人が来ます':'空いています')}
+  if(c.seat){
+   const l=t.people.filter(p=>p.on===o.id&&p.pos==='sit'),row=i.rows.find(e=>e.u==='b');
+   return name+(l.length>1?l.map(Words.name).join('と')+(Folk.chatting(t,l[0])?'が話しています':'が並んで座っています'):l.length?Words.name(l[0])+'が使っています'+(row.cap>1?'（隣は空いています）':''):row?.due?'これから人が来ます':'空いています')
+  }
   if(!r)return name.trim();
   return name+(r.u==='h'?`${r.own.length}人が住んでいます（在宅 ${r.here}人）`:`${r.name} ${r.here}/${r.cap}`+(out?`・屋外の席 ${out.here}/${out.cap}`:''))
  }
@@ -94,8 +97,11 @@ const Panels=(()=>{
    if(own)box.append(field(own.name+` ${own.own.length}/${own.cap}`,...(own.own.length?people(own.own):['いません'])));
    if(i.staff.length)box.append(field('働く人',...people(i.staff)));else if(c.role?.work&&o.k!=='hearth'&&o.k!=='desk')box.append(field('働く人','いません（客が選びにくくなります）'));
    if(i.users.length)box.append(field('いま使っている人',...people(i.users)));
-   if(c.role||c.seat){box.append(field('使われた回数',`今日 ${i.n}・きのう ${i.y}・これまで ${i.all}`));if(i.f||i.fy)box.append(field('いっぱいで選べなかった',`今日 ${i.f}回・きのう ${i.fy}回`))}
+   if(c.role||c.seat){box.append(field('使われた回数',`今日 ${i.n}・きのう ${i.y}・これまで ${i.all}`));if(i.f||i.fy)box.append(field('席が空かず、よそへ行った',`今日 ${i.f}回・きのう ${i.fy}回`))}
    if(i.fans.length)box.append(field('お気に入りにしている人',...i.fans.slice(0,5).map(e=>{const d=el('div','fond');d.append(link(Words.name(t.ids.get(e.id)),()=>Lab.meet(e.id)),el('small','',times(e.n,t.day)));return d})));
+   // 並んで過ごした二人。回数は数えた事実だけで、仲のよさを表す点数ではない。
+   const two=Object.entries(t.uses[o.id]?.pair||{}).map(([k,e])=>[k.split('-').map(n=>t.ids.get(+n)),e]).filter(([l])=>l.every(Boolean)).sort((a,b)=>b[1][0]-a[1][0]);
+   if(two.length)box.append(field('並んで過ごした二人',...two.slice(0,4).map(([l,e])=>{const d=el('div','fond');d.append(link(l.map(Words.name).join('と'),()=>Lab.meet(l[0].id)),el('small','',`${e[0]}回・最後は${e[1]}日目`));return d})));
    const m=Places.mood(Places.of(t.board),Board.key(...(t.board.approach(o)[0]||t.board.doors(o)[0]||[o.i,o.j])));
    const l=[['water','水辺'],['flower','花'],['tree','木かげ'],['quiet','静か'],['bustle','にぎやか'],['food','食べ物の近く'],['sight','眺めがよい'],['lamp','夜も明るい'],['fire','火のそば']].filter(([k])=>m[k]>(k==='quiet'?.75:.38)).map(e=>e[1]);
    if((c.seat||c.role)&&l.length){const d=el('div');chips(d,l);box.append(field('まわりの雰囲気',...d.childNodes))}
@@ -129,7 +135,7 @@ const Panels=(()=>{
   for(const c of Census.CATS){if(!n[c]&&c!=='trouble')continue;if(n[c]){const s=el('i');s.style.cssText=`flex:${n[c]};background:${TONE[c]}`;s.title=Census.NAMES[c]+' '+n[c];bar.append(s)}const e=el('span');const m=el('i');m.style.background=TONE[c];e.append(m,`${Census.NAMES[c]} ${n[c]}`);key.append(e)}
   box.append(el('small','cap','住民がいましていること'),bar,key);
   const tb=el('table'),row=(a,...v)=>{const r=el('tr');r.append(el('th','',a),...v.map(x=>el('td','',String(x))));tb.append(r)};
-  row('','今日','きのう');row('来た旅人',d.came,y?.came??'—');row('第一候補が空かず別の場所へ',d.full,y?.full??'—');row('食べそこねた食事',d.noMeal,y?.noMeal??'—');row('仕事に出られなかった人',d.noWork,y?.noWork??'—');row('家で眠れなかった人',d.noHome,y?.noHome??'—');row('道が断たれた回数',d.stranded,y?.stranded??'—');row('会議の始まりと出席',d.council||'—',y?.council||'—');
+  row('','今日','きのう');row('来た旅人',d.came,y?.came??'—');row('席が空かず、よそへ行った',d.full,y?.full??'—');row('食べそこねた食事',d.noMeal,y?.noMeal??'—');row('仕事に出られなかった人',d.noWork,y?.noWork??'—');row('家で眠れなかった人',d.noHome,y?.noHome??'—');row('並んで座った・言葉を交わした',d.pairs+'・'+d.chats,y?y.pairs+'・'+y.chats:'—');row('道が断たれた回数',d.stranded,y?.stranded??'—');row('会議の始まりと出席',d.council||'—',y?.council||'—');
   box.append(tb);
   const odd=t.people.filter(p=>Folk.cat(p)==='trouble'||p.kind==='home'&&(!p.home||!p.work&&Roster.JOBS[p.job].at));
   if(odd.length){box.append(el('small','cap','困っている人'));const l=el('div','odds');for(const p of odd.slice(0,8))l.append(link(Words.name(p)+'：'+(Folk.cat(p)==='trouble'?'道がない':!p.home?'家がない':'仕事場がない'),()=>Lab.meet(p.id)));box.append(l)}
