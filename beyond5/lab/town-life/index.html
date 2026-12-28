@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>街のくらし検証 ― LITTLE LIEVE 技術デモ</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/town.css">
+</head>
+<body>
+<main id="view"><canvas id="land" aria-label="街の景色"></canvas></main>
+
+<div id="ui">
+ <header class="bar" id="top">
+  <div class="brand"><b>街のくらし検証</b><small>第1段階：計測の土台</small></div>
+  <div class="seg" id="steps" role="group" aria-label="試験用の街">
+   <button data-v="camp">開拓初期</button><button data-v="village">村</button><button data-v="town">町</button><button data-v="port">目標の港町</button><button data-v="heavy">高負荷</button><button data-v="limit">限界</button>
+  </div>
+ </header>
+
+ <div class="bar" id="sky">
+  <div class="seg" id="time" role="group" aria-label="時間帯"><button data-v="morning">朝</button><button data-v="noon">昼</button><button data-v="dusk">夕暮れ</button><button data-v="night">夜</button></div>
+  <button id="pause" title="時間を止める・動かす（Space）">停止</button>
+  <button id="hide" title="画面の表示を隠して眺める（H）">鑑賞</button>
+  <button id="more" title="広さ・人数・性能など">設定</button>
+  <button id="measure" class="gold" title="決まった場面を自動で回り、このPCでの動きを測る（約90秒）">性能を測る</button>
+ </div>
+
+ <section class="bar" id="camera" aria-label="カメラ">
+  <div class="turns">
+   <button id="left" title="左へ90度まわす（Q）" aria-label="左へ90度まわす"><svg viewBox="0 0 24 24"><path d="M7 5v5h5M7.6 9.6a7 7 0 1 1-1 5.4"/></svg><kbd>Q</kbd></button>
+   <button id="home" title="基本の向きに戻す（0）" aria-label="基本の向きに戻す"><span id="rose"><i>北</i><i>東</i><i>南</i><i>西</i><em></em></span></button>
+   <button id="right" title="右へ90度まわす（E）" aria-label="右へ90度まわす"><svg viewBox="0 0 24 24"><path d="M17 5v5h-5M16.4 9.6a7 7 0 1 0 1 5.4"/></svg><kbd>E</kbd></button>
+  </div>
+  <p id="facing">基本の向き</p>
+  <div class="zooms"><button id="out" aria-label="縮小" title="縮小（−）">−</button><output id="scale">2倍</output><button id="in" aria-label="拡大" title="拡大（＋）">＋</button><button id="whole" title="街全体を表示（F）">全体</button></div>
+ </section>
+
+ <section class="bar" id="looks" aria-label="見え方">
+  <div class="seg" id="mode" role="group" aria-label="建物の表示"><button data-v="normal">通常</button><button data-v="fade">自動透過</button><button data-v="low">低層</button><button data-v="peek">のぞき窓</button></div>
+  <button id="shade" class="toggle" title="建物の裏にいる人を影絵で示す（X）">人影</button>
+ </section>
+
+ <nav class="bar" id="acts">
+  <button id="build" class="main">建築する</button><button id="folk">住民</button><button id="spots">名所へ</button>
+ </nav>
+
+ <section class="bar drawer" id="palette" hidden aria-label="建築">
+  <div class="row head">
+   <div class="seg scroll" id="cats" role="group" aria-label="種類"></div>
+   <div class="tools"><button id="undo" title="ひとつ戻す（Ctrl+Z）">取り消し</button><button id="grid" class="toggle" title="マス目（G）">マス目</button><button id="done" class="gold">終える</button></div>
+  </div>
+  <div id="items" class="scroll"></div>
+ </section>
+
+ <section class="bar" id="hand" hidden aria-live="polite">
+  <div><b id="handName"></b><span id="handNote"></span></div>
+  <button id="spin" title="設置物の向きを変える（R）">向き</button><button id="hue" title="配色を変える（C）">配色</button><button id="place" class="gold">置く</button><button id="cancel" title="やめる（Esc）">やめる</button>
+ </section>
+
+ <div id="side">
+ <section class="bar panel" id="card" hidden aria-label="選択中">
+  <canvas id="face" width="64" height="64"></canvas>
+  <div class="who"><b id="cardName"></b><small id="cardSub"></small><p id="cardNote"></p></div>
+  <button class="x" id="cardClose" aria-label="選択を解く">×</button>
+  <div class="row" id="cardActs"></div>
+ </section>
+
+ <section class="bar panel" id="people" hidden aria-label="住民">
+  <header><b>住民</b><span id="peopleCount"></span><button class="x" data-close="people" aria-label="閉じる">×</button></header>
+  <input id="find" type="search" placeholder="名前・仕事でさがす" aria-label="名前・仕事でさがす">
+  <div id="peopleList" class="scroll"></div>
+ </section>
+ </div>
+
+ <section class="bar panel" id="places" hidden aria-label="名所">
+  <header><b>名所へ</b><button class="x" data-close="places" aria-label="閉じる">×</button></header>
+  <div id="placeList"></div>
+ </section>
+
+ <section class="bar panel" id="settings" hidden aria-label="設定">
+  <header><b>設定</b><button class="x" data-close="settings" aria-label="閉じる">×</button></header>
+  <label>飾りを足す前の見本の街</label>
+  <div class="seg" id="stage" role="group"><button data-v="A">集落</button><button data-v="B">港町</button><button data-v="C">都市</button></div>
+  <label>マップの広さ</label>
+  <div class="seg" id="size" role="group"><button data-v="48">48×48</button><button data-v="56">56×56</button><button data-v="64">64×64</button></div>
+  <label for="count">住民の数 <output id="countOut"></output></label><input id="count" type="range" min="0" max="150" step="1">
+  <label for="share">出歩く割合 <output id="shareOut"></output></label><input id="share" type="range" min="0" max="100" step="5">
+  <div class="row"><button id="gather" class="toggle">全員を広場へ</button><button id="perf" class="toggle">性能を表示</button></div>
+  <div class="row"><button id="reset">この街を最初に戻す</button></div>
+ </section>
+
+ <section class="bar" id="stats" hidden aria-label="性能"><canvas id="graph" width="240" height="44"></canvas><dl id="numbers"></dl></section>
+ <div id="tip" hidden></div>
+</div>
+<button id="show" hidden>表示を戻す</button>
+<div id="toast" role="status"></div>
+
+<section id="bench" hidden aria-label="性能の測定">
+ <div class="bar" id="benchRun"><b>性能を測っています</b><p id="benchStep" role="status"></p><div class="track"><i id="benchBar"></i></div><p>約90秒かかります。終わるまで、この画面を表示したままにしてください。</p><button id="benchStop">中止する</button></div>
+ <div class="bar" id="benchDone" hidden><b id="benchTitle"></b><p id="benchNote"></p><div class="scroll"><table id="benchTable"></table></div><textarea id="benchText" readonly aria-label="結果の文章"></textarea><div class="row"><button id="benchCopy" class="gold">結果をコピー</button><button id="benchClose">閉じる</button><small>結果は、このPCの外へは送られません。</small></div></div>
+</section>
+
+<script>
+/* 本編から写した絵の部品が参照する、家の有無の問い合わせ口。検証用では使わない。 */
+window.Houses={has:()=>false};
+</script>
+<script src="js/stock/ink.js"></script>
+<script src="js/stock/props.js"></script>
+<script src="js/stock/furniture.js"></script>
+<script src="js/stock/caravan.js"></script>
+<script src="js/stock/cast.js"></script>
+<script src="js/stock/seats.js"></script>
+<script src="js/render/looks.js"></script>
+<script src="js/render/kit.js"></script>
+<script src="js/render/buildings.js"></script>
+<script src="js/stand/world.js"></script>
+<script src="js/render/ground.js"></script>
+<script src="js/render/art.js"></script>
+<script src="js/render/scene.js"></script>
+<script src="js/stand/folk.js"></script>
+<script src="js/stand/towns.js"></script>
+<script src="js/lab/scenes.js"></script>
+<script src="js/lab/probe.js"></script>
+<script src="js/lab/ui.js"></script>
+<script src="js/lab/bench.js"></script>
+</body>
+</html>
