@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三人の見習い魔法使い ｜ 言葉の魔法使いフィン・人物画研究室</title>
+<meta name="theme-color" content="#152d34">
+<meta name="description" content="フィン、ロッタ、ニルスの原画と、動くコード描画を見比べる実験室。ONE PROMPT WORLDS Beyond9">
+<link rel="icon" href="crest.svg">
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img alt="" src="crest.svg" width="46" height="48"><h1>言葉の魔法使いフィン<small>BEYOND 09　 /　 CHARACTER STUDIES</small></h1></div>
+  <nav aria-label="展示切替" id="nav"></nav>
+  <button type="button" id="hide" title="UIを隠す（H）"></button>
+</header>
+<main>
+  <section id="folio" aria-label="作画の比較">
+    <div class="caption">
+      <div><span id="no"></span><h2 id="heading"></h2></div>
+      <div id="modes"></div>
+    </div>
+    <div id="panes"></div>
+    <div id="transport">
+      <button type="button" id="play" title="再生・一時停止（Space）"></button>
+      <button type="button" id="rewind" title="動作を巻き戻す"></button>
+      <input id="time" type="range" min="0" max="3600" value="0" aria-label="アニメーション位置">
+      <output id="seconds">0.00 s</output>
+      <div class="stroke"></div>
+      <button type="button" id="minus" title="縮小"></button><button type="button" id="fit" title="倍率と位置を戻す">100%</button><button type="button" id="plus" title="拡大"></button>
+      <div class="stroke"></div>
+      <button type="button" id="png" title="原画を除く表示中のコード描画をPNGで保存"></button>
+    </div>
+  </section>
+  <aside>
+    <div class="controlhead"><span id="controls-title">描画設定</span><button id="reset" type="button">初期化</button></div>
+    <div id="controls"></div>
+    <div id="notes"></div>
+  </aside>
+</main>
+<div id="message" role="status" hidden></div>
+<button id="show" hidden type="button" title="操作を表示（H）"></button>
+<noscript>JavaScript を有効にして開いてください。</noscript>
+<script src="motion.js"></script>
+<script src="../../js/lexicon.js"></script><script src="../../js/pen.js"></script>
+<script src="../../js/chars.js"></script><script src="../../js/beasts.js"></script>
+<script src="../../js/props.js"></script><script src="../../js/scenes/kit.js"></script>
+<script src="../../js/scenes/outdoor.js"></script><script src="../../js/magic.js"></script>
+<script src="fin.js"></script><script src="lotta.js"></script><script src="nils.js"></script>
+<script src="render.js"></script><script src="scenes.js"></script><script src="gallery.js"></script>
+</body></html>
