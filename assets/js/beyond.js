@@ -185,5 +185,23 @@ window.OPW_BEYOND = [
     controls: 'タッチ・マウス・キーボード',
     ai: 'Codex Astra・Claude Opus 5.6（原作）',
     accent: '#aada87'
+  },
+  {
+    title: '言葉の魔法使いフィン',
+    subtitle: '第一章　塔は六つ、影は七つ',
+    genre: '魔法言語アドベンチャーRPG',
+    description: '凧とシャボン玉に、同じ字が見える。もうひとつ見つけたら、その意味を読みといてみよう。魔法学院の一年生フィンが覚えた言葉は、並べ方しだいでいろいろな魔法になる。ロッタとニルスと一緒に、教室で、町で、森の奥で、自分で考えた呪文をためす冒険の第一章。',
+    path: 'beyond9/index.html',
+    basedOn: ['game62'],
+    status: 'dev',
+    version: '0.1.0',
+    updatedDate: '2026-12-28',
+    changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond9/CHANGELOG.md',
+    thumbnail: 'assets/thumbs/beyond9.webp',
+    thumbnailSmall: 'assets/thumbs/beyond9-640.webp',
+    thumbnailAlt: '『言葉の魔法使いフィン』のタイトル画面。夕日を背にした魔法学院の前に、金槌を持ったロッタと杖を手にしたフィン、銀髪のニルスが並ぶ。',
+    controls: 'タッチ・マウス・キーボード',
+    ai: 'GPT-6.3 Astra・Claude Opus 5.6（原作）',
+    accent: '#77d7d3'
   }
 ];

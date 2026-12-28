@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#cfe3d8"><canvas id="k"></canvas>
+<script src="../js/core.js"></script><script src="../js/lexicon.js"></script><script src="../js/laws.js"></script><script src="../js/battle.js"></script><script src="../js/bestiary.js"></script><script src="../js/gear.js"></script><script src="../js/pen.js"></script><script src="../js/chars.js"></script><script src="../js/beasts.js"></script><script src="../js/props.js"></script><script src="../js/scenes/kit.js"></script><script src="../js/scenes/outdoor.js"></script><script src="../js/scenes/indoor.js"></script>
+<script>
+const Q=new URLSearchParams(location.search),k=document.getElementById('k');
+window.sheet=(items,cols,cw,ch,s)=>{const R=Math.ceil(items.length/cols),d=1.5;k.width=cols*cw*d;k.height=R*ch*d;k.style.width=cols*cw+'px';const c=k.getContext('2d');c.scale(d,d);c.fillStyle='#cfe3d8';c.fillRect(0,0,cols*cw,R*ch);items.forEach((it,i)=>{c.save();c.translate((i%cols+.5)*cw,(Math.floor(i/cols)+1)*ch-18);c.fillStyle='rgba(40,40,60,.18)';c.beginPath();c.ellipse(0,0,40*s,8*s,0,0,7);c.fill();c.scale(s,s);try{it.f(c)}catch(e){console.error(it.n+' '+e.message)}c.restore();c.fillStyle='#223';c.font='11px sans-serif';c.fillText(it.n,(i%cols)*cw+4,Math.floor(i/cols)*ch+12)})};
+</script>
