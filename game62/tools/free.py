@@ -25,7 +25,8 @@ ST=[
 ('まとめ',"HV.save();return JSON.stringify({lv:HV.gear.lvOf(HV.S.exp),exp:HV.S.exp,coin:HV.S.coin,white:Object.keys(HV.S.white).length,shade:Object.keys(HV.S.shade).length,side:HV.S.side,rec:Object.keys(HV.S.rec).length,beasts:Object.keys(HV.S.beasts).length,words:HV.S.words.length,goal:HV.story.goal(),g:['g10','g20','g30','w8','w12','seven'].filter(k=>HV.F(k))})")]
 with sync_playwright() as p:
     b=p.chromium.launch(channel='msedge',args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']); pg=b.new_page(viewport={'width':1280,'height':720}); pg.on('pageerror',lambda e:print('ERR',e,(e.stack or '')[:500])); pg.goto(u)
-    pg.evaluate("s=>{HV.auto=1;HV.autoPick=0;HV.speed=50;HV.S=JSON.parse(s);HV.begin(HV.S)}",open(f'{CK}/main_end.json',encoding='utf-8').read()); pg.add_script_tag(path=os.path.join(H,'bot.js')); time.sleep(.6); t0=time.time()
+    S0=json.load(open(f'{CK}/main_end.json',encoding='utf-8')); S0['sight'].pop('lumi',None) # ネムレズダケを いちども さわらずに 通りすぎた記録にする（それでも ルミが 読めること）
+    pg.evaluate("s=>{HV.auto=1;HV.autoPick=0;HV.speed=50;HV.S=JSON.parse(s);HV.begin(HV.S)}",json.dumps(S0)); pg.add_script_tag(path=os.path.join(H,'bot.js')); time.sleep(.6); t0=time.time()
     for n,c in ST:
         try: r=pg.evaluate("async c=>{const B=BOT,sl=ms=>new Promise(r=>setTimeout(r,ms));await B.idle();const v=await eval('(async()=>{'+c+'})()');await B.idle();return v+'  '+B.log.splice(0).join(' ')}",R+c); print(f'{time.time()-t0:5.1f}s {n} → {r}')
         except Exception as e: print('✗',n,str(e)[:420]); pg.evaluate("()=>{document.querySelectorAll('.sheet .x').forEach(x=>x.click())}")

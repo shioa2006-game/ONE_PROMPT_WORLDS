@@ -38,4 +38,9 @@ let same = 0, diff = {}; Object.keys(HV.beasts).forEach(k => N.forEach(w => [fal
 
 // 8. 成長：必要経験は ふえていき、装備・道具の説明が そろう
 T('成長', G.NEED.slice(2).every((v, i, a) => !i || v > a[i - 1])); for (let l = 1; l < 10; l++) { const a = G.base(l), b = G.base(l + 1); T('Lv' + l, b.hp > a.hp && b.voice > a.voice && b.breath >= a.breath && b.power >= a.power); } Object.entries(G.EQ).filter(q => q[0] !== 'none').forEach(([k, v]) => T('装備 ' + k, v.name && v.t && !bad(v.t)));
+// 9. 行き止まり：敵が みな去り、白いものが 白いままでも、物語が くれない言葉の 手がかりが 三種類 のこる（ネムレズダケは、去ったあとも 数える：play.js の recall）
+HV.S = { phase: 'free', f: new Proxy({}, { get: (o, k) => (String(k).startsWith('g_') ? 1 : undefined) }), side: {}, white: {}, shade: {}, words: [], exp: 500, eq: {}, seen: {}, rec: {}, items: {} };
+const left = { lumi: new Set(['dake']) }; Object.keys(HV.places).forEach(p => HV.places[p].ents().filter(Boolean).forEach(d => { const e = L.make(d, d.id); if (e.s.hid || e.d.plan) return; L.wordsOf(e).forEach(w => { if (!e.d.person || ['ami', 'gran', 'vita'].includes(w)) (left[w] = left[w] || new Set()).add(e.d.person ? d.id : d.kind); }); }));
+['gran', 'som', 'tera', 'lumi', 'vita'].forEach(w => T('手がかりの のこり ' + w, left[w] && left[w].size >= 3, [...(left[w] || [])])); console.log('敵が去ったあとの 手がかり', ['gran', 'som', 'tera', 'lumi', 'vita'].map(w => WD[w].kana + (left[w] ? left[w].size : 0)).join(' '));
+
 console.log(ng ? '✗' : '✓', '成功', ok, '失敗', ng); process.exit(ng ? 1 : 0);

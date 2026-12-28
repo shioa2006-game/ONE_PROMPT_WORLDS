@@ -24,6 +24,8 @@
   // ---- しらべる ----
   const GATE = { ruf: () => 1, vita: () => HV.F('vitaOpen'), nil: () => HV.ph('dusk') || HV.F('nil'), ami: () => HV.at('lounge'), vel: () => HV.at('town'), sana: () => 0, tor: () => HV.at('gorge'), non: () => 0 }; Y.readable = w => (GATE[w] ? !!GATE[w]() : HV.at('class1'));
   Y.see = (e, w) => { const s = HV.S.sight[w] || (HV.S.sight[w] = []), k = e.d.person ? e.id : e.kind; if (!s.includes(k)) { s.push(k); return true; } return false; };
+  // 去った ネムレズダケも 手がかりに数える。いちども さわらずに 通りすぎると、ルミの字を もつものが 二種類しか のこらず、ずっと 読めなくなるため
+  const recall = () => { if (HV.F('g_dake')) Y.see({ d: {}, kind: 'dake' }, 'lumi'); };
   // すがたが 変わったあとの 説明（札の文と 見た目が 食いちがわないように）
   const lit = e => e.s.fire || e.s.light, NOW = {
     flowerbed: [e => !e.s.wet && !e.s.flower && !e.s.burnt, '入学を いわう花……なのだが、水が たりなくて、しおれている。'],
@@ -32,6 +34,7 @@
     dough: [e => e.size > e.size0, 'ふっくら！ ふとんみたいに ふくらんだ生地。'], roofkite: [e => e.s.up, '風をうけて、ゆらゆら 上がっている。'], river: [e => !e.s.move, '流れが、ぴたりと 止まっている。'], musicbox: [e => !e.s.move, '踊り子が、つま先立ちのまま 止まっている。'], windmill: [e => !e.s.move, '羽根が 止まっている。粉ひきは お休みだ。'], trunk: [e => e.s.up, 'あの重さが うそみたいに、ふわふわ うかんでいる。'],
   }, nowText = e => { const n = NOW[e.kind]; return n && n[0](e) ? n[1] : ''; };
   Y.info = e => {
+    recall();
     const S = HV.S, acts = [], words = []; let text = e.d.t || e.d.desc || '', note = '';
     if (e.s.hid) { const n = Y.see(e, 'nil'); return { text: '地面に、影だけが ある。……影の もちぬしは、どこにも いない。', words: S.words.includes('nil') ? [{ w: 'nil', k: 1 }] : [{ w: 'nil', n: Y.readable('nil') ? S.sight.nil.length + '/3' : 'かすれて 読めない' }], note: '', acts: readAct(['nil']), fresh: n }; }
     if (e.lost.length) { text = `まっしろだ。${e.d.lostText || ''}`; note = '言葉が ひとつ ぬけている。ぬけた言葉を かけ直せば、色が もどるかもしれない。'; }
@@ -128,7 +131,7 @@
 
   // ---- 場所をかえる ----
   Y.enter = async (place, o) => {
-    o = o || {}; await HV.hold(async () => { U.closeCard(); if (!o.quick) await U.fade(1, 380); if (W.place && !o.fresh) W.stow(); U.hush(); HV.S.place = place; Y.undo = []; W.build(place); U.clearSpell(); Q.marks = []; Y.hud(); HV.sides.dress(); HV.story.dress(); Y.hud(); HV.audio.play(o.bgm || HV.story.bgm() || W.scene.bgm); if (!o.dark) await U.fade(0, 420); HV.S.seen = HV.S.seen || {}; if (!HV.S.seen[place]) { HV.S.seen[place] = 1; if (!o.noTitle) U.toast(`<b>${W.scene.name}</b>`); } }); HV.save(); if (!o.noStory) await HV.story.enter(place);
+    o = o || {}; await HV.hold(async () => { U.closeCard(); if (!o.quick) await U.fade(1, 380); if (W.place && !o.fresh) W.stow(); U.hush(); HV.S.place = place; Y.undo = []; recall(); W.build(place); U.clearSpell(); Q.marks = []; Y.hud(); HV.sides.dress(); HV.story.dress(); Y.hud(); HV.audio.play(o.bgm || HV.story.bgm() || W.scene.bgm); if (!o.dark) await U.fade(0, 420); HV.S.seen = HV.S.seen || {}; if (!HV.S.seen[place]) { HV.S.seen[place] = 1; if (!o.noTitle) U.toast(`<b>${W.scene.name}</b>`); } }); HV.save(); if (!o.noStory) await HV.story.enter(place);
   };
   Y.hud = () => { const w = HV.$('#where'); w.children[0].textContent = W.scene ? W.scene.name : ''; w.children[1].textContent = HV.story.goal(); const lg = HV.story.goal(); if (Y._g !== lg) { Y._g = lg; w.animate && w.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(1)' }], 400); } };
 })();
