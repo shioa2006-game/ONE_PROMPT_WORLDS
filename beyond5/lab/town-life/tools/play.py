@@ -157,7 +157,7 @@ with sync_playwright() as p:
 
         free = '''(k,f)=>{const b=Scene.S.board;for(let r=1;r<30;r++)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){const o=b.shape(k,Math.round(Scene.S.cam.i)+i,Math.round(Scene.S.cam.j)+j,f,0),p=Scene.toScreen(o.ci,o.cj);if(p.x<330||p.x>1000||p.y<150||p.y>600||b.refuse(o))continue;return [o.i,o.j,o.ci,o.cj]}}'''
         # ---- 重なった人の選び分け。名前の欄に出た人が選ばれ、同じ場所を押すたびに次の人へ移る。
-        pg = new('town=heavy&hour=12.4&i=26&j=27'); js = pg.evaluate; pg.click('#speed [data-v="0"]')
+        pg = new('town=heavy&hour=12.4&i=26&j=27'); js = pg.evaluate; pg.click('#speed [data-v="0"]'); pg.wait_for_timeout(1000)  # すれ違いでよけた人は、時計を止めたあと約0.5秒で落ち着く。それから数える
         hit = js("""(()=>{const l=[];for(let y=120;y<650;y+=3)for(let x=330;x<1000;x+=3){const h=Scene.pick(x,y,Crowd.list);if(h.people.length>1)l.push([h.people.length,x,y,h.people.map(f=>f.id)])}l.sort((a,b)=>b[0]-a[0]);return l[0]||null})()""")
         if not hit: say('重なった人を順に選べる', False, '重なった人が見つからない')
         else:
