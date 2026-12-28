@@ -150,6 +150,40 @@ def exercise(page, url, tmp):
     def png():
         return page.evaluate('()=>{lab.paint();return lab.panels().at(-1).el.toDataURL()}')
 
+    # 表示面の描画では、同一の絵でもごく少数の色成分が 1 変動し得る。
+    # 画面そのものと、同じ人物関数を固定寸法の読出し用 Canvas に描いた結果の両方を見る。
+    def code_png():
+        return page.evaluate('''() => {
+          const cv=HV.pen.canvas(1536,1024);
+          const c=cv.getContext('2d',{willReadFrequently:true});
+          for (const i of [0,1,2]) {
+            Uniform.actor(c,i,'D',lab.s,Uniform.bodies[i].x,1004,1000);
+          }
+          return cv.toDataURL();
+        }''')
+
+    def compare_default():
+        assert code_png() == expected_code, '固定条件の制服版PNGに差'
+        diff = page.evaluate('''async before => {
+          const image=new Image();
+          image.src=before;
+          await image.decode();
+          lab.paint();
+          const {el,c,v}=lab.panels()[0], {width:w,height:h}=el;
+          if (v!=='D'||image.width!==w||image.height!==h) throw Error('制服版の画面寸法に差');
+          const ref=HV.pen.canvas(w,h).getContext('2d',{willReadFrequently:true});
+          ref.drawImage(image,0,0);
+          const a=ref.getImageData(0,0,w,h).data, b=c.getImageData(0,0,w,h).data;
+          let changed=0, max=0;
+          for (let j=0;j<a.length;j++) if (a[j]!==b[j]) {
+            changed++;
+            max=Math.max(max,Math.abs(a[j]-b[j]));
+          }
+          return {changed, total:a.length, max};
+        }''', expected)
+        print('表示面の色成分差', diff)
+        assert diff['max'] <= 2 and diff['changed'] <= diff['total'] * 0.0001, diff
+
     def check(label):
         page.evaluate('lab.paint()')
         result = page.evaluate(CHECK_PANELS)
@@ -158,6 +192,7 @@ def exercise(page, url, tmp):
     start()
     assert not any('reference.png' in req for req in requests)
     expected = png()
+    expected_code = code_png()
     print('起動・セーブ機能の分離 OK', url)
     print('人物の画像差分、支点、発光', page.evaluate(ACTOR_TEST))
 
@@ -288,10 +323,12 @@ def exercise(page, url, tmp):
         route.abort()
     page.route('**/reference.png', block)
     start()
-    assert png() == expected
+    compare_default()
     press('layout', 'split')
     page.wait_for_function('lab.ref===-1')
     assert blocked and len(png()) > 10000
+    page.evaluate('lab.render({})')
+    compare_default()
     for version in 'ABCD':
         page.evaluate('v=>lab.render({v})', version)
         check(version)
