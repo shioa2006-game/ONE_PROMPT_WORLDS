@@ -1,0 +1,96 @@
+{
+ "date": "2026-12-28 18:38",
+ "rounds": 3,
+ "data": {
+  "grove bands B2 1920×1080": {
+   "blank": 65.7,
+   "added": 249.8,
+   "span": [
+    130.6,
+    285.3
+   ],
+   "estimate": 30.9
+  },
+  "grove bands C 1920×1080": {
+   "blank": 88.5,
+   "added": 151.8,
+   "span": [
+    132.0,
+    161.8
+   ],
+   "estimate": 53.5
+  },
+  "grove bands C2 1920×1080": {
+   "blank": 98.6,
+   "added": 118.1,
+   "span": [
+    113.2,
+    126.9
+   ],
+   "estimate": 41.2
+  },
+  "grove each B2 1920×1080": {
+   "blank": 97.5,
+   "added": 286.2,
+   "span": [
+    273.9,
+    297.2
+   ],
+   "estimate": 62.0
+  },
+  "grove each C 1920×1080": {
+   "blank": 109.1,
+   "added": 270.3,
+   "span": [
+    269.0,
+    283.5
+   ],
+   "estimate": 101.2
+  },
+  "grove sheet C 1920×1080": {
+   "blank": 69.7,
+   "added": 132.4,
+   "span": [
+    124.4,
+    136.5
+   ],
+   "estimate": 28.1
+  },
+  "grand bands B2 2560×1440": {
+   "blank": 108.0,
+   "added": 326.7,
+   "span": [
+    322.4,
+    335.2
+   ],
+   "estimate": 56.1
+  },
+  "grand bands D 1920×1080": {
+   "blank": 78.3,
+   "added": 319.9,
+   "span": [
+    286.4,
+    320.0
+   ],
+   "estimate": 55.2
+  },
+  "court bands B2 1920×1080": {
+   "blank": 102.7,
+   "added": 160.4,
+   "span": [
+    156.5,
+    183.9
+   ],
+   "estimate": 24.4
+  },
+  "court bands C 1920×1080": {
+   "blank": 109.1,
+   "added": 184.3,
+   "span": [
+    182.8,
+    192.7
+   ],
+   "estimate": 46.5
+  }
+ }
+}

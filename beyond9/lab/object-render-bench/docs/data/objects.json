@@ -1,0 +1,513 @@
+{
+ "date": "2026-12-28 17:51",
+ "rounds": 3,
+ "data": {
+  "env": {
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 1,
+   "cores": 16,
+   "memory": 16,
+   "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+   "view": "1280×720",
+   "browser": "159.0.4402.78"
+  },
+  "rows": {
+   "小物30点・24種 A": {
+    "js": 11.85,
+    "js_span": [
+     11.53,
+     16.94
+    ],
+    "js_mid": 11.8,
+    "js_p95": 12.4,
+    "js_max": 13.5,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 59.0,
+    "enter_span": [
+     51.0,
+     59.0
+    ],
+    "stop": 17.0,
+    "images": 0,
+    "mpx": 0.0,
+    "mib": 0.0,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "小物30点・24種 B": {
+    "js": 0.29,
+    "js_span": [
+     0.27,
+     0.47
+    ],
+    "js_mid": 0.3,
+    "js_p95": 0.4,
+    "js_max": 0.5,
+    "gap": 16.7,
+    "gap_p95": 16.7,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 108.0,
+    "enter_span": [
+     100.0,
+     180.0
+    ],
+    "stop": 66.0,
+    "images": 24,
+    "mpx": 0.57,
+    "mib": 2.2,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "小物30点・24種 B2": {
+    "js": 0.43,
+    "js_span": [
+     0.22,
+     0.5
+    ],
+    "js_mid": 0.3,
+    "js_p95": 0.8,
+    "js_max": 0.9,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 100,
+    "enter_span": [
+     71.0,
+     117.0
+    ],
+    "stop": 17.0,
+    "images": 24,
+    "mpx": 0.57,
+    "mib": 2.2,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "小物30点・24種 C": {
+    "js": 0.4,
+    "js_span": [
+     0.2,
+     0.5
+    ],
+    "js_mid": 0.3,
+    "js_p95": 0.7,
+    "js_max": 0.7,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 115.0,
+    "enter_span": [
+     69.0,
+     133.0
+    ],
+    "stop": 33.0,
+    "images": 2,
+    "mpx": 6.9,
+    "mib": 26.3,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "小物100点・24種 A": {
+    "js": 37.85,
+    "js_span": [
+     37.58,
+     38.54
+    ],
+    "js_mid": 37.1,
+    "js_p95": 40.5,
+    "js_max": 58.1,
+    "gap": 49.9,
+    "gap_p95": 50.2,
+    "gap_max": 66.8,
+    "fps": 23.2,
+    "js16": 1,
+    "late1": 1,
+    "late2": 0.547,
+    "enter": 149.0,
+    "enter_span": [
+     133.0,
+     183.0
+    ],
+    "stop": 100.0,
+    "images": 0,
+    "mpx": 0.0,
+    "mib": 0.0,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 53
+   },
+   "小物100点・24種 B": {
+    "js": 0.87,
+    "js_span": [
+     0.64,
+     1.2
+    ],
+    "js_mid": 0.7,
+    "js_p95": 1.5,
+    "js_max": 1.7,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 67.0,
+    "enter_span": [
+     37.0,
+     67.0
+    ],
+    "stop": 17.0,
+    "images": 24,
+    "mpx": 0.36,
+    "mib": 1.4,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "小物100点・24種 B2": {
+    "js": 1.11,
+    "js_span": [
+     1.05,
+     1.27
+    ],
+    "js_mid": 1.2,
+    "js_p95": 2.2,
+    "js_max": 2.4,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 113,
+    "enter_span": [
+     92.0,
+     117.0
+    ],
+    "stop": 17.0,
+    "images": 24,
+    "mpx": 0.36,
+    "mib": 1.4,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "小物100点・24種 C": {
+    "js": 0.99,
+    "js_span": [
+     0.83,
+     1.56
+    ],
+    "js_mid": 1.1,
+    "js_p95": 1.9,
+    "js_max": 2,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 150.0,
+    "enter_span": [
+     102.0,
+     153.0
+    ],
+    "stop": 33.0,
+    "images": 2,
+    "mpx": 6.9,
+    "mib": 26.3,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "小物100点・100種 A": {
+    "js": 38.55,
+    "js_span": [
+     38.37,
+     39.05
+    ],
+    "js_mid": 38,
+    "js_p95": 41,
+    "js_max": 56.8,
+    "gap": 50,
+    "gap_p95": 50.2,
+    "gap_max": 66.8,
+    "fps": 22.8,
+    "js16": 1,
+    "late1": 1,
+    "late2": 0.608,
+    "enter": 117.0,
+    "enter_span": [
+     109.0,
+     124
+    ],
+    "stop": 67.0,
+    "images": 0,
+    "mpx": 0.0,
+    "mib": 0.0,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 51
+   },
+   "小物100点・100種 B": {
+    "js": 46.84,
+    "js_span": [
+     46.66,
+     47.07
+    ],
+    "js_mid": 46.4,
+    "js_p95": 48.8,
+    "js_max": 65.5,
+    "gap": 50,
+    "gap_p95": 66.8,
+    "gap_max": 66.9,
+    "fps": 20.6,
+    "js16": 1,
+    "late1": 1,
+    "late2": 0.826,
+    "enter": 116.0,
+    "enter_span": [
+     97.0,
+     117.0
+    ],
+    "stop": 67.0,
+    "images": 48,
+    "mpx": 0.69,
+    "mib": 2.6,
+    "misses": 4275,
+    "direct": 0,
+    "evicted": 4275,
+    "fallback": 0,
+    "frames": 46
+   },
+   "小物100点・100種 B2": {
+    "js": 0.67,
+    "js_span": [
+     0.64,
+     1.3
+    ],
+    "js_mid": 0.7,
+    "js_p95": 0.8,
+    "js_max": 1.1,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 145,
+    "enter_span": [
+     119.0,
+     167.0
+    ],
+    "stop": 17.0,
+    "images": 95,
+    "mpx": 1.4,
+    "mib": 5.4,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "小物100点・100種 C": {
+    "js": 1.45,
+    "js_span": [
+     1.44,
+     1.69
+    ],
+    "js_mid": 1.2,
+    "js_p95": 2.5,
+    "js_max": 2.6,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 131.0,
+    "enter_span": [
+     112.0,
+     154.0
+    ],
+    "stop": 33.0,
+    "images": 3,
+    "mpx": 9.61,
+    "mib": 36.6,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "木12本 A": {
+    "js": 48.93,
+    "js_span": [
+     48.63,
+     49.28
+    ],
+    "js_mid": 48.7,
+    "js_p95": 49.9,
+    "js_max": 79.2,
+    "gap": 50,
+    "gap_p95": 66.7,
+    "gap_max": 83.4,
+    "fps": 18.9,
+    "js16": 1,
+    "late1": 1,
+    "late2": 1,
+    "enter": 131.0,
+    "enter_span": [
+     123.0,
+     183.0
+    ],
+    "stop": 83.0,
+    "images": 0,
+    "mpx": 0.0,
+    "mib": 0.0,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 42
+   },
+   "木12本 B": {
+    "js": 0.27,
+    "js_span": [
+     0.26,
+     0.32
+    ],
+    "js_mid": 0.3,
+    "js_p95": 0.4,
+    "js_max": 0.6,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 158.0,
+    "enter_span": [
+     150.0,
+     317.0
+    ],
+    "stop": 116.0,
+    "images": 12,
+    "mpx": 3.0,
+    "mib": 11.5,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "木12本 B2": {
+    "js": 0.21,
+    "js_span": [
+     0.21,
+     0.29
+    ],
+    "js_mid": 0.2,
+    "js_p95": 0.4,
+    "js_max": 0.5,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.9,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 266.0,
+    "enter_span": [
+     144,
+     266.0
+    ],
+    "stop": 133,
+    "images": 12,
+    "mpx": 3.0,
+    "mib": 11.5,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "木12本 C": {
+    "js": 0.15,
+    "js_span": [
+     0.11,
+     0.25
+    ],
+    "js_mid": 0.2,
+    "js_p95": 0.2,
+    "js_max": 0.3,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 96.0,
+    "enter_span": [
+     83.0,
+     107.0
+    ],
+    "stop": 17.0,
+    "images": 12,
+    "mpx": 5.35,
+    "mib": 20.4,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   }
+  }
+ }
+}

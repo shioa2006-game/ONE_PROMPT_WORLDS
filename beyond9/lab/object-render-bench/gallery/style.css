@@ -1,0 +1,36 @@
+/* 3.0-B の研究室の見た目を土台に、2枚を並べる部品と計測の表を足す */
+#mat canvas{cursor:default}
+.pane{position:absolute;inset:0;overflow:hidden}
+#mat[data-view=pair]{background:#16182b}
+#mat[data-view=pair] #left{right:calc(50% + 2px)}#mat[data-view=pair] #right{left:calc(50% + 2px)}
+.pane canvas{object-fit:contain}
+#mat[data-view=split] #right{clip-path:inset(0 0 0 var(--cut,50%))}
+#mat[data-view=diff] #left,#mat[data-view=diff] #right,#mat[data-view=one] #right,#mat:not([data-view=diff]) #diff{visibility:hidden}
+#bar{position:absolute;top:0;bottom:0;left:var(--cut,50%);width:26px;margin-left:-13px;cursor:ew-resize;touch-action:none;z-index:2}
+#bar:before{content:"";position:absolute;left:12px;top:0;bottom:0;width:2px;background:#ffe2a0;box-shadow:0 0 5px #0008}
+#bar:after{content:"◂ ▸";position:absolute;left:-5px;top:calc(50% - 15px);width:36px;height:30px;border-radius:15px;background:var(--blue);color:#ffe9bd;border:1px solid var(--gold);font-size:11px;display:grid;place-items:center}
+#mat:not([data-view=split]) #bar{display:none}
+.tag{position:absolute;top:14px;z-index:3;background:#272544e0;color:#ffe9bd;border:1px solid #e4bb7377;border-radius:7px;padding:4px 11px;font-weight:600;font-size:13px;pointer-events:none;max-width:46%}
+.tag small{letter-spacing:.02em;font:500 11.5px/1.5 "Yu Gothic UI",sans-serif;color:#d9d0ea;font-variant-numeric:tabular-nums}
+#tagL{left:16px}#tagR{right:16px;text-align:right}
+#mat[data-view=pair] #tagR{left:calc(50% + 14px);right:auto;text-align:left}
+#mat[data-view=one] #tagR{display:none}
+section{grid-template-rows:auto minmax(0,1fr) auto auto}
+#strip{position:static;height:54px;width:100%;margin-top:8px;border:1px solid var(--rim);border-radius:7px;background:#fffcf6;display:block;cursor:default;object-fit:fill}
+#strip[hidden]{display:none}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}
+.sides>div{border:1px solid var(--rim);border-top:4px solid var(--c);border-radius:7px;padding:7px 8px 9px;background:#fffdf8;min-width:0}
+.sides b{font-size:12px}.sides label{margin-top:5px}
+#sheet{position:absolute;inset:0;overflow:auto;background:#fcf9f2;padding:22px 26px;z-index:4}
+#sheet h3{margin-bottom:6px}#sheet p{font-size:13px;line-height:1.7;color:#615543;max-width:70em}
+#sheet table{border-collapse:collapse;margin:12px 0 18px;font-variant-numeric:tabular-nums;font-size:13px;width:100%}
+#sheet th,#sheet td{border-bottom:1px solid #e2d6c0;padding:7px 9px;text-align:right;white-space:nowrap}
+#sheet th{color:#615543;font-size:12px;background:#f5eedf}#sheet :is(th,td):first-child{text-align:left}
+#sheet .low{color:#a3303a;font-weight:700}
+#busy{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;background:var(--navy);color:#ffe9bd;border:1px solid var(--gold);border-radius:8px;padding:7px 16px;font-size:13px}
+.clean #strip,.clean #busy{display:none!important}
+.clean .tag{font-size:15px}
+.line3{display:flex;gap:8px;align-items:center;margin-top:13px}.line3 label{flex:1}
+aside a{color:#6a4a20}
+@media(max-width:700px){#sheet{padding:12px}.tag{font-size:11px;padding:3px 7px;top:8px}.tag small{font-size:10px}#strip{height:40px}}
+@media(max-width:480px){.tag{font-size:10px;letter-spacing:-.04em;padding-inline:5px}}

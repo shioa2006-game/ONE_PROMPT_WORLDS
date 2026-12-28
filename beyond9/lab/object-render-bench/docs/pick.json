@@ -1,0 +1,126 @@
+{
+ "press": [
+  {
+   "point": [
+    344,
+    517
+   ],
+   "stage": [
+    516,
+    474
+   ],
+   "overlapping": [
+    "stone#5",
+    "rock#6"
+   ],
+   "chosen": [
+    "rock#6"
+   ],
+   "new": {
+    "rect": "rock#6",
+    "stage": "stone#5",
+    "shape": "stone#5"
+   }
+  },
+  {
+   "point": [
+    345,
+    508
+   ],
+   "stage": [
+    517,
+    460
+   ],
+   "overlapping": [
+    "stone#5"
+   ],
+   "chosen": [
+    "stone#5"
+   ],
+   "new": {
+    "rect": "stone#5",
+    "stage": "stone#5",
+    "shape": "stone#5"
+   }
+  }
+ ],
+ "on": {
+  "points": 192840,
+  "things": 585,
+  "rect": {
+   "ok": 189244,
+   "wrong": 2027,
+   "none": 1569,
+   "bad": 0
+  },
+  "stage": {
+   "ok": 186630,
+   "wrong": 6210,
+   "none": 0,
+   "bad": 2
+  },
+  "shape": {
+   "ok": 192808,
+   "wrong": 32,
+   "none": 0,
+   "bad": 0
+  }
+ },
+ "aim": {
+  "100% 4px": {
+   "n": 4680,
+   "rect": 4679,
+   "stage": 4651,
+   "shape": 4677
+  },
+  "100% 8px": {
+   "n": 4680,
+   "rect": 4675,
+   "stage": 4637,
+   "shape": 4665
+  },
+  "100% 12px": {
+   "n": 4680,
+   "rect": 4675,
+   "stage": 4624,
+   "shape": 4660
+  },
+  "50% 4px": {
+   "n": 4680,
+   "rect": 4675,
+   "stage": 4637,
+   "shape": 4665
+  },
+  "50% 8px": {
+   "n": 4680,
+   "rect": 4662,
+   "stage": 4609,
+   "shape": 4659
+  },
+  "50% 12px": {
+   "n": 4680,
+   "rect": 4269,
+   "stage": 4549,
+   "shape": 4615
+  },
+  "25% 4px": {
+   "n": 4680,
+   "rect": 4662,
+   "stage": 4609,
+   "shape": 4659
+  },
+  "25% 8px": {
+   "n": 4680,
+   "rect": 3189,
+   "stage": 4343,
+   "shape": 4479
+  },
+  "25% 12px": {
+   "n": 4680,
+   "rect": 1073,
+   "stage": 2716,
+   "shape": 3856
+  }
+ },
+ "quizzes": "4か所×問題1〜15"
+}

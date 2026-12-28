@@ -1,0 +1,30 @@
+{
+ "date": "2026-12-28 18:28",
+ "rounds": 3,
+ "data": {
+  "court A 毎フレーム": {
+   "renderer": 114.9,
+   "GPU": 76.5
+  },
+  "court B2 止める": {
+   "renderer": 0.1,
+   "GPU": 0.9
+  },
+  "court B2 毎フレーム": {
+   "renderer": 12.7,
+   "GPU": 17.2
+  },
+  "grand A 毎フレーム": {
+   "renderer": 89.4,
+   "GPU": 39.8
+  },
+  "grand B2 止める": {
+   "renderer": 0.0,
+   "GPU": 0.5
+  },
+  "grand B2 毎フレーム": {
+   "renderer": 26.2,
+   "GPU": 30.9
+  }
+ }
+}

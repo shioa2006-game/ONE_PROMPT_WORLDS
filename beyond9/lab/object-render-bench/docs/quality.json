@@ -1,0 +1,514 @@
+{
+ "fine": {
+  "grove すべて Standard": {
+   "mean": 0.129,
+   "big": 0.18
+  },
+  "grove 物 High・背景 Light": {
+   "mean": 1.75,
+   "big": 3.21
+  },
+  "grove 物 Light・背景 High": {
+   "mean": 2.366,
+   "big": 5.22
+  },
+  "grove すべて Light": {
+   "mean": 4.093,
+   "big": 8.4
+  },
+  "forest すべて Standard": {
+   "mean": 0.054,
+   "big": 0.04
+  },
+  "forest 物 High・背景 Light": {
+   "mean": 0,
+   "big": 0
+  },
+  "forest 物 Light・背景 High": {
+   "mean": 0.18,
+   "big": 0.32
+  },
+  "forest すべて Light": {
+   "mean": 0.18,
+   "big": 0.32
+  },
+  "court すべて Standard": {
+   "mean": 0.062,
+   "big": 0.07
+  },
+  "court 物 High・背景 Light": {
+   "mean": 0.661,
+   "big": 1.36
+  },
+  "court 物 Light・背景 High": {
+   "mean": 0.178,
+   "big": 0.33
+  },
+  "court すべて Light": {
+   "mean": 0.84,
+   "big": 1.69
+  }
+ },
+ "difference": {
+  "木立 2560×1440 等倍": {
+   "B": {
+    "mean": 0.682,
+    "big": 0.44,
+    "max": 116
+   },
+   "B2": {
+    "mean": 0.549,
+    "big": 0.44,
+    "max": 116
+   },
+   "C": {
+    "mean": 0.555,
+    "big": 0.44,
+    "max": 117
+   },
+   "C 品質90": {
+    "mean": 1.722,
+    "big": 0.87,
+    "max": 117
+   },
+   "C2": {
+    "mean": 0.555,
+    "big": 0.44,
+    "max": 117
+   },
+   "D": {
+    "mean": 0.555,
+    "big": 0.44,
+    "max": 117
+   }
+  },
+  "木立 1920×1080 等倍": {
+   "B": {
+    "mean": 0.654,
+    "big": 0.53,
+    "max": 114
+   },
+   "B2": {
+    "mean": 0.661,
+    "big": 0.53,
+    "max": 114
+   },
+   "C": {
+    "mean": 1.361,
+    "big": 1.05,
+    "max": 122
+   },
+   "C 品質90": {
+    "mean": 2.025,
+    "big": 1.3,
+    "max": 122
+   },
+   "C2": {
+    "mean": 1.36,
+    "big": 1.05,
+    "max": 122
+   },
+   "D": {
+    "mean": 1.361,
+    "big": 1.05,
+    "max": 122
+   }
+  },
+  "木立 1920×1080 2倍に拡大": {
+   "B": {
+    "mean": 1.497,
+    "big": 1.72,
+    "max": 146
+   },
+   "B2": {
+    "mean": 1.496,
+    "big": 1.72,
+    "max": 146
+   },
+   "C": {
+    "mean": 1.608,
+    "big": 1.53,
+    "max": 168
+   },
+   "C 品質90": {
+    "mean": 2.261,
+    "big": 2.02,
+    "max": 178
+   },
+   "C2": {
+    "mean": 2.015,
+    "big": 2.31,
+    "max": 176
+   },
+   "D": {
+    "mean": 1.608,
+    "big": 1.53,
+    "max": 168
+   }
+  },
+  "木立 1920×1080 4倍に拡大": {
+   "B": {
+    "mean": 1.579,
+    "big": 2.44,
+    "max": 158
+   },
+   "B2": {
+    "mean": 1.684,
+    "big": 2.53,
+    "max": 158
+   },
+   "C": {
+    "mean": 2.061,
+    "big": 2.99,
+    "max": 154
+   },
+   "C 品質90": {
+    "mean": 2.667,
+    "big": 3.62,
+    "max": 155
+   },
+   "C2": {
+    "mean": 2.46,
+    "big": 3.92,
+    "max": 151
+   },
+   "D": {
+    "mean": 2.061,
+    "big": 2.99,
+    "max": 154
+   }
+  },
+  "木立 1920×1080 25%に縮小": {
+   "B": {
+    "mean": 0.271,
+    "big": 0.43,
+    "max": 153
+   },
+   "B2": {
+    "mean": 0.271,
+    "big": 0.43,
+    "max": 153
+   },
+   "C": {
+    "mean": 0.256,
+    "big": 0.32,
+    "max": 143
+   },
+   "C 品質90": {
+    "mean": 0.262,
+    "big": 0.32,
+    "max": 142
+   },
+   "C2": {
+    "mean": 0.235,
+    "big": 0.29,
+    "max": 127
+   },
+   "D": {
+    "mean": 0.256,
+    "big": 0.32,
+    "max": 143
+   }
+  },
+  "学院の中庭 1920×1080 昼": {
+   "B": {
+    "mean": 0.259,
+    "big": 0.09,
+    "max": 101
+   },
+   "B2": {
+    "mean": 0.259,
+    "big": 0.09,
+    "max": 101
+   },
+   "C": {
+    "mean": 1.124,
+    "big": 0.8,
+    "max": 111
+   },
+   "C 品質90": {
+    "mean": 2.227,
+    "big": 1.78,
+    "max": 113
+   },
+   "C2": {
+    "mean": 1.323,
+    "big": 1.15,
+    "max": 111
+   },
+   "D": {
+    "mean": 0.259,
+    "big": 0.09,
+    "max": 101
+   }
+  },
+  "学院の中庭 1920×1080 夜": {
+   "B": {
+    "mean": 0.107,
+    "big": 0.01,
+    "max": 57
+   },
+   "B2": {
+    "mean": 0.107,
+    "big": 0.01,
+    "max": 57
+   },
+   "C": {
+    "mean": 0.534,
+    "big": 0.08,
+    "max": 57
+   },
+   "C 品質90": {
+    "mean": 1.154,
+    "big": 0.21,
+    "max": 56
+   },
+   "C2": {
+    "mean": 0.616,
+    "big": 0.09,
+    "max": 57
+   },
+   "D": {
+    "mean": 0.107,
+    "big": 0.01,
+    "max": 57
+   }
+  },
+  "石橋の谷 1920×1080 夕方": {
+   "B": {
+    "mean": 0.095,
+    "big": 0.06,
+    "max": 106
+   },
+   "B2": {
+    "mean": 0.095,
+    "big": 0.06,
+    "max": 106
+   },
+   "C": {
+    "mean": 0.63,
+    "big": 0.28,
+    "max": 95
+   },
+   "C 品質90": {
+    "mean": 1.32,
+    "big": 0.52,
+    "max": 95
+   },
+   "C2": {
+    "mean": 0.77,
+    "big": 0.46,
+    "max": 104
+   },
+   "D": {
+    "mean": 0.095,
+    "big": 0.06,
+    "max": 106
+   }
+  }
+ },
+ "standout": {
+  "昼 A": {
+   "target": 42.1,
+   "weak": 0,
+   "low": 15.7,
+   "n": 19,
+   "scenery": 34.5,
+   "edge": 47.9,
+   "edge_scenery": 38.8,
+   "weak_kinds": []
+  },
+  "昼 B2": {
+   "target": 42.0,
+   "weak": 0,
+   "low": 15.6,
+   "n": 19,
+   "scenery": 34.4,
+   "edge": 47.6,
+   "edge_scenery": 38.3,
+   "weak_kinds": []
+  },
+  "昼 C": {
+   "target": 42.1,
+   "weak": 0,
+   "low": 15.6,
+   "n": 19,
+   "scenery": 34.4,
+   "edge": 47.5,
+   "edge_scenery": 38.4,
+   "weak_kinds": []
+  },
+  "夕方 A": {
+   "target": 29.5,
+   "weak": 0,
+   "low": 14.8,
+   "n": 19,
+   "scenery": 24.5,
+   "edge": 36.5,
+   "edge_scenery": 29.9,
+   "weak_kinds": []
+  },
+  "夕方 B2": {
+   "target": 29.4,
+   "weak": 0,
+   "low": 14.8,
+   "n": 19,
+   "scenery": 24.5,
+   "edge": 36.2,
+   "edge_scenery": 29.6,
+   "weak_kinds": []
+  },
+  "夕方 C": {
+   "target": 29.4,
+   "weak": 0,
+   "low": 14.7,
+   "n": 19,
+   "scenery": 24.5,
+   "edge": 36.2,
+   "edge_scenery": 29.6,
+   "weak_kinds": []
+  },
+  "夜 A": {
+   "target": 24.2,
+   "weak": 5,
+   "low": 5.9,
+   "n": 19,
+   "scenery": 20.3,
+   "edge": 25.7,
+   "edge_scenery": 21.3,
+   "weak_kinds": [
+    "bush",
+    "bush",
+    "bush",
+    "bush",
+    "log"
+   ]
+  },
+  "夜 B2": {
+   "target": 24.2,
+   "weak": 5,
+   "low": 5.8,
+   "n": 19,
+   "scenery": 20.3,
+   "edge": 25.5,
+   "edge_scenery": 21.1,
+   "weak_kinds": [
+    "bush",
+    "bush",
+    "bush",
+    "bush",
+    "log"
+   ]
+  },
+  "夜 C": {
+   "target": 24.2,
+   "weak": 5,
+   "low": 5.8,
+   "n": 19,
+   "scenery": 20.3,
+   "edge": 25.5,
+   "edge_scenery": 21.2,
+   "weak_kinds": [
+    "bush",
+    "bush",
+    "bush",
+    "bush",
+    "log"
+   ]
+  },
+  "夜 C 品質90": {
+   "target": 24.3,
+   "weak": 5,
+   "low": 5.9,
+   "n": 19,
+   "scenery": 20.4,
+   "edge": 25.5,
+   "edge_scenery": 21.2,
+   "weak_kinds": [
+    "bush",
+    "bush",
+    "bush",
+    "bush",
+    "log"
+   ]
+  },
+  "夜 B2 補助あり": {
+   "target": 23.3,
+   "weak": 5,
+   "low": 4.5,
+   "n": 19,
+   "scenery": 20.3,
+   "edge": 27.4,
+   "edge_scenery": 21.1,
+   "weak_kinds": [
+    "bush",
+    "bush",
+    "bush",
+    "bush",
+    "log"
+   ]
+  },
+  "昼 25% A": {
+   "target": 41.1,
+   "weak": 0,
+   "low": 18.7,
+   "n": 19,
+   "scenery": 33.7,
+   "edge": 44.9,
+   "edge_scenery": 32.8,
+   "weak_kinds": []
+  },
+  "昼 25% C": {
+   "target": 40.5,
+   "weak": 0,
+   "low": 15.5,
+   "n": 19,
+   "scenery": 33.2,
+   "edge": 43.0,
+   "edge_scenery": 31.7,
+   "weak_kinds": []
+  },
+  "夜 25% C": {
+   "target": 23.2,
+   "weak": 5,
+   "low": 5.8,
+   "n": 19,
+   "scenery": 19.6,
+   "edge": 22.9,
+   "edge_scenery": 17.6,
+   "weak_kinds": [
+    "bush",
+    "bush",
+    "bush",
+    "bush",
+    "log"
+   ]
+  }
+ },
+ "quiz": [
+  [
+   "court",
+   13
+  ],
+  [
+   "forest",
+   33
+  ],
+  [
+   "court",
+   52
+  ],
+  [
+   "gorge",
+   57
+  ],
+  [
+   "hill",
+   8
+  ],
+  [
+   "gorge",
+   34
+  ]
+ ]
+}

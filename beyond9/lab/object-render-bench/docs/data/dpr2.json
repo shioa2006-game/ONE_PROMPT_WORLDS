@@ -1,0 +1,141 @@
+{
+ "date": "2026-12-28 18:56",
+ "rounds": 3,
+ "data": {
+  "env": {
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "dpr": 2,
+   "cores": 16,
+   "memory": 16,
+   "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+   "view": "1280×720",
+   "browser": "159.0.4402.78"
+  },
+  "rows": {
+   "2560×1440 B2": {
+    "js": 3.48,
+    "js_span": [
+     3.47,
+     5.46
+    ],
+    "js_mid": 3.2,
+    "js_p95": 6.6,
+    "js_max": 13.8,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 795.0,
+    "enter_span": [
+     526.0,
+     863.0
+    ],
+    "stop": 67.0,
+    "images": 27,
+    "mpx": 14.72,
+    "mib": 56.1,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "2560×1440 C": {
+    "js": 4.3,
+    "js_span": [
+     4.26,
+     4.74
+    ],
+    "js_mid": 3.7,
+    "js_p95": 12.3,
+    "js_max": 16.5,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 138.0,
+    "enter_span": [
+     132.0,
+     151.0
+    ],
+    "stop": 34.0,
+    "images": 13,
+    "mpx": 15.5,
+    "mib": 59.1,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "2560×1440 C2": {
+    "js": 4.32,
+    "js_span": [
+     3.72,
+     4.89
+    ],
+    "js_mid": 3.4,
+    "js_p95": 12.5,
+    "js_max": 12.7,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.8,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 140.0,
+    "enter_span": [
+     138.0,
+     151.0
+    ],
+    "stop": 33.0,
+    "images": 13,
+    "mpx": 15.5,
+    "mib": 59.1,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   },
+   "2560×1440 D": {
+    "js": 4.91,
+    "js_span": [
+     3.74,
+     5.25
+    ],
+    "js_mid": 3.5,
+    "js_p95": 9.9,
+    "js_max": 16.5,
+    "gap": 16.7,
+    "gap_p95": 16.8,
+    "gap_max": 16.9,
+    "fps": 60.0,
+    "js16": 0,
+    "late1": 0,
+    "late2": 0,
+    "enter": 149.0,
+    "enter_span": [
+     123.0,
+     740.0
+    ],
+    "stop": 33.0,
+    "images": 27,
+    "mpx": 14.72,
+    "mib": 56.1,
+    "misses": 0,
+    "direct": 0,
+    "evicted": 0,
+    "fallback": 0,
+    "frames": 60
+   }
+  }
+ }
+}

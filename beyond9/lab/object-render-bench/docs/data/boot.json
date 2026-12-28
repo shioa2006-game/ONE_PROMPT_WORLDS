@@ -1,0 +1,102 @@
+{
+ "date": "2026-12-28 18:27",
+ "rounds": 3,
+ "data": {
+  "court|B2|20Mbps・往復40ms": {
+   "code": 654,
+   "total": 991,
+   "span": [
+    757,
+    1559
+   ]
+  },
+  "court|B2|手元のhttp": {
+   "code": 147,
+   "total": 746,
+   "span": [
+    682,
+    1356
+   ]
+  },
+  "court|C|20Mbps・往復40ms": {
+   "code": 643,
+   "total": 1461,
+   "span": [
+    1431,
+    1464
+   ]
+  },
+  "court|C|手元のhttp": {
+   "code": 143,
+   "total": 639,
+   "span": [
+    520,
+    644
+   ]
+  },
+  "grove|B2|20Mbps・往復40ms": {
+   "code": 653,
+   "total": 1842,
+   "span": [
+    1752,
+    1967
+   ]
+  },
+  "grove|B2|手元のhttp": {
+   "code": 209,
+   "total": 1648,
+   "span": [
+    1448,
+    1878
+   ]
+  },
+  "grove|C 品質90|20Mbps・往復40ms": {
+   "code": 624,
+   "total": 1900,
+   "span": [
+    1831,
+    2197
+   ]
+  },
+  "grove|C 品質90|手元のhttp": {
+   "code": 182,
+   "total": 699,
+   "span": [
+    639,
+    734
+   ]
+  },
+  "grove|C|20Mbps・往復40ms": {
+   "code": 653,
+   "total": 2390,
+   "span": [
+    2347,
+    2418
+   ]
+  },
+  "grove|C|手元のhttp": {
+   "code": 162,
+   "total": 669,
+   "span": [
+    575,
+    702
+   ]
+  },
+  "grove|D|20Mbps・往復40ms": {
+   "code": 626,
+   "total": 2392,
+   "span": [
+    2374,
+    2398
+   ]
+  },
+  "grove|D|手元のhttp": {
+   "code": 186,
+   "total": 741,
+   "span": [
+    729,
+    792
+   ]
+  }
+ }
+}

@@ -1,0 +1,120 @@
+{
+ "date": "2026-12-28 18:49",
+ "rounds": 3,
+ "data": {
+  "A": {
+   "still": {
+    "mean": 21.76,
+    "max": 34.4,
+    "gap_max": 50
+   },
+   "start": {
+    "mean": 21.36,
+    "max": 23,
+    "gap_max": 33.4
+   },
+   "during": {
+    "mean": 21.2,
+    "max": 40.1,
+    "gap_max": 233.3
+   },
+   "late": 228,
+   "mib": 0.0
+  },
+  "B": {
+   "still": {
+    "mean": 1.44,
+    "max": 4.2,
+    "gap_max": 16.9
+   },
+   "start": {
+    "mean": 2.19,
+    "max": 4.6,
+    "gap_max": 16.7
+   },
+   "during": {
+    "mean": 1.62,
+    "max": 7.8,
+    "gap_max": 16.9
+   },
+   "late": 0,
+   "mib": 26.0
+  },
+  "B2": {
+   "still": {
+    "mean": 1.2,
+    "max": 4.2,
+    "gap_max": 16.8
+   },
+   "start": {
+    "mean": 1.53,
+    "max": 2.4,
+    "gap_max": 16.8
+   },
+   "during": {
+    "mean": 1.46,
+    "max": 7.4,
+    "gap_max": 16.9
+   },
+   "late": 0,
+   "mib": 26.0
+  },
+  "B2 状態は先に作らない": {
+   "still": {
+    "mean": 1.27,
+    "max": 2.4,
+    "gap_max": 16.8
+   },
+   "start": {
+    "mean": 2.97,
+    "max": 6,
+    "gap_max": 16.7
+   },
+   "during": {
+    "mean": 1.51,
+    "max": 3.3,
+    "gap_max": 183.4
+   },
+   "late": 3,
+   "mib": 26.0
+  },
+  "C": {
+   "still": {
+    "mean": 1.29,
+    "max": 4.5,
+    "gap_max": 16.8
+   },
+   "start": {
+    "mean": 1.64,
+    "max": 2.4,
+    "gap_max": 16.8
+   },
+   "during": {
+    "mean": 1.69,
+    "max": 6.6,
+    "gap_max": 16.9
+   },
+   "late": 0,
+   "mib": 46.5
+  },
+  "D": {
+   "still": {
+    "mean": 1.37,
+    "max": 4.1,
+    "gap_max": 16.9
+   },
+   "start": {
+    "mean": 1.44,
+    "max": 2.1,
+    "gap_max": 16.8
+   },
+   "during": {
+    "mean": 1.46,
+    "max": 3.4,
+    "gap_max": 16.8
+   },
+   "late": 0,
+   "mib": 26.0
+  }
+ }
+}

@@ -1,0 +1,385 @@
+{
+ "date": "2026-12-28 18:23",
+ "rounds": 3,
+ "data": {
+  "court|A|手元のhttp": {
+   "total": 83,
+   "span": [
+    83,
+    100
+   ],
+   "stop": 33,
+   "first": 45.3,
+   "read": 0,
+   "decode_sum": 0,
+   "bytes": 0,
+   "files": 0
+  },
+  "court|B2|手元のhttp": {
+   "total": 133,
+   "span": [
+    100,
+    667
+   ],
+   "stop": 33,
+   "first": 27.7,
+   "read": 0,
+   "decode_sum": 0,
+   "bytes": 0,
+   "files": 0
+  },
+  "court|B|手元のhttp": {
+   "total": 74,
+   "span": [
+    58,
+    100
+   ],
+   "stop": 33,
+   "first": 41.8,
+   "read": 0,
+   "decode_sum": 0,
+   "bytes": 0,
+   "files": 0
+  },
+  "court|C 品質90|20Mbps・往復40ms": {
+   "total": 588,
+   "span": [
+    550,
+    588
+   ],
+   "stop": 50,
+   "first": 64.9,
+   "read": 489,
+   "decode_sum": 94,
+   "bytes": 978678,
+   "files": 4
+  },
+  "court|C 品質90|5Mbps・往復80ms": {
+   "total": 1809,
+   "span": [
+    1792,
+    1818
+   ],
+   "stop": 50,
+   "first": 65.2,
+   "read": 1696,
+   "decode_sum": 94,
+   "bytes": 978678,
+   "files": 4
+  },
+  "court|C 品質90|手元のhttp": {
+   "total": 133,
+   "span": [
+    127,
+    146
+   ],
+   "stop": 33,
+   "first": 58.6,
+   "read": 53,
+   "decode_sum": 107,
+   "bytes": 978678,
+   "files": 4
+  },
+  "court|C2|20Mbps・往復40ms": {
+   "total": 856,
+   "span": [
+    854,
+    868
+   ],
+   "stop": 50,
+   "first": 36.7,
+   "read": 795,
+   "decode_sum": 134,
+   "bytes": 1640450,
+   "files": 4
+  },
+  "court|C2|5Mbps・往復80ms": {
+   "total": 2880,
+   "span": [
+    2859,
+    2894
+   ],
+   "stop": 50,
+   "first": 42.3,
+   "read": 2808,
+   "decode_sum": 139,
+   "bytes": 1640450,
+   "files": 4
+  },
+  "court|C2|手元のhttp": {
+   "total": 143,
+   "span": [
+    128,
+    155
+   ],
+   "stop": 50,
+   "first": 30.7,
+   "read": 89,
+   "decode_sum": 220,
+   "bytes": 1640450,
+   "files": 4
+  },
+  "court|C|20Mbps・往復40ms": {
+   "total": 860,
+   "span": [
+    855,
+    864
+   ],
+   "stop": 50,
+   "first": 68.5,
+   "read": 762,
+   "decode_sum": 71,
+   "bytes": 1640450,
+   "files": 4
+  },
+  "court|C|5Mbps・往復80ms": {
+   "total": 2907,
+   "span": [
+    2902,
+    2962
+   ],
+   "stop": 83,
+   "first": 90.1,
+   "read": 2778,
+   "decode_sum": 74,
+   "bytes": 1640450,
+   "files": 4
+  },
+  "court|C|手元のhttp": {
+   "total": 165,
+   "span": [
+    146,
+    172
+   ],
+   "stop": 67,
+   "first": 85,
+   "read": 46,
+   "decode_sum": 99,
+   "bytes": 1640450,
+   "files": 4
+  },
+  "court|D|手元のhttp": {
+   "total": 117,
+   "span": [
+    88,
+    667
+   ],
+   "stop": 33,
+   "first": 39.2,
+   "read": 0,
+   "decode_sum": 0,
+   "bytes": 0,
+   "files": 0
+  },
+  "grove|A|手元のhttp": {
+   "total": 416,
+   "span": [
+    416,
+    937
+   ],
+   "stop": 367,
+   "first": 382,
+   "read": 0,
+   "decode_sum": 0,
+   "bytes": 0,
+   "files": 0
+  },
+  "grove|B2|手元のhttp": {
+   "total": 517,
+   "span": [
+    484,
+    833
+   ],
+   "stop": 100,
+   "first": 96.9,
+   "read": 0,
+   "decode_sum": 0,
+   "bytes": 0,
+   "files": 0
+  },
+  "grove|B|手元のhttp": {
+   "total": 517,
+   "span": [
+    467,
+    584
+   ],
+   "stop": 467,
+   "first": 470.2,
+   "read": 0,
+   "decode_sum": 0,
+   "bytes": 0,
+   "files": 0
+  },
+  "grove|C 品質90|20Mbps・往復40ms": {
+   "total": 1166,
+   "span": [
+    1166,
+    1186
+   ],
+   "stop": 33,
+   "first": 56.6,
+   "read": 1077,
+   "decode_sum": 138,
+   "bytes": 2455910,
+   "files": 12
+  },
+  "grove|C 品質90|5Mbps・往復80ms": {
+   "total": 4214,
+   "span": [
+    4197,
+    4220
+   ],
+   "stop": 66,
+   "first": 87.8,
+   "read": 4081,
+   "decode_sum": 136,
+   "bytes": 2455910,
+   "files": 12
+  },
+  "grove|C 品質90|手元のhttp": {
+   "total": 156,
+   "span": [
+    152,
+    158
+   ],
+   "stop": 50,
+   "first": 59.1,
+   "read": 66,
+   "decode_sum": 230,
+   "bytes": 2455910,
+   "files": 12
+  },
+  "grove|C2|20Mbps・往復40ms": {
+   "total": 1689,
+   "span": [
+    1687,
+    1689
+   ],
+   "stop": 66,
+   "first": 60.5,
+   "read": 1593,
+   "decode_sum": 159,
+   "bytes": 3625136,
+   "files": 12
+  },
+  "grove|C2|5Mbps・往復80ms": {
+   "total": 6129,
+   "span": [
+    6085,
+    6171
+   ],
+   "stop": 83,
+   "first": 79.2,
+   "read": 6016,
+   "decode_sum": 156,
+   "bytes": 3625136,
+   "files": 12
+  },
+  "grove|C2|手元のhttp": {
+   "total": 165,
+   "span": [
+    164,
+    166
+   ],
+   "stop": 33,
+   "first": 42.1,
+   "read": 90,
+   "decode_sum": 229,
+   "bytes": 3625136,
+   "files": 12
+  },
+  "grove|C|20Mbps・往復40ms": {
+   "total": 1671,
+   "span": [
+    1659,
+    1682
+   ],
+   "stop": 33,
+   "first": 63.2,
+   "read": 1582,
+   "decode_sum": 114,
+   "bytes": 3625136,
+   "files": 12
+  },
+  "grove|C|5Mbps・往復80ms": {
+   "total": 6131,
+   "span": [
+    6124,
+    6146
+   ],
+   "stop": 83,
+   "first": 96.3,
+   "read": 6005,
+   "decode_sum": 117,
+   "bytes": 3625136,
+   "files": 12
+  },
+  "grove|C|手元のhttp": {
+   "total": 165,
+   "span": [
+    165,
+    183
+   ],
+   "stop": 33,
+   "first": 60.7,
+   "read": 71,
+   "decode_sum": 231,
+   "bytes": 3625136,
+   "files": 12
+  },
+  "grove|D|20Mbps・往復40ms": {
+   "total": 1722,
+   "span": [
+    1695,
+    2065
+   ],
+   "stop": 83,
+   "first": 97.3,
+   "read": 1590,
+   "decode_sum": 119,
+   "bytes": 3625136,
+   "files": 12
+  },
+  "grove|D|5Mbps・往復80ms": {
+   "total": 6146,
+   "span": [
+    6132,
+    6183
+   ],
+   "stop": 116,
+   "first": 123.9,
+   "read": 5993,
+   "decode_sum": 117,
+   "bytes": 3625136,
+   "files": 12
+  },
+  "grove|D|手元のhttp": {
+   "total": 160,
+   "span": [
+    157,
+    174
+   ],
+   "stop": 50,
+   "first": 57.4,
+   "read": 66,
+   "decode_sum": 191,
+   "bytes": 3625136,
+   "files": 12
+  },
+  "page|20Mbps・往復40ms": {
+   "ready": 640.3999999761581,
+   "files": 42,
+   "bytes": 734886
+  },
+  "page|5Mbps・往復80ms": {
+   "ready": 1605.300000011921,
+   "files": 42,
+   "bytes": 734886
+  },
+  "page|手元のhttp": {
+   "ready": 78.29999995231628,
+   "files": 43,
+   "bytes": 735576
+  }
+ }
+}
