@@ -1,4 +1,4 @@
-"""Phase 2.7 の描画・操作・保存検査。引数なしは file:、--url は公開ディレクトリ。"""
+"""Phase 2.7.1 の描画・操作・保存検査。引数なしは file:、--url は公開ディレクトリ。"""
 import argparse
 import struct
 from pathlib import Path
@@ -34,6 +34,16 @@ AUDIT = """()=>{
      ok(Math.abs(a.eyes.y-(550+(d.eye-1004)/2))<1,id+' eyes');
      if(added.includes(id))ok(a.grip&&a.hand,id+' hand');
      if(id==='odile')ok(a.crown,id+' crown');
+     if(id==='uncle'){
+       ok(Boolean(a.shaft)===gear,'柄と装備');
+       if(gear)ok(Math.hypot(a.shaft.x-(300-(196+27*Math.sin(.42))/2),
+                            a.shaft.y-(550+(518+27*Math.cos(.42)-1004)/2))<.01,'柄の中心');
+     }
+     if(id==='nils'){
+       ok(Number.isFinite(a.tip.x+a.tip.y)&&a.grip&&a.elbow,'本の支点');
+       ok(Boolean(a.support)===gear,'下端の指と装備');
+       if(gear)ok(a.support.x===a.grip.x+16&&a.support.y===a.grip.y+38,'本の下端');
+     }
      ok(c.getTransform().isIdentity,id+' transform');
      const frame=c.getImageData(0,0,600,600).data;
      let l=600,r=0,t=600,b=0,area=0,delta=0;
@@ -90,6 +100,7 @@ def run(pg):
 
     pg.goto(args.url, wait_until='load', timeout=90000)
     pg.wait_for_function('window.gallery && gallery.boxes.length===23')
+    assert pg.title().endswith('2.7.1')
     print('audit',pg.evaluate(AUDIT))
     count=pg.evaluate('gallery.draws')
     pg.wait_for_timeout(1200)
@@ -165,6 +176,31 @@ def run(pg):
     pg.keyboard.press('Escape')
     wait()
     assert pg.evaluate("gallery.boxes.length===2&&gallery.boxes[0].id==='odile'&&!document.body.classList.contains('focus')")
+    # 明示された左席は保存する。推薦・入れ替えでも3人目の名簿を保つ。
+    click('place','library')
+    assert pg.evaluate("gallery.state.party.join()==='fin,hegel,nils'")
+    pg.locator('[data-select=party0]').select_option('hegel')
+    pg.reload()
+    pg.wait_for_function("gallery.boxes.length===2&&gallery.boxes[0].id==='hegel'")
+    assert pg.locator('#swap').text_content()=='司書を右に配置'
+    pg.locator('#swap').click()
+    wait()
+    assert pg.evaluate("gallery.state.party.join()==='fin,hegel,nils'&&gallery.boxes[1].id==='hegel'")
+    pg.locator('#swap').click()
+    click('shot','field')
+    pg.locator('#less').click()
+    pg.locator('#less').click()
+    click('shot','talk')
+    assert pg.evaluate("gallery.state.party.join()==='fin,hegel'")
+    click('place','town')
+    pg.locator('[data-select=party0]').select_option('hegel')
+    pg.locator('[data-select=party1]').select_option('mogo')
+    pg.locator('#swap').click()
+    wait()
+    assert pg.evaluate("gallery.state.party.slice(0,2).join()==='mogo,hegel'")
+    click('shot','field')
+    click('size','115')
+    assert pg.evaluate("gallery.state.size===115&&gallery.boxes.length===6")
     assert not pg.evaluate('access')
     print('UI, URL, PNG, storage, idle OK')
 

@@ -1,4 +1,51 @@
-# Phase 2.7　比較図版
+# 人物図録　比較図版
+
+## Phase 2.7.1
+
+**個人画は左が2.7、右が2.7.1。集合・手元6人・舞台・操作画面は上が2.7、下が2.7.1。** 各リンクから注釈のない元寸法の組画像を開けます。[修正の根拠](PHASE_2_7_1_REFINEMENT.md) ・ [検証条件](VERIFICATION.md#phase-271) ・ [人物図録](README.md)
+
+### P27-001　柄を抱く四指
+
+[全身100%](docs/refinement/uncle-full.jpg) ・ [装備なし](docs/refinement/uncle-off.jpg) ・ [握り200%](docs/refinement/grip2.png) ・ [握り400%](docs/refinement/grip4.png) ・ [手首から槌頭まで](docs/refinement/hammer.png)
+
+![バルドルの金槌。右では親指の腹が人差し指に重なる](docs/refinement/grip4.png)
+
+[道具を持つ三人](docs/refinement/tools.jpg) ・ [杖と武器](docs/refinement/weapons.jpg) ・ [手元を300%で比較](docs/refinement/grips.png)。左からバルドル、ハンネ、オーレ、フィン、ロッタ、ブリュン先生。握る軸の傾き、指の長さ、手袋の有無を見比べられます。
+
+![6人の手元。上段が修正前、下段が修正後](docs/refinement/grips.png)
+
+### P27-002　腕から手首、前掛けから靴へ
+
+[全身100%](docs/refinement/borg-full.jpg) ・ [装備なし](docs/refinement/borg-off.jpg) ・ [上半身](docs/refinement/upper.jpg) ・ [肩・肘・前腕・手](docs/refinement/arms.png) ・ [前掛けと足元](docs/refinement/apron.png)
+
+![ボルグの肩衣、肘、腕輪、手の甲](docs/refinement/arms.png)
+
+[ロッタ、インガ、バルドル、ボルグの実寸比](docs/refinement/workers.jpg) ・ [同じ並びの白黒](docs/refinement/mono.jpg)。肩衣の下と肘の内側、腹の下で靴口が暗くなる箇所は白黒でも比較できます。
+
+### P27-003　閉じた本を支える指
+
+[全身100%](docs/refinement/nils-full.jpg) ・ [装備なし](docs/refinement/nils-off.jpg) ・ [本と手200%](docs/refinement/book.png) ・ [腕と胴体150%](docs/refinement/support.png)
+
+![ニルスの右手。右では人差し指が下の角に掛かる](docs/refinement/book.png)
+
+### P27-004　くちばしと会話相手
+
+[司書を左に指定](docs/refinement/left.jpg) ・ [同じ二人で右に指定](docs/refinement/right.jpg) ・ [推奨する図書館の配置](docs/refinement/recommended.jpg)。上下で司書の絵は同じです。左に指定したままでも比較でき、下段の操作盤から席順を交換できます。
+
+### 探索115%と会話での見え方
+
+| 場所 | 探索 | 会話 |
+|---|---|---|
+| ソルベリ | [町の6人](docs/refinement/town.jpg) | [バルドルとオーレ](docs/refinement/smith-talk.jpg) ・ [フィンとボルグ](docs/refinement/borg-talk.jpg) |
+| 大図書館 | [司書と生徒](docs/refinement/library.jpg) | [ニルスとフィン](docs/refinement/nils-talk.jpg) ・ [名札を消して手元を確認](docs/refinement/open-view.jpg) |
+
+### 全体のバランス
+
+[対象4人](docs/refinement/targets.jpg) ・ [第一章20人](docs/refinement/chapter.jpg) ・ [全23人](docs/refinement/all.jpg) ・ [2.7で加えた14人](docs/refinement/added.jpg)
+
+---
+
+## Phase 2.7 公開時の図版
 
 [ブラウザで開く](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-7/) ・ [操作方法](README.md) ・ [人物別の設計](CHARACTER_DESIGN.md)
 

@@ -71,7 +71,11 @@
      const party=s.shot==='field'?s.party:s.party.slice(0,2);
      ctx+=group('配置する人物',party.map((id,i)=>select(id,all,'party'+i,'人物 '+(i+1))).join(''));
      if(s.shot==='field')ctx+=`<div class="pair" style="margin-top:8px"><button id="less" ${s.party.length<=1?'disabled':''}>一人減らす</button><button id="more" ${s.party.length>=8?'disabled':''}>一人追加</button></div>`;
-     else ctx+='<p class="note">左から二人を会話の大きさで表示します。</p>';
+     else if(party.length===2){
+       const outward=party[0]==='hegel';
+       ctx+=`<button id="swap" style="margin-top:8px">${outward?'司書を右に配置':'左右を入れ替える'}</button>`;
+       ctx+='<p class="note">'+(outward?'司書のくちばしは左向きです。右に置くと相手を向きます。':'先頭の二人を会話の大きさで表示します。')+'</p>';
+     }
    }else{
      const keys=Object.keys(groups);
      if(pick){
@@ -139,7 +143,10 @@
    if(k==='group'){back=null;return update({group:v,line:'fit'},true);}
    if(k==='place')return update({place:v,party:places[v][1]},true);
    if(k==='equal')v=v==='true';
-   if(k==='shot'&&v==='talk'&&s.party.length===1)return update({shot:v,party:[...s.party,s.party[0]==='fin'?'lotta':'fin']},true);
+   if(k==='shot'&&v==='talk'&&s.party.length===1){
+     const id=s.party[0];
+     return update({shot:v,party:id==='hegel'?['fin',id]:[id,id==='fin'?'lotta':'fin']},true);
+   }
    update({[k]:v},['line','view','shot'].includes(k));
  }
  function focus(){document.body.classList.toggle('focus');schedule();}
@@ -154,6 +161,7 @@
    switch(b.id){
      case 'clear':return update({ids:[]},true);
      case 'fill':return update({ids:all},true);
+     case 'swap':return update({party:[s.party[1],s.party[0],...s.party.slice(2)]});
      case 'less':return update({party:s.party.slice(0,-1)},true);
      case 'more':return update({party:s.party.concat(all.find(id=>!s.party.includes(id)))},true);
      case 'restore':case 'hide':return focus();
@@ -180,7 +188,13 @@
  document.addEventListener('change',e=>{
    const {select:k,pref}=e.target.dataset;
    if(pref)return update({[pref]:e.target.checked});
-   if(k?.startsWith('party')){const party=[...s.party];party[Number(k.slice(5))]=e.target.value;update({party});}
+   if(k?.startsWith('party')){
+     // 配置済みの相手を選んだ場合も、重複除去で片方が消えないよう席を交換する。
+     const party=[...s.party],i=Number(k.slice(5)),other=party.indexOf(e.target.value);
+     if(other>=0)party[other]=party[i];
+     party[i]=e.target.value;
+     update({party});
+   }
    else if(k)update({[k]:e.target.value});
  });
  document.addEventListener('keydown',e=>{
