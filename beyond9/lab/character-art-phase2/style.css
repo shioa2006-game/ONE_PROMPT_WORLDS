@@ -1,0 +1,49 @@
+/* Phase 1の額と操作位置を継承。制服と同じ紺と金。 */
+:root{--sea:#3b385f;--text:#302d46;--bg:#f6f2ea}
+header{background:linear-gradient(110deg,#212037,#343052 58%,#1d2036)}
+nav button{min-width:54px;padding:0 1.12vw}
+header .brand img{filter:drop-shadow(0 2px 2px #0e082f)}
+main{grid-template-columns:minmax(0,1fr) clamp(292px,22vw,350px);padding-inline:2vw;gap:1.5vw}
+.pane.game{background:#151726}
+.pane canvas{object-fit:contain}
+#panes.lod{grid-template-columns:repeat(3,minmax(0,1fr))}
+#panes:not(.single) .pane{display:grid;grid-template-rows:31px minmax(0,1fr)}
+#panes:not(.single) .pane canvas{position:relative;min-height:0}
+#panes:not(.single) .badge{grid-row:1;white-space:nowrap;font-size:11px;padding:2px;overflow:hidden}
+.pane .badge,#transport{color:var(--text)}
+#rate{width:60px;font-size:13px;height:32px;padding:4px}
+#loop[aria-pressed=true],.ticks button[aria-pressed=true]{background:#ece5d9;color:#53401e}
+#play:hover,.choices button[aria-pressed=true]:hover{background:#55517a}
+#time{width:28%}
+.people{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.people button{font-size:12px;white-space:nowrap}
+.choices.version{grid-template-columns:1fr 1fr}
+.choices.version button{font-size:12px;padding:6px;gap:5px}
+.choices.version button:first-child{grid-column:1/-1;justify-content:center}
+.choices button b{width:17px;padding-right:5px}
+.group,.pair{margin:14px 0}
+label:empty{display:none}
+.ticks,.speech{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.ticks button,.speech button,#controls .pair button{font-size:12px;border:1px solid #d8cbb7;color:#403a59;padding:7px 10px}
+.ticks i{border:1px solid #a08d6f;width:11px;height:11px;border-radius:3px;background:#fff}
+.ticks [aria-pressed=true] i{box-shadow:inset 0 0 0 2px white;background:#473f68}
+details{margin-top:14px}summary{font-weight:600;font-size:14px;cursor:pointer;padding:10px 0;border-block:1px solid #ded5c2}
+details .ticks{margin-block:9px}
+#stat{white-space:pre-line;background:#242336;color:#f8e0af;padding:13px;border-radius:7px;line-height:1.8;font-size:13px;font-variant-numeric:tabular-nums}
+.speech{justify-content:space-between;margin:15px auto;font-size:14px}
+.speech button:last-child{background:var(--sea);color:#ffefc8}
+@media(min-width:1000px) and (max-height:820px){.group,.pair{margin:10px 0}aside{padding-inline:14px}.choices button,select{height:32px}}
+@media(max-width:1100px){nav button{min-width:0;padding-inline:1vw}#transport{gap:4px}.stroke{display:none}}
+@media(max-width:999px){main{padding:0 12px 13px}.choices.version button{padding:4px;font-size:11.5px}.group,.pair{margin:7px 0}}
+@media(max-width:640px){
+  nav button{padding:3px;font-size:11.5px}#modes button{padding:5px 6px}#modes svg{display:none}
+  #rate{width:42px;padding:1px;font-size:11px}#time{width:16%;margin:0}#transport{gap:1px}#fit{width:36px;font-size:11px}
+  #panes.lod{grid-template-columns:1fr}#panes.lod.portrait{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #panes:not(.single) .badge{font-size:9px;gap:2px;white-space:normal;text-align:center}
+  #panes:not(.single) .badge b{font-size:11px}.badge{font-size:10px;padding:3px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ main{grid-template-columns:minmax(0,1fr) 220px;padding:0 5px 4px}.people{grid-template-columns:1fr 1fr}
+ #transport{gap:1px}#rate{width:44px}#time{width:17%}#modes svg{display:none}
+ .choices.version{grid-template-columns:1fr}
+}
