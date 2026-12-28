@@ -108,4 +108,4 @@
 
 ![構造物の倍率](docs/scale.png)
 
-推奨と理由は [EVALUATION.md](EVALUATION.md) の5にあります。
+**1.34倍に決まりました（2026-12-28、ユーザー）。** 理由は [EVALUATION.md](EVALUATION.md) の5にあります。本編の配置はまだ変えていません。

@@ -56,4 +56,4 @@
 | [PERFORMANCE.md](PERFORMANCE.md) | 計測の条件・結果・未確認の環境 |
 | [VERIFICATION.md](VERIFICATION.md) | 検査の結果と、見つけて直した問題 |
 | [EVALUATION.md](EVALUATION.md) | 制作者の自己評価と、人間に判断してほしい点 |
-| [ENVIRONMENT_ART_RESEARCH.md](ENVIRONMENT_ART_RESEARCH.md)、[OBJECT_LIST.md](OBJECT_LIST.md) | Phase 3.0-A の調査資料（調査時点のまま） |
+| [ENVIRONMENT_ART_RESEARCH.md](ENVIRONMENT_ART_RESEARCH.md)、[OBJECT_LIST.md](OBJECT_LIST.md) | Phase 3.0-A の調査資料（調査時点の内容。後からの決定は「追記」として区別） |
