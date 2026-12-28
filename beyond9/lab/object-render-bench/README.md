@@ -1,7 +1,7 @@
 # 描画方式の比較室（Beyond9 Phase 3.0-C）
 
 環境オブジェクトを「毎回コードで描く」「実行時に画像として保存する」「開発時に画像へ書き出す」「併用する」の4方式と、途中で考えた改良2つで描き分け、見た目と重さを同じ条件で比べる技術検証デモです。
-制作は環境オブジェクト担当の Claude Opus 5.6。**ここにある推奨は提案の段階で、最終決定ではありません。人間による評価はまだ受けていません。**
+制作は環境オブジェクト担当の Claude Opus 5.6。**描画方式は、実行時に作って場面単位で保存する方式（B′）を基本に、時間のかかる層だけ書き出した画像（C′）を使うと決まりました（2026-12-28、ユーザー）。** ほかの推奨は提案の段階です。見た目と操作について、人間の評価の記録はまだありません。量産と本編の変更も始めていません。
 
 - 公開URL：https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/object-render-bench/
 - ゲーム本編と、ほかの研究室のファイルは読むだけで、変更していません
@@ -66,5 +66,5 @@ Python 3、Pillow、Playwright、Microsoft Edge を使います。どれもこ�
 | [RENDERING_COMPARISON.md](RENDERING_COMPARISON.md) | 方式ごとの仕組みと、分かったこと・推奨 |
 | [PERFORMANCE.md](PERFORMANCE.md) | 計測の条件と結果 |
 | [VISUAL_COMPARISON.md](VISUAL_COMPARISON.md) | 画質の比較と、Dots の指摘の確認結果 |
-| [PRODUCTION_GUIDE.md](PRODUCTION_GUIDE.md) | 量産と背景制作の手引き（提案） |
+| [PRODUCTION_GUIDE.md](PRODUCTION_GUIDE.md) | 決定した描画方式と、量産・背景制作の手引き（方式のほかは提案） |
 | [VERIFICATION.md](VERIFICATION.md) | 検査の結果と、確かめていないこと |
