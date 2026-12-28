@@ -9,7 +9,7 @@
  *     カードの「BEYOND 01」などの番号は、フォルダ名の数字から自動で付きます。
  *   - status が 'released' の作品は「完成」、それ以外は「開発中」の欄に並びます。
  *   - basedOn に原型のフォルダ名を書くと、WORLDS 側の原型カードに案内バッジが付きます。
- *   - パスはすべて beyond.html からの相対パスで書きます（先頭に / を付けない）。
+ *   - サイト内のパスは beyond.html からの相対パスで書きます（先頭に / を付けない）。
  *   - サムネイルは 16:9 の実際のゲーム画面。1280×720 と 640×360 の2枚を用意します。
  *
  * 項目
@@ -17,7 +17,8 @@
  *   subtitle       副題（任意）
  *   genre          ジャンル
  *   description    1〜2行の紹介文（ネタバレは書かない）
- *   path           ゲームの起動ページ（例: 'beyond1/index.html'）
+ *   path           サイト内の起動ページ。フォルダ名を作品番号にも使う（例: 'beyond1/index.html'）
+ *   playUrl        独立公開した本編のURL（任意。PLAY のリンクだけ path より優先）
  *   basedOn        原型のフォルダ名の配列（例: ['game3']。複数の原型をまとめた場合は複数書く）
  *   status         'dev'（開発中）または 'released'（完成）
  *   version        バージョン（例: '0.1'。完成で '1.0'）
@@ -192,11 +193,12 @@ window.OPW_BEYOND = [
     genre: '魔法言語アドベンチャーRPG',
     description: '凧とシャボン玉に、同じ字が見える。もうひとつ見つけたら、その意味を読みといてみよう。魔法学院の一年生フィンが覚えた言葉は、並べ方しだいでいろいろな魔法になる。ロッタとニルスと一緒に、教室で、町で、森の奥で、自分で考えた呪文をためす冒険の第一章。',
     path: 'beyond9/index.html',
+    playUrl: 'https://shioa2006-game.github.io/FINN_THE_WORD_MAGE/',
     basedOn: ['game62'],
     status: 'dev',
     version: '0.1.0',
     updatedDate: '2026-12-28',
-    changelog: 'https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/blob/main/beyond9/CHANGELOG.md',
+    changelog: 'https://github.com/shioa2006-game/FINN_THE_WORD_MAGE/blob/main/CHANGELOG.md',
     thumbnail: 'assets/thumbs/beyond9.webp',
     thumbnailSmall: 'assets/thumbs/beyond9-640.webp',
     thumbnailAlt: '『言葉の魔法使いフィン』のタイトル画面。夕日を背にした魔法学院の前に、金槌を持ったロッタと杖を手にしたフィン、銀髪のニルスが並ぶ。',

@@ -143,9 +143,10 @@
     }
     foot.appendChild(maker);
 
-    if (!game.path) return foot;
+    var playUrl = game.playUrl || game.path;
+    if (!playUrl) return foot;
     var play = el('a', 'play');
-    play.href = game.path;
+    play.href = playUrl;
     play.setAttribute('aria-label', '「' + fullTitle(game) + '」をプレイ');
     play.appendChild(svgIcon('0 0 10 12', 'M0 0l10 6-10 6z', 'play-icon'));
     play.appendChild(document.createTextNode('PLAY'));

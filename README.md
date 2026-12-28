@@ -90,12 +90,13 @@
 | 02 | [GUILDWARD](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond2/index.html) | 21 だれと行く？ | 開発中 v0.8 | マウス | Claude Fable 5.2・Claude Opus 5.5・Codex |
 | 03 | [LUMEN REEL Beyond](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond3/index.html) | 04 LUMEN REEL | 開発中 v0.4.1 | タッチ・マウス・キーボード | Claude Opus 5.5 |
 | 04 | 万国布武 — 1582 —（まだ遊べません） | 30 天海の旗 | 制作中（設計段階） | マウス | Claude Fable 5.2・GPT-6.3 Astra・Claude Opus 5.5 |
-| 09 | [言葉の魔法使いフィン](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/) | 62 塔は六つ、影は七つ | 開発中 v0.1.0 | タッチ・マウス・キーボード | GPT-6.3 Astra・Claude Opus 5.6（原作） |
+| 09 | [言葉の魔法使いフィン](https://shioa2006-game.github.io/FINN_THE_WORD_MAGE/) | [62 塔は六つ、影は七つ](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/game62/index.html) | 開発中 v0.1.0 | タッチ・マウス・キーボード | GPT-6.3 Astra・Claude Opus 5.6（原作） |
 
 - **賽駆け 天下**：永禄三年、奥羽から九州までの85か国に59の大名家がひしめきます。賽の目を軍勢に配り、進軍させるか、城で徴兵・開墾・築城を命じるかを選びます。10年ごとの区切りを延長しながら、天下統一をめざします。人間が設計方針（`beyond1/DESIGN.md`）を書き、Claude が原型を改修しています。
 - **GUILDWARD**：丘の町カザミの冒険者ギルド「風見鶏」で、正式な冒険者になったばかりの少年斥候リコが、依頼板から依頼を選び、同行する仲間を二人選んで出かけます。原型「だれと行く？」を引き継ぎ、継続して開発していく作品です（v0.1 は作品名・主人公の設定を変えた基準版）。
 - **LUMEN REEL Beyond**：三つのレンズ窓を持つ灯台の光学装置を操り、リールの出目がそのまま光の通り道になる原型「LUMEN REEL」の Beyond 版です。v0.1 でスマートフォンの縦画面専用の配置、絵の刷新、日本語・英語への対応を行い、v0.2 で工房の部品の組み替えを無料にして、光学実験室での試し照射と、組み替えの前後の比較を加えました。v0.3 で五つの章・全 20 夜の物語にし、v0.4 で照射の前に鏡を回せるようにして、光学部品の個性を磨きました。
 - **万国布武 — 1582 —**：本能寺の変が起きなかった1582年、織田信長として日本をまとめ、海を渡って東アジア、さらにユーラシアの国々へ版図を広げる箱庭型歴史戦略シミュレーションです。原型「天海の旗」を引き継いで設計を進めている制作中の作品で、ギャラリーには仮登録しています（まだ遊べません）。
+- **言葉の魔法使いフィン**は、`game62` を原作とする魔法言語アドベンチャーRPGです。[ONE PROMPT WORLDS Beyond9](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond.html#beyond9) として、[独立リポジトリ](https://github.com/shioa2006-game/FINN_THE_WORD_MAGE)で開発を続けています。[更新履歴](https://github.com/shioa2006-game/FINN_THE_WORD_MAGE/blob/main/CHANGELOG.md)も独立先に移りました。
 
 遊び方は各フォルダの README（[beyond1](beyond1/README.md) / [beyond2](beyond2/README.md) / [beyond3](beyond3/README.md)）、更新履歴は CHANGELOG（[beyond1](beyond1/CHANGELOG.md) / [beyond2](beyond2/CHANGELOG.md) / [beyond3](beyond3/CHANGELOG.md)）にあります。
 
@@ -133,6 +134,7 @@ assets/
   thumbs/                   サムネイル（実際のゲーム画面、16:9）
 game/  game2/  game3/  game4/  game5/  game6/  game7/  game8/  game9/  game10/  game11/  game12/  game13/  game14/  game15/  game16/  game17/  game18/  game19/  game20/  game21/  game22/  game23/  game24/  game25/  game26/  game27/  game28/  game29/   WORLDS の各作品（それぞれ index.html から起動）
 beyond1/  beyond2/ …        BEYOND ONE PROMPT の各作品（原型をコピーして改修したもの）
+beyond9/                    『言葉の魔法使いフィン』の旧URLから独立先への転送・移転案内
 docs/                       複数の作品に共通する制作資料（案内は docs/README.md）
   prompts/Autonomous_Game_Design_Prompt.md                  現行の共通の基本指示書（モデルに依存しない版。25〜28 は Claude Opus 5.5、29 は GPT-6.3Astra）
   prompts/archive/Fable52_Autonomous_Game_Design_Prompt.md  制作に使った基本指示書（01〜08、Claude Fable 5.2）
@@ -196,6 +198,7 @@ WORLDS の原型（`gameN/`）は、1回の指示文で出力されたまま残�
 ```
 
 - 「BEYOND 01」の番号はフォルダ名の数字から付き、タブの作品数も自動で更新されます。
+- 独立して公開する場合は、作品番号とカードへのリンクを保つために `path` を `beyondN/index.html` のまま残し、`playUrl` に本編の公開URL、`changelog` に独立先の更新履歴を指定します。PLAY は本編を直接開き、旧URLには転送ページを置きます。
 - `status` が `'released'` の作品は「完成」、それ以外は「開発中」の欄に並びます。
 - `basedOn` に書いた原型のカードには、WORLDS 側で「改修中 BEYOND 01 →」の案内バッジが自動で付きます。
 - 改修を進めたら、`version` と `updatedDate` を更新します。
