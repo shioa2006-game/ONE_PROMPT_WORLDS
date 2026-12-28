@@ -1,0 +1,86 @@
+{
+  "version": "159.0.4402.78",
+  "tests": [
+    {
+      "id": "fin",
+      "actions": 15,
+      "tested": 1155,
+      "lock": 8.239745739047066e-07,
+      "worst": 0,
+      "checks": 0,
+      "drift": 10.145979620455206
+    },
+    {
+      "id": "lotta",
+      "actions": 14,
+      "tested": 1078,
+      "lock": 8.239745739047066e-07,
+      "worst": 0,
+      "checks": 0,
+      "drift": 12.573206285107018
+    },
+    {
+      "id": "nils",
+      "actions": 16,
+      "tested": 1232,
+      "lock": 8.239745739047066e-07,
+      "worst": 0,
+      "checks": 0,
+      "drift": 8.017536419451735
+    },
+    {
+      "id": "uncle",
+      "actions": 11,
+      "tested": 847,
+      "lock": 0,
+      "worst": 5.010658920515391e-08,
+      "checks": 671,
+      "drift": 24.467235971307858
+    },
+    {
+      "id": "borg",
+      "actions": 12,
+      "tested": 924,
+      "lock": 2.1655437876456924e-05,
+      "worst": 0,
+      "checks": 0,
+      "drift": 6.336738720529383
+    },
+    {
+      "id": "hegel",
+      "actions": 9,
+      "tested": 693,
+      "lock": 0,
+      "worst": 0,
+      "checks": 0,
+      "drift": 6.5736146395422175
+    },
+    {
+      "id": "shimi",
+      "actions": 9,
+      "tested": 693,
+      "lock": 0,
+      "worst": 0,
+      "checks": 1,
+      "drift": 0
+    },
+    {
+      "id": "shika",
+      "actions": 13,
+      "tested": 1001,
+      "lock": 0,
+      "worst": 0,
+      "checks": 0,
+      "drift": 12.522185836897673
+    },
+    {
+      "id": "yoroi",
+      "actions": 12,
+      "tested": 924,
+      "lock": 0,
+      "worst": 2.3608453147971886e-06,
+      "checks": 732,
+      "drift": 69.45191269528846
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>動作研究室｜言葉の魔法使いフィン · Phase 2.10</title>
+<link rel="icon" href="../character-art/crest.svg">
+<link rel="stylesheet" href="lab.css">
+</head><body>
+<header><div class="wrap">
+ <img src="../character-art/crest.svg" width="45" height="48" alt="">
+ <div><small>ONE PROMPT WORLDS　/　BEYOND 9</small><h1>言葉の魔法使いフィン <b>動作研究室</b></h1></div>
+ <span class="phase">Phase 2.10</span>
+ <a href="https://github.com/shioa2006-game/ONE_PROMPT_WORLDS/tree/main/beyond9/lab/character-motion-phase2-10" target="_blank" rel="noopener">検証資料 ↗</a>
+</div></header>
+<main class="wrap">
+ <nav aria-label="表示モード" id="tabs"></nav>
+ <div class="work">
+  <section class="viewer">
+   <div class="frame"><canvas id="stage" width="1600" height="900" aria-label="キャラクター動作の舞台"></canvas></div>
+   <div class="transport">
+    <div class="read"><b id="title"></b><span id="when"></span></div>
+    <div class="timeline"><div id="dots"></div><input type="range" id="time" min="0" max="22" step=".001" value="0" aria-label="再生位置"></div>
+    <div class="bar">
+     <button id="play" title="再生・一時停止（スペース）"></button>
+     <button id="reset" title="最初に戻る">↺</button>
+     <button id="prev" title="1コマ戻す（←）">❙◀</button><button id="next" title="1コマ進む（→）">▶❙</button>
+     <select id="speed" aria-label="再生速度"></select>
+     <label><input type="checkbox" id="loop">ループ</label>
+     <output id="fps"></output>
+    </div>
+   </div>
+   <div class="export"><button id="link">リンクをコピー</button><button id="png">PNG保存</button><button id="strip">連続8コマ</button><span id="msg" role="status"></span></div>
+  </section>
+  <aside><div id="panel"></div>
+    <div class="block"><h3>動きと画質</h3><div id="levels"></div>
+     <div class="row"><label>演技の強さ<select id="power"></select></label><label>描画品質<select id="lod"></select></label></div>
+    </div>
+    <div class="block"><div class="read"><h3>表示倍率 <span id="size"></span></h3><button class="mini" id="home">位置を戻す</button></div>
+     <input type="range" id="zoom" min=".45" max="4" step=".01" aria-label="表示倍率">
+     <div class="checks"><label><input type="checkbox" id="gear">装備</label><label><input type="checkbox" id="guides">支点・範囲</label><label><input type="checkbox" id="names">名前</label></div>
+     <p id="legend" hidden>水色は関節、緑は接地、金は道具や口元の接点。破線は静止画の目安です。</p>
+    </div>
+  </aside>
+ </div>
+ <footer>ドラッグで移動　／　ホイールで拡大　／　スペースで再生・停止　／　← → で前後のコマへ</footer>
+</main>
+<script src="../character-art/motion.js"></script>
+<script src="../../js/lexicon.js"></script>
+<script src="../../js/pen.js"></script>
+<script src="../../js/gear.js"></script>
+<script src="../../js/chars.js"></script>
+<script src="../../js/beasts.js"></script>
+<script src="../../js/props.js"></script>
+<script src="../../js/scenes/kit.js"></script>
+<script src="../../js/scenes/outdoor.js"></script>
+<script src="../../js/scenes/indoor.js"></script>
+<script src="../../js/magic.js"></script>
+<script src="../character-art/scenes.js"></script>
+<script src="../character-art-phase2/motion.js"></script>
+<script src="../character-art-phase2/uniform.js"></script>
+<script src="../character-art-phase2/arms.js"></script>
+<script src="../character-art-phase2/fin.js"></script>
+<script src="../character-art-phase2/lotta.js"></script>
+<script src="../character-art-phase2/nils.js"></script>
+<script src="../character-art-phase2/actor.js"></script>
+<script src="../character-art-phase2-5/cast.js"></script>
+<script src="../character-art-phase2-5/pupils.js"></script>
+<script src="../character-art-phase2-5/teachers.js"></script>
+<script src="../character-art-phase2-5/town.js"></script>
+<script src="../character-art-phase2-7/folio.js"></script>
+<script src="../character-art-phase2-7/school.js"></script>
+<script src="../character-art-phase2-7/family.js"></script>
+<script src="../character-art-phase2-7/town.js"></script>
+<script src="../character-art-phase2-7/keepers.js"></script>
+<script src="../creature-art-phase2-8/atlas.js"></script>
+<script src="../creature-art-phase2-8/libra.js"></script>
+<script src="../creature-art-phase2-8/guardians.js"></script>
+<script src="../creature-art-phase2-8/animals.js"></script>
+<script src="../creature-art-phase2-8/wild.js"></script>
+<script src="../creature-art-phase2-8/relics.js"></script>
+<script src="../creature-art-phase2-8/catalog.js"></script>
+<script src="motion.js"></script>
+<script src="students.js"></script>
+<script src="artisans.js"></script>
+<script src="heron.js"></script>
+<script src="fish.js"></script>
+<script src="deer.js"></script>
+<script src="armor.js"></script>
+<script src="plays.js"></script>
+<script src="stage.js"></script>
+<script src="gallery.js"></script>
+</body></html>
