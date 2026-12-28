@@ -1,0 +1,3 @@
+{"edge": "159.0.4402.78", "os": "Windows", "gpu": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)", "results": [
+{"w":1920,"h":1080,"version":"High","n":2,"task":"dialog","castType":"varied","cache":false,"frames":720,"firstMs":1006,"firstSubmitMs":100.6,"fps":59.505,"medianMs":16.7,"p95Ms":16.8,"maxMs":116.7,"over33":1,"over33Pct":0.139,"submitMs":1.598,"submitP95Ms":2,"heapMiB":5.589,"cacheMiB":8.583,"reuse":0,"slow":[[68,116.7,1.6]]}
+]}

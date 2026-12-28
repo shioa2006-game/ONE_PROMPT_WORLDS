@@ -36,13 +36,13 @@
  };
  function face(B,o,old){
    const {at,p,e,g,r,l,clip,q,fine}=B,m=o.mood;
-   const [open,up,angle,w,arc,gap,pink]=(old?sky:sew)[m]||(old?sky:sew).normal;
+   const [open,up,angle,w,arc,gap,pink]=C.faceValues(o,old?sky:sew,3,5);
    const iris=old?['#242337','#256288','#50b5c3','#b8f5df']:['#422332','#984421','#f2942e','#ffef75'];
-   const unique=m==='unique',smiling=m==='happy'||m==='laugh',see=m==='think'?-.58:o.look;
+   const unique=o.unique,smiling=m==='happy'||m==='laugh',see=m==='think'?-.58:o.look;
    const stroke=old?oldInk:skinInk;
    for(const s of mirror)at((old?34:33)*s+o.turn*3.6,0,[-s,old?.87:1],0,()=>{
-     const wink=!old&&s===1&&unique,worry=m==='worry'||m==='sad',glee=wink||smiling;
-     const op=wink?0:open*(1-o.blink),tilt=worry?2.3:m==='brave'||m==='angry'?-3:0;
+     const wink=!old&&s===1?unique:0,worry=m==='worry'||m==='sad',glee=wink||smiling;
+     const op=(1-wink)*open*(1-o.blink),tilt=worry?2.3:m==='brave'||m==='angry'?-3:0;
      const top=`M-19 ${tilt}C-13 ${-15+tilt} 9 -17 17 ${-tilt}`;
      const eye=top+'C13 16-13 19-19 0Z';
      e(-7,18,26,14,r(-7,18,22,'#ea6153'+Math.floor(137*pink).toString(16),'#f6634900'));
@@ -67,7 +67,9 @@
        if(q)l('M-17-12Q-5-22 10-15',old?'#803e38':'#ce7551',1);
      });
      else {
-       const arc=glee?-10:14;
+       // 閉じ切る直前にまぶたの弧を寝かせ、開き始めの細い目に接続する。
+       const bend=o.autoUnique?Math.max(0,1-op/.065):1;
+       const arc=2+((glee?-10:14)-2)*bend;
        p(`M-22 3Q-3 ${arc} 17 4Q-2 ${arc+8} -22 3Z`,ink,ink,1);
        if(glee)l('M-15 2l-5-4M-18 3l-5-2',ink,1.8);
      }
@@ -75,7 +77,7 @@
        l('M-23-3l-9-5M-22 1l-9 2M-19 7l-6 6M-12 13Q-4 19 6 15','#793431',1.4);
        if(q)l('M-11 15Q-3 21 5 17','#ffbc80',1.3);
      }
-     at(-1,(old?-29:-27)+up+(m==='think'?s*5:wink?3:0),1,angle,()=>{
+     at(-1,(old?-29:-27)+up+(m==='think'?s*5:wink*3),1,angle,()=>{
        if(old){
          p('M19 5Q8 3 0-2Q-7-6-16 0L-12-5L-26 1Q-14-9-9-8L-13-11Q-3-13 6-9Q17-8 19 5Z',g(0,-10,0,4,snow[3],snow[2],snow[1]),'#693945',1.4);
          if(fine)l('M-10-5Q0-11 11-4','#fffcdf',1.7);
@@ -97,6 +99,11 @@
          const lip=`M${-w} 3Q0 ${-h*.84} ${w} 3Q${w*.77} ${h*1.12} 0 ${h*.71}Q${-w*.79} ${h*.41} ${-w} 3Z`;
          p(lip,'#722931',stroke,1.65);
          if(m==='angry'&&q)clip(lip,()=>p(`M-20-12H20V3Q0-1-20 4Z`,bone));
+       }else if(!old&&o.autoUnique&&h>0&&h<=3){
+         // 糸を通した後、開口の上下を同じ笑みの曲線へ戻す。
+         const u=h/3, y=arc*1.84, a=y+(-3+arc*.5-y)*u;
+         const b=y*2/3*(1-u)+h*1.35*u, x=w*((1-u)/3+.7*u);
+         p(`M${-w} 0Q0 ${a} ${w} 0C${x} ${b} ${-x} ${b} ${-w} 0Z`,'#6b2426',stroke,1.95-.4*u);
        }else if(h<1.2)l(`M${-w} 0Q0 ${arc*1.84} ${w} 0`,stroke,1.95);
        else{
          const inner=`M${-w} 0Q0 ${-3+arc*.5} ${w} 0C${w*.7} ${h*1.35} ${-w*.7} ${h*1.35} ${-w} 0Z`;
@@ -341,6 +348,23 @@
  function tiltBody(B,o,base,fn){
    B.at(0,base,1,o.lean,()=>{B.c.translate(0,o.lift-base);fn();});
  }
+ // 糸を挟む二指。人差し指を糸の奥に、親指の腹だけを手前に置く。
+ function pinch(B,front){
+   const {p,g,l,q}=B;
+   const fill=g(-13,-25,6,23,'#ffe7c3','#ffd6ae','#de8a69');
+   if(!front){
+     p('M-17 20Q-24 8-23-11Q-22-21-15-30Q-10-38-1-39L7-38C15-36 15-28 6-27L-3-27Q-9-18-9-12L11-11Q25-6 21 14Q19 24 6 26L-9 26Z',fill,skinInk,2.2);
+     p('M-15-6Q-13-15-6-14L10-12Q18-8 20 0L18 14Q14 24 5 24L-4 21L-13 13',fill,skinInk,1.7);
+     l('M-8-5Q-4-6 5-4Q11-2 10 2M-7 4Q-1 3 7 6L9 10M-3 13Q2 12 6 16','#9d523d',1.4);
+     if(q)l('M-18-23Q-14-22-12-19M-6-34L-5-31','#cc7e58',1.08);
+   }else{
+     p('M-13 14Q-17 1-8-8L-2-14L0-24C1-33 11-33 12-24L12-15Q12-6 5 2L1 10',fill,skinInk,2);
+     if(q){
+       p('M3-24Q4-30 9-26L10-20Q7-18 3-20Z','#ffe4cb','#d1866e',1);
+       l('M0-11Q3-10 7-11','#cd7957',1.15);
+     }
+   }
+ }
  C.draw.tera=(c,o,pin)=>{
    const B=brush(c,o),{at,l,g}=B;
    const act=Math.max(o.special,o.cast),shy=o.mood==='sad'?1:0;
@@ -360,8 +384,12 @@
        }
        fist(B,false,'grip');
      });
+     const roll=-.55,tx=6,ty=-28;
      if(o.gear){
-       const x=bx-8,y=by-16,h=(ay+by)*.5+100-115*act;
+       at(bx,by,[-1,1],roll,()=>pinch(B,false));
+       // 手首と同じ反転・回転をかけて曲線と光粒の終点を指先へ結ぶ。
+       const x=bx-tx*cos(roll)-ty*sin(roll),y=by-tx*sin(roll)+ty*cos(roll);
+       const h=(ay+by)*.5+100-115*act;
        const thread=`M${ax+20} ${ay-18}C${ax+50} ${h} ${bx-79} ${h+8*o.sway} ${x} ${y}`;
        l(thread,'#184344',5);
        l(thread,g(ax,ay,bx,by,'#6ad8b9','#fff49d','#97fff8','#2db49a'),2.94);
@@ -375,8 +403,9 @@
          }c.restore();
        }
      }
-     at(bx,by,[-1,1],-.55,()=>{
-       fist(B,false,'pinch');pin('tip',0,-29);
+     at(bx,by,[-1,1],roll,()=>{
+       if(o.gear){pinch(B,true);pin('tip',tx,ty);}
+       else{fist(B,false,'pinch');pin('tip',0,-29);}
      });
    });
  };

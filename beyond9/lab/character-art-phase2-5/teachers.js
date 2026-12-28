@@ -38,7 +38,11 @@
     if(high&&!b)line(c,'M-14-1Q-7-6 4-4M5-4Q9-5 17 0','#ffe2a2',1.3);
    });
    if(z<.08){
-    p(c,glee?'M-19 4Q0-13 19 2L24 0Q20 6 15 4Q1-5-19 4Z':'M-19-1Q1 12 23-3Q15 12-3 9Q-11 6-19-1Z',lash,lash,1.4);
+    if(!b&&glee&&o.autoUnique){
+     // 噛み終えて目を開く間に、笑った目の弧を上まぶたの位置まで緩める。
+     const u=U.smooth(z/.08);
+     p(c,`M-19 4Q0 ${-13+14*u} 19 ${2+u}L24 ${2*u}Q20 6 15 4Q1 ${-5+10*u}-19 4Z`,lash,lash,1.4);
+    }else p(c,glee?'M-19 4Q0-13 19 2L24 0Q20 6 15 4Q1-5-19 4Z':'M-19-1Q1 12 23-3Q15 12-3 9Q-11 6-19-1Z',lash,lash,1.4);
     if(q)line(c,'M-12 8Q2 12 11 7','#b86558',1);
    }else{
     const r=b?18.8:17,C=Y-(b?15:14)*z, bot=Y+(b?12:11)*z;
@@ -70,7 +74,7 @@
   });
  }
  function expression(c,o,b,pin){
-  const m=(b?master:professor)[o.mood]||master.normal, q=o.lod;
+  const m=Cast.faceValues(o,b?master:professor,3,4), q=o.lod;
   pin('eyes',0,0);
   pair(c,s=>{
    const x=b?50:58;
@@ -79,28 +83,43 @@
   });
   eyes(c,o,b,m,-1);
   if(!b)eyes(c,o,b,m,1);
-  const joy=o.mood==='unique', round=o.mood==='wow'||o.mood==='worry';
-  const bend=m[3], gap=m[4]+o.talk*(b?9:12)*(m[4]>0?.47:1);
-  at(c,(b&&joy?5:0)+o.turn,b?37:46,[(round?.54:o.mood==='think'?.68:1)*(b?.86:1),1],b&&joy?-.14:0,()=>{
+  const joy=o.lips, round=o.mood==='wow'||o.mood==='worry';
+  const {bite=0,cheek=0}=o;
+  const bend=m[3], gap=Math.max(17*bite,m[4]+o.talk*(b?9:12)*(m[4]>0?.47:1)*(1-cheek));
+  at(c,(b?5*joy:0)+o.turn+3*cheek,b?37:46-2*cheek,[(round?.54:o.mood==='think'?.68:1)*(b?.86:1)-.24*cheek,1],b?-.14*joy:0,()=>{
+   let mouth;
+   if(!b&&(o.autoUnique||joy)){
+    // 同じ二本の曲線で、通常の笑み→一口→ほおばった口元をつなぐ。
+    const open=U.smooth(gap/9), j=joy*(1-open), rest=1-open-j;
+    const left=`${-18*rest-14*j-19*open} ${-bend*(.7*rest+open)-2*j}`;
+    const right=`${12*rest+15*j+19*open} ${-bend*(.28*rest+open)-3*j}`;
+    const corner=`${19-4*j} ${-bend*(1.17*rest+open)-3*j}`;
+    function curve(top){
+     const y=(6-3*cheek)*j+gap*open*(top?-.39:1);
+     const a=`${-10.5*rest-7*j-(top?11.5:16)*open} ${.35*bend*rest+y}`;
+     const mid=`${-3*rest-j-(top?2:0)*open} ${.455*bend*rest+y-4*j}`;
+     const z=`${4.5*rest+9*j+(top?7.5:14)*open} ${.56*bend*rest+y}`;
+     return top?`M${left}Q${a} ${mid}Q${z} ${right}L${corner}`:`L${right}Q${z} ${mid}Q${a} ${left}Z`;
+    }
+    mouth=curve(true)+(gap>.35?curve(false):'');
+   }
    if(gap>.35){
-    const d='M-19 '+(-bend)+'Q-4 '+(bend-gap*.78)+' 19 '+(-bend)+'Q14 '+gap+' 0 '+gap+'Q-16 '+gap+'-19 '+(-bend)+'Z';
+    const d=mouth||'M-19 '+(-bend)+'Q-4 '+(bend-gap*.78)+' 19 '+(-bend)+'Q14 '+gap+' 0 '+gap+'Q-16 '+gap+'-19 '+(-bend)+'Z';
     p(c,d,lg(c,0,-6,0,gap,'#411624','#a53636','#dc6353'),'#702d26',1.7);
     clip(c,d,()=>{
      e(c,1,gap,14,gap*.61,'#fc937d');
      if(bend>0||o.mood==='angry')p(c,'M-22-15H22L17 '+(-gap*.18)+'Q1 '+(-gap*.13+2)+'-17 '+(-gap*.18)+'Z','#fffce4');
     });
-   }else if(!b&&joy){
-    line(c,'M-14-2Q-7 6-1 2Q9 6 15-3','#9a4234',1.65);
-   }else line(c,'M-18 '+(-bend*.7)+'Q-3 '+(bend*1.4)+' 12 '+(-bend*.28)+'L19 '+(-bend*1.17),'#863B32',1.65);
+   }else line(c,mouth||'M-18 '+(-bend*.7)+'Q-3 '+(bend*1.4)+' 12 '+(-bend*.28)+'L19 '+(-bend*1.17),'#863B32',1.65);
    if(q)line(c,'M-4 '+(gap+6)+'q5 1 8-1','#db8b6f',1.35);
   });
   if(b){
    p(c,'M-1 10Q-1 16-4 18L1 21Q0 18 3 17Z','#ed9d7c');
    line(c,'M-2 16l.5 3','#ae5043',1.1);
   }else{
-   at(c,0,joy?-3:0,1,0,()=>{
+   at(c,0,-3*joy-2*cheek,1,0,()=>{
     pair(c,s=>{
-     at(c,0,0,1,-(o.talk*.04+m[3]*.015),()=>{
+     at(c,0,0,1,-(o.talk*.04+m[3]*.015+cheek*(s<0?.12:.06)),()=>{
       p(c,'M0 29Q6 19 15 24C30 33 36 25 41 20C46 31 36 39 24 41L29 42Q11 46 2 38L0 35Z',
        lg(c,12,23,14,44,'#934021','#e7a349','#efb863','#a45229'),'#74361c',1.45);
       if(q)line(c,'M5 31Q23 41 35 32 M12 28Q31 36 39 25','#ffd98a',1.48);
@@ -109,7 +128,10 @@
     p(c,'M-7 8Q-6 16-12 18C-19 33 11 34 14 20Q14 18 8 14',rg(c,-3,19,1,15,'#fff1cb','#ffa678','#c26a48'),'#ac5c40',1.55);
     e(c,-4,18,4.6,2,'#ffefd9');
    });
-   if(joy)pair(c,()=>line(c,'M47 27Q52 32 47 38','#bc6354',1.5));
+   if(joy)pair(c,s=>{
+    line(c,`M47 27Q${52+6*cheek} 32 47 ${38+5*cheek}`,P.a('#bc6354',joy),1.5);
+    if(cheek&&s<0)e(c,63,40,7,2.4,P.a('#fff6cd',.7*cheek),null,0,-.36);
+   });
   }
  }
  // 焼き目を思わせる蜂蜜色の癖毛。額の生え際の一房が話すたびに跳ねる。
@@ -196,7 +218,9 @@
   }else{
    p(c,'M-84-49Q-1-122 95-44L95 9L-87 5Z M-78-39Q-118-27-103 5Q-119 19-94 32Q-98 56-71 44Q-58 62-40 48L61 51Q97 51 89 33Q114 25 104 9Q118-24 93-44Z',lg(c,-65,-9,6,59,'#bd652c','#874125','#643022'),ink,2.2);
   }
-  const d=b?'M-75-43Q-64-99 0-94Q75-94 77-29L72 8Q69 35 47 49Q14 76 0 75Q-8 76-42 54Q-71 35-74 7Z':'M-86-20Q-82-91 0-93Q76-95 86-25L86 7Q100 35 68 58Q33 80-4 80Q-25 82-65 61Q-99 39-85 10Z';
+  const chew=o.cheek||0;
+  const d=b?'M-75-43Q-64-99 0-94Q75-94 77-29L72 8Q69 35 47 49Q14 76 0 75Q-8 76-42 54Q-71 35-74 7Z':
+    `M-86-20Q-82-91 0-93Q76-95 86-25L86 7Q${100+5*chew} 35 68 58Q33 80-4 ${80+3*(o.bite||0)-2*chew}Q-25 82 ${ -65-8*chew} 61Q${-99-13*chew} 39-85 10Z`;
   pair(c,()=>{
    at(c,b?71:82,4,1,0,()=>{
     p(c,'M-8 1Q5-24 18-15C35-1 11 33-6 21Z',flesh(c,6,0),skin,1.94);
@@ -449,20 +473,29 @@
  // 食事用のパン。手の内側を奥に、支える指を手前に置く。
  function bread(c,o){
   const q=o.lod;
-  p(c,'M-18-3L-27-38Q-26-55 1-46L19-8L13 9L-16 12Z',flesh(c,1,0),skin,2);
   at(c,6,-53,1.02,-.21+.14*o.special,()=>{
-   const shape='M-68 5C-65-28-28-42 12-38C48-38 77-17 67 7Q65 36 18 38Q-54 41-68 16Z';
+   // かじり跡は表面の切れ目ごと奥へ回り、手を下ろす間に見えなくなる。
+   const n=o.crust||0;
+   const dent=`Q${28-7*n} ${-36+12*n} 34 ${-34+9*n}Q${40-6*n} ${-33+15*n} 46 ${-30+11*n}Q${52-2*n} ${-27+10*n} 57 -23`;
+   const top=n?`Q18-38 23-37${dent}Q74-11 67 7`:'C48-38 77-17 67 7';
+   const shape=`M-68 5C-65-28-28-42 12-38${top}Q65 36 18 38Q-54 41-68 16Z`;
    p(c,shape,lg(c,1,-40,13,41,'#ffea90','#e89231','#ad4b22','#712a21'),trim,2.6);
    p(c,'M-63 13Q-25 39 66 8Q61 42-8 36Q-43 37-63 13Z','#ffcf69');
-   for(let j=-1;j<=1;j++)at(c,j*31,-36+6*j*j,1,-.1,()=>{
+   for(let j=-1;j<=1;j++)at(c,j*31,-36+6*j*j+(j===1?13*n:0),[1,1-(j===1?.48*n:0)],-.1,()=>{
     p(c,'M-11 4Q-2 7 7 26Q17 10 0 1Z','#a34c1c');
     p(c,'M-11 4Q-6 11 6 23Q7 9 0 1Z','#ffe392');
     if(q)line(c,'M-9 6L5 20','#fff4bb',2.2);
    });
    if(q)for(let j=0;j<22;j++)e(c,-55+(j*17)%110,-5+11*sin(j*12.3)-3*cos(j),j%2?1:1.6,1,'#ffd87c90');
+   if(n)clip(c,shape,()=>{
+    line(c,'M23-37'+dent,'#ffe59d',11*n);
+    line(c,'M23-37'+dent,trim,3.2);
+    if(q)for(let j=0;j<4;j++)e(c,27+j*8,-34+j*3+n*(j===0?8:10),1.25*n,n,'#cd7d37');
+   });
   });
-  p(c,'M-20 5Q-23-16-40-28Q-47-37-39-40Q-32-43-23-31Q-39-50-31-52Q-23-58-11-36Q-22-54-14-57Q-7-58 6-35Q3-54 10-56Q14-58 18-51L31-28Q33-16 14 6L-7 12L-16 10',flesh(c,0,-26),skin,2);
+  p(c,'M-16-7Q-23-16-40-28Q-47-37-39-40Q-32-43-23-31Q-39-50-31-52Q-23-58-11-36Q-22-54-14-57Q-7-58 6-35Q3-54 10-56Q14-58 18-51L31-28Q33-14 16 3L10 13Q8 17 3 14Q-9 5-16-7Z',flesh(c,0,-26),skin,2);
   line(c,'M-37-42L-22-24M-24-51L-8-27M-9-55L6-29','#ba6245',1.45);
+  if(q)line(c,'M-38-37l3 3M-32-49l4 4M-14-53l3 5M10-52l1 5','#fff0c8',2.65);
  }
  function finger(c,b,double){
   const col=b?lg(c,-5,-18,46,16,'#612b36','#96533e','#4b2130'):flesh(c,13,6),edge=b?ink:skin;
@@ -485,11 +518,13 @@
  }
  function pose(c,o,b,pin){
   const {cast,hit,joy,wow,think,special,breath,nod}=o;
-  const spring=sin(o.t*8)*joy, peak=sin(o.t*4.8)*special;
+  const spring=sin(o.t*8)*joy;
   const X=o.gear?special:0;
+  const pull=!b&&X?U.smooth((o.t-1.23)/.52)*X:0;
+  const peak=sin(o.t*4.8)*special+3*(o.cheek||0);
   // 手首は肩からではなく、道具を使う位置で決める。肘には回り込む余白を置く。
   const left=b?[ -96-28*special-33*think,-184+23*special,-93,409-194*special-153*think-28*wow+breath*2,389-60*special-27*think-21*wow]:
-   [-104+84*X-20*wow,-174+22*X,-113,408-143*X-34*joy-33*wow+3*peak,476-111*X+4*breath];
+   [-104+61*X-38*pull-20*wow,-174+22*X-9*pull,-113,408-133*X+65*pull-34*joy-33*wow+peak,476-111*X+54*pull+4*breath];
   const right=b?[163+80*cast-12*hit,138+27*cast,94,501-199*cast-27*joy-14*hit+2*breath,401-33*cast]:
    [189+65*cast-139*think+13*hit,181+2*cast-34*think,115,358-30*cast-99*think-59*joy+8*spring-36*wow+4*breath,465-44*cast-91*think-44*joy-11*wow];
   if(!b){
@@ -512,7 +547,7 @@
     // 掌の角度にかかわらず手首を袖の内側へ差し込む。重なりの奥を細く暗く。
     at(c,x,y,1,atan2(ex-x,y-ey),()=>{
      if(!b)e(c,0,-3,39,6,'#955942',trim,1.62);
-     p(c,'M-17-4Q-2-8 17-4L20 8L-18 12Z',b?'#642f36':lg(c,0,-4,0,9,'#d5916b','#ffd9b9'),b?ink:skin,1.76);
+     if(b||!l||!o.gear)p(c,'M-17-4Q-2-8 17-4L20 8L-18 12Z',b?'#642f36':lg(c,0,-4,0,9,'#d5916b','#ffd9b9'),b?ink:skin,1.76);
     });
     pin(l?'hand':'grip',x,y);
     pin(l?'elbow':'elbow2',ex,ey);
@@ -542,6 +577,19 @@
    }
   });
  }
- D.morten=(c,o,pin)=>pose(c,o,false,pin);
+ D.morten=(c,o,pin)=>{
+  // パンに顔を寄せている間、瞬きから細目に戻らずそのまま目を閉じる。
+  if(o.autoUnique&&!o.still)o.blink=Math.max(o.blink,U.wave(o.t,.8,.87,1.16,1.25));
+  if(o.gear&&o.special){
+   // 指を上げたまま一口だけ。発声や手動指定の表情を尊重する。
+   const {wave}=U, t=o.t;
+   o.crust=wave(t,1.14,1.255,2.85,3.58);
+   if(o.autoUnique||o.mood==='unique'){
+    o.bite=wave(t,.72,.95,1.09,1.225);
+    o.cheek=wave(t,1.24,1.49,1.62,1.83)+.86*wave(t,1.81,2,2.08,2.36);
+   }
+  }
+  pose(c,o,false,pin);
+ };
  D.brun=(c,o,pin)=>pose(c,o,true,pin);
 })(Cast.draw,HV.pen,Uniform);

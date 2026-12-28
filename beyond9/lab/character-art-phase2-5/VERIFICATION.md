@@ -1,4 +1,56 @@
-# 人物画研究室 Phase 2.5　検証記録
+# 人物画研究室 Phase 2.6　検証記録
+
+## 対象と根拠
+
+Windows、Edge 159.0.4402.78 ヘッドレス、Python 3.12.1、Playwright 1.55.0。基準の操作画面は1363×936、High、装備あり、正面、反転なし。Git の d777651 から旧デモと依存先を別の作業領域に展開。操作前の画面を撮影し、修正後には旧版・新版の描画関数を別々のブラウザフレームに読み、同じ条件で比較した。人物の描画元はどちらもコード。実行時の画像要求は研究室の紋章のみ。
+
+- **人間の評価**　2.5の人物への好評価と、ミレアの髪の量を上下左右から整えたいという意見。2.6の採用判断は未実施。
+- **Dots の視覚調査**　提供ZIPの SUMMARY、ASTRA_HANDOFF、CHARACTER_REVIEW、VISUAL_ISSUES、CHECK_MATRIX と該当する連続画を確認。報告とコードを照合した。[七件の修正とP25-006の扱い](PHASE_2_6_CHANGELOG.md)。2.6をDotsが確認した結果は含まない。
+- **制作側の目視**　6人の0〜4秒の0.1秒刻みの一覧、指の接触前後、3.30秒と3.40秒を挟む顔を確認。ミレアの口に歯の白が一瞬だけ出る箇所、モルテンの一口の直前に目を閉じ直す箇所、テレサの口が急に閉じる箇所を再調整。眼の高さを揃えたミレアの全身・上半身・顔、ロッタとのカラー・白黒・影絵、三人との集合、9人、会話の1組目1行目・2組目5行目・4組目4行目・6組目3行目、探索5背景の3・6・9人配置と授業・木剣・花の実演、決闘の最後を比較。[撮影画像](VISUAL_COMPARISON.md)と左右同期の動画4本を保存。動画は Edge で再生終了まで確認（1240×694、各約4秒）。画像は同寸法の組ごとに比較し、端末の表示寸法は別に検査した。
+- **静的確認**　操作盤の再現リンク追加時に既存の計測用変数名との衝突を発見。別の名前に変更後、起動・時刻・再生を再試験した。依存する本編、Phase 1、Phase 2.1に変更はない。対象デモへの変更以外はコミットしない。
+
+## ブラウザ自動試験
+
+| 試験 | 結果 |
+| --- | --- |
+| [check26.py](tools/check26.py) の人物 | 6人 × 10動作 × 11表情を1.75秒で660件。手動表情の指定、目・先端・足などの座標と描画面積を検査。合格 |
+| 固有動作 | 6人 × 41時点（0〜4秒）× 装備あり／なし × 反転2方向 × 3画質で2,952枚。支点の反転・品質誤差は最大3.56×10⁻¹⁴未満。3〜4秒の目と口の重みは0.01秒ごとに単調に戻り、終端で0。合格 |
+| 個人と舞台 | 6人の全身・上半身・顔18件、会話7組35行を各3時点、探索5背景 × 3人100%・6人115%・9人110%を描画。話者、聞き手、本文、人数、表示高を検査。合格 |
+| 実演と時刻 | 4演目の始終を0.10秒刻みで走査し、戻し操作も合わせ270回確認。決闘0、3.99、4、7.90、7.99、8秒の台詞・姿勢、各演目末尾10msの支点、終端からの再開、全7件の再現URLに合格 |
+| 実時間再生 | 6人同時の固有動作1周を通常と¼倍で確認。ローカル最終試験で4.00秒と16.03秒。決闘は7.75秒から両速度で次の周回へ進み、停止後も指定位置を保つ |
+| [check.py](tools/check.py) | 9人の表情198、装備18組、動作3,600。集合、絵の選択、拡大、透過PNG、装備、台詞送り、探索5背景5倍率、ドラッグ、4実演、計測台。8画面を1280×720、1366×768、1920×1080、2560×1440、844×390、390×844で確認。Storageメソッドの呼び出し、JS例外、読込エラーなし |
+| [Phase 2.1の基本試験](../character-art-phase2/tools/check.py)と[ポーズ試験](../character-art-phase2/tools/pose_check.py) | 原画遮断、動作2,880、発光216、手首と金槌、魔法書、歩行、表情復帰を含む810時点、装備4,560、接地4,338を確認。合格 |
+
+**三人の差分検査**　両版の同じ人物を276×334へ直接描き、3人 × 10動作 × 装備2条件 × 9時点を比較した。通常のEdgeでは一部の色成分に差があり、特にフィンが初めて文字を出すときは同じ旧版の再描画でも差が生じた。描画方式の違いを分けるため、Phase 2.1のポーズ試験と同じく Canvas 2D のアクセラレーションを無効にして毎回描画先を初期化。この条件では540件すべてRGBAが一致した。GPU経由の画素単位の一致は保証しない。
+
+## 再実行
+
+Python Playwright と Edge を利用。次はリポジトリ直下の PowerShell 用。作業領域を別に用意し、検証用メディアの再出力で保存済みの記録を上書きしない。公開先には `check.py` と `check26.py` に `--url https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/` を付ける。
+
+```powershell
+$lab = 'beyond9/lab/character-art-phase2-5'
+$work = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $work
+git archive --format=zip --output="$work/base.zip" d777651 beyond9/js beyond9/lab/character-art beyond9/lab/character-art-phase2 $lab
+Expand-Archive -LiteralPath "$work/base.zip" -DestinationPath "$work/base"
+$old = "$work/base/$lab"
+python -B "$lab/tools/check.py"
+python -B "$lab/tools/check26.py"
+python -B beyond9/lab/character-art-phase2/tools/check.py
+python -B beyond9/lab/character-art-phase2/tools/pose_check.py
+python -B "$lab/tools/capture26.py" --base $old --legacy
+python -B "$lab/tools/capture26.py" --base $old --out "$work/shots" --review --video
+python -B "$lab/tools/bench.py" --source $old --poses --out "$work/before.json"
+python -B "$lab/tools/bench.py" --poses --out "$work/after.json"
+python -B "$lab/tools/bench.py" --source $old --dialog-run --out "$work/before-talk.json"
+python -B "$lab/tools/bench.py" --dialog-run --out "$work/after-talk.json"
+```
+
+## 保留と限界
+
+[描画負荷](PERFORMANCE.md)は短時間のPC測定。会話の初周に一度の長いフレームがある。教室9人の黒板遮蔽（P25-006）は今回対象外。自動テストの合格は視覚的な自然さの保証ではない。全フレームを全条件で一枚ずつ目視したわけではない。スマートフォン実機、内蔵GPU、Safari、長時間負荷、第三者の再試験、本編の全台詞・割り込み動作は未検証。
+
+# 旧記録　人物画研究室 Phase 2.5　検証記録
 
 ## 環境と範囲
 

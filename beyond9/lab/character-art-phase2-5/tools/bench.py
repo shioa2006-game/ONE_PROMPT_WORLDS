@@ -10,8 +10,16 @@ root=Path(__file__).resolve().parents[1]
 parser=ArgumentParser()
 parser.add_argument('--part',choices=('actors','scenes','all'),default='all')
 parser.add_argument('--quick',action='store_true',help='1280×720、各12区間の予備試験')
-parser.add_argument('--out',type=Path,default=root/'docs'/'performance.json')
+parser.add_argument('--out',type=Path)
+parser.add_argument('--poses',action='store_true',help='2.6 の比較用に人数、固有、舞台の14条件だけを測る')
+parser.add_argument('--dialog-run',action='store_true',help='High の会話を4秒×3周、同じ描画先で測る')
+parser.add_argument('--source',type=Path,default=root,help='比較対象デモのディレクトリ')
 args=parser.parse_args()
+if args.poses or args.dialog_run:
+    if not args.out or args.quick or args.part!='all' or (args.poses and args.dialog_run):
+        parser.error('比較時は --poses または --dialog-run と、結果の保存先 --out を指定してください')
+if not args.out:
+    args.out=root/'docs'/'performance.json'
 
 # 入力はベンチ画面と同じ。時刻だけは区間数に合わせて1周期を走査する。
 test="""async s=>{
@@ -23,7 +31,9 @@ test="""async s=>{
  const c=cv.getContext('2d');
 
  const params=U.state({...s,names:false,still:false});
- const draw=t=>U.bench(c,{...params,t});
+ const draw=t=>task==='unique'
+    ? U.art(c,w,h,{...params,t,mode:'group',roster:U.groups.new,pose:'unique'})
+    : U.bench(c,{...params,t});
  const now=()=>performance.now();
  const round=x=>+x.toFixed(3);
  U.clearBench();A.clearBoards();
@@ -32,11 +42,13 @@ test="""async s=>{
  c.getImageData(0,0,1,1);
  const first=now()-start;
  for(let i=0;i<4;i++){await raf();draw((i+1)/60)}
- const dt=[],cpu=[];let prev=await raf(),elapsed=0;
+ const dt=[],cpu=[],slow=[];let prev=await raf(),elapsed=0;
  const initial=U.stats();
+ const period=frames===720?240:frames;
+ const duration=task==='duel'?8:task==='magic'?5:4;
  for(let j=0;j<frames;j++){
-   const t=now();draw((j+.5)*(task==='duel'?8:task==='magic'?5:4)/frames);cpu.push(now()-t);
-   const next=await raf();dt.push(next-prev);elapsed+=next-prev;prev=next;
+   const t=now();draw((j%period+.5)*duration/period);cpu.push(now()-t);
+   const next=await raf();dt.push(next-prev);if(next-prev>33.3)slow.push([j,round(next-prev),round(cpu[j])]);elapsed+=next-prev;prev=next;
  }
  dt.sort((a,b)=>a-b);cpu.sort((a,b)=>a-b);
  const q=(arr,p)=>round(arr[Math.ceil(p*frames)-1]);
@@ -49,7 +61,7 @@ test="""async s=>{
     submitMs:round(cpu.reduce((a,b)=>a+b,0)/frames),submitP95Ms:q(cpu,.95),
     heapMiB:mem?round(mem.usedJSHeapSize/1048576):null,
     cacheMiB:round((stats.bytes)/1048576),
-    reuse:stats.hits-initial.hits};
+    reuse:stats.hits-initial.hits,...(frames>240?{slow}:{})};
 }"""
 
 def run():
@@ -61,19 +73,27 @@ def run():
                    (9,'idle','previous',False),(6,'idle','previous',False)])
     scenes=[(6,'field','varied',False),(2,'dialog','varied',False),
             (2,'duel','varied',False),(5,'magic','varied',False)]
+    if args.poses:
+        dims=[(1920,1080)]
+        actors=[(n,'idle','varied',False) for n in (3,6,9)]+[(6,'unique','varied',False)]
+        scenes=scenes[:3]
+    if args.dialog_run:
+        dims=[(1920,1080)]
+        actors=[]
+        scenes=[(2,'dialog','varied',False)]
     errors=[]
     with sync_playwright() as pw:
         b=pw.chromium.launch(channel='msedge',args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--enable-precise-memory-info'])
         page=b.new_page()
         page.on('pageerror',lambda e:errors.append(str(e)))
         # 操作欄や自動再生との二重描画を避ける。依存は実際のページと同じ順に読み込む。
-        srcs=re.findall(r'<script[^>]* src="([^"]+)"', (root/'index.html').read_text('utf-8'))
+        srcs=re.findall(r'<script[^>]* src="([^"]+)"', (args.source/'index.html').read_text('utf-8'))
         page.set_content('<style>body{margin:0}canvas{display:block}</style><canvas></canvas>')
         for src in srcs:
             if src=='desk.js':continue
-            page.add_script_tag(path=str(root/src))
+            page.add_script_tag(path=str(args.source/src))
             if src=='bench.js':break
-        if 'bench.js' not in srcs:page.add_script_tag(path=str(root/'bench.js'))
+        if 'bench.js' not in srcs:page.add_script_tag(path=str(args.source/'bench.js'))
         assert not errors,errors
         gpu=page.evaluate("""()=>{
             const g=document.createElement('canvas').getContext('webgl');
@@ -91,7 +111,11 @@ def run():
             for w,h in dims[:1] if args.quick else dims:
                 page.set_viewport_size(dict(width=w,height=h))
                 frames=12 if args.quick else (60 if w==1920 else 24)
-                for lod in [2,1,0]:
+                lods=[2,1] if args.poses else [2,1,0]
+                if args.dialog_run:
+                    frames=720
+                    lods=[2]
+                for lod in lods:
                     for n,task,cast,cache in configs:
                         result=page.evaluate(test,dict(lod=lod,w=w,h=h,frames=frames,n=n,task=task,castType=cast,cache=cache))
                         info['results'].append(result)

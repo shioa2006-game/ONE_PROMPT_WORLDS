@@ -1,4 +1,4 @@
-"""人物画研究室 Phase 2.5 の回帰試験。python -B tools/check.py [--url 公開ページのURL]"""
+"""人物画研究室 Phase 2.6 の回帰試験。python -B tools/check.py [--url 公開ページのURL]"""
 from argparse import ArgumentParser
 from pathlib import Path
 from tempfile import TemporaryDirectory

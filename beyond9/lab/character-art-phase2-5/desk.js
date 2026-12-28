@@ -232,7 +232,7 @@ ${C.staged[s.task]?'舞台':({varied:'九人順',clone:'同一人物',previous:'
     paint();
     canvas.toBlob(blob=>{
       const url=URL.createObjectURL(blob),a=document.createElement('a');
-      a.href=url;a.download='Finn-25-'+s.mode+'-'+s.id+'.png';a.click();
+      a.href=url;a.download='Finn-26-'+s.mode+'-'+s.id+'.png';a.click();
       setTimeout(()=>URL.revokeObjectURL(url),4000);message('PNG 保存　'+canvas.width+' × '+canvas.height);
     });
   }
@@ -305,5 +305,16 @@ ${C.staged[s.task]?'舞台':({varied:'九人順',clone:'同一人物',previous:'
   window.lab={s,paint,change,render(data={}){
     playing=false;Object.assign(s,C.state(data));updated();paint();
   },get projection(){return projection;}};
-  updated();
+  // QA の再現条件。通常の起動と同じ操作盤で、ここから往復・低速再生できる。
+  const key=new URLSearchParams(location.search).get('issue');
+  const take=(id,t)=>({mode:'one',trim:'upper',pose:'unique',still:false,id,t});
+  const issueShots={
+    'P25-001':take('axel',1.56),'P25-002':take('morten',1.50),
+    'P25-003':take('mirea',2),'P25-004':{mode:'one',id:'mirea',trim:'face'},
+    'P25-005':take('tera',2),
+    'P25-007':{mode:'faces',roster:groups.new,pose:'unique',t:3.4,still:false},
+    'P25-008':{mode:'show',show:2,t:8,still:false}
+  };
+  if(Object.hasOwn(issueShots,key))window.lab.render(issueShots[key]);
+  else updated();
 })(Cast);

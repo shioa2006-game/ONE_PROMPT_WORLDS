@@ -1,4 +1,92 @@
-# 学院と町の九人　比較図版
+# Phase 2.6　同じ瞬間のしぐさを比べる
+
+[公開デモ](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/)　・　[指摘別の変更と残課題](PHASE_2_6_CHANGELOG.md)　・　[再撮影用コード](tools/capture26.py)
+
+修正前は d777651、修正後はこの版。両方のデモを Edge の別フレームで実行し、同じ時刻の Canvas を並べた。**紫の帯が修正前、青緑の帯が修正後。** 組み合わせごとに倍率、目の基準位置、画角、装備、背景、正面・反転なしの条件を統一した。人物比較は High で自動の表情、探索は Standard。動画は1周約4秒の無音 WebM で左が修正前。動画と図版は閲覧専用で、デモはこれらを読み込まない。
+
+## P25-004　目の位置を動かさず髪を整える
+
+![ミレアの顔。左は以前、右は現在](docs/phase26/mirea-face.jpg)
+
+頭の上と横の広がりが引き締まり、こめかみから頬までが見えやすくなった。髪飾りと編み髪の向きは残した。[上半身](docs/phase26/mirea-upper.jpg)・[全身](docs/phase26/mirea-full.jpg)・[1363×936の操作画面](docs/phase26/desk.jpg)
+
+![ロッタとミレア](docs/phase26/pair-color.jpg)
+
+[白黒](docs/phase26/pair-gray.jpg)と[影絵](docs/phase26/pair-shadow.jpg)では顔まわりの小さなカールと片編みが目印。ロッタのつばの端は顔比べの枠で切れるので、帽子を含めた身長や手足の比率は下の集合で見る。
+
+![五人の制服](docs/phase26/students.jpg)
+
+[フィンたち三人との集合](docs/phase26/friends.jpg)　・　[ロッタとの会話4/5](docs/phase26/talk-3.jpg)
+
+## P25-003　水面を追う　[動画](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/docs/phase26/mirea.webm)
+
+![瓶を持つミレアの時間変化](docs/phase26/mirea.jpg)
+
+目を瓶へ、少し遅れて顔を傾ける。読み終えたら手が下がる前に相手を見る。目盛りだけに注目すると小さいので、顎と右肩の間隔の変化も見てほしい。
+
+## P25-001　額から指を離す　[動画](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/docs/phase26/axel.webm)
+
+![額から離れたあとに一房が戻る](docs/phase26/axel.jpg)
+
+1秒で触れ、1.74秒で額が見え、2.30秒で手を離している。最後に得意げな笑みが残る。[会話1/5](docs/phase26/talk-0.jpg)では、片手を上げた瞬間だけよりも一連の動きの方がよく伝わる。
+
+## P25-002　講義の途中で一口　[動画](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/docs/phase26/morten.webm)
+
+![モルテンのパン、頬と人差し指](docs/phase26/morten.jpg)
+
+パンが離れた後の欠けと頬で一口を示す。[会話5/5](docs/phase26/talk-1.jpg)は短い台詞なので、口髭の動きを見るには低速が向く。
+
+## P25-005　糸と爪の重なり　[動画](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/docs/phase26/tera.webm)
+
+![親指の奥で糸を受ける](docs/phase26/tera.jpg)
+
+[構えて反転](docs/phase26/tera-cast.jpg)・[会話3/5](docs/phase26/talk-5.jpg)。指を丸めて、糸を二本の間で止めた。元の糸のたるみも残る。縮小したときの手掛かりは爪の形より糸の色と動きになる。
+
+## P25-007　余韻の長さを比べる
+
+[六人を同時に開く](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/?issue=P25-007)。上段では3.30秒から3.40秒に表情が戻る。下段では腕を戻しながら、瞼、眉、頬、口が違う速さで緩む。ミレアは途中で瞬きする。
+
+### アクセル
+
+![アクセルの3.10秒から3.90秒](docs/phase26/return-axel.jpg)
+
+### ミレア
+
+![ミレアの3.10秒から3.90秒](docs/phase26/return-mirea.jpg)
+
+### モルテン
+
+![モルテンの3.10秒から3.90秒](docs/phase26/return-morten.jpg)
+
+### ブリュン
+
+![ブリュンの3.10秒から3.90秒](docs/phase26/return-brun.jpg)
+
+### テレサ
+
+![テレサの3.10秒から3.90秒](docs/phase26/return-tera.jpg)
+
+### オルヴ
+
+![オルヴの3.10秒から3.90秒](docs/phase26/return-orve.jpg)
+
+## P25-008　決闘の最終フレーム
+
+![左7.99秒・右8.00秒。下段ではアクセルが話し続ける](docs/phase26/duel.jpg)
+
+[終端を開く](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/?issue=P25-008)。停止時の右列で二人の姿勢と話者を確認できる。再生を押すと次の周回へ移る。
+
+## 九人と探索
+
+[探索5か所と実演の配置を一覧で見る](docs/phase26/field-grid.jpg)。左から3人100%、6人115%、9人110%。教室、中庭、森、大図書館、町の順で、最下段は授業、木剣の実技、花の実演。奥の人物と床上の小物を見比べる。
+
+![九人集合](docs/phase26/lineup.jpg)
+
+![中庭6人、115%](docs/phase26/court.jpg)
+
+[森の3人・100%](docs/phase26/forest.jpg)と[教室9人・110%](docs/phase26/class.jpg)。6人では中央の探索対象と両側の人物を見渡せる。教室9人では黒板の一部が隠れる（P25-006、今回は維持）。
+
+# 旧記録　学院と町の九人　比較図版
 
 [動かして比べる](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/)　・　[人物の設定と意図](CHARACTER_DESIGN.md)　・　[撮影手順](tools/capture.py)
 

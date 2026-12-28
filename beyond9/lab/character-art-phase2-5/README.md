@@ -1,8 +1,16 @@
-# 言葉の魔法使いフィン　人物画研究室 Phase 2.5
+# 言葉の魔法使いフィン　人物画研究室 Phase 2.6
+
+**気になるしぐさから再生できます。** 下のリンクは絵が変化する時点で停止して開きます。時間を左端に戻してスペースを押すと、予備動作から見られます。接触は¼倍速、しぐさの意味や会話の間は1倍速がおすすめです。
+
+[前髪をかき上げる](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/?issue=P25-001)　・　[一口かじる](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/?issue=P25-002)　・　[瓶の水を読む](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/?issue=P25-003)　・　[ミレアの顔](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/?issue=P25-004)　・　[糸をつまむ](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/?issue=P25-005)　・　[六人の余韻](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/?issue=P25-007)　・　[決闘の最後](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/?issue=P25-008)
+
+[今回の修正記録](PHASE_2_6_CHANGELOG.md)　・　[同じ時刻の比較画像と動画](VISUAL_COMPARISON.md)　・　[動作と性能の再検証](VERIFICATION.md)
+
+表情「通常」で固有動作を選ぶと、その人の演技に合わせて表情も変化します。別の表情を選べばその指定を優先します。ミレアの造形は一種類です。今回の変更対象外の教室9人配置では、人物が黒板を一部覆います。
 
 [比較デモを開く](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-5/)　・　[画像から見る](VISUAL_COMPARISON.md)　・　[人物手帳](CHARACTER_DESIGN.md)
 
-![学院と町の九人](docs/lineup.jpg)
+![学院と町の九人](docs/phase26/lineup.jpg)
 
 **個人ごとの原画を用意せず、同じ学校と町に暮らしているように描けるか。** [Phase 2](../character-art-phase2/README.md) のフィン、ロッタ、ニルスに、同級生二人、教師二人、町の商人、老魔法使いを加えた。人物はすべてコード描画。三人と同じ制服のまま、前髪の癖、手が先に動く瞬間、目を伏せる速さまで比べられる。
 

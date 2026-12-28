@@ -73,7 +73,8 @@
       if(active)glow(c,x,320,394,'#ffd181',.18);
       c.save();c.beginPath();c.rect(0,0,1600,681);c.clip();
       if(!active)c.globalAlpha=.93;
-      C.actor(c,id,x,h+top,h,{...s,t:active?t:Math.max(0,t-.43),look:.82*sign,turn:.66*sign,mood,pose:active?(move||'talk'):reaction==='wow'?'wow':'nod',talk:active?talk:0,shadow:false});
+      C.actor(c,id,x,h+top,h,{...s,t:active?t:Math.max(0,t-.43),look:.82*sign,turn:.66*sign,mood,
+        scriptedGesture:active&&move==='unique'&&expression==='unique',pose:active?(move||'talk'):reaction==='wow'?'wow':'nod',talk:active?talk:0,shadow:false});
       c.restore();
     }
     bust(1-speaker);bust(speaker);
@@ -194,10 +195,11 @@
     const scene=duel||practice?'court':'class';
     Atelier.land(c,scene,t);
     const person=(id,x,y,h,pose='idle',mood='normal',time=t,flip=false,turn=.72)=>
-      C.actor(c,id,x,y,h*roster[id].scale,{...s,t:time%4,turn:flip?-turn:turn,look:flip?-turn:turn,flip,pose,mood});
+      C.actor(c,id,x,y,h*roster[id].scale,{...s,t:time<=4?time:time%4,turn:flip?-turn:turn,look:flip?-turn:turn,flip,pose,mood});
     let speaker,speech;
     if(duel){
-      const half=t>=4,u=t%4,hit=u>2.38;
+      // 停止中の終端は後半4秒目。次の周回への折り返しは再生時計が行う。
+      const half=t>=4,u=half?t-4:t,hit=u>2.38;
       const foe=person('axel',1260,618,401,half?(hit?'unique':'idle'):'cast',half&&hit?'unique':'brave',half&&hit?(u-2.38)*1.18:u,true,-.78);
       const fin=person('fin',319,618,392,half?'cast':hit?'hit':'idle',half?'brave':hit?'wow':'think',!half&&hit?(u-2.38)*1.78:u,true);
       bolt(c,half?fin.tip:foe.tip,half?1260:319,half?309:431,u,half?'ak':'ig');
