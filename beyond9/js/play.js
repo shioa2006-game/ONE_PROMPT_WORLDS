@@ -23,7 +23,18 @@
 
   // ---- しらべる ----
   const GATE = { ruf: () => 1, vita: () => HV.F('vitaOpen'), nil: () => HV.ph('dusk') || HV.F('nil'), ami: () => HV.at('lounge'), vel: () => HV.at('town'), sana: () => 0, tor: () => HV.at('gorge'), non: () => 0 }; Y.readable = w => (GATE[w] ? !!GATE[w]() : HV.at('class1'));
-  Y.see = (e, w) => { const s = HV.S.sight[w] || (HV.S.sight[w] = []), k = e.d.person ? e.id : e.kind; if (!s.includes(k)) { s.push(k); return true; } return false; };
+  const rememberClue = (w, k) => {
+    const s = HV.S.sight[w] || (HV.S.sight[w] = []);
+    if (s.includes(k)) return false;
+    s.push(k);
+    return true;
+  };
+  Y.see = (e, w) => rememberClue(w, e.d.person ? e.id : e.kind);
+  // 群れを直接さわらずに通ると、光の字を調べられるものが二種類しか残らない。
+  // 森で見たネムレズダケを一度だけ数える。よみときはプレイヤーに任せる。
+  const recallDake = () => {
+    if (HV.F('g_dake') && !HV.knows('lumi')) rememberClue('lumi', 'dake');
+  };
   // すがたが 変わったあとの 説明（札の文と 見た目が 食いちがわないように）
   const lit = e => e.s.fire || e.s.light, NOW = {
     flowerbed: [e => !e.s.wet && !e.s.flower && !e.s.burnt, '入学を いわう花……なのだが、水が たりなくて、しおれている。'],
@@ -110,12 +121,16 @@
   const safeCalm = e => { try { return e.d.calm({ s: e.s, size: e.size, size0: e.size0, m: e.m || {}, hp: 99, max: 99, t: {} }, {}); } catch (x) { return false; } };
   Y.calm = async (e, name) => { e.calmed = 1; e.mood = 'calm'; HV.magic.accent('calm', G.body(e)); X.burst('spark', e.x, G.body(e).cy, 14, { col: ['#ffcf8a', '#ff9ab4', '#fff'], v: 180, r: 11 }); se('pal'); if (name) U.log((e.d.calmText || '{n}は おとなしくなった。').replace('{n}', name)); HV.S.calms++; const b = HV.S.beasts[e.kind] || (HV.S.beasts[e.kind] = { w: 0, c: 0 }); b.c++; HV.gain(Math.round(e.d.exp * 1.3), 1); HV.S.coin += e.d.coin || 0; await HV.wait(name ? 900 : 60); };
   // 群れが かたづいたら、旗を立てる
-  Y.settle = async g => { if (!g || HV.S.f['g_' + g] || W.ents.some(e => e.grp === g && isFoe(e))) return; HV.setF('g_' + g); await HV.wait(300); W.ents.filter(e => e.grp === g).forEach(e => { if (e.kind !== 'shika' && e.kind !== 'libra') { e.gone = 'calm'; e.fade = 1; } }); await HV.story.check('settle'); };
+  const clearGroup = g => {
+    HV.setF('g_' + g);
+    if (g === 'dake') recallDake();
+  };
+  Y.settle = async g => { if (!g || HV.S.f['g_' + g] || W.ents.some(e => e.grp === g && isFoe(e))) return; clearGroup(g); await HV.wait(300); W.ents.filter(e => e.grp === g).forEach(e => { if (e.kind !== 'shika' && e.kind !== 'libra') { e.gone = 'calm'; e.fade = 1; } }); await HV.story.check('settle'); };
   // 旗の 立てわすれを なくす：みな おだやかになった群れは、たとえ 同じ呪文から 別の戦いが はじまっても、かたづいたことにする
   Y.chief = () => { const l = W.ents.some(e => e.kind === 'yoroi' && e.calmed) ? W.ents.filter(e => e.grp === 'yoroi' && isFoe(e)) : []; l.forEach(e => { e.calmed = 1; }); return l.length; };
-  Y.tidy = () => { if (W.fighting) return; Y.chief(); [...new Set(W.ents.filter(e => e.grp && e.calmed).map(e => e.grp))].forEach(g => { if (HV.S.f['g_' + g] || W.ents.some(e => e.grp === g && isFoe(e))) return; HV.setF('g_' + g); W.ents.filter(e => e.grp === g && e.kind !== 'shika' && e.kind !== 'libra').forEach(e => { e.gone = 'calm'; e.fade = 1; }); }); };
+  Y.tidy = () => { if (W.fighting) return; Y.chief(); [...new Set(W.ents.filter(e => e.grp && e.calmed).map(e => e.grp))].forEach(g => { if (HV.S.f['g_' + g] || W.ents.some(e => e.grp === g && isFoe(e))) return; clearGroup(g); W.ents.filter(e => e.grp === g && e.kind !== 'shika' && e.kind !== 'libra').forEach(e => { e.gone = 'calm'; e.fade = 1; }); }); };
   Y.regain = async (e, w) => { const S = HV.S; S.white[e.id] = w; G.flash = .35; await HV.wait(500); const n = Object.keys(S.white).length; HV.gain(10, 1); U.toast(`<b>${U.esc(e.name)}</b>に「${WD[w].kana}」が もどった<br>もどした言葉 ${n}`, 'gold'); await HV.wait(700); };
-  Y.battle = async (grp, first) => { const E = W.ents.filter(e => e.grp === grp && isFoe(e)); if (!E.length) return 'win'; const cfg = Object.assign({ foes: E.map(e => e.kind), carry: E.map(e => ({ s: Object.assign({}, e.s), size: e.size - e.size0, dmg: first && Object.keys(e.s).some(k => ['fire', 'wet', 'hurt', 'ice', 'shock', 'cold'].includes(k) && e.s[k]) ? 4 : 0 })) }, HV.story.fightCfg(grp)); const r = await HV.fight.start(cfg); if (r === 'win') { HV.setF('g_' + grp); W.ents.filter(e => e.grp === grp).forEach(e => { e.gone = 'ko'; }); await HV.story.check('settle'); } return r; };
+  Y.battle = async (grp, first) => { const E = W.ents.filter(e => e.grp === grp && isFoe(e)); if (!E.length) return 'win'; const cfg = Object.assign({ foes: E.map(e => e.kind), carry: E.map(e => ({ s: Object.assign({}, e.s), size: e.size - e.size0, dmg: first && Object.keys(e.s).some(k => ['fire', 'wet', 'hurt', 'ice', 'shock', 'cold'].includes(k) && e.s[k]) ? 4 : 0 })) }, HV.story.fightCfg(grp)); const r = await HV.fight.start(cfg); if (r === 'win') { clearGroup(grp); W.ents.filter(e => e.grp === grp).forEach(e => { e.gone = 'ko'; }); await HV.story.check('settle'); } return r; };
 
   // ---- 右の ならび ----
   Y.side = k => {
@@ -131,6 +146,7 @@
 
   // ---- 場所をかえる ----
   Y.enter = async (place, o) => {
+    if (o && o.fresh) recallDake(); // 「つづきから」で修正前の記録も補う
     o = o || {}; await HV.hold(async () => { U.closeCard(); if (!o.quick) await U.fade(1, 380); if (W.place && !o.fresh) W.stow(); U.hush(); HV.S.place = place; Y.undo = []; W.build(place); U.clearSpell(); Q.marks = []; Y.hud(); HV.sides.dress(); HV.story.dress(); Y.hud(); HV.audio.play(o.bgm || HV.story.bgm() || W.scene.bgm); if (!o.dark) await U.fade(0, 420); HV.S.seen = HV.S.seen || {}; if (!HV.S.seen[place]) { HV.S.seen[place] = 1; if (!o.noTitle) U.toast(`<b>${W.scene.name}</b>`); } }); HV.save(); if (!o.noStory) await HV.story.enter(place);
   };
   Y.hud = () => { const w = HV.$('#where'); w.children[0].textContent = W.scene ? W.scene.name : ''; w.children[1].textContent = HV.story.goal(); const lg = HV.story.goal(); if (Y._g !== lg) { Y._g = lg; w.animate && w.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(1)' }], 400); } };
