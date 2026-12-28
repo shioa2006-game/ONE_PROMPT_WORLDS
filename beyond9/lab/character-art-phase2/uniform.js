@@ -43,21 +43,62 @@
   p(c,'M-40-1Q-32 6-9 8L-16 49Q-30 48-40 44M-5 8Q18 8 39-1M-5 8L1 49Q31 50 41 43',null,'#da8a51',3.4);
   if(q){p(c,'M-35 22L-11 12L-17 44L-20 30ZM36 9L26 19L39 40L35 22Z','#391b1d4d');p(c,'M-3 11L3 48Q22 49 35 45M-36 3L-16 8',null,'#ffbb7d93',1.1);}
  }
- function legs(c,o){
+ // 4秒で6歩。足跡を先に舞台側で決め、支持中は腰の移動を差し引く。
+ // 前フレームを参照しないので逆再生・時刻指定でも同じ床を踏める。
+ const marks=[15,53,33,-15,-53,-33];
+ function walkCycle(o,arms){
+  const count=marks.length*o.u, n=Math.floor(count), f=count-n;
+  const support=n%2?-1:1, t=U.clamp((f-.045)/.91);
+  // 支える側へ腰を寄せ、両足が地面を踏む瞬間に少し沈む。
+  o.dx+=12*o.gait;
+  o.dy=2-8*o.gait*o.gait;
+  const mark=k=>marks[(k+marks.length)%marks.length];
+  const stride=s=>{
+   const fixed=s===support;
+   const x=fixed?mark(n):mark(n-1)+(mark(n+1)-mark(n-1))*U.smooth(t);
+   const planted=fixed||t===0||t===1;
+   const lift=planted?0:Math.sin(Math.PI*t)*U.wave(t,0,.085,.915,1);
+   const offset=s*(x-o.dx)-5*lift;
+   return {s,planted,lift,offset,
+    ax:(o.d.skirt?81:65)+o.turn*s*6+offset,
+    ay:850-o.dy-59*lift,
+    pitch:.16*lift*Math.cos(Math.PI*t)};
+  };
+  o.strides=[stride(-1),stride(1)];
+  // 上がる脚の反対の前腕を前へ振り、杖と槌には短い遅れをつける。
+  // 開いた本の両手は本を支えたままにする。
+  if(arms&&!arms.book)for(const a of arms){
+   const reach=a.s*o.gait*o.d.k, up=Math.max(0,reach);
+   a.ex+=4*reach;
+   a.ey-=4*up;
+   a.x-=9*reach;
+   a.y-=10*up;
+   a.roll+=.075*reach;
+   if(a.hand==='hammer'||a.hand==='staff')a.angle+=.095*Math.sin(Math.PI*count-.27);
+  }
+ }
+ function legs(c,o,contact){
   const {d,lod:q,gait:g,back}=o, girl=d.skirt;
   if(girl)p(c,'M-52 464H49L63 556H-64Z','#21182b');
   if(!girl)p(c,'M-64 486L64 486L68 578H-73Z',lg(c,0,493,0,578,'#271b29','#443746'),black,2);
   for(const s of [-1,1]){
-   const step=s*g, lift=Math.max(0,-step), ax=(girl?81:65)-g*6+o.turn*s*6;
-   const ay=850-lift*50+step*6+back*(s>0?9:-8);
+   const foot=o.strides?.[s<0?0:1];
+   const step=s*g, lift=foot?foot.lift:Math.max(0,-step);
+   const ax=foot?foot.ax:(girl?81:65)-g*6+o.turn*s*6;
+   const ay=foot?foot.ay:850-lift*50+step*6+back*(s>0?9:-8);
+   const drawBoot=()=>{
+    shoe(c,o);
+    if(foot&&contact)contact(s<0?'rightSole':'leftSole',20,154,foot.planted);
+   };
    at(c,0,0,[s,1],0,()=>{
-    const knee=(girl?65:53)+step*13,ky=(girl?743:721)-lift*25+step*17;
+    const knee=(girl?65:53)+(foot ? .57*foot.offset+4*step : step*13);
+    const ky=(girl?743:721)+(foot?-31*lift-o.dy*.5:-lift*25+step*17);
     const fill=lg(c,2,539,92,795,...(girl?['#291d2b','#3e303d','#4a3c49']:['#352839','#4b3d4b','#3e3342']));
     const d='M0 549L'+(girl?74:79)+' 545 Q84 626 '+(knee+30)+' '+(ky-23)+' l4 18 -4 19 Q'+(ax+36)+' '+(ay-70)+' '+(ax+27)+' '+(ay-19)+' L'+(ax+30)+' '+(ay+1)+' Q'+ax+' '+(ay+14)+' '+(ax-30)+' '+(ay+2)+' L'+(ax-27)+' '+(ay-15)+' Q'+(ax-42)+' '+(ay-79)+' '+(knee-26)+' '+(ky+28)+' L'+(knee-32)+' '+(ky+10)+' l3 -15 L0 582Z';
     if(girl){
      const pathLeg=`M25 693L91 685Q92 713 ${knee+22} ${ky-8}Q${ax+26} ${ay-62} ${ax+23} ${ay+1}Q${ax} ${ay+11} ${ax-22} ${ay+1}Q${ax-40} ${ay-74} ${knee-22} ${ky}L23 707Z`;
      p(c,pathLeg,lg(c,60,710,91,851,'#2b1d2a','#473747','#3c2c38'),black,2.2);
-     at(c,ax,ay,[.94,1],.12*lift,()=>shoe(c,o));
+     at(c,ax,ay,[.94,1],foot?foot.pitch:.12*lift,drawBoot);
      p(c,'M'+(ax-23)+' '+(ay-13)+' l2 15 q24 8 43 0 l-1 -15','#3f303e',black,1.9);
      return;
     }
@@ -70,7 +111,7 @@
      if(q)p(c,'M21 573Q25 675 46 710L22 694L24 790L41 856L16 866L-5 625Z','#7d647024');
     }
     c.restore();
-    at(c,ax,ay,1,.12*lift,()=>shoe(c,o));
+    at(c,ax,ay,1,foot?foot.pitch:.12*lift,drawBoot);
     p(c,'M'+(ax-29)+' '+(ay-19)+' l1 20 q24 10 56 0 l-1 -19',fill,black,2);
     if(q)p(c,'M'+(ax+4)+' '+(ay-39)+' l2 45 m-35 -22 l20 8 -18 -19',null,'#281c28',1.5);
    });
@@ -156,5 +197,5 @@
   });
   at(c,2,318,1,0,()=>clasp(c,q));c.restore();
  }
- Object.assign(U,{legs,torso,cape,lining,stud,gold});
+ Object.assign(U,{walkCycle,legs,torso,cape,lining,stud,gold});
 })(Uniform,HV.pen);

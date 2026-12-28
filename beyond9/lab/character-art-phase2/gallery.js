@@ -18,7 +18,35 @@
   $('loop').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 11V8a2 2 0 0 1 2-2h15l-3-3m3 3-3 3m4 4v3a2 2 0 0 1-2 2H4l3 3m-3-3 3-3"/></svg>';
   const tabs={trio:'全身',solo:'個別',face:'顔',sheet:'表情',field:'探索',dialog:'会話',magic:'魔法',battle:'戦闘',bench:'計測'};
   const titles=['学院の三人','一人ずつ見比べる','瞳と髪の造形','十八の表情','探索の風景','交わす言葉','言葉の軌跡','仲間との戦い','描画性能'];
-  const versions={R:'提供原画',A:'本編 v0.1.0',B:'Phase 1 全身',C:'Phase 1 低頭身',D:'Phase 2 共通制服'};
+  const versions={R:'提供原画',A:'本編 v0.1.0',B:'Phase 1 全身',C:'Phase 1 低頭身',D:'Phase 2.1 共通制服'};
+  // Dotsの再現条件。時刻を止めた左右比較から、そのまま同時再生できる。
+  const cues={
+    '001':['solo',1,'study',2,'腰に手'],
+    '002':['solo',2,'watch',1.4,'読む'],
+    '003':['solo',1,'ready',2,'担ぐ'],
+    '004':['trio',0,'walk',.25,'歩く'],
+    '005':['trio',1,'down',3.5,'うつむく']
+  };
+  function cue(id){
+    const [mode,i,pose,t]=cues[id];
+    const {speed}=s;
+    Object.assign(s,structuredClone(init),{id:i,mode,pose,t,still:false,layout:'fix',speed});
+    playing=false;last=0;update();
+    if($('folio').getBoundingClientRect().top<0)window.scrollTo(0,0);
+  }
+  const stops={
+    hip:[.6,.8,2,3.1,3.4],
+    book:[.8,1.1,1.2,1.4,2,2.5,3.2,3.5],
+    walk:[0,.25,.5,.75,1,1.25,1.5,3.99,4],
+    down:[3.3,3.4,3.5,3.6,3.7,3.8,3.9]
+  };
+  function times(){
+    const key=s.pose==='study'?'hip':s.pose==='ready'&&s.id===1?'hip':
+      ['watch','cast','ready'].includes(s.pose)?'book':s.pose;
+    if(!stops[key])return '';
+    return '<span class="stops" role="group" aria-label="秒数を選んで停止">'+stops[key]
+      .map(t=>btn('seek',t,t.toFixed(2)+' s')).join('')+'</span>';
+  }
   const quality=['Light','Standard','High'],places={court:'学院の中庭',forest:'シダルの森',class:'ウル語教室',library:'大図書館',town:'町'};
   const bg={paper:'生成り',white:'白',dark:'夜色',alpha:'透過',...places};
   const gears=keys=>Object.fromEntries(keys.map(k=>[k,HV.gear.EQ[k].name]));
@@ -53,6 +81,11 @@
     $('modes').innerHTML=Object.entries(layout).map(([k,v])=>btn('layout',k,icon(k==='lod'?'grid':k)+v,s.layout)).join('');
     let h='';
     if(art&&m!=='trio')h+=group('人物','<div class="choices people">'+U.names.map((n,j)=>btn('id',j,n,s.id)).join('')+'</div>');
+    if((art&&!sheet&&!eq())||m==='field'){
+      const on=s.layout==='fix';
+      h+='<div class="fixes">'+btn('layout',on?'single':'fix',on?'修正前後を閉じる':'修正前後を比べる',on?'single':'')+
+        '<span>'+Object.entries(cues).map(([k,[mode,i,pose,t,name]])=>btn('qa',k,`${k}　${name}`,on&&s.pose===pose&&(s.mode==='trio'||s.mode==='field'||s.id===i)?k:'')).join('')+'</span>'+(on?times():'')+'</div>';
+    }
     if(s.layout==='split')h+=row(sel('left','比較元',selectVersions()),sel('v','比較先',selectVersions()));
     if(!eq()&&!sheet&&s.layout==='single'){
       if(art)h+=group('描画バージョン','<div class="choices version">'+['D','R','A','B','C'].map(v=>btn('v',v,`<b>${v==='R'?'◇':v}</b>${versions[v]}`,s.v)).join('')+'</div>');
@@ -92,9 +125,9 @@
     }
     $('controls').innerHTML=h;
     $('stat').hidden=!bench;
-    $('notes').textContent=({field:'人物の位置と倍率を変えて、小物に触れてみてください。',dialog:'画面を押すか Enter で次の台詞に進みます。',magic:'時間を動かして、杖先から届く光を追えます。',battle:'4秒に圧縮した戦闘演出の見本です。',bench:'計測中はタブを開いたままにしてください。画面の数値は直近のフレーム間隔です。',sheet:'顔を押すと拡大します。'})[m]||'R と D で原画と制服版を切り替え。ドラッグで移動、ホイールで拡大。H で操作欄を隠します。';
+    $('notes').textContent=s.layout==='fix'?'修正前と修正後を同時再生。時間つまみで両方を止めて、同じ位置を拡大できます。':({field:'人物の位置と倍率を変えて、小物に触れてみてください。',dialog:'画面を押すか Enter で次の台詞に進みます。',magic:'時間を動かして、杖先から届く光を追えます。',battle:'4秒に圧縮した戦闘演出の見本です。',bench:'計測中はタブを開いたままにしてください。画面の数値は直近のフレーム間隔です。',sheet:'顔を押すと拡大します。'})[m]||'R と D で原画と制服版を切り替え。ドラッグで移動、ホイールで拡大。H で操作欄を隠します。';
   }
-  const list=()=>s.layout==='grid'?['A','B','C','D'].map(v=>({v,lod:s.lod})):s.layout==='lod'?[2,1,0].map(lod=>({v:'D',lod})):(s.layout==='split'?[s.left,s.v]:[s.v]).map(v=>({v,lod:s.lod}));
+  const list=()=>s.layout==='fix'?['P','D'].map(v=>({v,lod:s.lod})):s.layout==='grid'?['A','B','C','D'].map(v=>({v,lod:s.lod})):s.layout==='lod'?[2,1,0].map(lod=>({v:'D',lod})):(s.layout==='split'?[s.left,s.v]:[s.v]).map(v=>({v,lod:s.lod}));
   function sync(){
     const frozen=s.mode==='sheet'||list().every(k=>k.v==='R');
     for(const key of ['play','rewind','time','loop','rate'])$(key).disabled=frozen;
@@ -106,12 +139,13 @@
   }
   function update(){
     controls();sync();const host=$('panes');
-    host.className=s.layout+(['solo','face'].includes(s.mode)?' portrait':'');
+    host.className=(s.layout==='fix'?'split':s.layout)+(['solo','face'].includes(s.mode)?' portrait':'');
     host.replaceChildren();
     panels=list().map(({v,lod})=>{
       const d=document.createElement('div');
       d.className='pane '+(game()||s.mode==='bench'?'game':s.mode);d.dataset.bg=v==='R'?'paper':s.bg;
-      d.innerHTML=`<canvas aria-label="${versions[v]}"></canvas><div class="badge"><b>${v==='R'?'◇':v}</b> ${versions[v]}${v==='D'?'　'+quality[lod]:''}</div>`;
+      const label=s.layout==='fix'?(v==='P'?'修正前　2':'修正後　2.1'):versions[v];
+      d.innerHTML=`<canvas aria-label="${label}"></canvas><div class="badge"><b>${v==='R'?'◇':v==='P'?'D':v}</b> ${label}${v==='D'||v==='P'?'　'+quality[lod]:''}</div>`;
       host.appendChild(d);const el=d.firstChild;
       return {el,v,lod,c:el.getContext('2d')};
     });
@@ -124,7 +158,7 @@
   }
   // 原画と D は原寸の同じカメラ。A〜C はモデルごとに余白を取る。
   const pastFace={A:[[0,650,685],[0,650,685],[0,650,685]],B:[[23,889,211],[0,816,211],[-35,899,211]],C:[[15,764,435],[-26,650,435],[-7,782,435]]};
-  function portrait(c,w,h,v,lod){
+  function portrait(c,w,h,v,lod,model){
     const trio=s.mode==='trio',face=s.mode==='face',i=s.id,d=U.bodies[i],raw=v==='R',now=raw||v==='D';
     const action=!['idle','talk','nod','tilt','down'].includes(s.pose);
     const [cx,cy,span]=now?[d.x, d.eye-32,300]:pastFace[v][i];
@@ -151,7 +185,7 @@
         // 描かれたシルエットの頂点（帽子・跳ね毛を含む）から靴底までを揃える。
         const rel={A:[1.006,.960,.960],B:[.990,.980,.988],C:[.986,.912,.990],D:[.992,.986,.984]};
         const z=compareHeight?980/(rel[v][j]||1):1000;
-        U.actor(c,j,v,{...s,lod},x,now?1004:0,z,s.flip);
+        model.actor(c,j,v,{...s,lod},x,now?1004:0,z,s.flip);
       }
     }
     c.restore();
@@ -170,20 +204,22 @@
     });
   }
   function renderPane(c,w,h,v,lod){
+    const before=v==='P';
+    if(before)v='D';
     c.save();c.clearRect(0,0,w,h);
     if(game()){
       const k=Math.min(w/1600,h/900)*s.zoom;
       c.fillStyle='#151726';c.fillRect(0,0,w,h);
       c.translate(w*(.5+s.dx),h*(.5+s.dy));c.scale(k,k);c.translate(-800,-450);
       c.beginPath();c.rect(0,0,1600,900);c.clip();
-      U.stage(c,v,{...s,lod});
+      U.stage(c,v,{...s,lod,before});
     }else{
       if(v==='R'||s.bg==='paper'){c.fillStyle='#fefaf6';c.fillRect(0,0,w,h);}
       else if(s.bg in places){
         c.save();const k=Math.max(w/1600,h/900);
         c.translate((w-1600*k)/2,(h-900*k)/2);c.scale(k,k);A.land(c,s.bg,s.t);c.restore();
       }else A.paper(c,w,h,s.bg,s.t);
-      if(s.mode==='sheet')sheet(c,w,h,lod);else portrait(c,w,h,v,lod);
+      if(s.mode==='sheet')sheet(c,w,h,lod);else portrait(c,w,h,v,lod,before?U.before:U);
     }
     c.restore();
   }
@@ -245,6 +281,12 @@ ${places[s.place]||'背景なし'}`;
   function msg(text){clearTimeout(timer);$('message').textContent=text;$('message').hidden=false;timer=setTimeout(()=>$('message').hidden=true,2700);}
   function play(b){playing=b;last=0;if(b&&s.t>=4)s.t=0;sync();refresh();}
   function set(k,value){
+    if(k==='qa')return cue(value);
+    if(k==='seek'){
+      s.t=Number(value);s.still=!s.t;play(false);
+      if($('folio').getBoundingClientRect().top<0)window.scrollTo(0,0);
+      return;
+    }
     if(k==='mode'){
       if(value!=='bench')A.clearBoards();
       Object.assign(s,{mode:value,layout:'single',v:'D',left:'R',id:Math.min(2,s.id),pose:'idle',mood:'normal',t:0,still:true,loop:value!=='dialog',target:-1});
@@ -255,6 +297,7 @@ ${places[s.place]||'背景なし'}`;
       }else s.lod=2;
     }else if(k==='layout'){
       s.layout=value;
+      if(value==='fix')s.v='D';
       if(value==='split'&&s.v==='R'){s.v='D';s.left='R';}
       if(value==='split'&&s.v===s.left)s.left=s.v==='D'?choices()[0]:'D';
     }else if(k==='v'||k==='left'){
@@ -354,5 +397,6 @@ ${places[s.place]||'背景なし'}`;
   window.lab={s,render(data={}){
     playing=false;last=0;Object.assign(s,structuredClone(init),data,{gear:{...U.gear,...data.gear}});update();paint();
   },paint,panels:()=>panels,get ref(){return ref;}};
-  update();
+  const id=new URLSearchParams(location.search).get('pose');
+  if(Object.hasOwn(cues,id))cue(id);else update();
 })(Uniform,Atelier);

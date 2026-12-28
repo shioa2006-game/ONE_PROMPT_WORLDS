@@ -1,10 +1,24 @@
-# 制服の三人　人物画研究室 Phase 2
+# 制服の三人　人物画研究室 Phase 2.1
 
 『言葉の魔法使いフィン』　ONE PROMPT WORLDS Beyond9
 
 [公開デモ](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2/)　·　[比較画像](VISUAL_COMPARISON.md)　·　[設計](TECHNICAL_DESIGN.md)　·　[作画ガイド](CHARACTER_ART_GUIDE.md)　·　[検証](VERIFICATION.md)　·　[性能](PERFORMANCE.md)　·　[自己評価](EVALUATION.md)
 
-![制服の三人の比較画面](docs/gallery.jpg)
+## Phase 2.1　ポーズの修正前後を見る
+
+[腰に手](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2/?pose=001) ・ [魔法書](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2/?pose=002) ・ [金槌](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2/?pose=003) ・ [歩行](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2/?pose=004) ・ [うつむく](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2/?pose=005)
+
+![ロッタの肩と髪の間に金槌が納まるまで。上段は修正前、下段は修正後](docs/pose21/hammer.jpg)
+
+Dots の指摘を再現するには、上のリンクまたは操作欄の 001〜005 を選ぶ。代表時刻で停止し、旧版と新版が同じ時計で動く。再生速度は 1×、½×、¼×。比較中は秒数ボタンで連続画像の時刻へ直接移動できる。再生中でも時間つまみを動かすとその位置で停止する。巻き戻しで先頭へ、倍率の数字を押すと拡大と位置を初期化できる。
+
+「全身」「個別」「顔」「探索」の **修正前後を比べる** は現在の時刻や装備を保つ。動作07で表情を「通常」にすると顔を上げながら表情が戻る。「悲しみ」「真剣」などを選ぶとその表情を保つ。動作番号は従来の並び順で、D が最新版。原画なしでも同期比較と PNG 保存ができる。
+
+[5件の原因と修正](POSE_FIX_REPORT.md) ・ [連続画像と観察点](POSE_VISUAL_COMPARISON.md) ・ [Phase 2.5 への適用](PHASE2_5_HANDOFF.md)
+
+## 共通制服と頭身の検証
+
+![Phase 2 初版の比較画面](docs/gallery.jpg)
 
 フィン、ロッタ、ニルスを新しい制服原画の比率で描き、同じ立ち絵を探索から会話まで使えるか検証する。Phase 1 で人物ごとに作った身体と服を、今回は共通の関節と制服にまとめた。三人の顔と髪、表情の加減、装備は個別に調整した。本編 v0.1.0 への採用は未決定。
 

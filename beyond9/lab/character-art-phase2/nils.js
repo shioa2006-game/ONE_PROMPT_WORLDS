@@ -17,7 +17,7 @@
   };
   window.Uniform.nils=(c,o)=>{
     const m=o.mood||'normal', light=o.lod===0, high=(o.lod??2)===2;
-    const [open,slope,raise,lift,gap,red,dx,dy]=feelings[m]||feelings.normal;
+    const [open,slope,raise,lift,gap,red,dx,dy]=Uniform.faceValues(o,feelings,3,4);
     const sw=o.sway||0, turn=o.turn||0, closed=o.blink||0, t=o.t||0;
     const p=(d,f,s,w)=>P.p(c,d,f,s,w), h=(d,f,s=hair,w=1.6)=>p(d,f,s,w),
       l=(d,s=tip,w=1)=>p(d,null,s,w),
@@ -28,7 +28,7 @@
     c.save();
     // 瞳の曲面は上まぶたと下まぶたで切り取り、閉眼時にも縦につぶさない。
     function eye(x,y,dir){
-      const z=open*(1-closed), right=dir>0, joyful=m==='happy'||m==='laugh';
+      const read=o.read||0,z=open*(1-closed)*(1-.18*read), right=dir>0, joyful=m==='happy'||m==='laugh';
       const k=slope+(m==='think'?dir*.14:0), delta=m==='smug'?-dir*3:m==='think'?dir*2:0;
       P.at(c,x,y,[dir*(1+.055*turn*dir),1],-.09,()=>{
         const lower=k*10, outer=k*7, level=4-4*z;
@@ -45,8 +45,8 @@
           const shape=curve+`C17 ${level+5*z+outer} 10 ${level+13*z} 1 ${level+13*z}Q-13 ${level+13*z} -17 ${level+1-lower}Z`;
           p(shape,light?'#fffdf9':g(0,level-10,0,level+8,'#aa8381','#fffaf1','#fffefa'));
           clip(shape,()=>{
-            const shift=dx+(o.look||0)*5.35+turn*1.35, rad=m==='wow'?.82:1;
-            P.at(c,(right?-1:-.8)+dir*shift,dy,[dir*rad,rad],-.02,()=>{
+            const shift=(dx+(o.look||0)*5.35+turn*1.35)*(1-read)+read*1.7*Math.sin(t*3), rad=m==='wow'?.82:1;
+            P.at(c,(right?-1:-.8)+dir*shift,dy*(1-read)+read*5.8,[dir*rad,rad],-.02,()=>{
               e(0,0,10.7,13.35,light?'#7776b6':g(0,-11,0,14,'#221b38','#494679','#8388cd','#c0c9ff'),'#3c294a',light?2:1.25);
               if(!light){
                 p('M-8 1Q-4 5 1 3T9 1Q8 12 1 13Q-6 13 -8 1Z',r(1,10,12,'#dbdcff','#bfbdf4a8','#8c8bff30'));
@@ -121,7 +121,7 @@
         p('M1174 204L1173 178Q1197 138 1203 138Q1205 158 1223 175Q1229 184 1249 186Q1238 179 1241 170Q1256 153 1266 122Q1290 139 1298 181L1312 100L1231 64L1156 111Z','#db825e9c');
         p('M1166 190Q1176 213 1196 214Q1176 201 1178 176ZM1279 205Q1297 195 1301 177L1300 197Q1291 204 1279 205','#c9564152');
         c.restore();
-        c.save();c.translate(turn*8,0);
+        c.save();c.translate(turn*8,(o.read||0)*3);
         if(red>.1||high)for(const x of [1199,1282]){
           c.save();c.globalAlpha*=red;c.translate(x,x<1240?209:202);c.rotate(-.09);c.scale(1,.62);
           e(0,0,25,25,r(0,0,25,'#fa7b75','#f5897277','#ff715600'));

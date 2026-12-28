@@ -31,7 +31,7 @@
   const shocks = 'M250 95C248 125 243 176 216 184C244 190 255 164 265 162Q274 159 286 112Z';
   function fin(c, o) {
     const {mood='normal',look=0,turn=0,blink=0,talk=0,sway=0,lod=2,t=0,student=false}=o;
-    const [open,size,by,angle,width,arc,gap,pink,glance,down]=expressions[mood]||expressions.normal;
+    const [open,size,by,angle,width,arc,gap,pink,glance,down]=Uniform.faceValues(o,expressions,4,6);
     const high=lod===2, mid=lod>=1;
     const p=(d,f,k,w=1.5)=>P.p(c,d,f,k,w);
     const l=(d,k,w=1)=>P.p(c,d,null,k,w);
@@ -62,7 +62,7 @@
       const brow=(mood==='smug'||mood==='think')?(right?-4:3):0;
       const worry=['worry','sad','cry'].includes(mood),strain=mood==='angry'||mood==='brave'||mood==='pout';
       // 目頭と目尻を開閉の支点として、下まぶた側へ閉じる。
-      const tilt=(worry?2.8:strain?-4.9:0)*k;
+      const tilt=(worry?2.8:strain?-4.9:2.8*(o.shade||0))*k;
       const y=(1-k)*6.4,x=right?359:284;
       const cy=right?184:189;
       const ey=y-2*k+tilt, iy=y-4.1*k-tilt;

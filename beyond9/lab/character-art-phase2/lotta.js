@@ -18,7 +18,7 @@
   window.Uniform.lotta=function(c,o){
     const {mood:m='normal',sway=0,turn=0,talk=0,look=0,blink=0,lod=2,hat=true}=o;
     const hi=lod===2, std=lod>0;
-    const [open,slope,by,bs,mw,mh,arc,blush,dy]=moods[m]||moods.normal;
+    const [open,slope,by,bs,mw,mh,arc,blush,dy]=Uniform.faceValues(o,moods,4,6);
     const g=(...a)=>P.lg(c,...a), r=(...a)=>P.rg(c,...a), e=(...a)=>P.e(c,...a);
     const p=(d,f,b,w)=>P.p(c,d,f,b,w), l=(d,b,w=1)=>p(d,null,b,w);
     const at=(...a)=>P.at(c,...a);
@@ -81,6 +81,24 @@
     function mouth(){
       const a=arc, h=mh>=11?mh*(1-.82*talk):mh+(14-mh)*talk, w=mw+(m==='wow'?2:-2)*talk;
       at(781+turn*2,256+(m==='smug'?-2:0),[w/19,1],m==='smug'?.1:-.087,()=>{
+        // 口角が水平に戻ってから歯がのぞき、最後にいつもの笑顔になる。
+        if(o.lips>0&&h>0){
+          // 同じ閉口曲線を中央で二分。そこから元の笑顔の制御点へ開く。
+          const r=Uniform.smooth((1-o.lips-.43)/.57), q=1-r;
+          const y=1.125*a*q+(-6+a)*r, b=1.125*a*q+20*r;
+          const edge=`M-19 0 Q${-11-6*r} ${y} ${-1.5*q} ${y} Q${8+11*r} ${y} 19 0`;
+          if(r>0){
+            const d=edge+` C${35/3*q+17*r} ${.75*a*q+12.8*r} ${8+3*r} ${b} ${-1.5*q} ${b} Q${-11-3*r} ${b} -19 0Z`;
+            p(d,g(0,-4,0,b,'#62231e','#a83a2c','#ec8062'),'#9f4633',.8);
+            clip(d,()=>{
+              const tooth=y+(5-.36*a)*r;
+              p(`M-16 ${y} Q-14 ${tooth} -10 ${tooth} Q9 ${tooth+r} 14 ${tooth-r} L16 ${y-1}Z`,'#fffefa','#73402c',.62);
+              e(1,b*.85,15.7,13.2*r,hi?g(0,b*.3,0,b,'#ff9d7f','#ff8769','#ffb595'):'#ff9676');
+            });
+          }
+          l(edge,r?'#572018':'#742f23',1.52+.08*r);
+          return;
+        }
         if(h<1.15){
           const d=m==='pout'?'M-19 -1 Q-8 -5 0 -1 Q10 -5 19 0':'M-19 0 Q-3 '+(a*2.25)+' 19 0';
           l(d,'#742f23',mw<11?2.1:1.52);
@@ -133,9 +151,13 @@
         });
       });
     }
+    const carrying=!o.legacy&&o.hammer?o.ready||0:0;
     function ties(side){
       const right=side>0;
-      at(right?871:683,right?258:261,[right?-.97:.98,right?1.025:1],-.081*sway-side*(right?.032:.014),()=>{
+      // 右の結び髪は担ぐ側だけ後ろへ流す。結び目を固定し、帽子のつばとの間に空きを残す。
+      const sweep=right?0:carrying;
+      at(right?871:683,right?258:261,[right?-.97:.98,right?1.025:1],.43*sweep-.081*sway-side*(right?.032:.014),()=>{
+        if(sweep)c.transform(1,0,-.25*sweep,1,0,0);
         const d='M-4 -3 C-30 -2 -63 16 -72 42 Q-99 55 -89 19 C-108 35 -108 58 -93 64 C-111 89 -91 115 -69 103 Q-67 144 -36 132 Q-55 135 -56 107 C-34 134 -7 119 -16 96 Q-21 115 -35 108 Q-42 104 -38 85 C-23 90 7 80 1 59 Q-5 81 -24 66 C-7 57 8 33 0 0Z M-68 67 Q-71 90 -68 101 C-88 109 -104 85 -68 67Z';
         p(d,std?g(-35,0,-77,114,'#923f28','#fd9858','#e6733e','#a34124','#fa8b48'):'#d96837',hairInk,1.8);
         clip(d,()=>{
@@ -162,7 +184,7 @@
         const blue=std?g(-31,-17,1,-4,'#5797aa','#217993','#18465e'):'#23758b';
         p('M0 -2 Q-16 -17 -36 -28 L-40 -17 L-36 -11 Q-51 -15 -66 -7 L-63 15 Q-39 -2 -4 1Z',blue,'#2b2937',2);
         p('M-4 -1 Q-23 -14 -38 -11 Q-9 -10 0 4Z M-36 -23 Q-21 -21 -2 -6 Q-12 -17 -36 -23Z','#1c3949');
-        pivot(0,0,sway*.047,()=>{
+        pivot(0,0,sway*.047+.57*sweep,()=>{
           p('M-2 3 Q10 19 9 59 L20 52 L27 54 L21 41 L32 36 Q32 20 5 2Z',std?g(20,2,6,46,'#0c3046','#2c8698','#18516e'):'#247486','#1f2935',1.85);
           p('M5 7 L17 41 Q22 36 32 36 L17 46 L8 26 L13 53 L6 43 L3 16Z','#2e94a4');
           l('M3 7Q9 40 15 46L25 41','#233041',1.4);

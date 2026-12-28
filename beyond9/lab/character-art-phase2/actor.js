@@ -9,13 +9,24 @@
    return {tip:A.actor(c,i,v,a,x,y,h,flip),eyes:{x,y:y-h*.77}};
   }
   const o=U.frame(i,opts),d=o.d,arms=U.arms(o);
+  if(o.pose==='walk')U.walkCycle(o,arms);
   const inv=c.getTransform().inverse(),result={};
-  const record=(name,x,y)=>{const p=inv.multiply(c.getTransform()).transformPoint({x,y});result[name]={x:p.x,y:p.y};};
+  const record=(name,x,y,planted)=>{
+   const p=inv.multiply(c.getTransform()).transformPoint({x,y});
+   result[name]={x:p.x,y:p.y};
+   if(planted!==undefined)result[name].planted=planted;
+  };
   const tip=(x,y)=>record('tip',x,y);
   c.save();c.translate(x,y);c.scale((flip?-h:h)/1000,h/1000);
   c.translate(o.dx,0);
   if(opts.shadow!==false){
    c.save();c.scale(1,.074);P.e(c,0,-134+o.back*192,167,165,P.rg(c,0,-130,4,166,'#69352f58','#7638314b','#7e493c38'));c.restore();
+   // 広い胴の影とは別に、靴の真下の接触影は床に残す。
+   if(o.strides)for(const foot of o.strides){
+    c.save();c.globalAlpha*=1-.87*foot.lift;
+    P.e(c,foot.s*(foot.ax+17),-1,45+6*foot.lift,5,'#451f2942');
+    c.restore();
+   }
   }
   c.translate(0,-1004+o.dy);
   record('foot',0,1004);
@@ -24,7 +35,7 @@
    c.translate(0,o.lift);f();c.restore();
   }
   upper(()=>U.lining(c,o));
-  U.legs(c,o);
+  U.legs(c,o,record);
   upper(()=>{
    U.armLayer(c,o,arms,0,tip);
    U.torso(c,o);

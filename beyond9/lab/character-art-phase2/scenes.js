@@ -80,7 +80,7 @@
     for(let i=0;i<3;i++){
       const X=pos-[0,128,250][i]*space,Y=y+[0,-38,12][i]+(s.y||0);
       const turn=focus?H.clamp((focus.x-X)/250,-1,1):.28;
-      order.push([Y,()=>U.actor(c,i,v,{...s,turn,look:turn*.65},X,Y,h,!!s.flip)]);
+      order.push([Y,()=>(s.before?U.before:U).actor(c,i,v,{...s,turn,look:turn*.65},X,Y,h,!!s.flip)]);
     }
     order.sort(([a],[b])=>a-b).forEach(([,paint])=>paint());
     if(focus){
