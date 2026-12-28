@@ -1,0 +1,8 @@
+/* 第一章の図鑑。人物図録と同じ操作盤、分類を緑青の見出しで示す。 */
+#context .grid .first[data-key=feature]{color:#fff2cd;border-color:#413665;background:linear-gradient(120deg,#303553,#594374);letter-spacing:.12em}
+#context .grid .first[data-key=feature]::before{content:'特別展示　';color:#fbd790;font-size:11px;letter-spacing:.06em}
+#page.pan{cursor:grab;touch-action:none}
+#page.pan:active{cursor:grabbing}
+#frame{background:#fffaf1}
+.intro b{font-family:var(--script)}
+@media(max-width:560px){.grid button{overflow-wrap:anywhere}.title{flex-wrap:wrap}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
