@@ -1,4 +1,4 @@
-"""Phase 2.7.1 の描画・操作・保存検査。引数なしは file:、--url は公開ディレクトリ。"""
+"""Phase 2.7.2 の描画・操作・保存検査。引数なしは file:、--url は公開ディレクトリ。"""
 import argparse
 import struct
 from pathlib import Path
@@ -22,7 +22,7 @@ AUDIT = """()=>{
  const {actor,all,added,chapter,measure,data,layout,places,categories}=Folio;
  function ok(k,id){if(!k)throw Error(id)}
  ok(all.length===23&&chapter.length===20&&added.length===14&&new Set(all).size===23&&!all.includes('student'),'roster');
- ok(Object.keys(categories).length===16,'groups');
+ ok(Object.keys(categories).length===17,'groups');
  const cv=document.createElement('canvas');cv.width=600;cv.height=600;
  const c=cv.getContext('2d',{willReadFrequently:true});
  for(const id of all){
@@ -61,6 +61,59 @@ AUDIT = """()=>{
    }
  }
  for(const id of added)ok(measure(id).height>90&&measure(id).width>50,id+' old');
+ // 実際の柄だけ別色にして、握りの内部では隠れ、外で見えることを確かめる。
+ const props={
+   uncle:{bar:[22,137],shaft:[-207.010,542.653],axis:[-240.658,618.002],tip:[-174.150,737.661]},
+   hanne:{bar:[18,203],shaft:[189.944,544.004],axis:[206.637,570.220],tip:[302.027,720.029]},
+   lamper:{bar:[12,545],shaft:[164.946,561.122],axis:[164.946,614.098],tip:[164.946,808.974],light:[222.652,423.006]}
+ };
+ let grips=0;
+ const rr=HV.pen.rr;
+ cv.width=900;cv.height=1050;
+ for(const [id,spec] of Object.entries(props))for(const lod of [2,1,0])for(const flip of [false,true]){
+   const draw=gear=>{
+     c.clearRect(0,0,900,1050);
+     const pins=actor(c,id,450,1020,1000,{gear,lod,flip});
+     ok(c.getTransform().isIdentity,id+' transform after grip');
+     return pins;
+   };
+   const bare=draw(false);
+   ok(!bare.shaft&&!bare.axis&&!bare.wrist&&!bare.light&&!bare.tip,id+' 残った道具');
+   const p=draw(true);
+   for(const name of ['shaft','axis','tip','light'])if(spec[name]){
+     const [x,y]=spec[name];
+     ok(Math.hypot(p[name].x-450-(flip?-x:x),p[name].y-16-y)<.01,id+name);
+   }
+   function point(a,b,t){return [Math.floor(a.x+(b.x-a.x)*t),Math.floor(a.y+(b.y-a.y)*t)]}
+   const pixels=c.getImageData(0,0,900,1050).data;
+   function solid(a,b){
+     const length=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y));
+     for(let i=0;i<=length;i++){
+       const [x,y]=point(a,b,i/length);
+       ok(pixels[(900*y+x)*4+3]>245,id+' 隙間 '+[x,y]);
+     }
+   }
+   solid(p.wrist,p.shaft);
+   solid(p.shaft,p.axis);
+   if(id==='lamper')solid({x:p.shaft.x,y:p.shaft.y-251},p.tip);
+   if(id==='hanne')solid(p.axis,p.tip);
+   const at=t=>point(p.shaft,p.axis,t);
+   const rgb=xy=>c.getImageData(...xy,1,1).data.slice(0,3).join();
+   const samples=[at(0),at(id==='lamper'?.74:.79)];
+   if(id==='lamper')samples.push(at(-1));
+   const original=samples.map(rgb);
+   let bars=0;
+   try{
+     HV.pen.rr=(ctx,x,y,w,h,r,fill,...rest)=>{
+       if(ctx===c&&w===spec.bar[0]&&h===spec.bar[1]){fill='#00ffff';bars++}
+       rr(ctx,x,y,w,h,r,fill,...rest);
+     };
+     draw(true);
+   }finally{HV.pen.rr=rr}
+   ok(bars===1,id+' 柄の本数');
+   samples.forEach((xy,i)=>ok((original[i]===rgb(xy))===(i===0),id+' 柄の前後 '+i));
+   grips++;
+ }
  const set={...gallery.state,mode:'sheet',names:true,line:'fit'};
  let count=0;
  for(const group in categories)for(const view of ['full','upper','face'])for(const equal of [false,true]){
@@ -86,7 +139,7 @@ AUDIT = """()=>{
    const t=performance.now();Folio.render(cv,984,705,set,1.5);
    samples.push(+(performance.now()-t).toFixed(2));
  }
- return {group:count,people:all.length,stage:Object.keys(places).length,draw_ms:samples};
+ return {grips,group:count,people:all.length,stage:Object.keys(places).length,draw_ms:samples};
 }"""
 
 
@@ -100,7 +153,7 @@ def run(pg):
 
     pg.goto(args.url, wait_until='load', timeout=90000)
     pg.wait_for_function('window.gallery && gallery.boxes.length===23')
-    assert pg.title().endswith('2.7.1')
+    assert pg.title().endswith('2.7.2')
     print('audit',pg.evaluate(AUDIT))
     count=pg.evaluate('gallery.draws')
     pg.wait_for_timeout(1200)
@@ -116,6 +169,10 @@ def run(pg):
         assert pg.evaluate("page.clientWidth>document.getElementById('scroll').clientWidth")
         click('line','fit')
     pg.set_viewport_size(dict(width=1363,height=936))
+    click('group','tools')
+    assert 'group=tools' in pg.url
+    pg.reload()
+    pg.wait_for_function("gallery.boxes.map(b=>b.id).join()==='fin,lotta,uncle,hanne,lamper'")
     click('group','family')
     x,y=pg.evaluate("""()=>{const r=page.getBoundingClientRect(),b=gallery.boxes[2];return [r.left+b.x,r.top+b.y-85]}""")
     pg.mouse.click(x,y)

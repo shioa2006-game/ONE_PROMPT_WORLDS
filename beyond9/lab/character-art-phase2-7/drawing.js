@@ -93,7 +93,7 @@
      }
      c.restore();
      if(b.tag)labels.push(c=>{
-       const text=s.mode==='old'?(old?'本編　v0.1.0':'新作　Phase 2.7.1'):(F.future.includes(id)?'◇ ':'')+d.name;
+       const text=s.mode==='old'?(old?'本編　v0.1.0':'新作　Phase 2.7.2'):(F.future.includes(id)?'◇ ':'')+d.name;
        caption(c,text,x,b.label,min(b.tag*.57,max(11,wide*.16)),wide-4,dark?'#ffebc5':'#382e3b');
      });
    }

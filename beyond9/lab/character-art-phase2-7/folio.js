@@ -21,6 +21,7 @@ window.Folio=(()=>{
  };
  const categories={
    all:['全員',all],chapter:['第一章',chapter],added:['新デザイン',added],prior:['既存デザイン',Cast.all],future:['登場候補',future],
+   tools:['道具を持つ手',['fin','lotta','uncle','hanne','lamper']],
    family:['フィンの家族',['fin','yorn','tilda']],kin:['ロッタの親族',['lotta','uncle']],
    boys:['男子生徒',['fin','nils','axel','pupilB']],girls:['女子生徒',['lotta','mirea','pupilA','pupilC']],
    students:['全生徒',['fin','lotta','nils','axel','mirea','pupilA','pupilB','pupilC']],

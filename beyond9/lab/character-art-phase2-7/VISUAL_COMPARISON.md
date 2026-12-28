@@ -1,5 +1,46 @@
 # 人物図録　比較図版
 
+## Phase 2.7.2
+
+[5人を図録で開く](https://shioa2006-game.github.io/ONE_PROMPT_WORLDS/beyond9/lab/character-art-phase2-7/?group=tools) ・ [修正の意図](PHASE_2_7_2_REFINEMENT.md) ・ [検査条件](VERIFICATION.md#phase-272)
+
+**全身を先に見てください。** 集合図・舞台は上が 2.7.1、下が 2.7.2。個人の対は左が 2.7.1、右が 2.7.2。上下または左右で、位置、倍率、装備、背景、通常表情をそろえています。いずれもブラウザでコードを描いた画像です。
+
+### 肩から道具まで
+
+![フィン、ロッタ、バルドル、ハンネ、オーレ。上が修正前、下が修正後](docs/grip272/five.jpg)
+
+5人の図版は一段1710×653。金槌の柄が革の腕当てを横切る部分、麺棒の持ち手が袖口に入る部分、点灯竿の上下に注目してください。
+
+[修正後の5人だけ](docs/grip272/lineup.png) ・ [バルドル、ハンネ、オーレ](docs/grip272/workers.jpg) ・ [フィン、ロッタ、バルドル](docs/grip272/kin.jpg) ・ [白黒](docs/grip272/gray.jpg) ・ [影絵](docs/grip272/shadow.jpg)
+
+### 手の方向と握り
+
+![左から金槌、麺棒、点灯竿。上が修正前、下が修正後](docs/grip272/detail.png)
+
+上の図では3人に同じ原画倍率を使用。下表の個人画像は図録の全身100%を起点に拡大しています。反対の手も同時に見える「両手」では、前腕の向きに対してどちらの手がどう傾いているかを比較できます。
+
+| 人物 | 全身100% | 手元 | 腕と道具 | 反対の手 |
+|---|---|---|---|---|
+| バルドル | [装備あり](docs/grip272/uncle-full.jpg)・[なし](docs/grip272/uncle-off.jpg) | [200%](docs/grip272/uncle-2x.png)・[400%](docs/grip272/uncle-4x.png) | [肩から手](docs/grip272/uncle-arm.png)・[手首から道具の端](docs/grip272/uncle-tool.png) | [両手](docs/grip272/uncle-hands.png) |
+| ハンネ | [装備あり](docs/grip272/hanne-full.jpg)・[なし](docs/grip272/hanne-off.jpg) | [200%](docs/grip272/hanne-2x.png)・[400%](docs/grip272/hanne-4x.png) | [肩から手](docs/grip272/hanne-arm.png)・[手首から道具の端](docs/grip272/hanne-tool.png) | [両手](docs/grip272/hanne-hands.png) |
+| オーレ | [装備あり](docs/grip272/lamper-full.jpg)・[なし](docs/grip272/lamper-off.jpg) | [200%](docs/grip272/lamper-2x.png)・[400%](docs/grip272/lamper-4x.png) | [肩から手](docs/grip272/lamper-arm.png)・[手首から道具の端](docs/grip272/lamper-tool.png) | [両手](docs/grip272/lamper-hands.png) |
+
+![2.7.2 同士。上が装備なし、下が装備あり](docs/grip272/gear.png)
+
+この一枚は両段とも 2.7.2。上段が素手、下段が装備時です。ハンネは白いカフスの下に手首が続くようにし、オーレは袖と甲の間に竿を通しました。
+
+### 探索と会話
+
+- ソルベリの町で [探索100%](docs/grip272/field100.jpg) と [探索115%](docs/grip272/field115.jpg) を比較。小さい画面では甲の明るい面と道具の出口が手掛かりです。
+- [ロッタとバルドル](docs/grip272/smith.jpg) では、革の腕当て、手首、金槌がつながって見えるかを確認できます。
+- [ハンネとオーレ](docs/grip272/baker.jpg) は名札が点灯竿の握りに重なります。[名札を外した同じ構図](docs/grip272/no-label.jpg)でも比較できます。
+
+### 人物図録の全体比較
+
+[新規14人](docs/grip272/added.jpg) ・ [第一章20人](docs/grip272/chapter.jpg) ・ [全23人](docs/grip272/all.jpg)。手以外に視線を移しても顔と頭身の印象が保たれたかを確認するための図版です。比較画像は資料専用で、人物の描画には使いません。
+
+
 ## Phase 2.7.1
 
 **個人画は左が2.7、右が2.7.1。集合・手元6人・舞台・操作画面は上が2.7、下が2.7.1。** 各リンクから注釈のない元寸法の組画像を開けます。[修正の根拠](PHASE_2_7_1_REFINEMENT.md) ・ [検証条件](VERIFICATION.md#phase-271) ・ [人物図録](README.md)

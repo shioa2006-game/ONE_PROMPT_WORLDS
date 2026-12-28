@@ -83,7 +83,7 @@
        ctx+='<div class="grid" style="margin-top:8px">'+all.map(id=>`<button data-pick="${id}" aria-pressed="${ids.includes(id)}">${data[id].name}</button>`).join('')+'</div>';
      }else{
        ctx=group('収録人物',keys.slice(0,5).map(k=>button('group',k,groups[k][0]+'<small>'+groups[k][1].length+'人</small>',k==='all'?'first':'')).join(''));
-       ctx+=group('組み合わせ',keys.slice(5).map(k=>button('group',k,groups[k][0],k==='build'?'first':'')).join(''));
+       ctx+=group('組み合わせ',keys.slice(5).map(k=>button('group',k,groups[k][0])).join(''));
      }
      prefs=group('並べ方',list('line',{fit:'一覧',large:'大きく',strip:'横一列'}),'pair');
    }

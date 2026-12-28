@@ -12,19 +12,21 @@ ROOT = Path(__file__).resolve().parents[1]
 GAME = ROOT.parents[1]
 OUT = ROOT / 'docs' / 'refinement'
 BASE = '3480125b7fbcb1da21096075622e1bfe275fd5f8'
+PHASE_271 = '2ae62f9b7b0783a545ed80ab7475fdd0d6444bef'
 ORIGIN = 'http://folio.test/'
 TYPES = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml'}
 
 
-def serve(route):
-    # 通信も作業ツリーの切替も行わない。修正前の図録だけ git show で読む。
+def serve(route, *, base=BASE, current=PHASE_271):
+    # 通信も作業ツリーの切替も行わない。図録の指定版のみ git show で読み、None は作業ツリーを使う。
     version, rel = urlsplit(route.request.url).path.lstrip('/').split('/', 1)
     f = (GAME / rel).resolve()
     if not (f.is_relative_to(GAME) and f.suffix in TYPES and f.is_file()):
         raise ValueError(rel)
     raw = f.read_bytes()
-    if version == 'old' and f.parent == ROOT:
-        raw = subprocess.check_output(['git', 'show', f'{BASE}:beyond9/{rel}'], cwd=ROOT)
+    revision = base if version == 'old' else current
+    if revision and f.parent == ROOT:
+        raw = subprocess.check_output(['git', 'show', f'{revision}:beyond9/{rel}'], cwd=ROOT)
     route.fulfill(body=raw, content_type=TYPES[f.suffix] + '; charset=utf-8')
 
 
@@ -61,8 +63,8 @@ def plates():
                          party=party.split() or None), None
 
 
-CAPTURE = """([opts,area,png])=>{
- const stage=opts.mode==='stage', w=stage?1600:984,h=stage?900:705,q=stage?1:1.5;
+CAPTURE = """([opts,area,png,dimensions])=>{
+ const [w,h,q]=dimensions||(opts.mode==='stage'?[1600,900,1]:[984,705,1.5]);
  const out=document.createElement('canvas');
  const W=Math.round((area?area[2]:w)*q),H=Math.round((area?area[3]:h)*q);
  out.width=area?W*2+4:W; out.height=area?H:H*2+4;
@@ -163,6 +165,10 @@ def audit(pg):
                                     'nils': (-175, 398, 18, 668),
                                     'borg': (-333, 248, 333, 1005)}[d['id']]
         assert left <= d['x0'] and top <= d['y0'] and right >= d['x1'] and bottom >= d['y1']
+    backgrounds(pg)
+
+
+def backgrounds(pg):
     checked = pg.evaluate("""()=>{
       const cv=HV.pen.canvas(412,540), s={...gallery.state,mode:'one',names:false};
       cv.getContext('2d',{willReadFrequently:true});
@@ -187,9 +193,9 @@ def audit(pg):
     assert checked == 552
 
 
-def bench(pg):
+def bench(pg, groups=('uncle', 'borg', 'nils', 'all'), labels=('2.7', '2.7.1')):
     # 同じページ中で実行順を交替。描画命令を計測した後に読み戻し、次の測定と分ける。
-    for group in ['uncle', 'borg', 'nils', 'all']:
+    for group in groups:
         result = pg.evaluate("""id=>{
           const p=[frames[0],window], t=[[],[]], cv=p.map(v=>v.document.createElement('canvas'));
           for(let i=-4;i<24;i++)for(const j of (i%2?[1,0]:[0,1])){
@@ -200,12 +206,12 @@ def bench(pg):
           }
           return t;
         }""", group)
-        for lab, times in zip(['2.7', '2.7.1'], result):
+        for lab, times in zip(labels, result):
             print(group, lab, '平均・中央値・最大 ms', *(round(f(times), 3) for f in
                                                    [statistics.mean, statistics.median, max]))
 
 
-def run():
+def run(*, source=serve, versions=('2.7', '2.7.1'), verify=audit, timing=bench, save=capture):
     parser = argparse.ArgumentParser()
     parser.add_argument('--capture', action='store_true')
     args = parser.parse_args()
@@ -215,7 +221,7 @@ def run():
         pg = browser.new_page(viewport={'width': 1363, 'height': 936})
         errors = []
         pg.on('pageerror', lambda err: errors.append(str(err)))
-        pg.route('**/*', serve)
+        pg.route('**/*', lambda route: source(route))
         url = '/lab/character-art-phase2-7/index.html'
         pg.goto(ORIGIN + 'now' + url)
         pg.evaluate("""url=>{
@@ -224,11 +230,11 @@ def run():
           frame.src=url;document.body.append(frame);
         }""", ORIGIN + 'old' + url)
         pg.wait_for_function('gallery.boxes.length===23 && frames[0].gallery?.boxes.length===23')
-        assert pg.evaluate("document.title.endsWith('2.7.1')&&frames[0].document.title.endsWith('2.7')")
-        audit(pg)
-        bench(pg)
+        assert pg.evaluate("([a,b])=>document.title.endsWith(b)&&frames[0].document.title.endsWith(a)", versions)
+        verify(pg)
+        timing(pg)
         if args.capture:
-            capture(pg)
+            save(pg)
         assert not errors, errors
         browser.close()
         print('PASS')
