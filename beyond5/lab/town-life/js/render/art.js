@@ -7,6 +7,7 @@ const Art=(()=>{
  const {floor:F,round:R,min,max,abs,sin,cos,sqrt}=Math;
  const raw=new Map(),C=Kit.C;let bytes=0,rawBytes=0,count=0,bakeMs=0;
  const small=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+ const sheet=Ground.sheet;
  function canvas(px,w,h){
   const c=small(w,h);c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer,px.byteOffset,w*h*4),w,h),0,0);
   bytes+=w*h*4;count++;return c
@@ -31,7 +32,7 @@ const Art=(()=>{
   const c=Specs.of[k];
   // q は画面で見た正面の向き。家具の保存向き r に読み替える。
   const r=c.across?(c.turns===2?(q&1)^1:q^1):c.turns===1?0:q,flip=!!(r&1);
-  const img=Ink.sheet(128,128,64,96,g=>{
+  const img=sheet(128,128,64,96,g=>{
    Ink.set(82);
    if(Props.has(k))Props.draw(g,k,s,flip,lit,phase/6,r>=2);
    else if(k==='hitch')Caravan.hitch(g,flip);
@@ -63,7 +64,7 @@ const Art=(()=>{
  // 木の低層表示。切り株と、枝の広がりを示す点線の輪。
  function stump(k,s){
   const r=k==='pine'?11:k==='fruit'?15:18;
-  return crop(Ink.sheet(64,48,32,30,()=>{
+  return crop(sheet(64,48,32,30,()=>{
    const {rect,oval,dot}=Ink;
    for(let a=0;a<48;a++){const x=R(cos(a*Math.PI/24)*r),y=R(sin(a*Math.PI/24)*r/2);if(a%3)rect(x,y,1,1,a%3===1?'#2f7a4a':s===2?'#ff89a2':'#aede4a')}
    oval(1,1,6,2,'#2c5a3f');rect(-4,-8,9,9,'#422b3c');rect(-3,-7,7,8,'#743c32');rect(-3,-7,3,8,'#b86b3d');
@@ -174,7 +175,7 @@ const Art=(()=>{
  function rail(type,axis){
   const code=type+'/'+axis;let e=rails.get(code);
   if(!e){
-   e=crop(Ink.sheet(48,48,24,32,()=>{
+   e=crop(sheet(48,48,24,32,()=>{
     const {rect,dot}=Ink,sx=axis?-1:1;
     const put=(u,h,w,c)=>rect(sx>0?u:-u-w+1,F(u/2)-h,w,1,c);
     if(axis===2){

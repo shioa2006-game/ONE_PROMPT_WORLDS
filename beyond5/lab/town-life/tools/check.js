@@ -15,16 +15,16 @@
   S.view=0;say('カメラ：4方向で世界→画面→世界が戻る',worst<1e-6,'最大誤差 '+worst.toExponential(1)+' マス')
  }
  {
-  Scene.setScale(2/devicePixelRatio);S.cam.i=26.37;S.cam.j=22.81;Folk.setCount(0);await frame();await frame();
-  Scene.render(Folk.list,performance.now());const a=snap(),c={...S.cam};
-  for(let n=0;n<4;n++)Lab.turn(1);Scene.render(Folk.list,performance.now());const h1=snap();
-  for(let n=0;n<100;n++){Lab.turn(n%3?1:-1);if(n%10===0)Scene.render(Folk.list,performance.now())}
-  while(S.view)Lab.turn(1);Scene.render(Folk.list,performance.now());const h2=snap();
+  Scene.setScale(2/devicePixelRatio);S.cam.i=26.37;S.cam.j=22.81;await frame();await frame();
+  Scene.render([],performance.now());const a=snap(),c={...S.cam};
+  for(let n=0;n<4;n++)Lab.turn(1);Scene.render([],performance.now());const h1=snap();
+  for(let n=0;n<100;n++){Lab.turn(n%3?1:-1);if(n%10===0)Scene.render([],performance.now())}
+  while(S.view)Lab.turn(1);Scene.render([],performance.now());const h2=snap();
   say('カメラ：4回転で画素まで同じ絵に戻る',a===h1,'');
   say('カメラ：100回転後も中心・倍率・絵が同じ',a===h2&&c.i===S.cam.i&&c.j===S.cam.j&&c.scale===S.cam.scale,`中心 ${S.cam.i}, ${S.cam.j}`)
  }
  {
-  let bad=0;for(const [i,j] of [[b().i0,b().j0],[b().i1-1,b().j0],[b().i0,b().j1-1],[b().i1-1,b().j1-1]]){Lab.jump(i,j);for(let n=0;n<4;n++){Lab.turn(1);Scene.render(Folk.list,0);const p=Scene.toScreen(i,j);if(Math.hypot(p.x-innerWidth/2,p.y-innerHeight/2)>1)bad++}}
+  let bad=0;for(const [i,j] of [[b().i0,b().j0],[b().i1-1,b().j0],[b().i0,b().j1-1],[b().i1-1,b().j1-1]]){Lab.jump(i,j);for(let n=0;n<4;n++){Lab.turn(1);Scene.render([],0);const p=Scene.toScreen(i,j);if(Math.hypot(p.x-innerWidth/2,p.y-innerHeight/2)>1)bad++}}
   say('カメラ：地図の四隅で回しても、見ている場所が中央に残る',!bad,bad+' 件')
  }
  {
@@ -50,13 +50,13 @@
 
  // ---- 選択。隠れず見えている画素を指したとき、描いた物と同じ物が選ばれるか。
  {
-  Lab.open('C',56);Folk.setCount(0);let n=0,bad=[];
+  Lab.open('C',56);for(const o of b().list())o.sitter=null;let n=0,bad=[];
   for(let v=0;v<4;v++){
-   S.view=v;Lab.jump(28,24);Scene.setScale(2/devicePixelRatio);Scene.render(Folk.list,0);const L=Scene.rank(v).list;
+   S.view=v;Lab.jump(28,24);Scene.setScale(2/devicePixelRatio);Scene.render([],0);const L=Scene.rank(v).list;
    for(let k=0;k<700;k++){
     const x=Math.floor(rnd()*innerWidth),y=Math.floor(rnd()*innerHeight),p=Scene.toPixel(x,y),X=Math.round(p.x),Y=Math.round(p.y);let top=null;
     for(const e of L)if(e.o){const q=View.project(e.o.ci,e.o.cj,v);if(Art.solidAt(Art.base(e.o.k,e.o.s,(e.o.f+v)&3,false,false),X-q.x,Y-q.y))top=e.o}
-    const h=Scene.pick(x,y,Folk.list);if(h.person)continue;n++;if((h.object?.id||0)!==(top?.id||0))bad.push(top?.k+'→'+h.object?.k)
+    const h=Scene.pick(x,y,[]);n++;if((h.object?.id||0)!==(top?.id||0))bad.push(top?.k+'→'+h.object?.k)
    }
   }
   S.view=0;say('選択：見えている物と選ばれる物が一致（4方向）',!bad.length,`${n} 点中 ${bad.length} 件 ${bad.slice(0,3)}`)
@@ -105,42 +105,41 @@
   say('建築：移動・撤去・道を続けて行い、全部取り消すと元どおり',u===4&&at0===JSON.stringify([...b().at].map(x=>x?1:0))&&fl0===JSON.stringify([...b().floor]),u+' 操作');Lab.edit(false)
  }
 
- // ---- 住民。10分ぶん動かし、壁抜け・水の上・取り残し・席の食い違いを数える。
- for(const [st,people] of [['A',30],['B',100],['C',150]]){
-  Lab.open(st,56,true);Folk.setCount(people);S.time='noon';const seen={wall:0,water:0,stuck:0,seat:0,bridge:0,sat:0,ate:0,house:new Set(),jump:0},still=new Map(),was=new Map();
-  for(let n=0;n<12000;n++){
-   Folk.update(.05);S.view=Math.floor(n/300)&3;
-   if(n%4)continue;
-   for(const f of Folk.list){
-    if(f.cart)continue;const i=Math.round(f.i),j=Math.round(f.j),p=was.get(f);
-    if(p&&Math.hypot(p[0]-f.i,p[1]-f.j)>1.2)seen.jump++;was.set(f,[f.i,f.j]);
-    if(['walk','rest','think'].includes(f.state)){
-     const o=b().obj(i,j);if(o&&Math.abs(f.i-i)<.42&&Math.abs(f.j-j)<.42)seen.wall++;
-     if(b().waterAt(i,j)&&b().floorAt(i,j)<4&&Math.abs(f.i-i)<.42&&Math.abs(f.j-j)<.42)seen.water++;
-     if(b().floorAt(i,j)>=6)seen.bridge++
-    }
-    if(f.state==='walk'){const s=still.get(f);if(s&&s[0]===f.i&&s[1]===f.j){if(++s[2]===150)seen.stuck++}else still.set(f,[f.i,f.j,0])}else still.delete(f);
-    if(f.state==='seated'){seen.sat++;if(f.eating)seen.ate++;if(f.seat.sitter!==f||f.dir!==f.seat.f)seen.seat++}
-    if(f.state==='inside')seen.house.add(f.house.o.id)
+ // ---- 計算と描画の橋渡し。計算の一歩（0.1秒）の間を補って描いた人の位置と、席・屋内の食い違いを数える。
+ // 計算そのもの（壁抜け・予約・長期運転など）は、画面なしの tools/check_sim.cjs が調べる。
+ for(const [key,sec] of [['camp',240],['port',240],['limit',60]]){
+  Lab.open(key,64,true,'check',{hour:10.5,auto:{council:true,sleep:true}});const t=Lab.town,seen={wall:0,jump:0,seat:0,hide:0,back:0,nan:0,sat:0,ate:0,walk:0,held:0},was=new Map();
+  for(let n=0;n<sec*60;n++){
+   // 1秒60コマ。10歩を割り振り、端数で位置を補う。
+   const a=n/6%1;if(n%6===0){Crowd.before();t.step()}Crowd.sync(a,1/60);S.view=Math.floor(n/300)&3;
+   for(const f of Crowd.list){
+    const p=was.get(f.id);if(!(f.i>=0&&f.j>=-99))seen.nan+=isNaN(f.i)||isNaN(f.j)?1:0;
+    // 建物の出入りと着席の動きの間は、戸口や椅子へ向けて少し速く動く。
+    if(p&&!f.hidden&&!p[2]&&Math.hypot(p[0]-f.i,p[1]-f.j)>.45)seen.jump++;was.set(f.id,[f.i,f.j,f.hidden]);
+    if(f.p.mode==='walk'){seen.walk++;const o=b().obj(Math.round(f.i),Math.round(f.j));if(o&&Math.abs(f.i-Math.round(f.i))<.4&&Math.abs(f.j-Math.round(f.j))<.4)seen.wall++}
+    if(f.seat){seen.sat++;if(f.eating)seen.ate++;if(f.seat.sitter!==f)seen.seat++}
+    if(f.prop)seen.held++;
+    if(f.p.mode==='use'&&f.p.pos==='in'&&!f.hidden)seen.hide++;if(f.p.mode==='use'&&f.p.pos==='out'&&f.hidden)seen.back++
    }
-   for(const o of b().list())if(o.sitter&&o.sitter.seat!==o)seen.seat++
+   if(n%30===0)for(const o of b().list())if(o.sitter&&o.sitter.seat!==o)seen.seat++
   }
-  S.view=0;const e=seen;
-  say(`住民（${st}・${people}人・10分）：壁抜け・水上・立ち往生・瞬間移動・席の食い違い`,!(e.wall+e.water+e.stuck+e.seat+e.jump),`壁 ${e.wall} 水 ${e.water} 停滞 ${e.stuck} 席 ${e.seat} 飛び ${e.jump}／橋 ${e.bridge} 着席 ${e.sat} 食事 ${e.ate} 入った建物 ${e.house.size}`)
+  S.view=0;const e=seen;say(`橋渡し（${Scenes.of[key].name}・${t.people.length}人・${sec}秒）：描いた人の位置・席・屋内が、計算と食い違わない`,!(e.wall+e.jump+e.seat+e.hide+e.back+e.nan),`壁 ${e.wall} 飛び ${e.jump} 席 ${e.seat} 隠れ残り ${e.hide}/${e.back} ／歩行 ${e.walk} 着席 ${e.sat} 食事 ${e.ate} 持ち物 ${e.held}`)
  }
- // ---- 住民がいるまま街を大きく変える。
- {
-  Lab.open('B',56,true);Folk.setCount(100);for(let n=0;n<2000;n++)Folk.update(.05);
-  let bad=0;
-  for(let r=0;r<120;r++){
-   const l=b().list(),o=l[Math.floor(rnd()*l.length)];if(r%2)b().edit('take',o);else{const n=b().shape('cottage',Math.floor(rnd()*44),Math.floor(rnd()*38),Math.floor(rnd()*4),0);if(!b().refuse(n))b().edit('put',n)}
-   for(let n=0;n<40;n++)Folk.update(.05);
-   for(const f of Folk.list)if(!f.cart&&['walk','rest','think'].includes(f.state)&&!b().open(f.ci,f.cj))bad++
+ // ---- カメラ・表示方式・描画の有無・札を開くことが、街の結果を変えないか。
+ for(const key of ['camp','port']){
+  const make=()=>{Lab.open(key,64,true,'check',{hour:11,seed:5,auto:{council:true,sleep:true}});return Lab.town},a=make();for(let n=0;n<900;n++)a.step();const plain=a.mark();
+  const c=make();for(let n=0;n<900;n++){
+   Crowd.before();c.step();Crowd.sync(rnd(),.05);
+   if(n%9===0){S.view=Math.floor(rnd()*4);Lab.setMode(['normal','fade','low','peek'][Math.floor(rnd()*4)]);S.cam.i=rnd()*48;S.cam.j=rnd()*46;S.pointer={x:rnd()*innerWidth,y:rnd()*innerHeight};Scene.render(Crowd.list,n*50);
+    const f=Crowd.list[Math.floor(rnd()*Crowd.list.length)];Lab.select(rnd()<.6?{person:f}:{object:b().list()[Math.floor(rnd()*b().objects.size)]});Panels.full=true;Panels.slow();Census.now(c)}
   }
-  for(let n=0;n<600;n++)Folk.update(.05);
-  const lost=Folk.list.filter(f=>!f.cart&&(isNaN(f.i)||f.hidden&&!b().objects.has(f.house?.o.id))).length;
-  say('住民：120回の増改築のあとも、全員が歩ける場所か建物の中にいる',!bad&&!lost,`足場なし ${bad} 行方不明 ${lost}`);
-  Lab.open('B',56,true)
+  S.view=0;S.pointer=null;Lab.setMode('normal');Panels.full=false;Lab.select(null);say(`街の計算（${Scenes.of[key].name}）：カメラ・表示方式・描画・札を開くことで、結果が変わらない`,c.mark()===plain,`90秒ぶん、${c.people.length}人`)
+ }
+ // ---- 寸法と種類の表が、絵の側と同じか。
+ {
+  const bad=[];for(const [k,c] of Object.entries(Buildings.list)){const s=Specs.of[k];if(!s){bad.push('表に無い '+k);continue}for(const n of ['name','cat','W','D','h','styles','turns'])if(c[n]!==undefined&&s[n]!==c[n])bad.push(k+'.'+n+' '+s[n]+'≠'+c[n])}
+  // 家具や木などの小物（kit でないもの）は、部品表ではなく手描きの絵を使う。
+  for(const k in Specs.of)if(!Buildings.list[k]&&Specs.of[k].kit)bad.push('絵が無い '+k);say('計算の側の表と、絵の側の寸法・名前が一致する',!bad.length,Object.keys(Specs.of).length+' 種 '+bad.slice(0,5).join('、'))
  }
  // ---- 透過。隠していない物まで透けないか。
  {
@@ -155,7 +154,7 @@
   S.view=0;Lab.setMode('normal');say('自動透過：奥にある物を誤って透かさない',!wrong,`${n} マス、誤り ${wrong}、遮る物なし ${none}`)
  }
  // ---- 配置の点検
- for(const st of ['A','B','C'])for(const sz of [48,56,64]){const m=Towns.check(Towns.make(st,sz));say(`街の配置（${st}・${sz}）：重なりなし、すべての入口と椅子へ歩いて行ける`,!m.length,m.join(' '))}
+ for(const st of ['A','B','C','L'])for(const sz of st==='L'?[64]:[48,56,64]){const m=Towns.check(Towns.make(st,sz));say(`街の配置（${st}・${sz}）：重なりなし、すべての入口と椅子へ歩いて行ける`,!m.length,m.join(' '))}
  say('保存領域を使っていない',!localStorage.length&&!sessionStorage.length&&!document.cookie,'');
  Lab.paused=false;return out
 })()

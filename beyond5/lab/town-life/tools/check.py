@@ -19,7 +19,9 @@ jobs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, 
 lines = [l for j in jobs for l in j.communicate()[0].decode('utf-8', 'replace').splitlines()]
 # 描画の側が、計測や画面の部品を参照していないこと（依存は lab → render の一方向）。
 back = [f.name for f in (here.parent / 'js/render').glob('*.js') if re.search(r'\b(Probe|Bench|Lab|Scenes|Towns|Folk)\b', re.sub(r'//.*|/\*.*?\*/', '', f.read_text(encoding='utf-8')))]
-lines.append(('OK ' if not back else 'NG ') + ' 描画の部品が、計測・画面・仮の住民を参照していない ' + ' '.join(back))
+sim = [f.name for f in (here.parent / 'js/sim').glob('*.js') if re.search(r'\b(Probe|Bench|Lab|Scenes|Towns|Panels|Words|Crowd|Scene|Ground|Art|Kit|Looks|Buildings|View|document|window|localStorage|Date|Math\.random|performance)\b', re.sub(r'//.*|/\*.*?\*/', '', f.read_text(encoding='utf-8')))]
+lines.append(('OK ' if not sim else 'NG ') + ' 街の計算が、画面・描画・実際の時計・ブラウザの乱数を参照していない ' + ' '.join(sim))
+lines.append(('OK ' if not back else 'NG ') + ' 描画の部品が、計測・画面・行動の計算を参照していない ' + ' '.join(back))
 print('\n'.join(lines))
 bad = [l for l in lines if not l.startswith('OK ')]
 print(f'{len(lines) - len(bad)} / {len(lines)} 件が合格'); sys.exit(bool(bad) or any(j.returncode for j in jobs))

@@ -80,8 +80,8 @@ const Scene=(()=>{
   for(const l of lamps(v)){const dx=(x-l.x)/l.r,dy=(y-l.y)/l.r*2,d=dx*dx+dy*dy;if(d<1){n+=(1-sqrt(d))*l.p;if(n>1)return 3}}
   return n<.16?0:n<.36?1:n<.62?2:3
  }
- function objLevel(o,x,y,v=S.view){
-  if(S.time!=='night')return 0;refresh();
+ function objLevel(o,x,y,v=S.view,time=S.time){
+  if(time!=='night')return 0;refresh();
   const k=o.id+'/'+v+'/'+o.i+'/'+o.j;let n=levelCache.get(k);
   if(n===undefined){n=min(2,max(level(x,y+6,v),Specs.of[o.k].kit&&Specs.of[o.k].cat!=='農'?1:0));if(Specs.of[o.k].light)n=3;levelCache.set(k,n)}
   return n
@@ -195,6 +195,7 @@ const Scene=(()=>{
 
  // ---- 描画
  function blit(e,x,y,lv,mirror){g.drawImage(Art.tint(e,S.time,lv),x-e.ox,y-e.oy)}
+ let sitCost=0,primed=false;
  function drawObject(o,now,hide,l,r,t,b){
   const c=Specs.of[o.k],p=View.project(o.ci,o.cj,S.view),x=p.x,y=p.y;
   const reach=(o.w+o.h)*8+30;
@@ -216,9 +217,11 @@ const Scene=(()=>{
   const phase=o.k==='hearth'||o.k==='fire'||o.k==='flag'?F(S.t*6)%12:0;
   const sitter=o.sitter;
   if(sitter){
-   const img=Art.sit(o.k,o.s,q,sitter.who,F(S.t*5+sitter.id*3)%12,sitter.eating);
-   g.drawImage(Art.tone(img,S.time,max(lv,lit?glow(sitter,x,y+4):0)),x-36,y-44);
-   sitter.px={x,y};sitter.shape={img,ox:36,oy:44};return
+   // 座った人の絵は1枚2msほどかかる。大勢が同時に座り始めたコマでは、前のしぐさのまま少し待たせる。
+   const at=performance.now(),code=[o.k,o.s,q,sitter.who,+sitter.eating,S.time].join('/'),old=sitter.shape;
+   const img=sitCost>3&&old?.code===code?old.img:Art.sit(o.k,o.s,q,sitter.who,F(S.t*5+sitter.id*3)%12,sitter.eating);
+   shown.add(img);g.drawImage(Art.tone(img,S.time,max(lv,lit?glow(sitter,x,y+4):0)),x-36,y-44);sitCost+=performance.now()-at;
+   sitter.px={x,y};sitter.shape={img,ox:36,oy:44,code};return
   }
   const e=Art.base(o.k,o.s,q,lit,low,phase);
   if(c.sails&&!low&&q>1)sails(o,q,x,y,lv,a);
@@ -258,9 +261,31 @@ const Scene=(()=>{
   const lv=S.time==='night'?glow(f,x,y):0;
   g.fillStyle=S.time==='night'?'#0a103066':'#21383052';g.fillRect(x-5,y-1,11,3);g.fillRect(x-7,y,15,1);
   if(f.cart){cart(f,x,y,lv);return}
-  const {img,mirror}=People.pose(f.who,S.t+f.id*.27,pose(f),f.act),c=Art.tone(img,S.time,lv);
+  const {img,mirror}=People.pose(f.who,S.t+f.id*.27,pose(f),f.act),c=Art.tone(img,S.time,lv);shown.add(img);
   f.shape={img,mirror,ox:16,oy:30};
-  if(mirror){g.save();g.translate(x,y);g.scale(-1,1);g.drawImage(c,-17,-30);g.restore()}else g.drawImage(c,x-16,y-30)
+  const back=f.prop&&((f.dir+S.view)&3)>1;if(back)held(f,x,y,lv);
+  if(mirror){g.save();g.translate(x,y);g.scale(-1,1);g.drawImage(c,-17,-30);g.restore()}else g.drawImage(c,x-16,y-30);
+  if(f.prop&&!back)held(f,x,y,lv)
+ }
+ // 色を、いまの時間帯と明るさに合わせる。
+ const hues=new Map();
+ function hue(c,lv){
+  const k=c+S.time+lv;let v=hues.get(k);
+  if(!v){const n=parseInt(c.slice(1),16),p=Ground.toner(S.time,lv)((0xff000000|(n&255)<<16|n&0xff00|n>>16)>>>0);v='#'+((1<<24|(p&255)<<16|p&0xff00|p>>16&255)>>>0).toString(16).slice(1);hues.set(k,v)}
+  return v
+ }
+ // 手に持つ物。釣り竿・荷物・買い物の包み・夜警の灯り。向きは体に合わせる。
+ function held(f,x,y,lv){
+  const s=(f.dir+S.view)&3,sx=s===0||s===3?1:-1,sy=s<2?1:-1,tone=c=>S.time==='noon'?c:hue(c,lv),dot=(c,a,b,w,h)=>{g.fillStyle=tone(c);g.fillRect(x+(sx>0?a:-a-w+1),y+b,w,h)};
+  if(f.prop==='rod'){
+   for(let k=0;k<11;k++)dot(k<4?'#6b4a34':'#b98a55',5+k,-12-R(k*.9),1,2);
+   const bob=R(sin(S.t*2+f.id)*1.2),X=16,top=-22,end=(sy>0?6:-9)+bob;g.globalAlpha*=.55;dot('#ffffff',X,top,1,end-top);g.globalAlpha/=.55;dot('#e8553f',X-1,end,3,2);dot('#ffffff',X-1,end+2,3,1)
+  }else if(f.prop==='crate'){dot('#5a3a2c',2,-19,10,8);dot('#c08a55',3,-18,8,6);dot('#8a5d3b',3,-16,8,1);dot('#e0b27a',3,-18,8,1)}
+  else if(f.prop==='bag'){dot('#5a3a2c',4,-13,7,7);dot('#e6cfa2',5,-12,5,5);dot('#d99a4e',5,-14,2,3);dot('#d99a4e',8,-15,2,4)}
+  else if(f.prop==='lantern'){
+   dot('#3a2b35',8,-14,1,3);g.fillStyle='#ffd77a';g.fillRect(x+(sx>0?6:-10),y-11,5,5);g.fillStyle='#fff6c8';g.fillRect(x+(sx>0?7:-9),y-10,3,3);
+   if(S.time==='night'){g.globalCompositeOperation='lighter';for(const [r,a] of [[16,.10],[10,.14],[6,.2]]){g.globalAlpha=a;g.fillStyle='#ffb254';g.beginPath();g.ellipse(x+sx*8,y-6,r,r*.7,0,0,7);g.fill()}g.globalAlpha=1;g.globalCompositeOperation='source-over'}
+  }
  }
  // 荷馬車。馬が先、荷台が後ろ。画面で手前に来るほうを後に描く。
  const carts=new Map();
@@ -268,7 +293,7 @@ const Scene=(()=>{
   const s=(f.dir+S.view)&3,sign=s<2?1:-1,ax=s&1?-1:1,go=f.act==='walk',n=go?F(S.t*8)%8:0,code=s+'/'+n;
   let c=carts.get(code);
   if(!c){
-   c=Ink.sheet(190,150,95,90,gg=>{
+   c=Ground.sheet(190,150,95,90,gg=>{
     const horse=()=>{gg.save();gg.translate(ax*sign*26,sign*13);const F0={dir:['right','down','left','up'][s],path:go?[1]:[],task:''};Caravan.companion(gg,F0,n/8/1.65*2);gg.restore()};
     const wagon=()=>{gg.save();gg.translate(-ax*sign*22,-sign*11);Props.draw(gg,'wagon',0,!!(s&1),false,0,s>1);gg.restore()};
     if(sign>0){wagon();horse()}else{horse();wagon()}
@@ -320,7 +345,21 @@ const Scene=(()=>{
    }
   }
  }
+ // まだ開いていない地区には、うすい覆いと境界の線をかける。
+ function borders(){
+  const B=S.board;if(B.lands.length===Lands.length)return;
+  const box=(i0,j0,i1,j1)=>[[i0-.5,j0-.5],[i1+.5,j0-.5],[i1+.5,j1+.5],[i0-.5,j1+.5]].map(([i,j])=>View.project(i,j,S.view));
+  for(const e of Lands){
+   if(B.lands.includes(e.k))continue;
+   const i0=max(e.i[0],B.i0),i1=min(e.i[1],B.i1-1),j0=max(e.j[0],B.j0),j1=min(e.j[1],B.j1-1);if(i0>i1||j0>j1)continue;
+   const p=box(i0,j0,i1,j1);g.beginPath();p.forEach((q,n)=>n?g.lineTo(q.x,q.y+4):g.moveTo(q.x,q.y+4));g.closePath();
+   g.fillStyle=S.time==='night'?'#0a103040':'#24454a33';g.fill();if(S.chrome){g.strokeStyle='#fff3ceaa';g.setLineDash([6,5]);g.lineWidth=1;g.stroke();g.setLineDash([])}
+  }
+ }
  function guides(l,r,t,b){
+  borders();
+  // 選んだ住民の家・職場・行き先の目印。
+  if(S.chrome&&!S.ghost)for(const m of S.marks||[])for(const [i,j] of m.cells)diamond(i,j,m.color+'38',m.color+'cc');
   if(S.grid||S.ghost)gridLines(l,r,t,b);
   if(S.paint)for(const [i,j] of S.paint.cells)diamond(i,j,S.paint.ok?'#7ff0a866':'#ff6a5a77',S.paint.ok?'#e8ffd0':'#ffd0c0');
   const s=S.selected?.object;
@@ -339,19 +378,16 @@ const Scene=(()=>{
  }
 
  // ---- 灯台の光。水平に回る二筋の光を、投影に合わせてつぶした扇で描く。
- function beacon(){
-  if(S.time!=='night')return;
-  for(const l of lamps(S.view)){
-   if(!l.beacon)continue;
-   g.save();g.translate(l.x,l.y-l.z);g.scale(1,.5);g.globalCompositeOperation='lighter';
+ function beam(x,y){
+  g.save();g.translate(x,y);g.scale(1,.5);g.globalCompositeOperation='lighter';
    const c=g.createRadialGradient(0,0,6,0,0,300);c.addColorStop(0,'rgba(255,222,140,.17)');c.addColorStop(.5,'rgba(255,214,130,.07)');c.addColorStop(1,'rgba(255,205,120,0)');g.fillStyle=c;
    for(const k of [0,PI])for(const w of [.2,.11,.05]){const a=S.t*.5+k;g.beginPath();g.moveTo(0,0);g.arc(0,0,300,a-w,a+w);g.fill()}
    g.restore()
-  }
  }
+ function beacon(){if(S.time==='night')for(const l of lamps(S.view))if(l.beacon)beam(l.x,l.y-l.z)}
  function render(people,now){
   const t0=performance.now(),c=center(),s=S.cam.scale;
-  perf.objects=perf.people=0;
+  perf.objects=perf.people=sitCost=0;
   // 端数は Canvas の外側の移動で受け持ち、原寸の絵は常に整数位置へ置く。
   const cx=R(c.x),cy=R(c.y),snap=n=>R(n*dpr)/dpr;
   cvs.style.width=W*s+'px';cvs.style.height=Hh*s+'px';
@@ -359,6 +395,9 @@ const Scene=(()=>{
   const ox=(W>>1)-cx,oy=(Hh>>1)-cy,l=-ox,t=-oy,r=l+W,b=t+Hh;
   g.setTransform(1,0,0,1,ox,oy);g.imageSmoothingEnabled=false;
   const cam={x:l+W/2,y:t+Hh/2,w:W,h:Hh};
+  // 光の描き方は、最初の一回だけGPU側の準備に約0.1秒かかる。最初の夜に止まらないよう、開いた直後に地面の下で一度描いておく。
+  if(!primed){primed=true;beam(cx,cy)}
+  if(fresh.length)send(cam);
   perf.late=Ground.draw(g,cam,S.view,S.time);
   if(S.time==='night'){
    for(const e of reflections(S.view)){
@@ -462,16 +501,43 @@ const Scene=(()=>{
   const t0=performance.now(),key=[S.board.stage,S.board.version,S.view,S.time,S.mode].join('/'),lit=S.time==='night';
   if(key!==warmKey){warmKey=key;warmAt=0}
   const list=S.board.list(),jobs=[[1,S.mode==='low'],[3,S.mode==='low'],[2,S.mode==='low'],[0,S.mode!=='low']];
-  while(warmAt<list.length*4){
-   const [d,low]=jobs[F(warmAt/list.length)],o=list[warmAt%list.length],v=(S.view+d)&3,c=Specs.of[o.k];warmAt++;
+  // 一つの向きにつき二巡する。夜の明るさは、その向きの灯りつきの絵がすべてそろわないと決まらないので、一巡目で絵だけを作る。
+  while(warmAt<list.length*8){
+   const [d,low]=jobs[F(warmAt/list.length/2)],o=list[warmAt%list.length],second=F(warmAt/list.length)&1,v=(S.view+d)&3,c=Specs.of[o.k];warmAt++;
    if(d===0&&!Art.canLow(c))continue;
-   const p=View.project(o.ci,o.cj,v);
-   Art.tint(Art.base(o.k,o.s,facing(o,v),lit,low&&Art.canLow(c)),S.time,objLevel(o,p.x,p.y,v));
+   const e=Art.base(o.k,o.s,facing(o,v),lit,low&&Art.canLow(c));
+   if(second){const p=View.project(o.ci,o.cj,v);Art.tint(e,S.time,objLevel(o,p.x,p.y,v))}
    if(performance.now()-t0>budget)return false
   }
   return true
  }
+ // 次の時間帯の絵を、いまの向きの分だけ先に用意する。済んだら true。街を変えたら、変わった物だけやり直す。
+ // shown は、最近描いた人の絵。色を変えるための画素の読み取りを、変わる瞬間に重ねないよう先に済ませる。
+ // fresh は、用意したがまだ画面に出ていない絵。出す前に1点だけ描いて、GPUへ少しずつ送っておく（点は地面の下に隠れる）。
+ const shown=new Set();let nextKey='',nextAt=0,fresh=[];
+ function send(cam){
+  const x=R(cam.x),y=R(cam.y);for(const c of fresh.splice(0,14))if(c.width)g.drawImage(c,0,0,c.width,c.height,x,y,1,1)
+ }
+ function ahead(time,budget=4){
+  const t0=performance.now(),low=S.mode==='low',key=[S.board.version,S.view,time,S.mode].join('/');
+  if(key!==nextKey){nextKey=key;nextAt=0}
+  const list=S.board.list(),edge=low?[]:Ground.front(S.view),night=time==='night';
+  // 灯りのついた絵 → 色をつけた絵 → 縁の森 → 地面 → 人。夜の地面は、灯りの一覧がそろってから焼く。
+  const len=list.length*2+edge.length;
+  while(nextAt<len){
+   const n=nextAt++,o=list[n%list.length];
+   if(n>=list.length*2)fresh.push(Art.tone(edge[n-list.length*2].p.img,time,0));
+   else{
+    const e=Art.base(o.k,o.s,facing(o,S.view),night,low&&Art.canLow(Specs.of[o.k]));
+    if(n>=list.length){const p=View.project(o.ci,o.cj,S.view);fresh.push(Art.tint(e,time,objLevel(o,p.x,p.y,S.view,time)))}
+   }
+   if(performance.now()-t0>budget)return false
+  }
+  if(!Ground.ahead(camera(S.view),S.view,time,budget,fresh))return false;
+  for(const img of shown){for(const l of night?[0,3]:[0])fresh.push(Art.tone(img,time,l));shown.delete(img);if(performance.now()-t0>budget)return false}
+  return true
+ }
  const camera=v=>{const c=View.project(S.cam.i,S.cam.j,v);return {x:c.x,y:c.y,w:W,h:Hh}};
- return {S,MODES,perf,init,use,resize,zoom,setScale,fitScale,pan,turn,toWorld,toPixel,toScreen,render,pick,rank,cellRank,cover,camera,fit,steps,clamp,warm,
+ return {S,MODES,perf,init,use,resize,zoom,setScale,fitScale,pan,turn,toWorld,toPixel,toScreen,render,pick,rank,cellRank,cover,camera,fit,steps,clamp,warm,ahead,
   get size(){return [W,Hh]},get streaks(){return reflections(S.view).length}}
 })();

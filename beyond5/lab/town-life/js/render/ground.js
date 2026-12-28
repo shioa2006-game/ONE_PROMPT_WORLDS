@@ -309,10 +309,15 @@ const Ground=(()=>{
  }
 
  // ---- 地図の外の森。手前の縁の木だけは人や家より後に描くので、別に返す。
+ // 描いた直後に画素を読み取る台紙。GPU に置くと、読み戻すたびに GPU の仕事がすべて終わるまで待たされるので、読み取り向きの Canvas に描く。
+ function sheet(w,h,x,y,paint){
+  const c=Ink.canvas(w,h),g=c.getContext('2d',{willReadFrequently:true});g.translate(x,y);
+  Ink.sheet(1,1,0,0,()=>{Ink.use(g);paint(g)});return c
+ }
  let wilds=null,sorted=[],fronts=[];
  function forest(){
   if(!pool){
-   const pic=paint=>{const g=Ink.sheet(72,92,36,84,paint),d=new Uint32Array(g.getContext('2d').getImageData(0,0,72,92).data.buffer);return {img:g,px:d}};
+   const pic=paint=>{const g=sheet(72,92,36,84,paint),d=g.raw=new Uint32Array(g.getContext('2d').getImageData(0,0,72,92).data.buffer);return {img:g,px:d}};
    Ink.set(4711);pool={pine:[],leaf:[],brush:[]};
    for(let i=0;i<20;i++){
     pool.pine.push(pic(()=>Meadow.pine(0,0,.76+Ink.rand()*.72)));
@@ -412,20 +417,26 @@ const Ground=(()=>{
  // ---- 区画の保管
  const store=new Map();let limit=280,clock=0;
  const stats={baked:0,ms:0,last:0};
- function bake(v,cx,cy,time){
+ // ahead は、次の時間帯の絵を別の一枚に焼いておくとき。空の色が変わった瞬間に、差し替えるだけで済む。
+ function bake(v,cx,cy,time,ahead){
   const t0=performance.now(),key=v+':'+cx+':'+cy;
   let c=store.get(key);
   if(!c){
-   if(store.size>=limit){let old=null;for(const [k,e] of store)if(!old||e.used<old[1].used)old=[k,e];c=old[1];store.delete(old[0])}
+   if(store.size>=limit){let old=null;for(const [k,e] of store)if(!old||e.used<old[1].used)old=[k,e];c=old[1];store.delete(old[0]);if(c.next)c.next.time=''}
    else c={img:Ink.canvas(CH,CH)};
    store.set(key,c)
   }
   X0=cx*CH;Y0=cy*CH;woods(v);
   const glints=[];
   surface(v);dress(v,glints);shadows(v,time);grove(v);haze(v);light(v,time);
-  c.g??=c.img.getContext('2d',{willReadFrequently:false});
-  c.g.putImageData(new ImageData(new Uint8ClampedArray(buf.buffer),CH,CH),0,0);
-  Object.assign(c,{v,cx,cy,time,stale:false,glints,used:clock});
+  if(ahead){
+   const n=c.next??={img:Ink.canvas(CH,CH)};n.g??=n.img.getContext('2d',{willReadFrequently:false});
+   n.g.putImageData(new ImageData(new Uint8ClampedArray(buf.buffer),CH,CH),0,0);n.time=time
+  }else{
+   c.g??=c.img.getContext('2d',{willReadFrequently:false});
+   c.g.putImageData(new ImageData(new Uint8ClampedArray(buf.buffer),CH,CH),0,0);
+   Object.assign(c,{v,cx,cy,time,stale:false,glints,used:clock})
+  }
   const ms=performance.now()-t0;stats.baked++;stats.ms+=ms;stats.last=ms;
   return c
  }
@@ -438,6 +449,7 @@ const Ground=(()=>{
   for(let cy=t;cy<=b;cy++)for(let cx=l;cx<=r;cx++){
    let c=store.get(v+':'+cx+':'+cy);
    if(!c)c=bake(v,cx,cy,time);
+   else if(c.time!==time&&swap(c,time)){c.used=clock;continue}
    else if(c.stale||c.time!==time)late.push(c);
    c.used=clock
   }
@@ -447,6 +459,20 @@ const Ground=(()=>{
   for(let cy=t;cy<=b;cy++)for(let cx=l;cx<=r;cx++)g.drawImage(store.get(v+':'+cx+':'+cy).img,cx*CH,cy*CH);
   return left
  }
+ // 先に焼いた一枚と入れ替える。古い一枚は、次の用意に使い回す。
+ function swap(c,time){
+  const n=c.next;if(!n||n.time!==time||c.stale)return false;
+  [c.img,n.img]=[n.img,c.img];[c.g,n.g]=[n.g,c.g];c.time=time;n.time='';return true
+ }
+ // 次の時間帯の絵を、いま見えている区画から用意する。用意が済んでいれば true。
+ function ahead(cam,v,time,budget,made){
+  const [l,r,t,b]=span(cam),t0=performance.now();
+  for(let cy=t;cy<=b;cy++)for(let cx=l;cx<=r;cx++){
+   const c=store.get(v+':'+cx+':'+cy);if(!c||c.stale||c.next?.time===time)continue;
+   made.push(bake(v,cx,cy,time,true).next.img);if(performance.now()-t0>budget)return false
+  }
+  return true
+ }
  // 手が空いたときに、ほかの向きの同じ場所を先に焼いておく。回した瞬間の引っかかりを消す。
  function prepare(cams,time,budget=6){
   const t0=performance.now();
@@ -455,7 +481,7 @@ const Ground=(()=>{
    if((r-l+1)*(b-t+1)*4>limit)return true;
    for(let cy=t;cy<=b;cy++)for(let cx=l;cx<=r;cx++){
     const c=store.get(v+':'+cx+':'+cy);
-    if(c&&!c.stale&&c.time===time)continue;
+    if(c&&!c.stale&&(c.time===time||swap(c,time)))continue;
     bake(v,cx,cy,time);
     if(performance.now()-t0>budget)return false
    }
@@ -480,12 +506,12 @@ const Ground=(()=>{
  function dirty(area,reach=120){
   for(const [k,c] of store){
    const p=View.project(area.i+(area.w-1)/2,area.j+(area.h-1)/2,c.v),e=8*(area.w+area.h)+reach;
-   if(p.x+e>c.cx*CH&&p.x-e<c.cx*CH+CH&&p.y+e>c.cy*CH&&p.y-e<c.cy*CH+CH)c.stale=true
+   if(p.x+e>c.cx*CH&&p.x-e<c.cx*CH+CH&&p.y+e>c.cy*CH&&p.y-e<c.cy*CH+CH){c.stale=true;if(c.next)c.next.time=''}
   }
  }
  function use(b){init();board=b;store.clear();forest()}
- function flush(){for(const c of store.values())c.stale=true}
- return {init,use,draw,prepare,shine,dirty,flush,waterAt,toner,front(v){woods(v);return fronts[v]},stats,
-  get chunks(){return store.size},get bytes(){return store.size*CH*CH*4+tone.length*2},get limit(){return limit},set limit(n){limit=n},
+ function flush(){for(const c of store.values()){c.stale=true;if(c.next)c.next.time=''}}
+ return {sheet,init,use,draw,prepare,ahead,shine,dirty,flush,waterAt,toner,front(v){woods(v);return fronts[v]},stats,
+  get chunks(){return store.size},get bytes(){let n=0;for(const c of store.values())if(c.next)n++;return (store.size+n)*CH*CH*4+tone.length*2},get limit(){return limit},set limit(n){limit=n},
   clear(){store.clear()}}
 })();

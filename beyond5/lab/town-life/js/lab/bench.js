@@ -23,7 +23,8 @@ const Bench=(()=>{
   rows.push({name,kind,...r});return r
  }
  function town(key){
-  Lab.open(key,64,true,'bench');Folk.setCount(Scenes.people(Scenes.of[key]));Folk.share=.6;for(let n=0;n<500;n++)Folk.update(.05);
+  // 昼前の、いちばん人が出歩いている時刻から始める。夜の絵で測るときも、街の時計はそのまま進む。
+  Lab.open(key,64,true,'bench',{hour:11.8,day:1,len:10,seed:1,auto:{council:true,sleep:true}});
   S.view=0;zoom(2);Lab.jump(26,29)
  }
  const zoom=z=>Scene.setScale(z==='fit'?'fit':z/(devicePixelRatio||1));
@@ -43,8 +44,8 @@ const Bench=(()=>{
 
  async function run(){
   if(on)return;
-  on=true;why='';rows=[];ops=[];result=null;gone=0;total=19;
-  const keep=Lab.state(),share=Folk.share;
+  on=true;why='';rows=[];ops=[];result=null;gone=0;total=20;
+  const keep=Lab.state();
   $('bench').hidden=false;$('benchRun').hidden=false;$('benchDone').hidden=true;document.body.classList.add('measuring');
   try{
    Lab.prepareState();
@@ -55,9 +56,12 @@ const Bench=(()=>{
    say('作り置きを待つ');await until(()=>Lab.ready,15000);ready=Lab.ready?Lab.ready-opened:Infinity;
    await turns('視点の切り替え（作り置きあり）',4);
    await watch('2倍・昼',8000);
+   Lab.setSpeed(2);await watch('2倍・昼・時間は2倍速',6000);Lab.setSpeed(1);
    await watch('2倍・昼・地図を動かす',0,'steady',async()=>{for(const v of [[620,0],[0,310],[-620,0],[0,-310]]){Lab.glide=v;await rest(1500)}Lab.glide=null});
    Lab.jump(26,29);await settled('建てる・取り消す');await builds();
-   await watch('日没（昼→夕暮れ→夜）',0,'moment',async()=>{Lab.setTime('dusk');await rest(3000);Lab.setTime('night');await rest(3000)});
+   await watch('日没（昼→夕暮れ→夜）',0,'moment',async()=>{
+    // 街の時計で日が沈むところを、変わる約9秒前から見る。ふだんと同じく、次の色の先回りが働く。
+    Lab.setTime('');for(const h of [16.5,19]){Lab.town.until(Clock.at(Lab.town.day,h)-Lab.town.stride*90);await rest(12000)}Lab.setTime('night')});
    await settled('2倍・夜');await watch('2倍・夜',8000);
    zoom('fit');await settled('全体・夜');await watch('全体・夜',8000);
    Lab.setTime('noon');await settled('全体・昼');await watch('全体・昼',8000);
@@ -66,7 +70,7 @@ const Bench=(()=>{
    result={at:new Date(),env:await environment(),rows,ops,ready,boot:Probe.boot};
    result.marks=judge(result);result.text=text(result);report(result)
   }catch(e){why=why||e.message;failed(why)}
-  Lab.glide=null;Lab.cold=false;Folk.share=share;Lab.restore(keep);
+  Lab.glide=null;Lab.cold=false;Lab.setSpeed(1);Lab.restore(keep);
   on=false;document.body.classList.remove('measuring');return result
  }
 
@@ -95,15 +99,16 @@ const Bench=(()=>{
  const nameOf=k=>{const s=Scenes.of[k];return `${s.name}（住民${s.folk}・来訪者${s.guests}・建物${s.houses}・足した飾り${s.deco}）`};
  function text(r){
   const e=r.env,bad=r.marks.filter(m=>!m.ok),d=r.at,two=n=>String(n).padStart(2,'0'),o=[];
-  o.push('LITTLE LIEVE 性能の測定（Phase 0-C 第1段階・測り方 1）',`日時：${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`,
+  o.push('LITTLE LIEVE 性能の測定（Phase 0-C 第2段階・測り方 2）',`日時：${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`,
    'PCの型番・CPU：（書き足してください）',`ブラウザ：${e.browser}　論理コア：${e.cores||'不明'}　メモリ：${e.memory?e.memory+'GB以上':'不明'}　電源：${e.power}`,
    `GPU：${e.gpu}${e.soft?'　※GPUを使わない描画です':''}`,`画面：${e.screen.join('×')}　表示の拡大率：${R(e.dpr*100)}%　街の表示：${e.view.join('×')}　更新：約${e.hz}回/秒`,
    '街：'+nameOf('port')+'、'+nameOf('heavy')+'、64×64','',
    `結果：${r.marks.length}項目のうち${r.marks.length-bad.length}項目が、内蔵GPUのPCの目標に届いています`,'','■ 場面ごとの動き（単位 ms）','場面／fps／コマ間隔 95%・99%・最大／1コマ全体 平均・95%・最大／34ms超のコマ');
+  o.push('（「2倍・昼」は拡大率が2倍。住民の計算は1秒10歩、時間を2倍速にすると20歩）');
   for(const s of r.rows)if(!/視点/.test(s.name))o.push(`${s.name}／${f0(s.fps)}／${f0(s.gap.p95)}・${f0(s.gap.p99)}・${f0(s.gap.max)}／${f1(s.work.mean)}・${f1(s.work.p95)}・${f1(s.work.max)}／${s.over34}（全${s.frames}）`);
   o.push('','■ 操作への反応（単位 ms）','操作／最初の変化 中央・最大／描き終わり 中央・最大');
   for(const s of r.ops)if(s.first)o.push(`${s.name}／${f0(s.first.mid)}・${f0(s.first.max)}／${f0(s.full.mid)}・${f0(s.full.max)}`);
-  o.push(`起動してから最初の絵まで／${f0(r.boot)}`,`先回りの作り置きが終わるまで／${r.ready<Infinity?f0(r.ready):'終わらず'}`,'','■ 1コマの内訳（平均 ms）','場面／'+Probe.PARTS.join('・'));
+  o.push(`街の時計の遅れ（2倍速）／${((r.rows.find(s=>/2倍速/.test(s.name))?.lag||0)*100).toFixed(2)}%`,`起動してから最初の絵まで／${f0(r.boot)}`,`先回りの作り置きが終わるまで／${r.ready<Infinity?f0(r.ready):'終わらず'}`,'','■ 1コマの内訳（平均 ms）','場面／'+Probe.PARTS.join('・'));
   for(const s of r.rows)if(s.kind==='steady')o.push(s.name+'／'+Object.values(s.parts).map(x=>x.toFixed(2)).join('・'));
   const w=r.rows.flatMap(s=>s.worst.map(x=>({...x,scene:s.name}))).sort((a,b)=>b.gap-a.gap).slice(0,8);
   o.push('','■ 長く止まったコマ（34ms超、上位8つ）','場面／止まった長さ／うち、プログラムの処理（主な内訳）',...(w.length?w.map(x=>`${x.scene}／${f0(x.gap)}ms／${f0(x.work)}ms（${x.part} ${f0(x.share)}ms）${x.work<x.gap/2?'　残りはブラウザ側の時間':''}`):['なし']));

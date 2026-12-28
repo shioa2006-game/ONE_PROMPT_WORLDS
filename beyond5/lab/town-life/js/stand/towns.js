@@ -4,7 +4,7 @@
    f は正面の向き：0=+i（東南） 1=+j（南西） 2=−i（北西） 3=−j（北東）。 */
 const Towns=(()=>{
  'use strict';
- const NAMES={A:'開拓集落',B:'小さな港町',C:'発展した港湾都市'};
+ const NAMES={A:'開拓集落',B:'小さな港町',C:'発展した港湾都市',L:'川と港の見本町'};
  function builder(b){
   const missed=[];
   const put=(k,i,j,f=1,s=0)=>{
@@ -166,6 +166,76 @@ const Towns=(()=>{
   grove(16,0,27,3,.16,3);grove(38,0,47,2,.2,5);grove(0,0,11,6,.22,4);grove(0,36,10,39,.12,7);grove(46,30,47,38,.14,8);
   outskirts(b,t,true)
  }
+ // 暮らしを眺めるための街。飾りの数はそろえず、置く理由のある場所にだけ置く。
+ // 南北の大通り（i=34・35）が領主館と港を結び、街道（j=23・24）と交わる。川べりに食堂のテラス、その隣に市場の広場。
+ function LIFE(b,t){
+  const {put,pave,grove,lamps,pair}=t;
+  // ---- 道
+  pave(2,17,23,47,24);pave(2,34,7,35,37);
+  pave(2,17,12,33,12);pave(1,17,6,30,6);pave(1,24,6,24,11);pave(1,25,13,26,22);     // 丘の住宅街
+  pave(1,27,17,33,18);                                                            // 井戸の小公園への小道
+  pave(3,24,25,33,32);pave(3,17,25,20,30);pave(2,18,31,19,33);pave(1,20,31,20,37);  // 市場の広場、川べりのテラス、遊歩道
+  pave(2,36,32,47,32);pave(1,41,25,41,31);                                         // 職人通り
+  pave(5,16,38,41,41);pave(1,20,37,35,37);pave(4,24,42,25,47);pave(4,31,42,31,46);pave(1,42,36,46,36);
+  pave(1,36,12,44,12);                                                             // 教会の庭の小道
+  put('hearth',22,18,0);put('logbench',22,17,1);put('log',21,19,0);pave(1,21,17,24,19);
+
+  // ---- 街道の北：雑貨店、仕立屋、パン屋、花屋。店先に鉢と看板。
+  put('bakery',22,20,1,0);put('store',27,20,1,0);put('store',30,20,1,1);put('florist',36,20,1,0);
+  put('pot',21,22,0,1);put('sign',33,22,1,0);put('pot',33,21,0,2);put('flower',38,22,0,0);put('flower',38,21,0,1);put('pot',38,20,0,0);
+  put('barrel',33,20);put('crate',18,22);put('bench',18,21,1);put('tree',17,18,0,1);put('flower',20,22,0,2);put('fruit',19,19,0,0);
+  // ---- 丘の住宅街。小道を挟んで向かい合い、裏庭と洗濯物が続く。
+  put('row',17,3,1,1);put('house',24,3,1,0);put('cottage',28,3,1,2);
+  put('house',17,9,1,0);put('stonehouse',21,9,1,1);put('villa',25,9,1,0);put('cottage',30,9,1,1);
+  put('cottage',17,13,3,0);put('house',21,13,3,2);put('villa',28,13,3,1);
+  put('hedge',20,11,1);put('hedge',20,9,1);put('flower',29,11,0,1);put('pot',33,11,0,0);put('pot',20,13,0,2);put('flower',24,13,0,0);put('flower',27,13,0,2);put('hedge',32,13,0);
+  put('laundry',18,7,1,0);put('pot',21,8,0,1);put('flower',22,8,0,2);put('garden',25,7,1,1);put('laundry',28,8,1,1);
+  put('laundry',18,16,1,2);put('woodpile',21,16,1);put('fruit',23,1);put('tree',27,1,0,1);put('pine',21,1);put('pine',19,1,0,1);
+  // 井戸の小公園
+  put('well',30,17,0,0);put('bench',28,16,1,0);put('bench',31,19,3,0);put('flower',27,16,0,1);put('flower',30,16,0,0);put('flower',28,19,0,2);put('flower',29,19,0,1);put('tree',32,15,0,0);put('lamp',27,19);
+  // ---- 大通りと領主館。前庭は花の庭。
+  put('manor',31,1,1,0);put('garden',31,6,1,0);put('garden',36,6,1,1);put('hedge',38,5,0);put('hedge',38,4,0);
+  put('bench',39,6,0,1);put('flower',41,7,0,2);put('statue',39,4,1);
+  lamps([33,8],[39,13],[33,19],[36,19],[33,14]);
+  // ---- 教会と静かな庭、紅茶店
+  put('church',37,8,2,0);put('tea',36,16,2,0);
+  pair(37,14,0,1);put('parasol',36,15,0,1);put('pot',39,16,0,1);put('pot',39,18,0,0);
+  put('garden',41,13,1,2);put('garden',45,9,0,0);put('pine',46,13);put('bench',44,9,0,2);put('bench',41,15,3,2);put('flower',43,15,0,0);put('flower',39,15,0,2);
+  put('hedge',44,14,0);put('hedge',44,13,0);put('fruit',45,6,0,1);put('lamp',40,13);
+  // ---- 川べりの食堂とテラス
+  put('diner',21,25,2,0);
+  pair(18,26,1,0);pair(18,29,1,0);pair(20,29,1,1);put('parasol',17,29,0,0);put('pot',17,25,0,0);put('flower',17,27,0,1);put('pot',17,30,0,1);put('lamp',20,25);put('lamp',17,31);
+  put('bench',17,32,2,0);put('flower',17,34,0,2);put('bench',21,30,3,1);put('flower',23,32,0,1);put('lamp',19,34);
+  // ---- 市場の広場
+  put('fountain',28,27,0,0);
+  put('stall',24,26,0,0);put('stall',24,29,0,1);put('stall',32,26,2,2);put('stall',32,29,2,0);put('stall',29,31,3,1);
+  put('bench',27,25,1,1);put('bench',30,25,1,1);put('pot',29,25,0,1);put('pot',26,25,0,0);put('pot',32,25,0,2);put('lamp',24,25);put('lamp',33,25);put('bench',25,32,3,1);put('lamp',28,32);
+  put('crate',24,28);put('barrel',33,28);put('barrel',33,31);
+  // ---- 酒場、役場、宿屋
+  put('tavern',26,33,3,0);put('table',22,33,1,1);put('chair',22,32,1,1);put('chair',23,34,3,1);put('chair',22,34,3,1);put('barrel',25,34);
+  put('hall',36,25,3,0);put('inn',42,25,3,0);put('sign',41,22,1,1);put('hitch',45,22,1);put('guide',47,25,3);
+  // ---- 職人通り
+  put('smithy',36,29,1,0);put('workshop',42,29,1,1);put('sawmill',46,29,1);put('row',41,33,3,2);put('barrel',40,30);put('crate',41,30,0,0);put('crate',36,33);put('barrel',37,33);
+  put('table',38,33,1,2);put('chair',38,34,3,2);put('chair',39,34,3,2);put('lamp',40,33);put('cargo',47,28);
+  // ---- 港
+  put('fisher',17,35,1,0);put('fisher',22,35,1,1);put('warehouse',30,33,1,0);put('warehouse',36,35,1,1);put('lighthouse',43,37,3,0);
+  put('ship',27,42,1,0);put('ship',37,42,1,1);put('boat',23,42,1,0);put('boat',26,49,1,1);put('boat',20,42,3,2);put('boat',32,43,3,1);put('boat',18,43,1,0);
+  put('crane',34,39,1);put('cargo',29,39,0,1);put('cargo',30,40,0,2);put('cargo',35,41,0,0);put('barrel',23,40);put('crate',22,40);put('barrel',17,38);put('crate',18,38);
+  put('bench',21,41,1,0);put('bench',32,41,1,0);put('bench',17,40,1,1);put('pot',27,41,0,1);put('flag',21,38);put('lamp',26,41);put('lamp',30,41);put('lamp',18,41);put('lamp',38,41);put('lamp',24,46);put('bench',42,40,1,1);put('flower',46,37,0,1);put('flower',46,38,0,0);
+  // ---- 西岸の農地と風車。川を挟んで街を眺める、木かげのベンチ。
+  pave(1,8,20,11,22);pave(1,0,25,12,25);pave(1,6,26,6,36);pave(1,9,13,11,16);
+  put('windmill',8,17,1);put('farmhouse',2,20,1,0);put('farmhouse',1,26,3,1);put('barn',8,26,3);
+  put('wheat',2,16,1);put('wheat',2,12,1);put('wheat',2,8,1,1);put('veg',6,12,1,1);put('veg',7,8,1);put('veg',1,30,1,2);put('wheat',1,34,1,1);
+  put('fruit',8,31);put('fruit',11,31);put('fruit',8,34);put('fruit',9,36,0,1);put('flower',10,33,0,0);
+  for(let j=8;j<19;j++)put('fence',1,j,0);put('woodpile',6,20,1);put('barrel',7,21);put('sign',7,22,1,2);
+  put('bench',12,20,0,0);put('pine',11,18,0,1);put('flower',12,22,0,0);put('bench',12,27,0,0);put('tree',12,29,0,2);put('flower',12,26,0,1);
+  lamps([7,26],[13,22],[43,22]);
+  // ---- 森と町外れ。東は空き地のまま残す。
+  grove(40,-1,47,5,.3,5);grove(0,0,11,7,.28,4);grove(16,-3,30,0,.2,3);grove(0,37,10,40,.16,7);
+  put('sign',40,21,1,1);put('rock',46,19);put('fruit',45,16,0,0);
+  outskirts(b,t,false);grove(48,5,52,16,.2,21)
+ }
+
  // 48×48 の外側。農地と林、広い地図では街道沿いの家も足す。
  function outskirts(b,t,big){
   const {put,pave,grove}=t;
@@ -180,12 +250,13 @@ const Towns=(()=>{
   grove(b.i0,b.j0,b.i1-1,-1,.24,13);grove(b.i0,0,-1,10,.2,14);grove(48,-1,b.i1-1,17,.2,15);grove(48,31,b.i1-1,38,.16,16);grove(b.i0,34,-1,40,.16,17)
  }
 
- const BUILD={A,B,C:CITY};
- const POP={A:12,B:42,C:84};
+ const BUILD={A,B,C:CITY,L:LIFE};
+ const POP={A:12,B:42,C:84,L:50};
  // 名所。ボタン一つで中心に映す。dense は見えにくさを確かめる場所。
  const SPOTS={
   A:[['かまどの広場',23.5,21],['街道の橋',15,23.5],['食堂',37.5,22],['小さな桟橋',20.5,40],['農家と畑',7,18]],
   B:[['市場の広場',26,29],['商店街',28,23],['港と帆船',26,41],['川べりのテラス',18,30],['住宅街',24,14,1],['東の裏路地',41,28,1],['領主館',32.5,7],['教会の裏',40,15,1],['風車と畑',7,16],['灯台',43,38]],
+  L:[['川べりのテラス',19,28],['市場の広場',29,28],['商店街',29,22],['丘の住宅街',23,11],['井戸の小公園',30,17],['教会の庭',41,12],['大通りと領主館',34,8],['職人通り',41,31],['港',27,40],['西岸の農地',6,20]],
   C:[['市場の広場',26,29],['城',33,6],['城の裏',32,1,1],['港と帆船',30,41],['時計塔の広場',10,30],['石の橋',14,32.5],['密集住宅街',23,11,1],['東の裏路地',41,28,1],['長屋の裏',39,18,1],['川べりのテラス',18,30],['商店街',28,23]]
  };
  function make(stage,size){
@@ -199,7 +270,7 @@ const Towns=(()=>{
    const c=Specs.of[o.k];
    if(c.water)continue;
    b.doors(o).forEach(([i,j],n)=>{if(b.inside(i,j)&&!ok(i,j))bad.push(`${o.k}(${o.i},${o.j}) の入口 ${n} (${i},${j}) に行けない`)});
-   if(c.seat&&!Folk.approach(b,o).some(([i,j])=>ok(i,j)))bad.push(`${o.k}(${o.i},${o.j}) に座りに行けない`)
+   if(c.seat&&!b.approach(o).some(([i,j])=>ok(i,j)))bad.push(`${o.k}(${o.i},${o.j}) に座りに行けない`)
   }
   return bad
  }

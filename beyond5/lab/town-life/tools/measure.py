@@ -1,4 +1,4 @@
-"""性能の測定。ほかの処理と同時に動かさないこと。1回に約90秒かかる（遅い条件では2分ほど）。
+"""性能の測定。ほかの処理と同時に動かさないこと。1回に約2分かかる（遅い条件では3分ほど）。
   python tools/measure.py                         このPCで［性能を測る］を動かし、結果の文章を出す
   python tools/measure.py --cpu 2                 CPU を 2分の1 に制限する
   python tools/measure.py --nogpu --size 1366x768 GPU を使わない描画・小さい画面

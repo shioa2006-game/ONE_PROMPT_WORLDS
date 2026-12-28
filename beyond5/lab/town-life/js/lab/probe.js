@@ -19,18 +19,20 @@ const Probe=(()=>{
  // ---- 1コマの記録
  const N=300,ringGap=new Float32Array(N),ringWork=new Float32Array(N),part=new Float64Array(PARTS.length);
  const all={gap:new Tally(),work:new Tally(),parts:new Float64Array(PARTS.length)};
- let count=0,last=0,t0=0,mark=0,skip=0,hidden=false,lag=0,due=0,worst=[],before=null,acts={},long=[],boot=0;
- function clear(k=0){all.gap.clear();all.work.clear();all.parts.fill(0);worst=[];acts={};long=[];lag=due=0;hidden=document.hidden;last=0;before=null;skip=k;count=0}
+ let count=0,last=0,t0=0,mark=0,skip=0,hidden=false,lag=0,due=0,worst=[],before=null,acts={},long=[],boot=0,slow=0;
+ function clear(k=0){all.gap.clear();all.work.clear();all.parts.fill(0);worst=[];acts={};long=[];lag=due=slow=0;hidden=document.hidden;last=0;before=null;skip=k;count=0}
  // コマの始まり。step は、このコマで街の時計が進んだ量（ms）。
  function open(at,step){
   t0=mark=now();part.fill(0);
   if(last&&!skip){
-   const gap=at-last;all.gap.add(gap);ringGap[count%N]=gap;if(step!==null){due+=gap;lag+=max(0,gap-step)}
+   const gap=at-last;all.gap.add(gap);ringGap[count%N]=gap;if(step!==null){due+=gap}
    // 間隔が開いたのは、直前のコマのせい。work がその処理時間で、gap との差はプログラムの外（絵をGPUへ送る、画面を組み立てるなど）。
    if(gap>34&&before){worst.push({gap,...before});worst.sort((a,b)=>b.gap-a.gap);worst.length=min(5,worst.length)}
   }
   open.kept=!!last&&!skip;last=at
  }
+ // 遅いPCで、街の時計を遅らせた量（ms）。
+ const late=ms=>{slow+=ms};
  // 前の区切りからここまでを、名前の付いた仕事の時間として足す。
  function lap(k){const t=now();part[k]+=t-mark;mark=t}
  // 描画の内訳は、描画の側が記録した値を受け取る。
@@ -65,7 +67,7 @@ const Probe=(()=>{
  function summary(){
   const g=all.gap,w=all.work;if(!w.n)return null;
   const parts={};PARTS.forEach((n,k)=>parts[n]=all.parts[k]/w.n);
-  return {frames:g.n,fps:g.n?1000*g.n/g.sum:0,gap:g.sum4,work:w.sum4,over34:g.over(34),over50:g.over(50),parts,lag:due?lag/due:0,worst:worst.slice(),long:canLong?{n:long.length,max:max(0,...long)}:null,acts,hidden}
+  return {frames:g.n,fps:g.n?1000*g.n/g.sum:0,gap:g.sum4,work:w.sum4,over34:g.over(34),over50:g.over(50),parts,lag:due?slow/due:0,worst:worst.slice(),long:canLong?{n:long.length,max:max(0,...long)}:null,acts,hidden}
  }
  const memory=()=>({js:performance.memory?.usedJSHeapSize||0,art:Art.bytes,ground:Ground.bytes,kinds:Art.kinds,chunks:Ground.chunks});
  const mid=(l,k)=>{const a=l.map(e=>e[k]).sort((x,y)=>x-y);return a.length?{mid:a[a.length>>1],max:a.at(-1)}:null};
@@ -84,12 +86,12 @@ const Probe=(()=>{
    ...PARTS.map((n,q)=>['　'+n,f1(all.parts[q]/max(1,all.work.n))]),
    ['回転 反応/完了/最大',said('回転')],['建築 反応/完了/最大',said('建築')],
    ['街',b.size+'×'+b.size+'・主要な建物 '+Towns.count(b)],['物（画面内）',b.objects.size+'（'+p.objects+'）'],
-   ['人（画面内）',Folk.list.filter(f=>!f.cart).length+'（'+p.people+'）'],
+   ['人（画面内）',Crowd.list.length+'（'+p.people+'）'],
    ['絵 / 地面の保管',mb(m.art)+' / '+mb(m.ground)]];
   if(m.js)rows.push(['JS のメモリ',mb(m.js)]);
   box.innerHTML=rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
   const c=graph;c.clearRect(0,0,240,44);c.fillStyle='#ffd88740';for(const ms of [16.7,33.3])c.fillRect(0,44-ms,240,1);
   for(let x=0;x<240;x++){const q=count-240+x;if(q<0)continue;const v=ringGap[q%N];c.fillStyle=v>34?'#ff7a5c':v>18?'#ffd05c':'#7fe0a0';c.fillRect(x,44-min(44,v),1,min(44,v));c.fillStyle='#ffffffb0';c.fillRect(x,44-min(44,ringWork[q%N]),1,1)}
  }
- return {PARTS,open,lap,drawn,close,act,clear,summary,memory,mid,show,canLong,get boot(){return boot},get idle(){return !waiting.length&&!posted.length}}
+ return {PARTS,open,late,lap,drawn,close,act,clear,summary,memory,mid,show,canLong,get boot(){return boot},get idle(){return !waiting.length&&!posted.length}}
 })();
